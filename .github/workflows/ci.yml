@@ -1,8 +1,11 @@
 name: CI
 
-# Checks and release builds on every pull request and on every push to main and
-# development. The release build is unsigned and uses no secrets: it only has to
-# show that the release variants (R8 shrinking, the three flavours) still build.
+# Checks and release builds on pull requests opened from a branch of this
+# repository and on every push to main and development. Pull requests from forks
+# run no job: their code never executes in this repository (both jobs below skip
+# them; outside contributors also need approval before any run starts).
+# The release build is unsigned and uses no secrets: it only has to show that
+# the release variants (R8 shrinking, the three flavours) still build.
 # Signed files are made by the release workflow of the private release
 # repository, see docs/architecture/CI_CD_ARCHITECTURE.md.
 
@@ -28,6 +31,7 @@ defaults:
 jobs:
   check:
     name: Check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -70,6 +74,7 @@ jobs:
 
   build-release:
     name: Release build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

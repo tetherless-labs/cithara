@@ -18,7 +18,7 @@ CI in the source repository proves that the code builds and passes tests, with n
 
 | Workflow | Repository | Trigger | Secrets | `GITHUB_TOKEN` | Uploads |
 | --- | --- | --- | --- | --- | --- |
-| `S/ci.yml`: `check` (`./gradlew check`) and `build-release` (unsigned Full, Libre and Play release builds) | Source | Pull request, push to `main` or `development` | None | `contents: read` | `check` only on failure: `app/build/reports/`. `build-release`: nothing. |
+| `S/ci.yml`: `check` (`./gradlew check`) and `build-release` (unsigned Full, Libre and Play release builds) | Source | Pull request from a branch of this repository (fork pull requests: jobs skipped), push to `main` or `development` | None | `contents: read` | `check` only on failure: `app/build/reports/`. `build-release`: nothing. |
 | `S/server-integration.yml` (Docker-backed server suites) | Source | Weekly schedule, manual | None; test accounts are generated and masked | `contents: read` | `tools/api-compat/results/` |
 | `S/offline-suite.yml` (offline emulator suite) | Source | Weekly schedule, manual | None; test accounts are generated and masked | `contents: read` | `tools/api-compat/results/` |
 | `R/release.yml`, job `prepare` | Release | Manual (`workflow_dispatch`), input `tag` | `SOURCE_DEPLOY_KEY` (optional) | None (`permissions: {}`) | Artifact `release-notes`, 1 day |
@@ -60,7 +60,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph Z1["Zone 1: public source repository and its workflows. No secrets, read token."]
-        PR["Fork pull requests, ci.yml, test suites"]
+        PR["ci.yml, test suites (fork pull requests run no job)"]
     end
     subgraph Z2["Zone 2: release prepare. No source code is run."]
         P["Validate tag, read files with git show"]
@@ -79,7 +79,7 @@ flowchart TB
 
 | Zone | Runs source code | Credentials | Rule |
 | --- | --- | --- | --- |
-| Source workflows | Yes (the CI) | Read-only token; no repository secret | Fork pull requests run here. No installable package is uploaded: `build-release` uploads nothing, `check` uploads only `app/build/reports/` on failure, the suites upload only `tools/api-compat/results/` (never `.secrets/` or `.data/`). The workflows cannot reach the release repository. |
+| Source workflows | Yes (the CI) | Read-only token; no repository secret | Only the owner's pushes and same-repository pull requests run here; jobs skip fork pull requests, and outside contributors need approval before a run starts. No installable package is uploaded: `build-release` uploads nothing, `check` uploads only `app/build/reports/` on failure, the suites upload only `tools/api-compat/results/` (never `.secrets/` or `.data/`). The workflows cannot reach the release repository. |
 | `prepare` | No: `git`, `sed` and `awk` on files read with `git show` | Optional deploy key | The key and the pinned host keys are written to a temporary file and removed when the step ends, however it ends. |
 | `build` | Yes | Optional deploy key, in the fetch step only | The key file is removed before Gradle runs. `permissions: {}`, but like every job it holds the Actions runtime token (artifact upload), so the Gradle cache is disabled (a restored entry could only come from a compromised build). The only output is the artifact. |
 | `sign` | No: no checkout, no `run` step reads source files | Four signing secrets, write token | Accepts the artifact only if it holds exactly the six expected plain files (no links, no extras). The keystore is deleted with `if: always()`. |
@@ -137,7 +137,7 @@ flowchart LR
 | Required review, environments, branch protection, tag rulesets | Both repositories | Implementation gap | Not available for private repositories on GitHub Free. The rule is enforced as "commit on `main`" + manual dispatch + manual publication. |
 | Organization-level secrets | Source repository | Applicable | GitHub lists no organization secret available to the source repository. Signing material must never be made available to it. |
 | Gradle cache | Release `build` | Intentional exclusion | Disabled: cache poisoning risk. Slower builds accepted. |
-| | Public CI | Applicable | Read-only for fork pull requests. |
+| | Public CI | Applicable | Read-only for pull requests (fork pull requests run no job). |
 | Writers' access to repository secrets | Release repository | Implementation gap | Anyone with write access could run a modified workflow on another branch and read the repository secrets. Tied to GitHub Free (no environments). Recommendation: a `release` environment with required reviewers, limited to `main`, when the plan allows it. |
 | Artifact uploads | `build-release` | Applicable (none) | Builds unsigned and uploads nothing. |
 | | `check`, suites | Partially applicable | Reports or results only, never packages or credentials. |
@@ -200,7 +200,7 @@ sequenceDiagram
 
 ### 7.3 External pull request
 
-Objective: contribute from a fork. Patterns: least privilege.
+Objective: propose a change from a fork. Patterns: least privilege, fail-closed trigger.
 
 ```mermaid
 sequenceDiagram
@@ -209,13 +209,14 @@ sequenceDiagram
     participant C as ci.yml
     participant R as Release repository
     X->>S: Open pull request from a fork
-    S->>C: Run check and build-release
-    C->>C: No secrets, read-only token
-    C-->>S: Result; reports only on failure
+    S->>C: Run requested
+    Note over S,C: Waits for the owner's approval (outside contributor)
+    C->>C: Jobs skipped: the head repository is a fork
+    C-->>S: No job ran
     Note over C,R: No credential and no trigger reach the release repository
 ```
 
-Outcome: tests and an unsigned build run; no package is uploaded. A malicious change can only affect that run. Approval of fork pull request runs from outside collaborators is to be enabled before the repository is made public.
+Outcome: no code of the fork runs in this repository, even after approval. The owner reviews the change and runs it from a branch of this repository if wanted. Issues stay open to everyone.
 
 ## 8. Public exposure
 

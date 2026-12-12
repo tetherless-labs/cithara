@@ -3,12 +3,14 @@ package com.gesaracino.cithara.viewmodel;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Transformations;
+import androidx.media3.common.util.UnstableApi;
 
 import com.gesaracino.cithara.R;
 import com.gesaracino.cithara.core.network.ManualRefresh;
@@ -148,12 +150,14 @@ public class HomeViewModel extends AndroidViewModel {
     private String cachedMusicFolderId = Preferences.getActiveMusicFolderId();
     private boolean folderRefreshPending;
 
+    @OptIn(markerClass = UnstableApi.class)
     public HomeViewModel(@NonNull Application application) {
         this(application, new PlaylistRepository(), LibraryGraph.getPlaylistCatalogueRepository().stateLiveData(),
                 callback -> LibraryGraph.getPlaylistCatalogueRepository().refreshAsync(callback));
     }
 
     @androidx.annotation.VisibleForTesting
+    @OptIn(markerClass = UnstableApi.class)
     HomeViewModel(@NonNull Application application, @NonNull PlaylistRepository playlists,
                   @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
                   @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists) {
@@ -170,6 +174,7 @@ public class HomeViewModel extends AndroidViewModel {
     }
 
     @androidx.annotation.VisibleForTesting
+    @OptIn(markerClass = UnstableApi.class)
     HomeViewModel(@NonNull Application application, @NonNull PlaylistRepository playlists,
                   @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
                   @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists,
@@ -186,6 +191,7 @@ public class HomeViewModel extends AndroidViewModel {
      * @param bookmarkSync one bookmark request; the callback gets whether the server answered
      */
     @androidx.annotation.VisibleForTesting
+    @OptIn(markerClass = UnstableApi.class)
     HomeViewModel(@NonNull Application application, @NonNull PlaylistRepository playlists,
                   @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
                   @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists,

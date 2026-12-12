@@ -33,3 +33,8 @@ tools/api-compat/.secrets/
 tools/api-compat/results/
 tools/api-compat/dataset/out/
 docs/ready-to-use-ai-prompts/
+# Local only: agent instructions, engineering standards and working documents
+/CLAUDE.md
+/docs/standards/
+/docs/release-migration/
+/docs/ANDROID_AUTO_CAR_CHECKLIST.md

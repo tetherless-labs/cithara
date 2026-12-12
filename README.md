@@ -10,7 +10,6 @@
 
 <p align="center">
   <a href="https://github.com/tetherless-labs/cithara/actions/workflows/ci.yml"><img src="https://github.com/tetherless-labs/cithara/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://github.com/tetherless-labs/cithara/releases"><img src="https://img.shields.io/github/v/release/tetherless-labs/cithara?include_prereleases" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-4b6b9c" alt="GPL-3.0-only license"></a>
 </p>
 
@@ -96,10 +95,10 @@ Other Subsonic-compatible servers may work, but their behaviour can differ.
 | Edition | Application ID | Distribution | Google integrations |
 | --- | --- | --- | --- |
 | Play | `com.gesaracino.cithara.play` | Google Play app bundle or build from source | Android Auto and Chromecast |
-| Full | `com.gesaracino.cithara` | GitHub APK or build from source | Android Auto and Chromecast |
-| Libre | `com.gesaracino.cithara.libre` | GitHub APK or build from source (F-Droid-compatible) | None |
+| Full | `com.gesaracino.cithara` | Build from source | Android Auto and Chromecast |
+| Libre | `com.gesaracino.cithara.libre` | Build from source (F-Droid-compatible) | None |
 
-Signed Full and Libre APKs are published on the [Releases](https://github.com/tetherless-labs/cithara/releases) page; the Play app bundle is distributed through Google Play. The Play edition includes a seven-day free trial, counted from installation. When the trial ends, playback and new downloads stay locked until you unlock Cithara with a one-time Google Play purchase, from the prompt or from the About page. Your library, settings, backups and sign-out remain available while it is locked. The Full and Libre editions have no trial and no lock. The full source code for every edition is published under GNU GPL v3 so anyone can inspect, build, or modify the app independently. Libre excludes proprietary Google integrations; Full and Play include the Google-enabled components.
+Full and Libre are not offered for download: build them from source (see below). The Play edition is distributed through Google Play and includes a seven-day free trial, counted from installation. When the trial ends, playback and new downloads stay locked until you unlock Cithara with a one-time Google Play purchase, from the prompt or from the About page. Your library, settings, backups and sign-out remain available while it is locked. The Full and Libre editions have no trial and no lock. The full source code for every edition is published under GNU GPL v3 so anyone can inspect, build, or modify the app independently. Libre excludes proprietary Google integrations; Full and Play include the Google-enabled components.
 
 ## Build from source
 

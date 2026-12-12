@@ -330,7 +330,7 @@ For OUX-3.05's behaviour (saved library, fast failures, reasons, download marks)
    - Play a song that is not downloaded (for example from Recently played): the car shows the **reason** ("Playback stopped…" or the skip text) and the next downloaded song plays; with none left, playback pauses with the reason.
    - Search or say "play <title of a downloaded song>": the downloaded match plays.
 5. Airplane mode off: the lists load again by themselves.
-6. Record in the execution log: date, phone and DHU versions, what each step showed, "not validated on a car host" when no phone was available. `docs/ANDROID_AUTO_CAR_CHECKLIST.md` is the list for a real car.
+6. Record in the execution log: date, phone and DHU versions, what each step showed, "not validated on a car host" when no phone was available.
 
 ## Logs and results
 

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Describes** | Workflows of `main` in this repository and of `main` in the private release repository, checked against the workflow files. |
-| **Related** | [AGENTS.md](../../AGENTS.md) holds the contributor rules. The migration baseline is in [release-migration.assessment.md](../release-migration/release-migration.assessment.md) and [release-migration.remediation-plan.md](../release-migration/release-migration.remediation-plan.md). |
+| **Related** | [AGENTS.md](../../AGENTS.md) holds the contributor rules. The `README.md` of the release repository is the operator runbook (setup, secrets, making a release, failures). |
 | **Paths** | `S/` is `.github/workflows/` in this repository. `R/` is `.github/workflows/` in the release repository. |
 
 **Contents:** [1 Overview](#1-overview) · [2 Architecture](#2-architecture) · [3 Security boundaries](#3-security-boundaries) · [4 Version management](#4-version-management) · [5 Design patterns](#5-design-patterns) · [6 Applicability, boundaries and gaps](#6-applicability-boundaries-and-gaps) · [7 End-to-end scenarios](#7-end-to-end-scenarios) · [8 Public exposure](#8-public-exposure) · [9 References and glossary](#9-references-and-glossary)
@@ -21,7 +21,6 @@ CI in the source repository proves that the code builds and passes tests, with n
 | `S/ci.yml`: `check` (`./gradlew check`) and `build-release` (unsigned Full, Libre and Play release builds) | Source | Pull request, push to `main` or `development` | None | `contents: read` | `check` only on failure: `app/build/reports/`. `build-release`: nothing. |
 | `S/server-integration.yml` (Docker-backed server suites) | Source | Weekly schedule, manual | None; test accounts are generated and masked | `contents: read` | `tools/api-compat/results/` |
 | `S/offline-suite.yml` (offline emulator suite) | Source | Weekly schedule, manual | None; test accounts are generated and masked | `contents: read` | `tools/api-compat/results/` |
-| `S/release.yml` (legacy, see [§6](#6-applicability-boundaries-and-gaps)) | Source | Push of a `v*` tag | None are set | `contents: write` | Draft release |
 | `R/release.yml`, job `prepare` | Release | Manual (`workflow_dispatch`), input `tag` | `SOURCE_DEPLOY_KEY` (optional) | None (`permissions: {}`) | Artifact `release-notes`, 1 day |
 | `R/release.yml`, job `build` | Release | After `prepare` | `SOURCE_DEPLOY_KEY` (optional), only in the fetch step | None (`permissions: {}`); the Actions runtime token (artifact upload) is still present | Artifact `unsigned-release`, 1 day |
 | `R/release.yml`, job `sign` | Release | After `build` | Keystore, passwords, alias | `contents: write` | Release-repository tag and draft release |
@@ -31,7 +30,6 @@ flowchart LR
     subgraph Src["Source repository (public once published)"]
         Code["App code and tags v*"]
         CI["ci.yml, server-integration.yml, offline-suite.yml"]
-        Legacy["release.yml (legacy)"]
     end
     subgraph Rel["Release repository (private)"]
         Prep["prepare"]
@@ -54,7 +52,7 @@ flowchart LR
     Sec -.-> Sign
     Sign --> Drafts
     Maint -- "reviews, publishes by hand" --> Drafts
-    Drafts -. "distribution not decided" .-> Users
+    Drafts -. "not downloadable: private repository" .-x Users
 ```
 
 ## 3. Security boundaries
@@ -130,21 +128,21 @@ flowchart LR
 | --- | --- | --- | --- |
 | Secret isolation from source code | `R/release.yml` | Applicable | `build` runs source and has no secret. |
 | | Source CI and suites | Not applicable | They hold no repository secret. |
-| | Legacy `S/release.yml` | Implementation gap | It builds and signs in one job. It stays until the first verified release (REM-006), then it is disabled and deleted. It holds no secret today: none is set in the source repository. |
+| | Source repository | Applicable | It has no release workflow: a release tag pushed to it starts nothing, and it holds no secret (none at repository, environment or organization level). `release.yml` still exists in historical commits: a tag pushed on such a commit would run that old file (GitHub dropped its disabled state when the file was removed), which stops at its keystore step because no signing secret is available. After publication, a tag ruleset limits who can create `v*` tags. |
 | SHA pinning of actions | `R/release.yml` | Applicable | All actions pinned. |
 | | Public CI, third-party actions | Applicable | Pinned by SHA. |
 | | Public CI, GitHub-owned actions (major tags) | Partially applicable | No secret is available there and the token is read-only. The major tag is accepted for easy updates. |
 | `main`-only trust gate | Source commit | Applicable | The commit must be an ancestor of source `main`. This is the "reviewed commit" rule. |
 | | Release workflow ref | Applicable | Runs only from `main` of the release repository. A guard, not a boundary against someone who can write there. |
 | Required review, environments, branch protection, tag rulesets | Both repositories | Implementation gap | Not available for private repositories on GitHub Free. The rule is enforced as "commit on `main`" + manual dispatch + manual publication. |
-| Organization-level secrets | Source repository | Not verified | They could not be listed (no organization admin scope). Signing material must not be visible to the source repository. |
+| Organization-level secrets | Source repository | Applicable | GitHub lists no organization secret available to the source repository. Signing material must never be made available to it. |
 | Gradle cache | Release `build` | Intentional exclusion | Disabled: cache poisoning risk. Slower builds accepted. |
 | | Public CI | Applicable | Read-only for fork pull requests. |
 | Writers' access to repository secrets | Release repository | Implementation gap | Anyone with write access could run a modified workflow on another branch and read the repository secrets. Tied to GitHub Free (no environments). Recommendation: a `release` environment with required reviewers, limited to `main`, when the plan allows it. |
 | Artifact uploads | `build-release` | Applicable (none) | Builds unsigned and uploads nothing. |
 | | `check`, suites | Partially applicable | Reports or results only, never packages or credentials. |
 | | Release `build` and `prepare` | Intentional exclusion | Artifacts are needed to cross the job boundary: 1-day retention, in a private repository. |
-| Distribution to end users | Published drafts | Not verified (open question) | A private repository is not downloadable by the public. README links point to another repository. The channel is not decided. |
+| Distribution to end users | Published releases | Intentional exclusion | Releases stay in the private release repository: Full and Libre are not offered for download and are built from source by anyone who wants them; the Play edition is distributed through Google Play. |
 | Certificate pinning | `sign` | Partially applicable | Checked only when the variable `RELEASE_CERT_SHA256` is set. A warning otherwise. |
 
 ## 7. End-to-end scenarios
@@ -217,16 +215,16 @@ sequenceDiagram
     Note over C,R: No credential and no trigger reach the release repository
 ```
 
-Outcome: tests and an unsigned build run; no package is uploaded. A malicious change can only affect that run. Fork-run approval for outside collaborators is a pre-publication step in the plan (REM-008).
+Outcome: tests and an unsigned build run; no package is uploaded. A malicious change can only affect that run. Approval of fork pull request runs from outside collaborators is to be enabled before the repository is made public.
 
 ## 8. Public exposure
 
-What becomes public with the source repository is in [assessment §7](../release-migration/release-migration.assessment.md#7-public-exposure-assessment-req-020).
+What becomes public with the source repository:
 
 | Asset | Public after publication | Note |
 | --- | --- | --- |
 | Git history | Yes | A dedicated secret scan is a pre-publication step. |
-| Tags | Only pushed tags | Pushing `v*` runs the legacy workflow until it is disabled. |
+| Tags | Only pushed tags | Pushing `v*` starts no workflow in the source repository. |
 | Releases and assets | None in the source repository | They live in the release repository. |
 | Secrets | Names only | None is set in the source repository. |
 | Runs, logs, artifacts | Yes, until they expire | Test credentials are masked. |
@@ -236,10 +234,9 @@ What becomes public with the source repository is in [assessment §7](../release
 
 | Reference | Content |
 | --- | --- |
-| `S/ci.yml`, `S/server-integration.yml`, `S/offline-suite.yml`, `S/release.yml` | Source workflows |
+| `S/ci.yml`, `S/server-integration.yml`, `S/offline-suite.yml` | Source workflows |
 | `R/release.yml` in the release repository | Release workflow (header comments describe its rules) |
-| [release-migration.assessment.md](../release-migration/release-migration.assessment.md) | Requirements, findings, public exposure |
-| [release-migration.remediation-plan.md](../release-migration/release-migration.remediation-plan.md) | Design decisions, tasks, manual steps |
+| `README.md` in the release repository | Operator runbook: setup, secrets, making a release, failures |
 | [OFFLINE_FIRST.md](OFFLINE_FIRST.md), [API_CLIENT_ARCHITECTURE.md](API_CLIENT_ARCHITECTURE.md) | Other architecture documents |
 
 | Term | Definition |

@@ -1,0 +1,119 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "createShare",
+    "scenario": "ok",
+    "recordedAt": "2026-11-26",
+    "expected": "creates a share of a song, an album or a playlist: the answer holds the created share",
+    "specRef": "Endpoints/createShare.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/createShare",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "72MXbZcrSNrVmiPJ7DP60J",
+      "description": "it-i026-9aa84c8b9d"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "shares": {
+          "share": [
+            {
+              "entry": [
+                {
+                  "id": "72MXbZcrSNrVmiPJ7DP60J",
+                  "parent": "1pIgpYl4dbMNqez91Khlhb",
+                  "isDir": true,
+                  "title": "Words Without Music",
+                  "name": "Words Without Music",
+                  "album": "Words Without Music",
+                  "artist": "Lumen Fields",
+                  "year": 2014,
+                  "genre": "Rock",
+                  "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+                  "duration": 110,
+                  "created": "2020-01-01T00:00:00Z",
+                  "artistId": "1pIgpYl4dbMNqez91Khlhb",
+                  "songCount": 5,
+                  "bpm": 0,
+                  "comment": "",
+                  "sortName": "words without music",
+                  "mediaType": "album",
+                  "musicBrainzId": "",
+                  "isrc": [],
+                  "genres": [
+                    {
+                      "name": "Rock"
+                    }
+                  ],
+                  "replayGain": {},
+                  "channelCount": 0,
+                  "samplingRate": 0,
+                  "bitDepth": 0,
+                  "moods": [],
+                  "artists": [
+                    {
+                      "id": "1pIgpYl4dbMNqez91Khlhb",
+                      "name": "Lumen Fields"
+                    }
+                  ],
+                  "displayArtist": "Lumen Fields",
+                  "albumArtists": [
+                    {
+                      "id": "1pIgpYl4dbMNqez91Khlhb",
+                      "name": "Lumen Fields"
+                    }
+                  ],
+                  "displayAlbumArtist": "Lumen Fields",
+                  "contributors": [],
+                  "displayComposer": "",
+                  "explicitStatus": "",
+                  "groupings": [],
+                  "works": [],
+                  "movements": []
+                }
+              ],
+              "id": "cqecpFX5GF",
+              "url": "http://host.invalid/share/cqecpFX5GF",
+              "description": "it-i026-9aa84c8b9d",
+              "username": "{{u}}",
+              "created": "2026-11-26T16:31:20.178725221Z",
+              "expires": "2027-11-26T16:31:20.178143263Z",
+              "visitCount": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "measure-ffmpeg-flac-opus-128",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: audio ogg-opus, length unknown (chunked), 513095 bytes read",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "opus",
+      "id": "track-14"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "Content-Type": "audio/ogg; codecs=opus",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Referrer-Policy": "no-referrer",
+      "Server": "Apache/2.4.71 (Debian)",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Transfer-Encoding": "chunked",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Powered-By": "PHP/8.5.13",
+      "X-Request-Id": "iL0vULSqYsPOOBLYGItu",
+      "X-Robots-Tag": "noindex, nofollow"
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000adf125d40000000056d1456001134f7075734865616401013801",
+      "sha256": "7648cd310e4dcca061e0476c4031fdd798b70c098b78f9914e91f531e108a71b",
+      "length": 513095
+    }
+  }
+}

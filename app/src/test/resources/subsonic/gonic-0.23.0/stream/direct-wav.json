@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "direct-wav",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file, an audio content type",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-43"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/wav",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "52494646f8750d0057415645666d7420100000000100010044ac000088580100020010004c4953547c000000494e464f49415254170000005465737420506174",
+      "sha256": "a07c90d86063f0f8f6e5d39ee7777be989b25a21ada81798af6cff13b1f9d4e4",
+      "length": 882176
+    }
+  }
+}

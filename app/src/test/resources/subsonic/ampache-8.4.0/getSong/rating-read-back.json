@@ -1,0 +1,93 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getSong",
+    "scenario": "rating-read-back",
+    "recordedAt": "2026-11-26",
+    "expected": "the song with its userRating",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "so-56"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "so-56",
+          "parent": "al-18",
+          "title": "Short Way Home",
+          "isDir": false,
+          "isVideo": false,
+          "type": "music",
+          "albumId": "al-18",
+          "album": "Long Road Home",
+          "artistId": "ar-7",
+          "artist": "Oriel Hart",
+          "duration": 29,
+          "bitRate": 62,
+          "userRating": 4,
+          "playCount": 0,
+          "created": "2026-11-26T07:49:39Z",
+          "track": 2,
+          "year": 2010,
+          "genre": "Folk",
+          "genres": [
+            {
+              "name": "Folk"
+            }
+          ],
+          "size": 240268,
+          "discNumber": 1,
+          "suffix": "mp3",
+          "contentType": "audio/mpeg",
+          "path": "/media/Oriel Hart/Long Road Home/02 Short Way Home.mp3",
+          "artists": [
+            {
+              "id": "ar-7",
+              "name": "Oriel Hart"
+            }
+          ],
+          "albumArtists": [
+            {
+              "id": "ar-7",
+              "name": "Oriel Hart"
+            }
+          ],
+          "displayArtist": "Oriel Hart",
+          "displayAlbumArtist": "Oriel Hart",
+          "musicBrainzId": "",
+          "mediaType": "song",
+          "samplingRate": 44100,
+          "channelCount": 1,
+          "replayGain": {}
+        }
+      }
+    }
+  }
+}

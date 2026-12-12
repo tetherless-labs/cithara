@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "offered-mp3-0",
+    "recordedAt": "2026-11-26",
+    "expected": "the format asked for, or the original for raw",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "mp3",
+      "id": "tr-36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/mpeg"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000014b544452430000000600000332303235005452434b00000003000003310054414c4200000010000003466f726d61742053616d706c6572",
+      "sha256": "941912acde9878cf6a9a286f46856b740242af184e7c381f524043ea7907f1d3",
+      "length": 160709
+    }
+  }
+}

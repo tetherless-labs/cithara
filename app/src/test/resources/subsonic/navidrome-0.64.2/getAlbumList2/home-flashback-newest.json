@@ -1,0 +1,97 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getAlbumList2",
+    "scenario": "home-flashback-newest",
+    "recordedAt": "2026-11-26",
+    "expected": "byYear this year to 1900",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "1",
+      "offset": "0",
+      "fromYear": "2026",
+      "toYear": "1900"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Total-Count": "21"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "5mUX6XzJjbA3WCxlA4jIwS",
+              "name": "Format Sampler",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "1VLqiKvdE9Ia4Iicb8EpSj",
+              "songCount": 1,
+              "duration": 10,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2025,
+              "genre": "Electronic",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "format sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2025
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "stream",
+    "scenario": "measure-default-flac-opus-0-repeat",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: audio ogg-opus, length known (513426)",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "opus",
+      "id": "3oJxedjZ7gwcu6RR8NBVni"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Content-Length": "513426",
+      "Content-Type": "audio/ogg",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": "Origin",
+      "X-Content-Duration": "30",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "binary": {
+      "firstBytesHex": "4f6767530002000000000000000039076d7d00000000cc08882d01134f7075734865616401013801",
+      "sha256": "5f57fddc171f3e9a36da40e49bd457d3732a0e928aa6a2156eb91916652e2543",
+      "length": 513426
+    }
+  }
+}

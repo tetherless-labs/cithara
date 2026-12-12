@@ -15,11 +15,11 @@
         <SwitchPreference
             android:key="lan_receiver_enabled"
             android:title="@string/lan_allow"
-            android:summary="@string/lan_receiver_summary"
+            android:summary="@string/lan_receiver_note"
             android:persistent="false" />
         <SwitchPreference
             android:key="lan_pairing_enabled"
-            android:title="@string/lan_pair_new"
+            android:title="@string/lan_allow_pairing"
             android:summary="@string/lan_pairing_closed"
             android:persistent="false"
             app:isPreferenceVisible="false" />
@@ -40,7 +40,7 @@
             android:icon="@drawable/ic_navigate_next" />
         <Preference
             android:key="lan_setup_status"
-            android:summary="@string/lan_search_hint"
+            android:summary="@string/lan_search_steps"
             android:selectable="false" />
         <Preference
             android:key="lan_controlled_device"

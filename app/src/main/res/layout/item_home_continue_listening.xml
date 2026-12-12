@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:paddingStart="8dp"
-    android:paddingBottom="8dp">
+    android:foreground="@drawable/foreground_tile_pressed"
+    android:paddingEnd="8dp"
+    tools:ignore="RtlSymmetry">
 
     <ImageView
         android:id="@+id/continue_listening_cover_image_view"
@@ -25,7 +27,7 @@
         android:maxLines="1"
         android:textColor="?android:attr/textColorPrimary"
         android:textFontWeight="600"
-        android:textSize="15sp"
+        android:textSize="16sp"
         app:layout_constraintEnd_toEndOf="@id/continue_listening_cover_image_view"
         app:layout_constraintStart_toStartOf="@id/continue_listening_cover_image_view"
         app:layout_constraintTop_toBottomOf="@id/continue_listening_cover_image_view" />
@@ -38,19 +40,22 @@
         android:fontFamily="@font/inter"
         android:maxLines="1"
         android:textColor="?android:attr/textColorSecondary"
-        android:textSize="13sp"
+        android:textSize="14sp"
         app:layout_constraintEnd_toEndOf="@id/continue_listening_cover_image_view"
         app:layout_constraintStart_toStartOf="@id/continue_listening_cover_image_view"
         app:layout_constraintTop_toBottomOf="@id/continue_listening_title_label" />
 
-    <TextView
-        android:id="@+id/continue_listening_resume_label"
+    <!-- The position in the item: hidden when the duration is not known. -->
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/continue_listening_progress"
         android:layout_width="160dp"
         android:layout_height="wrap_content"
-        android:fontFamily="@font/inter"
-        android:textColor="?attr/colorPrimary"
-        android:textSize="12sp"
-        app:layout_constraintEnd_toEndOf="@id/continue_listening_cover_image_view"
+        android:layout_marginTop="8dp"
+        android:max="1000"
+        android:visibility="gone"
         app:layout_constraintStart_toStartOf="@id/continue_listening_cover_image_view"
-        app:layout_constraintTop_toBottomOf="@id/continue_listening_album_label" />
+        app:layout_constraintTop_toBottomOf="@id/continue_listening_album_label"
+        app:trackColor="?attr/colorSurfaceContainerHighest"
+        app:trackCornerRadius="2dp"
+        app:trackThickness="3dp" />
 </androidx.constraintlayout.widget.ConstraintLayout>

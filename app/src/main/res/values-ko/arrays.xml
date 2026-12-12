@@ -11,9 +11,9 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>높음</item>
-        <item>중간</item>
-        <item>낮음</item>
+        <item>높음 (500 MiB)</item>
+        <item>중간 (250 MiB)</item>
+        <item>낮음 (125 MiB)</item>
         <item>매우 높음 (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -35,7 +35,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>원본</item>
+        <item>서버 기본값</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -64,7 +64,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>원본</item>
+        <item>서버 기본값</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -93,7 +93,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>원본</item>
+        <item>서버 기본값</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -122,7 +122,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>직접 재생</item>
+        <item>원본</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -137,7 +137,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>직접 재생</item>
+        <item>원본</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -152,7 +152,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>직접 다운로드</item>
+        <item>원본</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -167,9 +167,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>높음</item>
+        <item>큼</item>
         <item>중간</item>
-        <item>낮음</item>
+        <item>작음</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -216,5 +216,73 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>표준</item>
+        <item>AMOLED (완전 검정)</item>
+    </string-array>
+    <string-array name="streaming_cache_size_titles">
+        <item>사용 안 함</item>
+        <item>128 MiB</item>
+        <item>256 MiB</item>
+        <item>512 MiB</item>
+        <item>1024 MiB</item>
+        <item>2048 MiB</item>
+        <item>4096 MiB</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5초</item>
+        <item>30초</item>
+        <item>1분</item>
+        <item>3분</item>
+        <item>5분</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>사용 안 함</item>
+        <item>다음 트랙</item>
+        <item>다음 2개 트랙</item>
+        <item>다음 3개 트랙</item>
+        <item>다음 5개 트랙</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>매우 작음</item>
+        <item>작음</item>
+        <item>중간</item>
+        <item>큼</item>
+        <item>매우 큼 (기본값)</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>끔</item>
+        <item>내장</item>
+        <item>외부</item>
+        <item>파라메트릭 (AutoEq)</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>표시 안 함</item>
+        <item>홈</item>
+        <item>최근</item>
+        <item>앨범</item>
+        <item>아티스트</item>
+        <item>플레이리스트</item>
+        <item>팟캐스트</item>
+        <item>라디오</item>
+        <item>폴더</item>
+        <item>많이 재생한 앨범</item>
+        <item>추가된 앨범</item>
+        <item>추천</item>
+        <item>즐겨찾기</item>
+        <item>트랙</item>
+        <item>장르</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>즐겨찾기한 아티스트</item>
+        <item>즐겨찾기한 앨범</item>
+        <item>즐겨찾기한 트랙</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>하트</item>
+        <item>반복</item>
+        <item>셔플</item>
+        <item>인스턴트 믹스</item>
     </string-array>
 </resources>

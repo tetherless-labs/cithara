@@ -1,0 +1,809 @@
+package com.gesaracino.cithara.service
+
+import android.content.Context
+import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
+import com.gesaracino.cithara.core.search.PlaylistMatcher
+import com.gesaracino.cithara.repository.AutomotiveRepository
+import com.gesaracino.cithara.repository.QueueRepository
+import com.gesaracino.cithara.util.Constants
+import com.gesaracino.cithara.util.ConstantsAA
+import com.gesaracino.cithara.util.MappingUtil
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.FutureCallback
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import java.util.concurrent.Callable
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentHashMap
+
+private const val TAG = "MediaLibrarySessionCallback"
+private val queueSourceCache = ConcurrentHashMap<String, List<MediaItem>>()
+
+@UnstableApi
+class MediaLibrarySessionCallback(
+    context: Context,
+    service: BaseMediaService,
+    private val automotiveRepository: AutomotiveRepository,
+    private val carInputs: CarBrowseInputs = CarBrowseInputs.production(context)
+) : BaseSessionCallback(context, service) {
+    private val fallback = CarBrowseFallback(carInputs)
+    private val carMessages = CarBrowseMessages(context)
+
+    init {
+        MediaBrowserTree.initialize(context, automotiveRepository)
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Android Auto — browse
+    // ─────────────────────────────────────────────────────────────
+
+    override fun onGetLibraryRoot(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<MediaItem>> {
+        Log.d(TAG, "onGetLibraryRoot Start pkg=${browser.packageName}")
+        // The car says how many children the root accepts; More takes the last place when Home is not a tab
+        val rootChildrenLimit = params?.extras
+            ?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, AutoRootLayout.DEFAULT_ROOT_CHILDREN_LIMIT)
+            ?: AutoRootLayout.DEFAULT_ROOT_CHILDREN_LIMIT
+        MediaBrowserTree.buildTree(rootChildrenLimit)
+        return Futures.immediateFuture(LibraryResult.ofItem(MediaBrowserTree.getRootItem(), params))
+    }
+
+    override fun onGetChildren(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        parentId: String,
+        page: Int,
+        pageSize: Int,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        Log.d(TAG, "onGetChildren parentId = $parentId")
+
+        return guarded(CarBrowseFallback.needsServer(parentId), CarBrowseFallback.servesSaved(parentId)) {
+            val paged = Futures.transform(MediaBrowserTree.getChildren(parentId), { result ->
+                if (result.resultCode != LibraryResult.RESULT_SUCCESS) return@transform result
+
+                val items = result.value ?: emptyList()
+                // the whole list is what a tapped song builds its queue from, whatever page is shown
+                queueSourceCache[ConstantsAA.QUEUE_CACHED_SOURCE] = items
+
+                val paged = ChildrenPaging.slice(items, page, pageSize)
+                if (paged === items) result else LibraryResult.ofItemList(paged, result.params)
+            }, MoreExecutors.directExecutor())
+            markDownloads(paged)
+        }
+    }
+
+    /**
+     * The song rows of a list answer carry what is on the phone ([MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS]),
+     * so the car can show it. Reads Room, so it runs on the background executor, not on the thread that
+     * completed the request. A list without songs, and an error, are returned as they are.
+     */
+    private fun markDownloads(
+        future: ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = Futures.transform(future, { result ->
+        val items = result.value
+        if (result.resultCode != LibraryResult.RESULT_SUCCESS || items.isNullOrEmpty()) return@transform result
+        val songIds = items.filter { AutomotiveRepository.isSongRow(it) }.map { it.mediaId }
+        if (songIds.isEmpty()) return@transform result
+        val downloaded = runCatching { automotiveRepository.downloadedIds(songIds) }.getOrNull() ?: emptySet<String>()
+        val marked = AutomotiveRepository.withDownloadStatus(items, downloaded)
+        if (marked === items) result else LibraryResult.ofItemList(ImmutableList.copyOf(marked), result.params)
+    }, carInputs.executor)
+
+    // ─────────────────────────────────────────────────────────────
+    // Android Auto — what the car shows instead of an error
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Runs a browse or search [request] unless the phone already knows the answer: signed out is
+     * the sign-in screen, and no network is the message row (for what needs the server). A request
+     * that fails, by exception or by error, becomes the message row. An empty list and a list are
+     * returned as they are. The message row is not a source of a queue, so it never reaches the cache.
+     *
+     * With no network, or the server marked unreachable, what the saved library answers
+     * ([savedServes]) is asked of the repository, which sends no request; the message row stands in
+     * only when nothing is saved (OUX-3.05).
+     */
+    private fun guarded(
+        needsServer: Boolean,
+        savedServes: Boolean = false,
+        request: () -> ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val before = fallback.beforeRequest(needsServer, savedServes)
+        substitute(before)?.let { return it }
+
+        val future = try {
+            request()
+        } catch (e: Exception) {
+            Futures.immediateFailedFuture(e)
+        }
+
+        val recovered = Futures.catchingAsync(
+            future,
+            Throwable::class.java,
+            { t ->
+                Log.w(TAG, "Request failed: ${t?.message}")
+                substitute(fallback.afterFailure(needsServer)) ?: Futures.immediateFailedFuture(t)
+            },
+            MoreExecutors.directExecutor()
+        )
+
+        return Futures.transformAsync(
+            recovered,
+            { result ->
+                // nothing saved: the message row opens Downloads, a blank screen would not
+                val nothingSaved = before == CarBrowseFallback.Verdict.SAVED_LIBRARY && isEmptyList(result)
+                val verdict = if (nothingSaved) fallback.whenSavedIsEmpty() else fallback.afterResult(needsServer, result)
+                substitute(verdict) ?: Futures.immediateFuture(result)
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    private fun isEmptyList(result: LibraryResult<ImmutableList<MediaItem>>): Boolean =
+        result.resultCode == LibraryResult.RESULT_SUCCESS && result.value.isNullOrEmpty()
+
+    /** What is shown in place of the request for [verdict], or null to go on with the request. */
+    private fun substitute(
+        verdict: CarBrowseFallback.Verdict
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>? = when (verdict) {
+        CarBrowseFallback.Verdict.PROCEED, CarBrowseFallback.Verdict.SAVED_LIBRARY -> null
+        CarBrowseFallback.Verdict.SIGN_IN ->
+            Futures.immediateFuture(carMessages.signIn(carInputs.openAppIntent()))
+        CarBrowseFallback.Verdict.NO_NETWORK ->
+            Futures.immediateFuture(carMessages.messageRow(noNetwork = true, serverName = null))
+        CarBrowseFallback.Verdict.SERVER_FAILED ->
+            // the name may come from the database: not on the thread that completed the request
+            Futures.transform(
+                Futures.submit(
+                    Callable { runCatching { carInputs.serverName() }.getOrNull() },
+                    carInputs.executor
+                ),
+                { name -> carMessages.messageRow(noNetwork = false, serverName = name) },
+                MoreExecutors.directExecutor()
+            )
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Android Auto — queue resolution
+    // ─────────────────────────────────────────────────────────────
+
+    override fun onSetMediaItems(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        Log.d(TAG, "onSetMediaItems")
+        val firstItem = mediaItems.firstOrNull()
+            ?: return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+
+        Log.d(TAG, "mediaId = ${firstItem.mediaId}, startIndex = $startIndex, startPositionMs = $startPositionMs")
+
+        if (isRadio(firstItem)) {
+            QueueRepository().deleteAll()
+            return super.onSetMediaItems(mediaSession, controller, mediaItems, 0, 0)
+        }
+
+        val voiceRequest = voiceRequestOf(firstItem)
+        if (voiceRequest != null) {
+            return Futures.transform(
+                resolveVoiceQuery(mediaSession, voiceRequest),
+                { resolved ->
+                    saveQueue(resolved.mediaItems)
+                    resolved
+                },
+                MoreExecutors.directExecutor()
+            )
+        }
+
+        val futureQueue = resolveQueueForItem(firstItem, mediaItems)
+
+        return Futures.transform(
+            futureQueue,
+            { resolvedItems ->
+                if (!resolvedItems.isNullOrEmpty()) saveQueue(resolvedItems)
+                MediaSession.MediaItemsWithStartPosition(
+                    resolvedItems ?: emptyList(),
+                    startIndex,
+                    startPositionMs
+                )
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    private fun saveQueue(items: List<MediaItem>) {
+        val children = items.map { detagForQueue(it) }.mapNotNull { MappingUtil.mapToChild(it) }
+        if (children.isNotEmpty()) QueueRepository().insertAll(children, true, 0)
+    }
+
+    private fun detagForQueue(item: MediaItem): MediaItem {
+        val extras = item.mediaMetadata.extras?.let { Bundle(it) } ?: Bundle()
+        extras.remove("parent_id")
+        return item.buildUpon()
+            .setMediaMetadata(
+                item.mediaMetadata.buildUpon()
+                    .setExtras(extras)
+                    .build()
+            )
+            .build()
+    }
+
+    override fun onAddMediaItems(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: List<MediaItem>
+    ): ListenableFuture<List<MediaItem>> {
+        Log.d(TAG, "onAddMediaItems")
+        val firstItem = mediaItems.firstOrNull() ?: return Futures.immediateFuture(mediaItems)
+
+        Log.d(TAG, "mediaId = ${firstItem.mediaId}")
+        val extras = firstItem.requestMetadata.extras ?: firstItem.mediaMetadata.extras
+        // Keys only: the extras hold the stream address ("uri"), which carries the credentials.
+        Log.d(TAG, "extras: ${extras?.keySet()?.joinToString() ?: "null"}")
+
+        if (isRadio(firstItem)) {
+            Log.d(TAG, "Radio")
+            return fetchRadioItem(firstItem)
+        }
+
+        val voiceRequest = voiceRequestOf(firstItem)
+        if (voiceRequest != null) {
+            return Futures.transform(
+                resolveVoiceQuery(mediaSession, voiceRequest),
+                { it.mediaItems },
+                MoreExecutors.directExecutor()
+            )
+        }
+
+        return resolveQueueForItem(firstItem, mediaItems)
+    }
+
+    private fun isRadio(item: MediaItem): Boolean {
+        return item.mediaId.startsWith("ir-") ||
+                item.mediaMetadata.extras?.getString("type", "") == Constants.MEDIA_TYPE_RADIO ||
+                item.requestMetadata.extras?.getString("type", "") == Constants.MEDIA_TYPE_RADIO
+    }
+
+    private fun fetchRadioItem(firstItem: MediaItem): ListenableFuture<List<MediaItem>> {
+        val radioFuture = Futures.transformAsync(
+            automotiveRepository.internetRadioStations,
+            { result ->
+                val selected = result?.value?.find { it.mediaId == firstItem.mediaId }
+                if (selected != null) {
+                    val updated = selected.buildUpon()
+                        .setMimeType(selected.localConfiguration?.mimeType)
+                        .build()
+                    Futures.immediateFuture(listOf(updated))
+                } else {
+                    Futures.immediateFuture(listOf(firstItem))
+                }
+            },
+            androidx.core.content.ContextCompat.getMainExecutor(context)
+        )
+        return Futures.catchingAsync(
+            radioFuture,
+            Exception::class.java,
+            { Futures.immediateFuture(listOf(firstItem)) },
+            androidx.core.content.ContextCompat.getMainExecutor(context)
+        )
+    }
+
+    private fun resolveQueueForItem(
+        firstItem: MediaItem,
+        mediaItems: List<MediaItem>
+    ): ListenableFuture<List<MediaItem>> {
+        Log.d(TAG, "Resolve queue for item")
+
+        val extras = firstItem.requestMetadata.extras ?: firstItem.mediaMetadata.extras
+        val parentId = extras?.getString("parent_id")
+
+        val futureQueue: ListenableFuture<List<MediaItem>> = when {
+            parentId?.startsWith(ConstantsAA.QUEUE_CACHED_SOURCE) == true -> {
+                Log.d(TAG, "Fetching AA list source tracks for $parentId")
+                val cachedItems = queueSourceCache[ConstantsAA.QUEUE_CACHED_SOURCE] ?: emptyList()
+                Futures.immediateFuture(cachedItems)
+            }
+
+            firstItem.mediaId.startsWith(ConstantsAA.INSTANTMIX_SOURCE) -> {
+                Log.d(TAG, "Fetching instant mix for $firstItem.mediaId")
+
+                val withoutPrefix = firstItem.mediaId.removePrefix(ConstantsAA.INSTANTMIX_SOURCE)
+                val countStr = withoutPrefix.substringAfter("[").substringBefore("]")
+                val artistId = withoutPrefix.substringAfter("]")
+                val count = countStr.toIntOrNull() ?: ConstantsAA.NUMBER_OF_TRACKS_IN_SMALL_MIX
+
+                // connect handle
+                MediaServiceExtensionRegistry.handler = TracksChangedExtension(automotiveRepository)
+
+                Futures.transform(
+                    automotiveRepository.getInstantMix(artistId, count),
+                    { it.value ?: emptyList() },
+                    MoreExecutors.directExecutor()
+                )
+            }
+
+            firstItem.mediaId.startsWith(ConstantsAA.MADE_FOR_YOU_SOURCE) -> {
+                Log.d(TAG, "Fetching MadeForYou for $firstItem.mediaId")
+
+                val withoutPrefix = firstItem.mediaId.removePrefix(ConstantsAA.MADE_FOR_YOU_SOURCE)
+                val countStr = withoutPrefix.substringAfter("[").substringBefore("]")
+                val mixType = withoutPrefix.substringAfter("]")
+                val count = countStr.toIntOrNull() ?: ConstantsAA.NUMBER_OF_TRACKS_IN_SMALL_MIX
+
+                // connect handle
+                MediaServiceExtensionRegistry.handler = TracksChangedExtension(automotiveRepository)
+
+                Futures.transform(
+                    automotiveRepository.getMadeForYou(mixType, count),
+                    { it.value ?: emptyList() },
+                    MoreExecutors.directExecutor()
+                )
+            }
+
+            else -> {
+                Log.d(TAG, "Fallback queue for item ${firstItem.mediaId}")
+                val resolvedItems = ArrayList<MediaItem>()
+                mediaItems.forEach { item ->
+                    val sessionItem = item.localConfiguration?.uri?.let { item }
+                        ?: automotiveRepository.getSessionMediaItem(item.mediaId)?.let { session ->
+                            automotiveRepository.getMetadatas(session.timestamp!!)
+                        }
+                    sessionItem?.let { resolved ->
+                        when (resolved) {
+                            is List<*> -> resolvedItems.addAll(resolved.filterIsInstance<MediaItem>())
+                            is MediaItem -> resolvedItems.add(resolved)
+                            else -> { /* ignore */ }
+                        }
+                    }
+                }
+                if (resolvedItems.isEmpty()) resolvedItems.add(firstItem)
+                Futures.immediateFuture(resolvedItems)
+            }
+        }
+
+        return Futures.transform(
+            futureQueue,
+            { resolvedItems ->
+                if (resolvedItems.isEmpty()) return@transform resolvedItems
+
+                val startIndex = resolvedItems.indexOfFirst { it.mediaId == firstItem.mediaId }
+                Log.d(TAG, "Start index for clicked item ${firstItem.mediaId} = $startIndex")
+                if (startIndex <= 0) return@transform resolvedItems
+
+                val children = resolvedItems.mapNotNull { MappingUtil.mapToChild(it) }
+                if (children.isNotEmpty()) {
+                    QueueRepository().insertAll(children, true, 0)
+                }
+
+                val firstResolved = resolvedItems[0]
+                val extras = (firstResolved.mediaMetadata.extras ?: Bundle()).apply {
+                    putInt(Constants.AA_START_INDEX, startIndex)
+                }
+                val newFirstResolved = firstResolved.buildUpon()
+                    .setMediaMetadata(firstResolved.mediaMetadata.buildUpon().setExtras(extras).build())
+                    .build()
+
+                val updatedResolved = resolvedItems.toMutableList()
+                updatedResolved[0] = newFirstResolved
+                updatedResolved
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Android Auto — voice queries ("Hey Google, play ... on Cithara")
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * What was asked: the spoken [query], the playlist or genre name when the platform said so,
+     * and the [structured] title, album or artist when it gave those.
+     */
+    private class VoiceRequest(
+        val query: String,
+        val focus: VoiceFocus,
+        val name: String,
+        val structured: StructuredVoiceRequest? = null
+    )
+
+    /** Why a voice query plays nothing. */
+    private enum class VoiceFailureReason { NOTHING_FOUND, SIGNED_OUT, SERVER }
+
+    private class VoiceQueryFailure(val reason: VoiceFailureReason) :
+        Exception("Voice query failed: $reason")
+
+    private fun voiceQueryOf(item: MediaItem): String? {
+        val query = item.requestMetadata.searchQuery ?: return null
+        return if (item.mediaId.isBlank()) query.trim() else null
+    }
+
+    private fun voiceRequestOf(item: MediaItem): VoiceRequest? {
+        val query = voiceQueryOf(item) ?: return null
+        val extras = item.requestMetadata.extras ?: item.mediaMetadata.extras
+        val focus = VoiceFocus.of(extras?.getString(MediaStore.EXTRA_MEDIA_FOCUS))
+        val spokenName = when (focus) {
+            VoiceFocus.PLAYLIST -> extras?.getString(MediaStore.EXTRA_MEDIA_PLAYLIST)
+            VoiceFocus.GENRE -> extras?.getString(MediaStore.EXTRA_MEDIA_GENRE)
+            else -> null
+        }?.trim()
+        val structured = VoiceQueryRouter.structuredRequest(
+            focus,
+            extras?.getString(MediaStore.EXTRA_MEDIA_TITLE),
+            extras?.getString(MediaStore.EXTRA_MEDIA_ARTIST),
+            extras?.getString(MediaStore.EXTRA_MEDIA_ALBUM)
+        )
+        // without a spoken phrase the name that was asked for stands in for it
+        val phrase = if (query.isEmpty() && structured != null) structured.searchTerm else query
+        return VoiceRequest(phrase, focus, if (spokenName.isNullOrEmpty()) phrase else spokenName, structured)
+    }
+
+    /**
+     * Resolves a voice query to a queue and the index to start at. The future fails when nothing
+     * playable was found (no match, empty album, server or network error): Media3 ignores a failed
+     * request, so whatever is playing keeps playing instead of the player being cleared. The driver
+     * is told why through [MediaSession.sendError].
+     *
+     * Signed out, or the phone has no network: answered at once, without asking the server.
+     */
+    private fun resolveVoiceQuery(
+        mediaSession: MediaSession,
+        request: VoiceRequest
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        Log.d(TAG, "Resolving voice query \"${request.query}\" focus=${request.focus}")
+
+        val resolved: ListenableFuture<MediaSession.MediaItemsWithStartPosition> = try {
+            when {
+                !carInputs.isSignedIn() ->
+                    Futures.immediateFailedFuture(VoiceQueryFailure(VoiceFailureReason.SIGNED_OUT))
+                carInputs.isOffline() -> resolveOfflineVoiceQuery(request)
+                else -> resolveVoiceQuery(request)
+            }
+        } catch (e: Exception) {
+            Futures.immediateFailedFuture(e)
+        }
+
+        Futures.addCallback(resolved, object : FutureCallback<MediaSession.MediaItemsWithStartPosition> {
+            override fun onSuccess(result: MediaSession.MediaItemsWithStartPosition?) = Unit
+
+            override fun onFailure(t: Throwable) {
+                if (t !is CancellationException) tellTheDriver(mediaSession, request.query, t)
+            }
+        }, MoreExecutors.directExecutor())
+        return resolved
+    }
+
+    /**
+     * With no network, or the server marked unreachable: the downloaded songs that match what was
+     * asked for (the title, album or artist the platform gave, else the phrase), no request. Nothing
+     * downloaded matches is the server failure, which tells the driver why ([tellTheDriver]).
+     */
+    private fun resolveOfflineVoiceQuery(request: VoiceRequest): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val term = request.structured?.searchTerm ?: request.query
+        val unavailable = VoiceQueryFailure(VoiceFailureReason.SERVER)
+        if (term.isBlank()) return Futures.immediateFailedFuture(unavailable)
+
+        val saved = automotiveRepository.searchSaved(term)
+            ?: return Futures.immediateFailedFuture(unavailable)
+        return Futures.transformAsync(
+            saved,
+            { result ->
+                val songs = (result.value ?: ImmutableList.of<MediaItem>()).filter { it.mediaMetadata.isPlayable == true }
+                val route = request.structured?.let { VoiceQueryRouter.routeStructured(it, songs) }
+                    ?: VoiceQueryRouter.route(request.query.ifBlank { term }, songs)
+                val playable = (route as? VoiceRoute.Songs)?.songs.orEmpty()
+                if (playable.isEmpty()) {
+                    Futures.immediateFailedFuture<MediaSession.MediaItemsWithStartPosition>(unavailable)
+                } else {
+                    play(VoiceRoute.Songs(playable), request.query.ifBlank { term })
+                }
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    private fun resolveVoiceQuery(request: VoiceRequest): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val query = request.query
+
+        val routed: ListenableFuture<MediaSession.MediaItemsWithStartPosition> = when {
+            request.focus == VoiceFocus.PLAYLIST && request.name.isNotEmpty() ->
+                Futures.transformAsync(
+                    itemsOf(automotiveRepository.getPlaylists(ConstantsAA.PLAYLIST_ID)),
+                    { playlists -> play(VoiceQueryRouter.routeFocused(request.focus, request.name, playlists), query) },
+                    MoreExecutors.directExecutor()
+                )
+
+            request.focus == VoiceFocus.GENRE && request.name.isNotEmpty() ->
+                Futures.transformAsync(
+                    itemsOf(automotiveRepository.getGenres(ConstantsAA.GENRES_ID)),
+                    { genres -> play(VoiceQueryRouter.routeFocused(request.focus, request.name, genres), query) },
+                    MoreExecutors.directExecutor()
+                )
+
+            // the title, album or artist the platform gave, before the whole phrase; a server
+            // failure here is the answer, the phrase search would only fail the same way
+            request.structured != null -> {
+                val structured = request.structured
+                Futures.transformAsync(
+                    itemsOf(automotiveRepository.search(structured.searchTerm, ConstantsAA.ALBUM_ID, ConstantsAA.ARTIST_ID)),
+                    { found ->
+                        val route = VoiceQueryRouter.routeStructured(structured, found)
+                        when {
+                            route != null -> play(route, structured.searchTerm)
+                            // the same search again would give the same answer
+                            PlaylistMatcher.normalize(query) == PlaylistMatcher.normalize(structured.searchTerm) ->
+                                retryWithoutAppName(query, playWholePhrase(query, found))
+                            else -> retryWithoutAppName(query, searchWholePhrase(query))
+                        }
+                    },
+                    MoreExecutors.directExecutor()
+                )
+            }
+
+            // "Play some music" without specifics: same behaviour as the Random browse node
+            query.isEmpty() ->
+                startingAnywhere(itemsOf(automotiveRepository.getRandomSongs(ConstantsAA.MAX_SHUFFLE_ITEMS)))
+
+            else -> retryWithoutAppName(query, searchWholePhrase(query))
+        }
+
+        return Futures.transformAsync(
+            routed,
+            { resolved ->
+                if (resolved.mediaItems.isEmpty()) {
+                    Log.w(TAG, "Voice query \"$query\" found nothing playable, keeping current playback")
+                    Futures.immediateFailedFuture(VoiceQueryFailure(VoiceFailureReason.NOTHING_FOUND))
+                } else {
+                    Futures.immediateFuture(resolved)
+                }
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    /**
+     * When the whole-phrase routing of [query] ([first]) found nothing playable, once more with the
+     * app name the recognizer left at the end of the phrase removed ("bossa nova citara"). A failed
+     * request is not retried: the retry would fail the same way.
+     */
+    private fun retryWithoutAppName(
+        query: String,
+        first: ListenableFuture<MediaSession.MediaItemsWithStartPosition>
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        Futures.transformAsync(
+            first,
+            { resolved ->
+                val stripped = if (resolved.mediaItems.isEmpty()) VoiceQueryRouter.withoutAppName(query) else null
+                if (stripped == null) {
+                    Futures.immediateFuture(resolved)
+                } else {
+                    Log.d(TAG, "Voice query \"$query\" found nothing, trying \"$stripped\"")
+                    searchWholePhrase(stripped)
+                }
+            },
+            MoreExecutors.directExecutor()
+        )
+
+    /** Searches the spoken [query] as a whole and plays what the results say. */
+    private fun searchWholePhrase(query: String): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        Futures.transformAsync(
+            itemsOf(automotiveRepository.search(query, ConstantsAA.ALBUM_ID, ConstantsAA.ARTIST_ID)),
+            { matches -> playWholePhrase(query, matches) },
+            MoreExecutors.directExecutor()
+        )
+
+    /** Plays what the search [matches] of the spoken [query] say. */
+    private fun playWholePhrase(
+        query: String,
+        matches: List<MediaItem>
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        if (!VoiceQueryRouter.needsLists(query, matches)) {
+            return play(VoiceQueryRouter.route(query, matches), query)
+        }
+        // a list that can't be had is an empty list: the other routes still work
+        return Futures.transformAsync(
+            Futures.allAsList(
+                optionalItemsOf { automotiveRepository.getPlaylists(ConstantsAA.PLAYLIST_ID) },
+                optionalItemsOf { automotiveRepository.getGenres(ConstantsAA.GENRES_ID) }
+            ),
+            { lists -> play(VoiceQueryRouter.route(query, matches, lists[0], lists[1]), query) },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    private fun play(route: VoiceRoute, query: String):ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        when (route) {
+            is VoiceRoute.Artist -> startingAnywhere(
+                Futures.transform(
+                    itemsOf(automotiveRepository.getInstantMix(route.artistId)),
+                    { items ->
+                        // connect handle so the mix keeps extending itself during playback;
+                        // only once there is a mix, so a failed request leaves the current
+                        // queue alone. It stays idle when the artist falls back to an album
+                        if (items.isNotEmpty()) {
+                            MediaServiceExtensionRegistry.handler = TracksChangedExtension(automotiveRepository)
+                        }
+                        items
+                    },
+                    MoreExecutors.directExecutor()
+                )
+            )
+
+            is VoiceRoute.Album -> startingAnywhere(itemsOf(automotiveRepository.getAlbumTracks(route.albumId)))
+
+            // the Android Auto shuffle setting for playlists is applied by the repository
+            is VoiceRoute.Playlist -> startingAnywhere(itemsOf(automotiveRepository.getPlaylistSongs(route.playlistId)))
+
+            is VoiceRoute.Genre -> startingAnywhere(
+                itemsOf(automotiveRepository.getSongsByGenre(route.genre, ConstantsAA.MAX_SHUFFLE_ITEMS, true))
+            )
+
+            // explicit start index, so the requested song plays first even with shuffle on
+            is VoiceRoute.Songs -> Futures.immediateFuture(
+                MediaSession.MediaItemsWithStartPosition(
+                    route.songs,
+                    VoiceQueryRouter.songStartIndex(query, route.songs),
+                    0
+                )
+            )
+        }
+
+    /**
+     * Tells the session, and so the car, why [query] plays nothing. The error goes out on the
+     * session's application thread, the future may have completed on any other.
+     */
+    private fun tellTheDriver(mediaSession: MediaSession, query: String, failure: Throwable) {
+        Log.w(TAG, "Voice query \"$query\" failed: $failure")
+        val reason = (failure as? VoiceQueryFailure)?.reason ?: VoiceFailureReason.SERVER
+        runCatching {
+            when (reason) {
+                VoiceFailureReason.NOTHING_FOUND ->
+                    // "Nothing found for “”" says nothing: an empty library has no message
+                    if (query.isNotEmpty()) sendError(mediaSession, carMessages.nothingFound(query))
+
+                VoiceFailureReason.SIGNED_OUT ->
+                    carMessages.signIn(carInputs.openAppIntent()).sessionError?.let { sendError(mediaSession, it) }
+
+                VoiceFailureReason.SERVER ->
+                    if (!carInputs.isDeviceConnected()) {
+                        sendError(mediaSession, carMessages.serverUnavailable(noNetwork = true, serverName = null))
+                    } else {
+                        // the name may come from the database: not on the thread that completed the request
+                        carInputs.executor.execute {
+                            runCatching {
+                                val name = runCatching { carInputs.serverName() }.getOrNull()
+                                sendError(mediaSession, carMessages.serverUnavailable(noNetwork = false, serverName = name))
+                            }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
+                        }
+                    }
+            }
+        }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
+    }
+
+    private fun sendError(mediaSession: MediaSession, error: SessionError) {
+        carInputs.mainExecutor.execute {
+            runCatching { mediaSession.sendError(error) }.onFailure { Log.w(TAG, "sendError failed: $it") }
+        }
+    }
+
+    /**
+     * The items of a list answer. An answer without items is an empty list, the server not
+     * accepting the credentials is [VoiceFailureReason.SIGNED_OUT], any other error or an exception
+     * is [VoiceFailureReason.SERVER]. An id the server doesn't know ([SessionError.ERROR_BAD_VALUE])
+     * is nothing found, not a server that is down.
+     */
+    private fun itemsOf(
+        future: ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>
+    ): ListenableFuture<List<MediaItem>> {
+        return Futures.transform(
+            future,
+            { result ->
+                val code = result?.resultCode
+                if (code == null || code == LibraryResult.RESULT_SUCCESS) {
+                    result?.value ?: emptyList()
+                } else if (code == SessionError.ERROR_BAD_VALUE) {
+                    emptyList()
+                } else if (code == SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED) {
+                    throw VoiceQueryFailure(VoiceFailureReason.SIGNED_OUT)
+                } else {
+                    throw VoiceQueryFailure(VoiceFailureReason.SERVER)
+                }
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    /** Like [itemsOf], but a list that can't be had is an empty list. */
+    private fun optionalItemsOf(
+        request: () -> ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>?
+    ): ListenableFuture<List<MediaItem>> {
+        val future = runCatching { request() }.getOrNull() ?: return Futures.immediateFuture(emptyList())
+        return Futures.catching(
+            itemsOf(future),
+            Throwable::class.java,
+            { emptyList() },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    private fun startingAnywhere(
+        future: ListenableFuture<List<MediaItem>>
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        return Futures.transform(
+            future,
+            { MediaSession.MediaItemsWithStartPosition(it, C.INDEX_UNSET, C.TIME_UNSET) },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // Android Auto — search
+    // ─────────────────────────────────────────────────────────────
+
+    override fun onSearch(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<Void>> {
+        session.notifySearchResultChanged(browser, query, 60, params)
+        return Futures.immediateFuture(LibraryResult.ofVoid())
+    }
+
+    override fun onGetSearchResult(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        // Offline the car searches what is downloaded (OUX-3.05): the server is not asked
+        val verdict = fallback.beforeRequest(needsServer = true, savedServes = true)
+        if (verdict == CarBrowseFallback.Verdict.SAVED_LIBRARY) return searchSaved(query)
+        return guarded(needsServer = true) { markDownloads(MediaBrowserTree.search(query)) }
+    }
+
+    /** The downloaded songs that match [query]; the message row when there are none. */
+    private fun searchSaved(query: String): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val saved = runCatching { automotiveRepository.searchSaved(query) }.getOrNull()
+            ?: Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), null))
+        val answered = Futures.catching(
+            saved,
+            Throwable::class.java,
+            { t ->
+                Log.w(TAG, "Offline search failed: ${t?.message}")
+                LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), null)
+            },
+            MoreExecutors.directExecutor()
+        )
+        return Futures.transformAsync(
+            answered,
+            { result ->
+                if (isEmptyList(result) || result.resultCode != LibraryResult.RESULT_SUCCESS) {
+                    substitute(fallback.whenSavedIsEmpty())!!
+                } else {
+                    // every match is a download: the marks say so
+                    markDownloads(Futures.immediateFuture(result))
+                }
+            },
+            MoreExecutors.directExecutor()
+        )
+    }
+}

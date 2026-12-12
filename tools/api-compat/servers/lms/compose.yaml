@@ -1,0 +1,46 @@
+# LMS (epoupon/lms) for the API compatibility environment.
+# Design: docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md section 8 "LMS" and
+# its subsection "Initialisation (DOCKER-006)". Folder contract: servers/README.md.
+# Relative paths resolve from tools/api-compat/.
+services:
+  lms:
+    # Tag and digest live in versions.env (design section 4).
+    image: ${LMS_IMAGE}
+    # No container_name: the proxy reaches the service as lms:5082.
+    # The image's entrypoint is /usr/bin/lms, which reads /etc/lms.conf when
+    # given no argument (the one-line file below is mounted over it).
+    #
+    # Linux hosts only: the image runs as user "lms" (uid 100, gid 101), and
+    # init.sh writes to ${DATA_ROOT}/lms/lms.db with the host's sqlite3, so the
+    # folder must belong to the host user. Create it first as that user
+    # (mkdir -p .data/lms: Docker would create it as root) and put
+    #   LMS_RUN_AS=<uid>:<gid>        (output of: id -u; id -g, joined by a colon)
+    # in .env. Tested on macOS Docker Desktop only, where the default works.
+    # Source: design section 8, "Limitations and notes", Linux bind mounts.
+    user: "${LMS_RUN_AS:-lms}"
+    ports:
+      # Container port 5082 (image ExposedPorts; conf/lms.conf listen-port).
+      - "${BIND_ADDRESS}:${LMS_PORT}:5082"
+    volumes:
+      # State: lms.db (SQLite, WAL), covers cache, working-dir of the config.
+      - "${DATA_ROOT}/lms:/var/lms"
+      # The dataset, read-only (design section 6). init.sh adds the library
+      # row for /music to lms.db: libraries exist only in the database.
+      - "./dataset/out/music:/music:ro"
+      # authentication-backend = "http-headers": init.sh creates the three
+      # accounts by sending the X-Forwarded-User header (src/lms/main.cpp:77-85,
+      # AuthServiceBase.cpp:36-64). Every other key keeps its default.
+      # Security: this backend trusts that header for the web UI from any
+      # client that can reach the port (the Subsonic API does not use it), so
+      # keep BIND_ADDRESS at 127.0.0.1 unless a phone needs the port; the
+      # proxy removes the header (proxy/nginx.conf.template, LMS block).
+      - "./servers/lms/lms.conf:/etc/lms.conf:ro"
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: lms

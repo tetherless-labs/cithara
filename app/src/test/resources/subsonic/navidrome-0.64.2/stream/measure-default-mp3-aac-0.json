@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "stream",
+    "scenario": "measure-default-mp3-aac-0",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: audio aac-adts, length unknown (chunked), 250695 bytes read",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "aac",
+      "id": "6uTiO9Wcr6SIbkP389gYDB"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "none",
+      "Content-Type": "audio/aac",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Transfer-Encoding": "chunked",
+      "Vary": "Origin",
+      "X-Content-Duration": "29.99",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "binary": {
+      "firstBytesHex": "fff150401d1ffcde02004c61766336302e33312e313032000248ac5620ca1d6284af6de54a9d39e9",
+      "sha256": "d3c35312aaa6e22d758c3e5bcf0c73ecab514f6939c93e79f1a33ca12fa264b9",
+      "length": 250695
+    }
+  }
+}

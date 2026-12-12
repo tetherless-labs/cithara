@@ -1,77 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Playlists: the compact bar, the count and the one sort button, then the list. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:layout_collapseMode="pin"
-        app:navigationIcon="@drawable/ic_arrow_back" />
+        style="@style/ListPageToolbar"
+        app:title="@string/playlist_catalogue_title" />
 
-    <androidx.coordinatorlayout.widget.CoordinatorLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
+    <!-- Offline only. TopBarStatusChip puts it under the title, as on Home (the bar does not change). -->
+    <include
+        android:id="@+id/offline_status_chip"
+        layout="@layout/view_offline_status_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:visibility="gone" />
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:id="@+id/app_bar_layout"
+    <TextView
+        android:id="@+id/playlist_catalogue_notice_text_view"
+        style="@style/ListPageNotice"
+        android:text="@string/section_update_failed" />
+
+    <LinearLayout
+        android:id="@+id/playlist_catalogue_controls"
+        style="@style/ListPageControls">
+
+        <TextView
+            android:id="@+id/playlist_catalogue_count_text_view"
+            style="@style/ListPageCount"
+            android:visibility="invisible" />
+
+        <Button
+            android:id="@+id/playlist_list_sort_image_view"
+            style="@style/ListPageSortButton"
+            android:text="@string/content_description_sort" />
+    </LinearLayout>
+
+    <!-- Around the list and the empty state, so the pull also works while the empty state shows. -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/playlist_catalogue_swipe_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="match_parent">
 
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/album_info_sector"
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/playlist_catalogue_recycler_view"
                 android:layout_width="match_parent"
-                android:layout_height="172dp"
-                android:background="?attr/colorSurface"
-                app:layout_scrollFlags="scroll|exitUntilCollapsed|snap">
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="2dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="2dp"
+                android:paddingBottom="@dimen/global_padding_bottom" />
+
+            <LinearLayout
+                android:id="@+id/playlist_catalogue_empty_layout"
+                style="@style/EmptyState"
+                tools:ignore="UseCompoundDrawables">
+
+                <ImageView
+                    style="@style/EmptyStateImage"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ui_empty_list" />
 
                 <TextView
-                    style="@style/TitleLarge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="24dp"
-                    android:text="@string/playlist_catalogue_title_expanded"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="parent" />
-
-                <Button
-                    android:id="@+id/playlist_list_sort_image_view"
-                    style="@style/Widget.Material3.Button.TonalButton.Icon"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="12dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    app:cornerRadius="30dp"
-                    app:icon="@drawable/ic_sort_list"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.appbar.AppBarLayout>
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/playlist_catalogue_recycler_view"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:paddingTop="12dp"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
-            android:paddingBottom="@dimen/global_padding_bottom"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+                    android:id="@+id/playlist_catalogue_message_text_view"
+                    style="@style/EmptyStateText"
+                    android:text="@string/section_offline_nothing_saved" />
+            </LinearLayout>
+        </FrameLayout>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </LinearLayout>
-

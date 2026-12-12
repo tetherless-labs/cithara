@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "ping",
+    "scenario": "missing-client-name",
+    "recordedAt": "2026-11-26",
+    "expected": "parse-failure, FU-79: LMS 3.82.0 answers a request without c in XML even when f=json is asked; Cithara always sends c, so no effect in the app",
+    "specRef": "Endpoints/ping.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "p": "{{p}}"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/xml"
+    },
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<subsonic-response openSubsonic=\"true\" serverVersion=\"v3.82.0\" status=\"failed\" type=\"lms\" version=\"1.16.1\" xmlns=\"http://subsonic.org/restapi\"><error code=\"10\" message=\"Required parameter &apos;c&apos; is missing.\"/></subsonic-response>"
+  }
+}

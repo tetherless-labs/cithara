@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getCoverArt",
+    "scenario": "quirk-placeholder-control",
+    "recordedAt": "2026-11-27",
+    "expected": "getCoverArt with the bare id of an album without art: the placeholder image",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "4PDb4pszONRaDhCkMub0mb",
+      "size": "300"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Type": "image/webp"
+    },
+    "binary": {
+      "firstBytesHex": "52494646640e010057454250565038580a00000010000000ff0300ff0300414c504858c20000011c066d1b49ea36e54ffa769e3d04113101e7df61de0290a441",
+      "sha256": "273a4dbd61dfbb0a12d5d8ffe780eb7a3d4d000bc9771c5411cc70ae4dfa8a1f",
+      "length": 69228
+    }
+  }
+}

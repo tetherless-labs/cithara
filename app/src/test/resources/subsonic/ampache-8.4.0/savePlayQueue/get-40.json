@@ -1,0 +1,87 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "savePlayQueue",
+    "scenario": "get-40",
+    "recordedAt": "2026-11-26",
+    "expected": "the queue saved with the ids in order, current and position",
+    "specRef": "Endpoints/savePlayQueue.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/savePlayQueue",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": [
+        "so-454",
+        "so-349",
+        "so-282",
+        "so-322",
+        "so-258",
+        "so-384",
+        "so-470",
+        "so-554",
+        "so-636",
+        "so-248",
+        "so-332",
+        "so-461",
+        "so-396",
+        "so-444",
+        "so-377",
+        "so-273",
+        "so-358",
+        "so-62",
+        "so-148",
+        "so-405",
+        "so-489",
+        "so-304",
+        "so-239",
+        "so-287",
+        "so-220",
+        "so-419",
+        "so-504",
+        "so-513",
+        "so-603",
+        "so-210",
+        "so-294",
+        "so-496",
+        "so-427",
+        "so-479",
+        "so-416",
+        "so-230",
+        "so-315",
+        "so-102",
+        "so-184",
+        "so-113"
+      ],
+      "current": "so-454",
+      "position": "500"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true
+      }
+    }
+  }
+}

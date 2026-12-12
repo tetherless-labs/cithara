@@ -1,0 +1,113 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getBookmarks",
+    "scenario": "created",
+    "recordedAt": "2026-11-26",
+    "expected": "the bookmarks of the account, as one object or as an array",
+    "specRef": "Endpoints/getBookmarks.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getBookmarks",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "bookmarks": {
+          "bookmark": [
+            {
+              "changed": "2000-01-01T00:00:00",
+              "created": "2000-01-01T00:00:00",
+              "position": 90000,
+              "username": "{{u}}",
+              "entry": {
+                "album": "Two Windows",
+                "albumId": "al-4",
+                "artist": "Mira Okonkwo, Tomas Lindqvist",
+                "bitDepth": 16,
+                "bitRate": 64,
+                "channelCount": 2,
+                "comment": "",
+                "contentType": "audio/mp4",
+                "coverArt": "art-5",
+                "created": "2020-01-01T00:00:00.000Z",
+                "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+                "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+                "duration": 27,
+                "explicitStatus": "",
+                "genre": "Jazz",
+                "id": "tr-17",
+                "isDir": false,
+                "mediaType": "song",
+                "musicBrainzId": "",
+                "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/01 Open Shutters.m4a",
+                "playCount": 0,
+                "played": "",
+                "samplingRate": 44100,
+                "size": 229253,
+                "suffix": "m4a",
+                "title": "Open Shutters",
+                "track": 1,
+                "type": "music",
+                "year": 2003,
+                "replayGain": {},
+                "albumArtists": [
+                  {
+                    "id": "ar-3",
+                    "name": "Mira Okonkwo"
+                  },
+                  {
+                    "id": "ar-4",
+                    "name": "Tomas Lindqvist"
+                  }
+                ],
+                "artists": [
+                  {
+                    "id": "ar-3",
+                    "name": "Mira Okonkwo"
+                  },
+                  {
+                    "id": "ar-4",
+                    "name": "Tomas Lindqvist"
+                  }
+                ],
+                "contributors": [],
+                "genres": [
+                  {
+                    "name": "Jazz"
+                  }
+                ],
+                "movements": [],
+                "works": [],
+                "groupings": [],
+                "moods": []
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "stream",
+    "scenario": "measure-default-flac-aac-0-offset",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: honoured: 329823 of 493860 bytes (67%), different first bytes",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "aac",
+      "timeOffset": "10",
+      "id": "3oJxedjZ7gwcu6RR8NBVni"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "none",
+      "Content-Type": "audio/aac",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Transfer-Encoding": "chunked",
+      "Vary": "Origin",
+      "X-Content-Duration": "30",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "binary": {
+      "firstBytesHex": "fff150404a3ffcde02004c61766336302e33312e313032000264b15dea365d21de71c75c5c9d38ce",
+      "sha256": "b2cb535b41efc6616fc4797141a01dd6842231a36ab5193bb06d39eb68fb3eaf",
+      "length": 329823
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "quirk-stream-vorbis-128",
+    "recordedAt": "2026-11-26",
+    "expected": "audio, or a bare HTTP 400 for flac with a limit",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "id": "tr-36",
+      "format": "vorbis",
+      "maxBitRate": "128"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/ogg; codecs=\"vorbis\""
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000d86c4a2200000000965b0ac5011e01766f72626973000000000144ac0000ffffffff00f40100ffffffffb8014f6767530000",
+      "sha256": "95385f15c4f4839495d8117b73411111d24144898320f834b700edbfac5bfa9f",
+      "length": 37343
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "ext008-mp3-limit48000-mp3",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | the stream named by the decision mp3-limit48000-mp3 | plain request | verdict: direct play: mp3, length 240268, Accept-Ranges bytes, matches the decision (mp3)",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "raw",
+      "id": "so-56"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Disposition": "inline; filename=\"Oriel Hart - Short Way Home.mp3\"",
+      "Content-Length": "240268",
+      "Content-Type": "audio/mpeg",
+      "ETag": "56",
+      "Server": "Apache/2.4.69 (Debian)",
+      "X-Content-Duration": "29"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000010d544954320000001000000353686f72742057617920486f6d650054504531",
+      "sha256": "0ac53675ec3ef50baa1708046b45549a2cfdc1dcdbadc3ae34f10dd0dd51954c",
+      "length": 240268
+    }
+  }
+}

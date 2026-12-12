@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "direct-range-long",
+    "recordedAt": "2026-11-26",
+    "expected": "206, 100 bytes from the middle of the song",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "track-54"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "JouogIfhLAz2X1kvUYQT",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Accept-Ranges": "bytes",
+      "Content-Range": "bytes 2000000-2000099/5760255",
+      "Content-Type": "audio/mpeg; charset=utf-8"
+    },
+    "binary": {
+      "firstBytesHex": "c02330080040300fc077301e00f0304342cd3163191f324843b53065c2a9303981073032002e301140050c00b05800703c037c398380beaffffffb7fffff7fff",
+      "sha256": "b77587a3dcd97e45e91b2e45f40f5786038333be5b9102215121bec68d13cf5a",
+      "length": 100
+    }
+  }
+}

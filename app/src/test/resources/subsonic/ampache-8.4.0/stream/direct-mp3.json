@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "direct-mp3",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "so-41"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "ETag": "41",
+      "X-Content-Duration": "9",
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": "inline; filename=\"Test Pattern Orchestra - Sine in MP3.mp3\"",
+      "Content-Type": "audio/mpeg"
+    },
+    "binary": {
+      "firstBytesHex": "49443304000000000128544954320000000d00000353696e6520696e204d503300545045310000001800000354657374205061747465726e204f726368657374",
+      "sha256": "005a2c54edc680e6882293b63c52f4053b1a42d8255ed50577a127029e03fe7d",
+      "length": 80426
+    }
+  }
+}

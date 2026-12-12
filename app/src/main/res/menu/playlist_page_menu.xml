@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The playlist page keeps its own Search; its ⋮ opens the playlist's item menu
+     (PlaylistRowBottomSheetDialog), the same sheet as from a playlist's ⋮ in a list. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
@@ -9,36 +11,8 @@
         app:showAsAction="ifRoom" />
 
     <item
-        android:id="@+id/action_download_playlist"
-        android:icon="@drawable/ic_file_download"
-        android:title="@string/menu_download_all_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_add_to_queue"
-        android:icon="@drawable/ic_queue"
-        android:title="@string/menu_add_to_queue_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_edit_playlist"
-        android:title="@string/menu_edit_playlist_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_edit_playlist_details"
-        android:title="@string/menu_edit_playlist_details_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_pin_playlist"
-        android:icon="@drawable/ic_add"
-        android:title="@string/menu_pin_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_unpin_playlist"
-        android:icon="@drawable/ic_close"
-        android:title="@string/menu_unpin_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_keep_synced"
-        android:checkable="true"
-        android:title="@string/menu_keep_synced_button"
-        app:showAsAction="never" />
+        android:id="@+id/action_more_options"
+        android:icon="@drawable/ic_more_vert"
+        android:title="@string/content_description_more_options"
+        app:showAsAction="always" />
 </menu>

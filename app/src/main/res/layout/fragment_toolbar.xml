@@ -18,13 +18,19 @@
             sits lower on a screen where the library line is hidden than on one where it is
             shown, so it moves as you change tabs. A fixed height would hold it too, at the cost
             of capping a row that has to fit two lines at any font scale.
+
+            center_vertical, not top: for a top-aligned custom view the Toolbar subtracts half of
+            whatever the view is taller than the Toolbar's minimum height, so a taller row (a
+            larger font scale, the offline chip) climbed up under the status bar while the
+            Toolbar grew below it. Centred in a Toolbar that wraps it, the row always starts at
+            the top. The menu keeps its own alignment, centred in the first actionBarSize.
         -->
         <LinearLayout
             android:id="@+id/toolbar_title_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="?attr/actionBarSize"
-            android:layout_gravity="top"
+            android:layout_gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
@@ -43,29 +49,59 @@
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/HeadlineMedium"
-                    android:textSize="@dimen/_17sdp"
+                    style="@style/Text.Title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:paddingStart="@dimen/_8sdp"
                     android:text="@string/app_name"
                     tools:ignore="RtlSymmetry" />
 
-                <TextView
-                    android:id="@+id/toolbar_music_library_text_view"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:duplicateParentState="true"
-                    android:drawablePadding="2dp"
-                    android:ellipsize="end"
-                    android:paddingStart="@dimen/_8sdp"
-                    android:singleLine="true"
-                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                    android:textSize="13sp"
-                    android:visibility="gone"
-                    tools:ignore="RtlSymmetry"
-                    tools:visibility="visible" />
+                <!--
+                    The status line under the title: the library or server name, or the offline
+                    chip in its place. Both always take part in the measure (the one not shown is
+                    INVISIBLE, never GONE), so the line is as tall as the taller of the two in
+                    every state and at every font scale, and the title, the icon and the tabs
+                    below the toolbar never move when the app goes offline or comes back.
+                -->
+                <FrameLayout
+                    android:id="@+id/toolbar_status_slot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <TextView
+                        android:id="@+id/toolbar_music_library_text_view"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:background="?attr/selectableItemBackground"
+                        android:duplicateParentState="true"
+                        android:drawablePadding="2dp"
+                        android:ellipsize="end"
+                        android:paddingStart="@dimen/_8sdp"
+                        android:singleLine="true"
+                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                        android:textSize="14sp"
+                        android:visibility="invisible"
+                        tools:ignore="RtlSymmetry"
+                        tools:visibility="visible" />
+
+                    <!--
+                        Takes the place of the line above while the app is offline. Amber, not
+                        the red of an error: being offline is a state, not a failure. Tapping it,
+                        or anywhere on the title row, opens the sheet that says why and what can
+                        be done. No minimum-touch-target padding here: that padding made the chip
+                        48 dp tall and pushed the tabs down; the whole title row is the touch
+                        target while offline.
+                    -->
+                    <include
+                        android:id="@+id/toolbar_offline_chip"
+                        layout="@layout/view_offline_status_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center_vertical"
+                        android:layout_marginStart="@dimen/_8sdp"
+                        android:visibility="invisible" />
+                </FrameLayout>
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.appbar.MaterialToolbar>

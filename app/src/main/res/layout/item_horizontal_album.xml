@@ -23,9 +23,9 @@
         style="@style/LabelMedium"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
+        android:ellipsize="end"
         android:paddingHorizontal="12dp"
-        android:singleLine="true"
+        android:maxLines="1"
         android:text="@string/label_placeholder"
         app:layout_constraintBottom_toTopOf="@+id/album_artist_text_view"
         app:layout_constraintEnd_toStartOf="@+id/album_more_button"
@@ -38,9 +38,9 @@
         style="@style/LabelSmall"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
+        android:ellipsize="end"
         android:paddingHorizontal="12dp"
-        android:singleLine="true"
+        android:maxLines="1"
         android:text="@string/label_placeholder"
         app:layout_constraintBottom_toBottomOf="@+id/album_cover_image_view"
         app:layout_constraintEnd_toStartOf="@+id/album_more_button"
@@ -51,7 +51,12 @@
         android:id="@+id/album_more_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:padding="12dp"
+        android:contentDescription="@string/content_description_more_options"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:paddingStart="18dp"
+        android:paddingTop="15dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="15dp"
         app:layout_constraintBottom_toBottomOf="@+id/album_cover_image_view"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@+id/album_cover_image_view">
@@ -59,7 +64,6 @@
         <ImageView
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:background="@drawable/ic_more_vert"
-            android:foreground="?android:attr/selectableItemBackgroundBorderless" />
+            android:background="@drawable/ic_more_vert" />
     </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,94 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "savePlayQueue",
+    "scenario": "get-40",
+    "recordedAt": "2026-11-26",
+    "expected": "the queue saved with the ids in order, current and position",
+    "specRef": "Endpoints/savePlayQueue.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/savePlayQueue",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": [
+        "4BF7sjSCkdq7cnCNbAPqCF",
+        "3E1ovboSLiUHYEp6dIHrWQ",
+        "3LzXmgW1vxctlFIXNlhZja",
+        "01DRMltpeFggn9FEmbJdXy",
+        "4nNm8YAh1njGD7v1krJBmQ",
+        "32INPA2Sb3akXadRLkZ9a8",
+        "57PbHTEI1p9TmOq2N29AVX",
+        "1mGGb82Wk48H4QNfHHbFQa",
+        "34kJrpb1diwbdYapVc90BI",
+        "3413uag84zCiqYyHusqTK5",
+        "7mkGEfIt8Qanxxuw5UAtZm",
+        "27wWHTWfPK0c9bIHFzTYjl",
+        "13FZ3epxdeK3hwGwKrxhPA",
+        "4GCx9aIShwJ1hZ1P27pTOE",
+        "2ZV09afSR9Eau7RvhClfE0",
+        "1P0hpyj8sCkFuuGHhUWPrM",
+        "5PEEqJZPxIIe4X9fROBqrE",
+        "2OGR9H3UYsXo5lKIpTDnxX",
+        "5x6C7HSJIroQF3KzBmV4PC",
+        "5Zq19wOx7Za7rXc3iWlQR5",
+        "4fbGOqE4RrS82SBgUmJSDi",
+        "62Hw5TW2NOjeEA2wb6rFgj",
+        "50nimQvfRDYVacGo5O7CdE",
+        "62DfcZjmlyZjyo3Cyhj4FB",
+        "4NmAWRozoN7v5UUAF0PiX6",
+        "3AE89rUO3mVy7g3Jtx5Ddg",
+        "5TYu6PGhKpE8BiRc51JTFa",
+        "42cTLIWZMYah2oSIQZH8k0",
+        "28g0Yaalk6USB0Jq9SC4qG",
+        "2Xd0YgM6SMfbUlOTzX5pv0",
+        "1JbXdtnTbo5EeCpBF25p7c",
+        "4Az5AMVip86WhkE0GehUJ1",
+        "64rH8EXomDDmSwZq8KnSAz",
+        "00LrsPkXA5O8V2A4DnuVVZ",
+        "2tKT8uPZ80WXHOkEanKcRl",
+        "3tQkn4gmSiaQTsw8Rn4ZyC",
+        "4AV4JfAADysMQ18kK8iOI6",
+        "0zP32oTuDrAd8oqp9jdy23",
+        "5L8gwjCwbvoAO6ZFQO2Pen",
+        "3t9AG2iWYUIm1Kc6pK6D2k"
+      ],
+      "current": "4BF7sjSCkdq7cnCNbAPqCF",
+      "position": "500"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true
+      }
+    }
+  }
+}

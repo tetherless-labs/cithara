@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "transcode-opus-64-offset-10",
+    "recordedAt": "2026-11-26",
+    "expected": "a stream that starts 10 seconds into the song",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "64",
+      "format": "opus",
+      "timeOffset": "10",
+      "id": "tr-13"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/ogg"
+    },
+    "binary": {
+      "firstBytesHex": "4f6767530002000000000000000017e9c74c0000000072d213da01134f707573486561640101380180bb00000000004f6767530000000000000000000017e9c7",
+      "sha256": "f5c6a4a9afe0ad8b2a525aaad423d8824a22a42435ec1737f22d759da67c6ca1",
+      "length": 163350
+    }
+  }
+}

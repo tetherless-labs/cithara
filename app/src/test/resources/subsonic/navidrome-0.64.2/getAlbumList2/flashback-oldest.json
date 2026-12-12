@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getAlbumList2",
+    "scenario": "flashback-oldest",
+    "recordedAt": "2026-11-26",
+    "expected": "byYear 1900 to this year, size 1: the oldest album",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "1",
+      "offset": "0",
+      "fromYear": "1900",
+      "toYear": "2026"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Total-Count": "21"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "6GvmWD0UH1nM9su5LF20QW",
+              "name": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "coverArt": "al-6GvmWD0UH1nM9su5LF20QW_075663bbe4576f24",
+              "songCount": 6,
+              "duration": 171,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1965,
+              "genre": "Classical",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "orchard suite",
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring",
+                  "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:1"
+                },
+                {
+                  "disc": 2,
+                  "title": "Autumn",
+                  "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2"
+                }
+              ],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

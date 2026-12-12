@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "transcode-opus-64",
+    "recordedAt": "2026-11-26",
+    "expected": "an Ogg Opus stream smaller than the original",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "64",
+      "format": "opus",
+      "id": "tr-13"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/ogg",
+      "Last-Modified": "Thu, 26 Nov 2026 07:45:35 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "4f676753000200000000000000006fc184a8000000009e21a88001134f707573486561640101380180bb00000000004f676753000000000000000000006fc184",
+      "sha256": "56ae0cd8608777138e4e263a05dfff033a2915fdc0e4dcb2137250f7e9e43777",
+      "length": 244620
+    }
+  }
+}

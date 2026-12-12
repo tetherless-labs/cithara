@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getSong",
+    "scenario": "flush-second-before",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "so-42"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "so-42",
+          "parent": "al-10",
+          "title": "Sine in Opus",
+          "isDir": false,
+          "isVideo": false,
+          "type": "music",
+          "albumId": "al-10",
+          "album": "Format Sampler",
+          "artistId": "ar-11",
+          "artist": "Test Pattern Orchestra",
+          "duration": 10,
+          "bitRate": 48,
+          "playCount": 0,
+          "created": "2026-11-26T07:49:39Z",
+          "track": 4,
+          "year": 2025,
+          "genre": "Electronic",
+          "genres": [
+            {
+              "name": "Electronic"
+            }
+          ],
+          "size": 62772,
+          "discNumber": 1,
+          "suffix": "opus",
+          "contentType": "audio/ogg; codecs=opus",
+          "path": "/media/Test Pattern Orchestra/Format Sampler/04 Sine in Opus.opus",
+          "artists": [
+            {
+              "id": "ar-11",
+              "name": "Test Pattern Orchestra"
+            }
+          ],
+          "albumArtists": [
+            {
+              "id": "ar-11",
+              "name": "Test Pattern Orchestra"
+            }
+          ],
+          "displayArtist": "Test Pattern Orchestra",
+          "displayAlbumArtist": "Test Pattern Orchestra",
+          "musicBrainzId": "",
+          "mediaType": "song",
+          "samplingRate": 48000,
+          "channelCount": 1,
+          "replayGain": {}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "measure-default-flac-flac-128-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=4096- | cap hit: no | verdict: refused: 416",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "flac",
+      "id": "track-14"
+    }
+  },
+  "response": {
+    "status": 416,
+    "headers": {
+      "Content-Type": "text/html; charset=iso-8859-1",
+      "Referrer-Policy": "no-referrer",
+      "Server": "Apache/2.4.71 (Debian)",
+      "Transfer-Encoding": "chunked",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow"
+    },
+    "binary": {
+      "firstBytesHex": "3c21444f43545950452048544d4c205055424c494320222d2f2f5733432f2f4454442048544d4c20",
+      "sha256": "1ef40dac890fa39c070c06ce04dad0149bad69424505bac3759c605298a50412",
+      "length": 431
+    }
+  }
+}

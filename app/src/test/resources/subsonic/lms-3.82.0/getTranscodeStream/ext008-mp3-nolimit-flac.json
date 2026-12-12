@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-mp3-nolimit-flac",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | the stream named by the decision mp3-nolimit-flac | plain request | verdict: transcode: mp3, no length (chunked), Accept-Ranges -, matches the decision (mp3)",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-6",
+      "mediaType": "song",
+      "transcodeParams": "70b602f3-a1dd-8abd-8684-d9f3211c9241"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/mpeg",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000030b54585858000000200000035245504c41594741494e5f545241434b5f5045",
+      "sha256": "4c8418f4c4a3c8a083f84093a56c0d903442548cdf3bdf313a2b57cc140a136a",
+      "length": 961711
+    }
+  }
+}

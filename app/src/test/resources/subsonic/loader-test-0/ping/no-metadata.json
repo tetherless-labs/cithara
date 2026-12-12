@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping",
+    "query": {
+      "v": "1.16.1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": "{}"
+  }
+}

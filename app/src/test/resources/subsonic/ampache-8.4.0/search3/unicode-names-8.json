@@ -1,0 +1,102 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "unicode-names-8",
+    "recordedAt": "2026-11-26",
+    "expected": "the SONG named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Огни над рекой",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "so-57",
+              "parent": "al-19",
+              "title": "Огни над рекой",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-19",
+              "album": "Тихие Огни",
+              "artistId": "ar-15",
+              "artist": "Северный Ветер",
+              "duration": 28,
+              "bitRate": 13,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 2017,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 49305,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/Северный Ветер/Тихие Огни/02 Огни над рекой.ogg",
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "displayAlbumArtist": "Северный Ветер",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

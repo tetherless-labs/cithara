@@ -1,0 +1,85 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "savePlayQueue",
+    "scenario": "get-40",
+    "recordedAt": "2026-11-26",
+    "expected": "the queue saved with the ids in order, current and position",
+    "specRef": "Endpoints/savePlayQueue.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/savePlayQueue",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": [
+        "tr-464",
+        "tr-349",
+        "tr-282",
+        "tr-322",
+        "tr-258",
+        "tr-384",
+        "tr-460",
+        "tr-554",
+        "tr-638",
+        "tr-268",
+        "tr-332",
+        "tr-471",
+        "tr-396",
+        "tr-444",
+        "tr-377",
+        "tr-273",
+        "tr-358",
+        "tr-52",
+        "tr-148",
+        "tr-405",
+        "tr-489",
+        "tr-304",
+        "tr-249",
+        "tr-287",
+        "tr-220",
+        "tr-419",
+        "tr-504",
+        "tr-513",
+        "tr-603",
+        "tr-200",
+        "tr-294",
+        "tr-496",
+        "tr-427",
+        "tr-479",
+        "tr-416",
+        "tr-230",
+        "tr-315",
+        "tr-102",
+        "tr-174",
+        "tr-113"
+      ],
+      "current": "tr-464",
+      "position": "500"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1"
+      }
+    }
+  }
+}

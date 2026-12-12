@@ -1,0 +1,126 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getPodcasts",
+    "scenario": "channel-page",
+    "recordedAt": "2026-11-26",
+    "expected": "the channels of the server, with their episodes when asked",
+    "specRef": "Endpoints/getPodcasts.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPodcasts",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "includeEpisodes": "true",
+      "id": "pd-2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "podcasts": {
+          "channel": [
+            {
+              "id": "pd-2",
+              "url": "http://host.invalid/feed.xml?run=it-i026-5147c6dec0",
+              "title": "Harbour Lane Tales",
+              "description": "Three short invented stories from a town that does not exist. A test podcast for Cithara's compatibility checks.",
+              "coverArt": "pd-2",
+              "status": "skipped",
+              "episode": [
+                {
+                  "id": "pe-6",
+                  "streamId": "pe-6",
+                  "channelId": "pd-2",
+                  "title": "Seven Gulls and a Ledger",
+                  "description": "The harbour master counts gulls for a living, and this week the count does not add up.",
+                  "publishDate": "2025-11-17T09:00:00Z",
+                  "status": "skipped",
+                  "parent": "",
+                  "isDir": false,
+                  "year": 2025,
+                  "genre": "Podcast",
+                  "coverArt": "pd-2",
+                  "size": 1920149,
+                  "contentType": "",
+                  "suffix": "",
+                  "duration": 240,
+                  "bitrate": 0,
+                  "path": "",
+                  "album": "Harbour Lane Tales",
+                  "artist": "Oriel Hart"
+                },
+                {
+                  "id": "pe-5",
+                  "streamId": "pe-5",
+                  "channelId": "pd-2",
+                  "title": "A Bell for the Baker",
+                  "description": "The baker's door bell rings by itself every morning at four, and nobody is at the door.",
+                  "publishDate": "2025-11-10T09:00:00Z",
+                  "status": "skipped",
+                  "parent": "",
+                  "isDir": false,
+                  "year": 2025,
+                  "genre": "Podcast",
+                  "coverArt": "pd-2",
+                  "size": 1920566,
+                  "contentType": "",
+                  "suffix": "",
+                  "duration": 240,
+                  "bitrate": 0,
+                  "path": "",
+                  "album": "Harbour Lane Tales",
+                  "artist": "Oriel Hart"
+                },
+                {
+                  "id": "pe-4",
+                  "streamId": "pe-4",
+                  "channelId": "pd-2",
+                  "title": "The Lamplighter's Map",
+                  "description": "A lamplighter finds that the streets of Harbour Lane are not where the map says they are.",
+                  "publishDate": "2025-11-03T09:00:00Z",
+                  "status": "skipped",
+                  "parent": "",
+                  "isDir": false,
+                  "year": 2025,
+                  "genre": "Podcast",
+                  "coverArt": "pd-2",
+                  "size": 1920358,
+                  "contentType": "",
+                  "suffix": "",
+                  "duration": 240,
+                  "bitrate": 0,
+                  "path": "",
+                  "album": "Harbour Lane Tales",
+                  "artist": "Oriel Hart"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

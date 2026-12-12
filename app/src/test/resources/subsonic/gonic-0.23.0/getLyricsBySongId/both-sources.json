@@ -1,0 +1,83 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getLyricsBySongId",
+    "scenario": "both-sources",
+    "recordedAt": "2026-11-26",
+    "expected": "the .lrc variant and the embedded variant, in the server's order",
+    "specRef": "Endpoints/getLyricsBySongId.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getLyricsBySongId",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-22"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "lyricsList": {
+          "structuredLyrics": [
+            {
+              "lang": "xxx",
+              "synced": false,
+              "line": [
+                {
+                  "value": "Embedded copy: the door opens inward"
+                },
+                {
+                  "value": "Embedded copy: and the light comes in sideways"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayTitle": "Both Ways"
+            },
+            {
+              "lang": "xxx",
+              "synced": true,
+              "line": [
+                {
+                  "start": 0,
+                  "value": "Sidecar copy: the door opens inward"
+                },
+                {
+                  "start": 6000,
+                  "value": "Sidecar copy: and the light comes in sideways"
+                },
+                {
+                  "start": 12000,
+                  "value": "Sidecar copy: nobody leaves the room"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayTitle": "Both Ways"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

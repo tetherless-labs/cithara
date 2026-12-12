@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme colours of the bar on the Flashback and Genre cards (see values/card_colors.xml). -->
+<resources>
+    <color name="flashback_age_0">#A9C8F5</color>
+    <color name="flashback_age_1">#8DD3C8</color>
+    <color name="flashback_age_2">#AFD08E</color>
+    <color name="flashback_age_3">#D9C46A</color>
+    <color name="flashback_age_4">#E0A867</color>
+    <color name="flashback_age_5">#D49A76</color>
+    <color name="flashback_age_6">#B98A6E</color>
+
+    <color name="genre_color_0">#ABC7FF</color>
+    <color name="genre_color_1">#FFB4AB</color>
+    <color name="genre_color_2">#A8D394</color>
+    <color name="genre_color_3">#D0BCFF</color>
+    <color name="genre_color_4">#FFB68B</color>
+    <color name="genre_color_5">#8AD5C9</color>
+    <color name="genre_color_6">#FFB1C8</color>
+    <color name="genre_color_7">#F0BF48</color>
+</resources>

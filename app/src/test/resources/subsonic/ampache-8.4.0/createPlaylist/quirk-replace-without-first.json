@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "createPlaylist",
+    "scenario": "quirk-replace-without-first",
+    "recordedAt": "2026-11-27",
+    "expected": "createPlaylist with playlistId and the songs but the first",
+    "specRef": "Endpoints/createPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/createPlaylist",
+    "form": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "playlistId": "pl-302",
+      "songId": [
+        "so-12",
+        "so-16"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true
+      }
+    }
+  }
+}

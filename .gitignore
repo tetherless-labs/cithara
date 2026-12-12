@@ -14,14 +14,22 @@ graphify-out/
 .externalNativeBuild
 .cxx
 .opencode/
+.claude/
 graphify-out/
 /.idea/
 .env
 .vscode/settings.json
 # release / debug files
-tempus-release-key.jks
-app/tempus/
-app/degoogled/
+cithara-release-key.jks
+app/full/
+app/libre/
 app/play/
 .agents/
 .kotlin
+# API compatibility test environment (tools/api-compat)
+tools/api-compat/.env
+tools/api-compat/.data/
+tools/api-compat/.secrets/
+tools/api-compat/results/
+tools/api-compat/dataset/out/
+docs/ready-to-use-ai-prompts/

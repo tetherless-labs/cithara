@@ -1,0 +1,211 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getIndexes",
+    "scenario": "root-song-folder-1",
+    "recordedAt": "2026-11-26",
+    "expected": "getIndexes with the song in the library root under child",
+    "specRef": "Endpoints/getIndexes.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getIndexes",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "indexes": {
+          "index": [
+            {
+              "name": "C",
+              "artist": [
+                {
+                  "id": "fo-19",
+                  "name": "Compilations"
+                }
+              ]
+            },
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "id": "fo-15",
+                  "name": "Dust & Echoes"
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "id": "fo-6",
+                  "name": "Lumen Fields"
+                }
+              ]
+            },
+            {
+              "name": "M",
+              "artist": [
+                {
+                  "id": "fo-11",
+                  "name": "Mira Okonkwo and Tomas Lindqvist"
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "id": "fo-25",
+                  "name": "Oriel Hart"
+                }
+              ]
+            },
+            {
+              "name": "P",
+              "artist": [
+                {
+                  "id": "fo-34",
+                  "name": "Playlists"
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "id": "fo-32",
+                  "name": "Renée Caillaux"
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "id": "fo-17",
+                  "name": "Test Pattern Orchestra"
+                },
+                {
+                  "id": "fo-2",
+                  "name": "The Quartz Ensemble"
+                },
+                {
+                  "id": "fo-30",
+                  "name": "Tick Tock Quartet"
+                }
+              ]
+            },
+            {
+              "name": "U",
+              "artist": [
+                {
+                  "id": "fo-22",
+                  "name": "Untagged"
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "id": "fo-13",
+                  "name": "Various Artists"
+                }
+              ]
+            },
+            {
+              "name": "#",
+              "artist": [
+                {
+                  "id": "fo-28",
+                  "name": "Северный Ветер"
+                },
+                {
+                  "id": "fo-9",
+                  "name": "星屑ラジオ"
+                }
+              ]
+            }
+          ],
+          "lastModified": 1795679396000,
+          "child": [
+            {
+              "id": "so-35",
+              "parent": "al-9",
+              "title": "Lone Single",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-9",
+              "album": "Lone Single",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 1996,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 160222,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lone Single.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ],
+          "ignoredArticles": "The An A Die Das Ein Eine Les Le La"
+        }
+      }
+    }
+  }
+}

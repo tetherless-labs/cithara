@@ -15,9 +15,9 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Groß</item>
-        <item>Mittel</item>
-        <item>Klein</item>
+        <item>Groß (500 MiB)</item>
+        <item>Mittel (250 MiB)</item>
+        <item>Klein (125 MiB)</item>
         <item>Sehr groß (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -58,7 +58,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Serverstandard</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -87,7 +87,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Serverstandard</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -116,7 +116,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Serverstandard</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -190,9 +190,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Viel</item>
-        <item>Etwas</item>
-        <item>Wenig</item>
+        <item>Groß</item>
+        <item>Mittel</item>
+        <item>Klein</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -215,9 +215,9 @@
 
     <string-array name="transcoded_download_option_list_titles">
         <item>Nicht umwandeln</item>
-        <item>Server entscheidet</item>
-        <item>Einstellung für WLAN Streamen</item>
-        <item>Einstellung für mobiles Streamen</item>
+        <item>Servereinstellungen</item>
+        <item>Umwandlungsformat für WLAN</item>
+        <item>Umwandlungsformat für Mobilfunk</item>
     </string-array>
     <string-array name="transcoded_download_option_list_values">
         <item>0</item>
@@ -292,11 +292,11 @@
     </string-array>
 
     <string-array name="tile_size_titles">
-        <item>Winzig</item>
+        <item>Sehr klein</item>
         <item>Klein</item>
         <item>Mittel</item>
         <item>Groß</item>
-        <item>Standard</item>
+        <item>Sehr groß (Standard)</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -306,9 +306,10 @@
         <item>2</item>
     </string-array>
     <string-array name="selected_equalizer_entries">
-        <item>Standard</item>
+        <item>Aus</item>
         <item>Intern</item>
         <item>Extern</item>
+        <item>Parametrisch (AutoEq)</item>
     </string-array>
 
     <string-array name="aa_tab_titles">
@@ -344,9 +345,6 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
     </string-array>
     <string-array name="aa_starred_for_made_for_you_titles">
         <item>Favorisierte Interpreten</item>

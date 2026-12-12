@@ -1,0 +1,709 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getAlbumList2",
+    "scenario": "media-album-lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "the albums by name",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "alphabeticalByName",
+      "size": "500",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "al-17",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-5",
+              "artist": "Renée Caillaux",
+              "artists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "title": "Café Nocturne",
+              "album": "Café Nocturne",
+              "coverArt": "al-17",
+              "name": "Café Nocturne",
+              "songCount": 4,
+              "duration": 105,
+              "playCount": 0,
+              "played": "",
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "year": 2012,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-19",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-10",
+              "artist": "Test Pattern Orchestra",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "title": "Format Sampler",
+              "album": "Format Sampler",
+              "name": "Format Sampler",
+              "songCount": 7,
+              "duration": 70,
+              "playCount": 0,
+              "played": "",
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "year": 2025,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-8",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Harbour Lights",
+              "album": "Harbour Lights",
+              "coverArt": "tr-13",
+              "name": "Harbour Lights",
+              "songCount": 6,
+              "duration": 194,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 1978,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-13",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-3",
+              "artist": "Oriel Hart",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "title": "Long Road Home",
+              "album": "Long Road Home",
+              "name": "Long Road Home",
+              "songCount": 2,
+              "duration": 748,
+              "playCount": 0,
+              "played": "",
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "year": 2010,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-14",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-3",
+              "artist": "Oriel Hart",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "title": "Loose Ends",
+              "album": "Loose Ends",
+              "name": "Loose Ends",
+              "songCount": 4,
+              "duration": 88,
+              "playCount": 0,
+              "played": "",
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "year": 2006,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-3",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-1",
+              "artist": "Fenwick Lane",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "displayArtist": "Fenwick Lane",
+              "title": "Midnight Mixtape",
+              "album": "Midnight Mixtape",
+              "name": "Midnight Mixtape",
+              "songCount": 3,
+              "duration": 77,
+              "playCount": 0,
+              "played": "",
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "year": 1991,
+              "isCompilation": true,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-22",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-11",
+              "artist": "The Quartz Ensemble",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "title": "Orchard Suite",
+              "album": "Orchard Suite",
+              "coverArt": "al-22",
+              "name": "Orchard Suite",
+              "songCount": 3,
+              "duration": 83,
+              "playCount": 0,
+              "played": "",
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "year": 1965,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring"
+                }
+              ],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-23",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-11",
+              "artist": "The Quartz Ensemble",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "title": "Orchard Suite",
+              "album": "Orchard Suite",
+              "coverArt": "al-23",
+              "name": "Orchard Suite",
+              "songCount": 3,
+              "duration": 88,
+              "playCount": 0,
+              "played": "",
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "year": 1965,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [
+                {
+                  "disc": 2,
+                  "title": "Autumn"
+                }
+              ],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-28",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-13",
+              "artist": "Unknown Artist",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Unknown Artist"
+                }
+              ],
+              "displayArtist": "Unknown Artist",
+              "title": "Orphans",
+              "album": "Orphans",
+              "name": "Orphans",
+              "songCount": 1,
+              "duration": 19,
+              "playCount": 0,
+              "played": "",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "year": 1988,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-4",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-4",
+              "artist": "Nadia Velluto",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "displayArtist": "Nadia Velluto",
+              "title": "Rainy Day Sampler",
+              "album": "Rainy Day Sampler",
+              "name": "Rainy Day Sampler",
+              "songCount": 3,
+              "duration": 65,
+              "playCount": 0,
+              "played": "",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "year": 1999,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-25",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-12",
+              "artist": "Tick Tock Quartet",
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "title": "Short Cuts",
+              "album": "Short Cuts",
+              "name": "Short Cuts",
+              "songCount": 600,
+              "duration": 0,
+              "playCount": 0,
+              "played": "",
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "year": 2020,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-6",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-6",
+              "artist": "Dust & Echoes",
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "title": "Sparks & Embers + Ashes #3 (100% Live)",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "coverArt": "al-6",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "songCount": 6,
+              "duration": 138,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 2008,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-30",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-14",
+              "artist": "Various Artists",
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "title": "Summer Tape",
+              "album": "Summer Tape",
+              "coverArt": "tr-653",
+              "name": "Summer Tape",
+              "songCount": 4,
+              "duration": 85,
+              "playCount": 0,
+              "played": "",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "year": 1983,
+              "isCompilation": true,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-11",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-8",
+              "artist": "Mira Okonkwo",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo",
+              "title": "Two Windows",
+              "album": "Two Windows",
+              "coverArt": "tr-24",
+              "name": "Two Windows",
+              "songCount": 4,
+              "duration": 111,
+              "playCount": 0,
+              "played": "",
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "year": 2003,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-27",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-2",
+              "artist": "Kasper Holm",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "title": "Unknown Album",
+              "album": "Unknown Album",
+              "name": "Unknown Album",
+              "songCount": 1,
+              "duration": 19,
+              "playCount": 0,
+              "played": "",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "year": 2001,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-9",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Words Without Music",
+              "album": "Words Without Music",
+              "coverArt": "al-9",
+              "name": "Words Without Music",
+              "songCount": 5,
+              "duration": 108,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 2014,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-32",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-15",
+              "artist": "Северный Ветер",
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "title": "Тихие Огни",
+              "album": "Тихие Огни",
+              "name": "Тихие Огни",
+              "songCount": 3,
+              "duration": 84,
+              "playCount": 0,
+              "played": "",
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "year": 2017,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-34",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-16",
+              "artist": "星屑ラジオ",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "title": "夜明けの地図",
+              "album": "夜明けの地図",
+              "coverArt": "tr-660",
+              "name": "夜明けの地図",
+              "songCount": 3,
+              "duration": 92,
+              "playCount": 0,
+              "played": "",
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "year": 2021,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

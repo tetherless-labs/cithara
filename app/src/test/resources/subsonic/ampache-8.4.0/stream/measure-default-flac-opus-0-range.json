@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "measure-default-flac-opus-0-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=92691- | cap hit: no | verdict: honoured: 206 bytes 92691-370765/370766, the bytes are those of the plain answer",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "opus",
+      "id": "so-13"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Disposition": "inline; filename=\"Lumen Fields - Foghorn Overture.flac\"",
+      "Content-Length": "278075",
+      "Content-Range": "bytes 92691-370765/370766",
+      "Content-Type": "audio/flac",
+      "ETag": "13",
+      "Server": "Apache/2.4.69 (Debian)",
+      "X-Content-Duration": "30"
+    },
+    "binary": {
+      "firstBytesHex": "cc9993c927333493993c92499cf32617327324e64cccd24cf84e66649992999cc99a4e6652672199",
+      "sha256": "1b0cd7ecbfee24fdf8477dcb218a5aa526c23e142ccdbae0ef68f5cd5aebb8e2",
+      "length": 278075
+    }
+  }
+}

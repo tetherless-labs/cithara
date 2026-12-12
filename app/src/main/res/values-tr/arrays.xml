@@ -11,10 +11,10 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Yüksek</item>
-        <item>Orta</item>
-        <item>Düşük</item>
-        <item>Çok Yüksek (1 GiB)</item>
+        <item>Yüksek (500 MiB)</item>
+        <item>Orta (250 MiB)</item>
+        <item>Düşük (125 MiB)</item>
+        <item>Çok yüksek (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
         <item>500</item>
@@ -54,7 +54,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Orjinal</item>
+        <item>Sunucu varsayılanı</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -83,7 +83,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Orjinal</item>
+        <item>Sunucu varsayılanı</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -112,7 +112,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Orjinal</item>
+        <item>Sunucu varsayılanı</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -141,7 +141,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Doğrudan çal</item>
+        <item>Orijinal</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -156,7 +156,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Doğrudan çal</item>
+        <item>Orijinal</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -171,7 +171,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Doğrudan indir</item>
+        <item>Orijinal</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -186,9 +186,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Yüksek</item>
+        <item>Büyük</item>
         <item>Orta</item>
-        <item>Düşük</item>
+        <item>Küçük</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -202,17 +202,12 @@
         <item>Albüm</item>
         <item>Otomatik</item>
     </string-array>
-    <string-array name="replay_gain_values">
-        <item>kapalı</item>
-        <item>parça</item>
-        <item>albüm</item>
-        <item>otomatik</item>
-    </string-array>
+    <!-- replay_gain_values is not translated: the code compares the stored value with disabled/track/album/auto. -->
 
     <string-array name="transcoded_download_option_list_titles">
-        <item>Format dönüştürme yapma</item>
+        <item>Dönüştürme</item>
         <item>Sunucu ayarları</item>
-        <item>Wi-fi dönüştürme ayarları</item>
+        <item>Wi-Fi dönüştürme formatı</item>
         <item>Mobil dönüştürme formatı</item>
     </string-array>
     <string-array name="transcoded_download_option_list_values">
@@ -235,5 +230,64 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>Standart</item>
+        <item>AMOLED (Saf siyah)</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5 saniye</item>
+        <item>30 saniye</item>
+        <item>1 dakika</item>
+        <item>3 dakika</item>
+        <item>5 dakika</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>Kapalı</item>
+        <item>Sonraki parça</item>
+        <item>Sonraki 2 parça</item>
+        <item>Sonraki 3 parça</item>
+        <item>Sonraki 5 parça</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>Çok küçük</item>
+        <item>Küçük</item>
+        <item>Orta</item>
+        <item>Büyük</item>
+        <item>Çok büyük (varsayılan)</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>Kapalı</item>
+        <item>Dahili</item>
+        <item>Harici</item>
+        <item>Parametrik (AutoEq)</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>Gösterme</item>
+        <item>Ana sayfa</item>
+        <item>Son</item>
+        <item>Albümler</item>
+        <item>Sanatçılar</item>
+        <item>Çalma listeleri</item>
+        <item>Podcast</item>
+        <item>Radyo</item>
+        <item>Klasör</item>
+        <item>En çok çalınan albümler</item>
+        <item>Eklenen albümler</item>
+        <item>Senin için</item>
+        <item>Yıldızlılar</item>
+        <item>Parçalar</item>
+        <item>Türler</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Yıldızlı sanatçılar</item>
+        <item>Yıldızlı albümler</item>
+        <item>Yıldızlı parçalar</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>Kalp</item>
+        <item>Tekrarla</item>
+        <item>Karıştır</item>
+        <item>Anında karışım</item>
     </string-array>
 </resources>

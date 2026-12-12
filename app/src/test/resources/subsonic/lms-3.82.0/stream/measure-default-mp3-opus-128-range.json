@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "measure-default-mp3-opus-128-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=80116- | cap hit: no | verdict: ignored: 200 with the whole answer (320464 bytes)",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "opus",
+      "id": "tr-86"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/ogg; codecs=\"opus\"",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "4f6767530002000000000000000078e86322000000001cc70e5d01134f7075734865616401013801",
+      "sha256": "5b9276bdf88b26286cf5921b70a26090d5a9b47dfcaf703e97b5bab2e7e3312c",
+      "length": 320464
+    }
+  }
+}

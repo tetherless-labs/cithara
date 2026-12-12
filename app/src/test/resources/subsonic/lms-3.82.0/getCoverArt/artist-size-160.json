@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getCoverArt",
+    "scenario": "artist-size-160",
+    "recordedAt": "2026-11-26",
+    "expected": "an image of the artist",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "size": "160",
+      "id": "art-3"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "image/jpeg"
+    },
+    "binary": {
+      "firstBytesHex": "ffd8ffe000104a46494600010100000100010000ffdb008400080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c20242e2720",
+      "sha256": "51f067a7b12989cd8f697c6b9b774834fd47bd1b8ffb7da409ea85bd101882ec",
+      "length": 1728
+    }
+  }
+}

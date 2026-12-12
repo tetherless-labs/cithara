@@ -1,0 +1,96 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "search3",
+    "scenario": "top-result-5",
+    "recordedAt": "2026-11-26",
+    "expected": "the item named like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Café Nocturne",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "searchResult3": {
+          "album": [
+            {
+              "artist": "Renée Caillaux",
+              "artistId": "ar-13",
+              "coverArt": "art-10",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Renée Caillaux",
+              "duration": 105,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "al-18",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Café Nocturne",
+              "playCount": 0,
+              "played": "",
+              "songCount": 4,
+              "sortName": "",
+              "version": "",
+              "year": 2012,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2012
+              },
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

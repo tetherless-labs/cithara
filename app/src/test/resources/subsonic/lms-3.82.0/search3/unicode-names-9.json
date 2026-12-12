@@ -1,0 +1,95 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "search3",
+    "scenario": "unicode-names-9",
+    "recordedAt": "2026-11-26",
+    "expected": "the ALBUM named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Тихие Огни",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "searchResult3": {
+          "album": [
+            {
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Северный Ветер",
+              "duration": 84,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "al-17",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Тихие Огни",
+              "playCount": 0,
+              "played": "",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 2017,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2017
+              },
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

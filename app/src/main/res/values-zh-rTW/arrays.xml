@@ -21,9 +21,9 @@
 
 
     <string-array name="pref_cache_size_titles">
-        <item>高</item>
-        <item>中</item>
-        <item>低</item>
+        <item>高 (500 MiB)</item>
+        <item>中 (250 MiB)</item>
+        <item>低 (125 MiB)</item>
         <item>超高 (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -64,7 +64,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>原始</item>
+        <item>伺服器預設</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -93,7 +93,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>原始</item>
+        <item>伺服器預設</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -122,7 +122,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>原始</item>
+        <item>伺服器預設</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -151,7 +151,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>直接播放</item>
+        <item>原始</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -166,7 +166,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>直接播放</item>
+        <item>原始</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -181,7 +181,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>直接下載</item>
+        <item>原始</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -196,9 +196,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>高</item>
+        <item>大</item>
         <item>中</item>
-        <item>低</item>
+        <item>小</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -244,7 +244,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
 
     <string-array name="precache_tracks_titles">
@@ -318,7 +318,7 @@
         <item>小</item>
         <item>中</item>
         <item>大</item>
-        <item>預設</item>
+        <item>超大（預設）</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -329,10 +329,10 @@
     </string-array>
 
     <string-array name="selected_equalizer_entries">
-        <item>預設</item>
+        <item>關閉</item>
         <item>內建</item>
         <item>外部</item>
-        <item>Parametric (AutoEq)</item>
+        <item>參數式 (AutoEq)</item>
     </string-array>
     <string-array name="selected_equalizer_values">
         <item>0</item>
@@ -346,16 +346,16 @@
         <item>主頁</item>
         <item>最近</item>
         <item>專輯</item>
-        <item>藝人</item>
+        <item>藝術家</item>
         <item>播放清單</item>
-        <item>Podcast</item>
+        <item>播客</item>
         <item>電臺</item>
         <item>資料夾</item>
-        <item>最多播放數的專輯</item>
+        <item>最多播放的專輯</item>
         <item>新增的專輯</item>
-        <item>For you</item>
-        <item>Starred</item>
-        <item>曲目</item>
+        <item>為你推薦</item>
+        <item>收藏</item>
+        <item>歌曲</item>
         <item>流派</item>
     </string-array>
     <string-array name="aa_tab_values">
@@ -374,15 +374,12 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
     </string-array>
 
     <string-array name="aa_starred_for_made_for_you_titles">
-        <item>Star artists</item>
-        <item>Star albums</item>
-        <item>Star tracks</item>
+        <item>收藏的藝術家</item>
+        <item>收藏的專輯</item>
+        <item>收藏的歌曲</item>
     </string-array>
     <string-array name="aa_starred_for_made_for_you_values" translatable="false">
         <item>0</item>
@@ -391,10 +388,10 @@
     </string-array>
 
     <string-array name="custom_commands_titles">
-        <item>Heart</item>
+        <item>愛心</item>
         <item>重複播放</item>
         <item>隨機播放</item>
-        <item>即時混音</item>
+        <item>即時混合</item>
     </string-array>
     <string-array name="custom_commands_values" translatable="false">
         <item>[heartID]</item>

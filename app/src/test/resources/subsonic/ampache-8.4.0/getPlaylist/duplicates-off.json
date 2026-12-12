@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getPlaylist",
+    "scenario": "duplicates-off",
+    "recordedAt": "2026-11-26",
+    "expected": "the songs of the playlist: the ids Cithara compares with the ones it adds",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "pl-38"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "pl-38",
+          "name": "it-i026-d86d045454",
+          "owner": "{{u}}",
+          "public": true,
+          "songCount": 1,
+          "duration": 19,
+          "created": "2026-11-26T07:51:11+00:00",
+          "changed": "2026-11-26T07:51:11+00:00",
+          "readonly": true,
+          "validUntil": "2026-11-26T07:56:11+00:00",
+          "entry": [
+            {
+              "id": "so-7",
+              "parent": "al-2",
+              "title": "Plain Page",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 160234,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/03 Plain Page.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

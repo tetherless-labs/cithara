@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getPlaylists",
+    "scenario": "quirk-playlist-raw-lines-after-position-1",
+    "recordedAt": "2026-11-26",
+    "expected": "the playlist with songCount of its lines",
+    "specRef": "Endpoints/getPlaylists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "playlists": {
+          "playlist": [
+            {
+              "id": "pl-Mi8xNzk1Njc5MTUwMzM3LTE3OTU2NzkxNTAzMzcubTN1",
+              "name": "it-i032-17df5eac0e",
+              "comment": "",
+              "owner": "{{u}}",
+              "songCount": 2,
+              "created": "2026-11-26T07:45:50.352930091Z",
+              "changed": "2026-11-26T07:45:50.352930091Z",
+              "duration": 0
+            },
+            {
+              "id": "pl-Mi9Ud2ljZSBUb2xkLm0zdTg=",
+              "name": "Twice Told",
+              "comment": "",
+              "owner": "{{u}}",
+              "songCount": 4,
+              "created": "2026-11-26T07:45:17.250823101Z",
+              "changed": "2026-11-26T07:45:17.250823101Z",
+              "duration": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

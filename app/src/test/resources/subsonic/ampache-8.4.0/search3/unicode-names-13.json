@@ -1,0 +1,141 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "unicode-names-13",
+    "recordedAt": "2026-11-26",
+    "expected": "the ALBUM named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "夜明けの地図",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "album": [
+            {
+              "id": "al-4",
+              "name": "夜明けの地図",
+              "version": "",
+              "coverArt": "al-4",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 92,
+              "playCount": 0,
+              "artistId": "ar-3",
+              "artist": "星屑ラジオ",
+              "year": 2021,
+              "genre": "Electronic,Ambient",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2021
+              }
+            }
+          ],
+          "song": [
+            {
+              "id": "so-20",
+              "parent": "al-4",
+              "title": "夜明けの地図",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-4",
+              "album": "夜明けの地図",
+              "artistId": "ar-3",
+              "artist": "星屑ラジオ",
+              "coverArt": "al-4",
+              "duration": 34,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 3,
+              "year": 2021,
+              "genre": "Electronic,Ambient",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "size": 423633,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/星屑ラジオ/夜明けの地図/03 夜明けの地図.flac",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "displayAlbumArtist": "星屑ラジオ",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

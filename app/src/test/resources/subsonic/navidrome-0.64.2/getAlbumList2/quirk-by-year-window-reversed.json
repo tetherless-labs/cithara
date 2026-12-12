@@ -1,0 +1,430 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getAlbumList2",
+    "scenario": "quirk-by-year-window-reversed",
+    "recordedAt": "2026-11-27",
+    "expected": "byYear from 2010 to 1990: the albums of the range, in the server's order",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "500",
+      "offset": "0",
+      "fromYear": "2010",
+      "toYear": "1990"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Total-Count": "10"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "0ex9pPKoD6zQt7RYvYnhXC",
+              "name": "Long Road Home",
+              "artist": "Oriel Hart",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "songCount": 2,
+              "duration": 749,
+              "playCount": 1,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2010,
+              "genre": "Folk",
+              "played": "2026-11-27T05:38:18.251346844Z",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "long road home",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3RVH7OskJ4l5rMnNzsECZP",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artist": "Dust & Echoes",
+              "artistId": "35MCGPqaWuVJwVDisU5VE3",
+              "coverArt": "al-3RVH7OskJ4l5rMnNzsECZP_9ad02627d31ca9bb",
+              "songCount": 6,
+              "duration": 140,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2008,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "sparks & embers + ashes #3 (100% live)",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "35MCGPqaWuVJwVDisU5VE3",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "0snkwQvAdm5evi4bnwsiOV",
+              "name": "Loose Ends",
+              "artist": "Oriel Hart",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "songCount": 4,
+              "duration": 89,
+              "playCount": 1,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2006,
+              "genre": "Folk",
+              "played": "2026-11-27T05:35:49.04584597Z",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "loose ends",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3P3p2BxoSgvrKRm3isk3aL",
+              "name": "Two Windows",
+              "artist": "Mira Okonkwo • Tomas Lindqvist",
+              "artistId": "51ahYANKOFCNFJXafqrtjK",
+              "coverArt": "al-3P3p2BxoSgvrKRm3isk3aL_eb4b001da8b1d341",
+              "songCount": 4,
+              "duration": 111,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2003,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "two windows",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2003
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "51ahYANKOFCNFJXafqrtjK",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "21IpHFfrImHpLzckwnWfeV",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo • Tomas Lindqvist",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3V3gDOioiZGOWLRjSo7W9T",
+              "name": "[Unknown Album]",
+              "artist": "Kasper Holm",
+              "artistId": "1sTP0wMQXVm3p9OLfd2XDt",
+              "songCount": 1,
+              "duration": 19,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2001,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "[unknown album]",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "7e6f4kyd95YbUIA3Y4lXpu",
+              "name": "Rainy Day Sampler",
+              "artist": "Renée Caillaux",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "songCount": 1,
+              "duration": 22,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "7uUSQmTJ44IMXPkQ7E3Dxz",
+              "name": "Rainy Day Sampler",
+              "artist": "Nadia Velluto",
+              "artistId": "48X7hvhnMXlLtm67CPmV6b",
+              "songCount": 1,
+              "duration": 21,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "48X7hvhnMXlLtm67CPmV6b",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "displayArtist": "Nadia Velluto",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5EwKlCVEQFNC3bgj3wunZo",
+              "name": "Rainy Day Sampler",
+              "artist": "Kasper Holm",
+              "artistId": "1sTP0wMQXVm3p9OLfd2XDt",
+              "songCount": 1,
+              "duration": 23,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5wRhsUmWe9yu0l0fZZP4PW",
+              "name": "Lone Single",
+              "artist": "Oriel Hart",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "songCount": 1,
+              "duration": 19,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1996,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "lone single",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5N5jkrl8IJij5fGzQZbtii",
+              "name": "Midnight Mixtape",
+              "artist": "Various Artists",
+              "artistId": "63sqASlAfjbGMuLP4JhnZU",
+              "songCount": 3,
+              "duration": 77,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1991,
+              "genre": "Soul",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Soul"
+                },
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": true,
+              "sortName": "midnight mixtape",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1991
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-all-nolimit-flac-offset",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | offset of 10 s | verdict: ignored: identical to the plain answer",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-13",
+      "mediaType": "song",
+      "transcodeParams": "eyJtaWQiOiJ0ci0xMyIsImRwIjp0cnVlfQ",
+      "offset": "10"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Length": "370766",
+      "Content-Type": "audio/flac",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "664c614300000022120012000000c00005030ac440f000142ff82d655fbad22309113b306d2f4d37",
+      "sha256": "35f290b39093a60389b44717dfad00b1b4a78ba18ff623531fa6cf71c72e389e",
+      "length": 370766
+    }
+  }
+}

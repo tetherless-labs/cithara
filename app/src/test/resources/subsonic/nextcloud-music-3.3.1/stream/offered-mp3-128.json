@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "offered-mp3-128",
+    "recordedAt": "2026-11-26",
+    "expected": "the format asked for, or the original for raw",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "mp3",
+      "id": "track-36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "gveM4Aeezw3VQ6deHDpx",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "audio/flac; charset=utf-8"
+    },
+    "binary": {
+      "firstBytesHex": "664c6143000000221200120000038a0005020ac440f00006baa8e272caeafcd803111a0fb87242470b1b040000b50600000066666d7065670700000012000000",
+      "sha256": "83c23cddf0e77f8ecc1af1dd6d0425dbddeb4236e46d0445d46705e78c4cca33",
+      "length": 121014
+    }
+  }
+}

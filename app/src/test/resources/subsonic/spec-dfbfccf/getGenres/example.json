@@ -1,0 +1,80 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "spec",
+    "serverVersion": "dfbfccf",
+    "imageDigest": "n/a",
+    "operation": "getGenres",
+    "scenario": "example",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara reads seven genres, each with songCount, albumCount and its name under value.",
+    "specRef": "content/en/docs/Endpoints/getgenres.md at dfbfccf, tab OpenSubsonic (JSON), copied verbatim",
+    "source": "specification-example"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getGenres",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.15.0",
+      "c": "Cithara",
+      "f": "json",
+      "t": "{{t}}",
+      "s": "{{s}}"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "AwesomeServerName",
+        "serverVersion": "0.1.3 (tag)",
+        "openSubsonic": true,
+        "genres": {
+          "genre": [
+            {
+              "songCount": 1,
+              "albumCount": 1,
+              "value": "Punk"
+            },
+            {
+              "songCount": 4,
+              "albumCount": 1,
+              "value": "Dark Ambient"
+            },
+            {
+              "songCount": 6,
+              "albumCount": 1,
+              "value": "Noise"
+            },
+            {
+              "songCount": 11,
+              "albumCount": 1,
+              "value": "Electronica"
+            },
+            {
+              "songCount": 11,
+              "albumCount": 1,
+              "value": "Dance"
+            },
+            {
+              "songCount": 12,
+              "albumCount": 1,
+              "value": "Electronic"
+            },
+            {
+              "songCount": 20,
+              "albumCount": 1,
+              "value": "Hip-Hop"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

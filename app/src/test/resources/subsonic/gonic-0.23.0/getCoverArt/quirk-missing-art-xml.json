@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getCoverArt",
+    "scenario": "quirk-missing-art-xml",
+    "recordedAt": "2026-11-26",
+    "expected": "the same answer as XML, as Gonic sends it without f",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "id": "al-32",
+      "size": "160"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/xml"
+    },
+    "body": "<subsonic-response status=\"failed\" version=\"1.16.1\" xmlns=\"http://subsonic.org/restapi\" type=\"gonic\" serverVersion=\"0.23.0\" openSubsonic=\"true\">\n    <error code=\"70\" message=\"couldn&#39;t find cover &#34;al-32&#34;: no cover found\"></error>\n</subsonic-response>"
+  }
+}

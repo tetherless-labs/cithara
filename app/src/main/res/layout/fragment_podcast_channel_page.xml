@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -13,6 +14,21 @@
         android:background="?attr/colorSurface"
         app:layout_collapseMode="pin"
         app:navigationIcon="@drawable/ic_arrow_back" />
+
+    <!-- Offline only. TopBarStatusChip puts it under the channel's title, as on Home (the bar does not change). -->
+    <include
+        android:id="@+id/offline_status_chip"
+        layout="@layout/view_offline_status_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:visibility="gone" />
+
+    <!-- "Couldn't update", one line over the episodes that could not be refreshed. -->
+    <TextView
+        android:id="@+id/podcast_episodes_notice_text_view"
+        style="@style/ListPageNotice"
+        android:text="@string/section_update_failed" />
 
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:layout_width="match_parent"
@@ -79,6 +95,7 @@
 
                 <Button
                     android:id="@+id/podcast_episodes_filter_image_view"
+                    android:contentDescription="@string/content_description_filter"
                     style="@style/Widget.Material3.Button.TonalButton.Icon"
                     android:layout_width="52dp"
                     android:layout_height="52dp"
@@ -105,6 +122,24 @@
             android:paddingTop="16dp"
             android:paddingBottom="@dimen/global_padding_bottom"
             app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+
+        <!-- No episode to show: "Loading…", the offline message, "Couldn't update" or "No episodes available". -->
+        <LinearLayout
+            android:id="@+id/podcast_episodes_empty_layout"
+            style="@style/EmptyState"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior"
+            tools:ignore="UseCompoundDrawables">
+
+            <ImageView
+                style="@style/EmptyStateImage"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ui_empty_list" />
+
+            <TextView
+                android:id="@+id/podcast_episodes_message_text_view"
+                style="@style/EmptyStateText"
+                android:text="@string/section_offline_nothing_saved" />
+        </LinearLayout>
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </LinearLayout>

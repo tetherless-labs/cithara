@@ -16,8 +16,10 @@
 
     <ImageView
         android:id="@+id/home_sector_rearranger_image_view"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/home_rearrangement_drag_handle"
+        android:scaleType="center"
         android:src="@drawable/ic_drag_handle"
         app:layout_constraintBottom_toBottomOf="@+id/home_sector_title_check_box"
         app:layout_constraintEnd_toEndOf="parent"

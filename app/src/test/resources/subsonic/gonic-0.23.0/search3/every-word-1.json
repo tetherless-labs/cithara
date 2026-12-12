@@ -1,0 +1,101 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "search3",
+    "scenario": "every-word-1",
+    "recordedAt": "2026-11-26",
+    "expected": "only the items that contain every word of the query",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Tick 001",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "tr-51",
+              "album": "Short Cuts",
+              "albumId": "al-25",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-12",
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "albumArtists": [
+                {
+                  "id": "ar-12",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 66,
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00Z",
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-25",
+              "path": "Tick Tock Quartet/Short Cuts/001 Tick 001.mp3",
+              "size": 8310,
+              "suffix": "mp3",
+              "title": "Tick 001",
+              "track": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2020,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

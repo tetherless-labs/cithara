@@ -1,117 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    A song list (starred, a genre, an artist's top songs...): the compact bar, the count, the sort
+    button and shuffle when the page has them, then the list.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:layout_collapseMode="pin"
-        app:navigationIcon="@drawable/ic_arrow_back" />
+        style="@style/ListPageToolbar" />
 
-    <androidx.coordinatorlayout.widget.CoordinatorLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
+    <!-- Offline only. TopBarStatusChip puts it under the title, as on Home (the bar does not change). -->
+    <include
+        android:id="@+id/offline_status_chip"
+        layout="@layout/view_offline_status_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:visibility="gone" />
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:id="@+id/app_bar_layout"
+    <!-- Always there: shuffle is on every song list. -->
+    <LinearLayout
+        android:id="@+id/song_list_controls"
+        style="@style/ListPageControls">
+
+        <TextView
+            android:id="@+id/song_list_count_text_view"
+            style="@style/ListPageCount"
+            android:visibility="invisible" />
+
+        <Button
+            android:id="@+id/song_list_sort_image_view"
+            style="@style/ListPageSortButton"
+            android:text="@string/content_description_sort"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/song_list_shuffle_image_view"
+            style="@style/ListPageIconButton"
+            android:contentDescription="@string/content_description_shuffle_button"
+            app:icon="@drawable/ic_shuffle" />
+    </LinearLayout>
+
+    <!--
+        Around the notice, the list and the empty state, so the pull also works while "Not available
+        offline" or "Couldn't update" is shown. Its one child is the column below, so the fragment
+        tells the layout that the list decides "at the top".
+    -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipe_song_list_to_refresh"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/album_info_sector"
+            <TextView
+                android:id="@+id/song_list_notice_text_view"
+                style="@style/ListPageNotice"
+                android:text="@string/section_update_failed" />
+
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="172dp"
-                android:background="?attr/colorSurface"
-                android:clipChildren="false"
-                app:layout_scrollFlags="scroll|exitUntilCollapsed|snap">
+                android:layout_height="0dp"
+                android:layout_weight="1">
 
-                <TextView
-                    android:id="@+id/page_title_label"
-                    style="@style/TitleLarge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingEnd="4dp"
-                    android:paddingBottom="24dp"
-                    android:text="@string/label_placeholder"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent" />
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/song_list_recycler_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingBottom="@dimen/global_padding_bottom" />
 
-                <TextView
-                    android:id="@+id/page_subtitle_label"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="4dp"
-                    android:paddingTop="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="24dp"
-                    app:layout_constraintTop_toTopOf="@id/page_title_label"
-                    app:layout_constraintBottom_toBottomOf="@id/page_title_label"
-                    app:layout_constraintStart_toEndOf="@id/page_title_label" />
+                <LinearLayout
+                    android:id="@+id/song_list_empty_layout"
+                    style="@style/EmptyState"
+                    tools:ignore="UseCompoundDrawables">
 
-                <Button
-                    android:id="@+id/song_list_sort_image_view"
-                    style="@style/Widget.Material3.Button.TonalButton.Icon"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_marginBottom="12dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:visibility="gone"
-                    app:cornerRadius="30dp"
-                    app:icon="@drawable/ic_sort_list"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@id/song_list_shuffle_image_view" />
+                    <ImageView
+                        style="@style/EmptyStateImage"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ui_empty_list" />
 
-                <Button
-                    android:id="@+id/song_list_shuffle_image_view"
-                    style="@style/Widget.Material3.Button.TonalButton.Icon"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="12dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    app:cornerRadius="30dp"
-                    app:icon="@drawable/ic_shuffle"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.appbar.AppBarLayout>
-
-        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-            android:id="@+id/swipe_song_list_to_refresh"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/song_list_recycler_view"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingTop="12dp"
-            android:paddingBottom="@dimen/global_padding_bottom"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-
-        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-
-    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+                    <TextView
+                        android:id="@+id/song_list_message_text_view"
+                        style="@style/EmptyStateText"
+                        android:text="@string/section_offline_nothing_saved" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </LinearLayout>
-

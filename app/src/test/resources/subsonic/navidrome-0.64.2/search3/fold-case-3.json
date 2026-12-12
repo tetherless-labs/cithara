@@ -1,0 +1,118 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "fold-case-3",
+    "recordedAt": "2026-11-26",
+    "expected": "Ночной поезд where the server folds the case of non-ASCII letters, else nothing",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "ночной",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "0kY7RJgZm1TzB6DADzIhKg",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Ночной поезд",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 3,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 54078,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 30,
+              "bitRate": 13,
+              "path": "Северный Ветер/Тихие Огни/03 - Ночной поезд.ogg",
+              "created": "2026-11-26T16:30:47.306019178Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "ночной поезд",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

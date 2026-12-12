@@ -1,0 +1,277 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getPlaylist",
+    "scenario": "road-trip",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset's Road Trip Mix: five songs of several formats and scripts, in order",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "pl-Mi8xNzk1Njc5MTQwNDYwLTE3OTU2NzkxNDA0NjAubTN1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "pl-Mi8xNzk1Njc5MTQwNDYwLTE3OTU2NzkxNDA0NjAubTN1",
+          "name": "it-i024-2f9a864a Road Trip Mix",
+          "comment": "",
+          "owner": "{{u}}",
+          "songCount": 5,
+          "created": "2026-11-26T07:45:40.462096929Z",
+          "changed": "2026-11-26T07:45:40.462096929Z",
+          "duration": 124,
+          "entry": [
+            {
+              "id": "tr-13",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 96,
+              "contentType": "audio/flac",
+              "coverArt": "tr-13",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 30,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "size": 370766,
+              "suffix": "flac",
+              "title": "Foghorn Overture",
+              "track": 1,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -7.4,
+                "trackPeak": 0.95,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            },
+            {
+              "id": "tr-655",
+              "album": "Summer Tape",
+              "albumId": "al-30",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 64,
+              "contentType": "audio/mpeg",
+              "coverArt": "tr-655",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 24,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-30",
+              "path": "Various Artists/Summer Tape/03 Lumen Fields - Ferry to Nowhere.mp3",
+              "size": 203775,
+              "suffix": "mp3",
+              "title": "Ferry to Nowhere",
+              "track": 3,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1984,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-39",
+              "album": "Format Sampler",
+              "albumId": "al-19",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-10",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 64,
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 10,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-19",
+              "path": "Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",
+              "size": 80426,
+              "suffix": "mp3",
+              "title": "Sine in MP3",
+              "track": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2025,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-657",
+              "album": "Тихие Огни",
+              "albumId": "al-32",
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 14,
+              "contentType": "audio/ogg",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 26,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-32",
+              "path": "Северный Ветер/Тихие Огни/01 Первый снег.ogg",
+              "size": 48938,
+              "suffix": "ogg",
+              "title": "Первый снег",
+              "track": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2017,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-662",
+              "album": "夜明けの地図",
+              "albumId": "al-34",
+              "artist": "星屑ラジオ",
+              "artistId": "ar-16",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 98,
+              "contentType": "audio/flac",
+              "coverArt": "tr-662",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 34,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-34",
+              "path": "星屑ラジオ/夜明けの地図/03 夜明けの地図.flac",
+              "size": 423633,
+              "suffix": "flac",
+              "title": "夜明けの地図",
+              "track": 3,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2021,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

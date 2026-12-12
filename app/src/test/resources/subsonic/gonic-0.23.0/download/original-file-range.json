@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "download",
+    "scenario": "original-file-range",
+    "recordedAt": "2026-11-26",
+    "expected": "206 with the second half of the file",
+    "specRef": "Endpoints/download.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/download",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-38"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Range": "bytes 60507-121013/121014",
+      "Content-Type": "audio/flac",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "492666799f99d3f939e4f924c9c2649264c3270e19264cf0c9e64e4fe4c9b93327993264e4cce49272124e499339e4e73399a4fe67399933c9c99c9270c99392",
+      "sha256": "293cca24abe021a7789049221dea816db2ca6666fbab6610ed3cb1b5362a08bf",
+      "length": 60507
+    }
+  }
+}

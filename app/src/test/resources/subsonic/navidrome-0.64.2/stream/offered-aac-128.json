@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "stream",
+    "scenario": "offered-aac-128",
+    "recordedAt": "2026-11-26",
+    "expected": "the format asked for, or the original for raw",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "aac",
+      "id": "5MzkKhxpC10zBRFECe0KZi"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Content-Type": "audio/aac",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": "Origin",
+      "X-Content-Duration": "10",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "binary": {
+      "firstBytesHex": "fff150403c5ffcde02004c61766336302e33312e31303200021cb05e68ec5d0b0b5039aef5c74d5d25490b4aab854e66e1f510820256e4919564958a246ad325",
+      "sha256": "9438beca82c9fc22f250190e01ccb2a79f86da9f44bbcc7420ddbdc8c227f09f",
+      "length": 161930
+    }
+  }
+}

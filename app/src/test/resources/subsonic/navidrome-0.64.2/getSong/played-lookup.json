@@ -1,0 +1,109 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "played-lookup",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "7n3a6Lq2jeEPSPaOWZUo1h"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "7n3a6Lq2jeEPSPaOWZUo1h",
+          "parent": "72MXbZcrSNrVmiPJ7DP60J",
+          "isDir": false,
+          "title": "Plain Page",
+          "album": "Words Without Music",
+          "artist": "Lumen Fields",
+          "track": 3,
+          "year": 2014,
+          "genre": "Rock",
+          "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+          "size": 160234,
+          "contentType": "audio/mpeg",
+          "suffix": "mp3",
+          "duration": 19,
+          "bitRate": 64,
+          "path": "Lumen Fields/Words Without Music/03 - Plain Page.mp3",
+          "created": "2026-11-27T10:13:11.178667131Z",
+          "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+          "artistId": "1pIgpYl4dbMNqez91Khlhb",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "plain page",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 44100,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "1pIgpYl4dbMNqez91Khlhb",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "albumArtists": [
+            {
+              "id": "1pIgpYl4dbMNqez91Khlhb",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayAlbumArtist": "Lumen Fields",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

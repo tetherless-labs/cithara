@@ -1,0 +1,524 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getRandomSongs",
+    "scenario": "quirk-size-zero",
+    "recordedAt": "2026-11-26",
+    "expected": "getRandomSongs with size=0: the default number of songs",
+    "specRef": "Endpoints/getRandomSongs.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getRandomSongs",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "size": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "randomSongs": {
+          "song": [
+            {
+              "id": "so-526",
+              "parent": "al-20",
+              "title": "Tick 050",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:49Z",
+              "track": 50,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/050 Tick 050.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-47",
+              "parent": "al-13",
+              "title": "Gouttes de Pluie",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-13",
+              "album": "Rainy Day Sampler",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 3,
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 176307,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Compilations/Rainy Day Sampler/03 Gouttes de Pluie.mp3",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-631",
+              "parent": "al-20",
+              "title": "Tick 435",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:52Z",
+              "track": 435,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/435 Tick 435.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-30",
+              "parent": "al-8",
+              "title": "100% Sure",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 23,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 4,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 279721,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/04 100% Sure.flac",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-340",
+              "parent": "al-20",
+              "title": "Tick 238",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:45Z",
+              "track": 238,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/238 Tick 238.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-459",
+              "parent": "al-20",
+              "title": "Tick 307",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 307,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/307 Tick 307.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-527",
+              "parent": "al-20",
+              "title": "Tick 180",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:49Z",
+              "track": 180,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/180 Tick 180.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-201",
+              "parent": "al-20",
+              "title": "Tick 347",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:42Z",
+              "track": 347,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/347 Tick 347.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-537",
+              "parent": "al-20",
+              "title": "Tick 193",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:50Z",
+              "track": 193,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/193 Tick 193.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-18",
+              "parent": "al-4",
+              "title": "始発電車",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-4",
+              "album": "夜明けの地図",
+              "artistId": "ar-3",
+              "artist": "星屑ラジオ",
+              "coverArt": "al-4",
+              "duration": 27,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 1,
+              "year": 2021,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 337167,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/星屑ラジオ/夜明けの地図/01 始発電車.flac",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "displayAlbumArtist": "星屑ラジオ",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

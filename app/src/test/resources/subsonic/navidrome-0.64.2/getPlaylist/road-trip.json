@@ -1,0 +1,367 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getPlaylist",
+    "scenario": "road-trip",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset's Road Trip Mix: five songs of several formats and scripts, in order",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "03fYIVzABPnJ7BwYPpCVzm"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "03fYIVzABPnJ7BwYPpCVzm",
+          "name": "it-i024-3140a448 Road Trip Mix",
+          "songCount": 5,
+          "duration": 125,
+          "owner": "{{u}}",
+          "created": "2026-11-26T16:31:12.652168592Z",
+          "changed": "2026-11-26T16:31:12.652597717Z",
+          "coverArt": "pl-03fYIVzABPnJ7BwYPpCVzm",
+          "readonly": false,
+          "entry": [
+            {
+              "id": "6SymtuvRt0LIObAYr9eVXg",
+              "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+              "isDir": false,
+              "title": "Foghorn Overture",
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "coverArt": "mf-6SymtuvRt0LIObAYr9eVXg",
+              "size": 370766,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 30,
+              "bitRate": 96,
+              "path": "Lumen Fields/Harbour Lights/01-01 - Foghorn Overture.flac",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.139262303Z",
+              "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "foghorn overture",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -7.4,
+                "albumGain": -8.1,
+                "trackPeak": 0.95,
+                "albumPeak": 0.99
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "0hxc6E6nEJ5UoQLOtDPnOj",
+              "parent": "5aTsuiQZbL2PkQniFI4g06",
+              "isDir": false,
+              "title": "Ferry to Nowhere",
+              "album": "Summer Tape",
+              "artist": "Lumen Fields",
+              "track": 3,
+              "year": 1984,
+              "genre": "Pop",
+              "coverArt": "mf-0hxc6E6nEJ5UoQLOtDPnOj",
+              "size": 203775,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 25,
+              "bitRate": 64,
+              "path": "Various Artists/Summer Tape/03 - Ferry to Nowhere.mp3",
+              "created": "2026-11-26T16:30:47.309684345Z",
+              "albumId": "5aTsuiQZbL2PkQniFI4g06",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "ferry to nowhere",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                },
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5KhzOUFJTXWAmktQPmT9bw",
+              "parent": "5vBGNbhCTOMmXSEdjWSbPX",
+              "isDir": false,
+              "title": "Sine in MP3",
+              "album": "Format Sampler",
+              "artist": "Test Pattern Orchestra",
+              "track": 2,
+              "year": 2025,
+              "genre": "Electronic",
+              "size": 80426,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 10,
+              "bitRate": 64,
+              "path": "Test Pattern Orchestra/Format Sampler/02 - Sine in MP3.mp3",
+              "created": "2026-11-26T16:30:47.187065303Z",
+              "albumId": "5vBGNbhCTOMmXSEdjWSbPX",
+              "artistId": "1VLqiKvdE9Ia4Iicb8EpSj",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "sine in mp3",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "albumArtists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "29coVTASPzQIWxllp1KlAe",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Первый снег",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 1,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 48938,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 26,
+              "bitRate": 14,
+              "path": "Северный Ветер/Тихие Огни/01 - Первый снег.ogg",
+              "created": "2026-11-26T16:30:47.294139386Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "первый снег",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "6hD8P4bwFWVjMxcQDbTY0j",
+              "parent": "3nSwSNLvgWtcbqAXJ5AVui",
+              "isDir": false,
+              "title": "夜明けの地図",
+              "album": "夜明けの地図",
+              "artist": "星屑ラジオ",
+              "track": 3,
+              "year": 2021,
+              "genre": "Electronic",
+              "coverArt": "mf-6hD8P4bwFWVjMxcQDbTY0j",
+              "size": 423633,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 34,
+              "bitRate": 98,
+              "path": "星屑ラジオ/夜明けの地図/03 - 夜明けの地図.flac",
+              "created": "2026-11-26T16:30:47.315518886Z",
+              "albumId": "3nSwSNLvgWtcbqAXJ5AVui",
+              "artistId": "7sB1fyZcC5R6QcXfgnC10c",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "夜明けの地図",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "albumArtists": [
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayAlbumArtist": "星屑ラジオ",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

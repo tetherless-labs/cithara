@@ -26,3 +26,6 @@
 
 -keep class **.reflect.TypeToken { *; }
 -keep class * extends **.reflect.TypeToken
+
+# PlayQueue reads through @JsonAdapter: Gson creates this class reflectively (PLAYLIST-003).
+-keep class com.gesaracino.cithara.subsonic.models.PlayQueueDeserializer { <init>(); *; }

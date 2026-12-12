@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "measure-default-mp3-opus-0-offset",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: honoured: 243062 of 364333 bytes (67%), different first bytes",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "opus",
+      "timeOffset": "10",
+      "id": "tr-29"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/ogg",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000d4b3f92f00000000a01b919201134f7075734865616401013801",
+      "sha256": "d87b0900e5a9d0d13675726f1d9eb2fe910bed829704be45c95cc6be8144d04b",
+      "length": 243062
+    }
+  }
+}

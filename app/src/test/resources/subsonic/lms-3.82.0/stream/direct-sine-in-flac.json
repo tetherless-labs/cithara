@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "direct-sine-in-flac",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/flac",
+      "Accept-Ranges": "bytes"
+    },
+    "binary": {
+      "firstBytesHex": "664c6143000000221200120000038a0005020ac440f00006baa8e272caeafcd803111a0fb87242470b1b040000b50600000066666d7065670700000012000000",
+      "sha256": "83c23cddf0e77f8ecc1af1dd6d0425dbddeb4236e46d0445d46705e78c4cca33",
+      "length": 121014
+    }
+  }
+}

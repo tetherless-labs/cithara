@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "n/a",
+    "operation": "ping",
+    "scenario": "ok",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara stores type navidrome, serverVersion 0.64.2 (the git sha is test data), API version 1.16.1 and openSubsonic true in the server profile.",
+    "specRef": "docs/api/evidence/server-navidrome.md section 1 (version, type, serverVersion, openSubsonic rows) and section 3 ping row: server/subsonic/helpers.go:27-35, consts/consts.go:12, consts/version.go:19-25, server/subsonic/system.go:9-11",
+    "source": "source-derived"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping",
+    "query": {
+      "u": "{{u}}",
+      "t": "{{t}}",
+      "s": "{{s}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (0000000)",
+        "openSubsonic": true
+      }
+    }
+  }
+}

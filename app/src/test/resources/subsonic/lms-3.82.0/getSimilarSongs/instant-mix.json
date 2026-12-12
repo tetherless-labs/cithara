@@ -1,0 +1,1151 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSimilarSongs",
+    "scenario": "instant-mix",
+    "recordedAt": "2026-11-26",
+    "expected": "getSimilarSongs of a song, count 20",
+    "specRef": "Endpoints/getSimilarSongs.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSimilarSongs",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-7",
+      "count": "20"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "similarSongs": {
+          "song": [
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 2,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 33,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-8",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/2-03 Harbour Lights.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 410517,
+              "suffix": "flac",
+              "title": "Harbour Lights",
+              "track": 3,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -7.7
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Format Sampler",
+              "albumId": "al-10",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 10,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-41",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 80426,
+              "suffix": "mp3",
+              "title": "Sine in MP3",
+              "track": 2,
+              "type": "music",
+              "year": 2025,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 96,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 35,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-9",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 428843,
+              "suffix": "flac",
+              "title": "Gulls Over Pier Nine",
+              "track": 3,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -8.3
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Café Nocturne",
+              "albumId": "al-18",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-13",
+              "bitDepth": 0,
+              "bitRate": 49,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "coverArt": "art-10",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Renée Caillaux",
+              "displayArtist": "Renée Caillaux",
+              "duration": 24,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-622",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Renée Caillaux/Café Nocturne/04 Ångström Waltz.opus",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 48000,
+              "size": 148637,
+              "suffix": "opus",
+              "title": "Ångström Waltz",
+              "track": 4,
+              "type": "music",
+              "year": 2012,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "夜明けの地図",
+              "albumId": "al-3",
+              "artist": "星屑ラジオ",
+              "artistId": "ar-2",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "星屑ラジオ",
+              "displayArtist": "星屑ラジオ",
+              "duration": 27,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-11",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "星屑ラジオ/夜明けの地図/01 始発電車.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 337167,
+              "suffix": "flac",
+              "title": "始発電車",
+              "track": 1,
+              "type": "music",
+              "year": 2021,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "夜明けの地図",
+              "albumId": "al-3",
+              "artist": "星屑ラジオ",
+              "artistId": "ar-2",
+              "bitDepth": 16,
+              "bitRate": 96,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "星屑ラジオ",
+              "displayArtist": "星屑ラジオ",
+              "duration": 31,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-12",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "星屑ラジオ/夜明けの地図/02 路地裏の猫.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 382402,
+              "suffix": "flac",
+              "title": "路地裏の猫",
+              "track": 2,
+              "type": "music",
+              "year": 2021,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Loose Ends",
+              "albumId": "al-14",
+              "artist": "Oriel Hart",
+              "artistId": "ar-6",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Oriel Hart",
+              "displayArtist": "Oriel Hart",
+              "duration": 21,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "tr-84",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Oriel Hart/Loose Ends/01 Complete Track.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 168375,
+              "suffix": "mp3",
+              "title": "Complete Track",
+              "track": 1,
+              "type": "music",
+              "year": 2006,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Rainy Day Sampler",
+              "albumId": "al-12",
+              "artist": "Kasper Holm",
+              "artistId": "ar-12",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "",
+              "displayArtist": "Kasper Holm",
+              "duration": 23,
+              "explicitStatus": "",
+              "genre": "Pop",
+              "id": "tr-46",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Compilations/Rainy Day Sampler/02 Puddle Jumping Jack.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 192189,
+              "suffix": "mp3",
+              "title": "Puddle Jumping Jack",
+              "track": 2,
+              "type": "music",
+              "year": 1999,
+              "replayGain": {},
+              "albumArtists": [],
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Orchard Suite",
+              "albumId": "al-8",
+              "artist": "The Quartz Ensemble",
+              "artistId": "ar-10",
+              "bitDepth": 0,
+              "bitRate": 14,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "coverArt": "art-8",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 2,
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "displayArtist": "The Quartz Ensemble",
+              "duration": 29,
+              "explicitStatus": "",
+              "genre": "Classical",
+              "id": "tr-30",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/03 Last Leaves.ogg",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 56135,
+              "suffix": "ogg",
+              "title": "Last Leaves",
+              "track": 3,
+              "type": "music",
+              "year": 1965,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Format Sampler",
+              "albumId": "al-10",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "bitDepth": 16,
+              "bitRate": 706,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/x-wav",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 10,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-38",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Test Pattern Orchestra/Format Sampler/06 Sine in WAV.wav",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 882176,
+              "suffix": "wav",
+              "title": "Sine in WAV",
+              "track": 6,
+              "type": "music",
+              "year": 2025,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Café Nocturne",
+              "albumId": "al-18",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-13",
+              "bitDepth": 0,
+              "bitRate": 49,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "coverArt": "art-10",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Renée Caillaux",
+              "displayArtist": "Renée Caillaux",
+              "duration": 25,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-662",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Renée Caillaux/Café Nocturne/01 Été à Montréal.opus",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 48000,
+              "size": 154772,
+              "suffix": "opus",
+              "title": "Été à Montréal",
+              "track": 1,
+              "type": "music",
+              "year": 2012,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Format Sampler",
+              "albumId": "al-10",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/x-ms-wma",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 10,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-39",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Test Pattern Orchestra/Format Sampler/07 Sine in WMA.wma",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 87340,
+              "suffix": "wma",
+              "title": "Sine in WMA",
+              "track": 7,
+              "type": "music",
+              "year": 2025,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo",
+              "artistId": "ar-3",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo",
+              "duration": 30,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-15",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/02 Her Side of the Glass.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 253749,
+              "suffix": "m4a",
+              "title": "Her Side of the Glass",
+              "track": 2,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Тихие Огни",
+              "albumId": "al-17",
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "bitDepth": 0,
+              "bitRate": 14,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Северный Ветер",
+              "displayArtist": "Северный Ветер",
+              "duration": 26,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "tr-89",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Северный Ветер/Тихие Огни/01 Первый снег.ogg",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 48938,
+              "suffix": "ogg",
+              "title": "Первый снег",
+              "track": 1,
+              "type": "music",
+              "year": 2017,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 26,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-33",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/03 Track #9 (Reprise).flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 314269,
+              "suffix": "flac",
+              "title": "Track #9 (Reprise)",
+              "track": 3,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "artist": "Kasper Holm",
+              "artistId": "ar-12",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Kasper Holm",
+              "duration": 19,
+              "explicitStatus": "",
+              "genre": "Pop",
+              "id": "tr-50",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Untagged/No Album/01 Albumless.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 160176,
+              "suffix": "mp3",
+              "title": "Albumless",
+              "track": 1,
+              "type": "music",
+              "year": 2001,
+              "replayGain": {},
+              "albumArtists": [],
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 24,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-22",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/06 Rain's Own Answer.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 200386,
+              "suffix": "mp3",
+              "title": "Rain's Own Answer",
+              "track": 6,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 25,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-14",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/04 Curtains Drawn.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 212426,
+              "suffix": "m4a",
+              "title": "Curtains Drawn",
+              "track": 4,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Format Sampler",
+              "albumId": "al-10",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 10,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-36",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Test Pattern Orchestra/Format Sampler/01 Sine in FLAC.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 121014,
+              "suffix": "flac",
+              "title": "Sine in FLAC",
+              "track": 1,
+              "type": "music",
+              "year": 2025,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Words Without Music",
+              "albumId": "al-1",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 98,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-1",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 25,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-1",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Words Without Music/02 Timed Chorus.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 306037,
+              "suffix": "flac",
+              "title": "Timed Chorus",
+              "track": 2,
+              "type": "music",
+              "year": 2014,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

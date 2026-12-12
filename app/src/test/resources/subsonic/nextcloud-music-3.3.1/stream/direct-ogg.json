@@ -1,0 +1,48 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "direct-ogg",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file, an audio content type",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "track-37"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "CgvygrkCoXrGgw7so4zN",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "audio/ogg; charset=utf-8"
+    },
+    "binary": {
+      "firstBytesHex": "4f676753000200000000000000000000000000000000d44073f5011e01766f72626973000000000144ac00000000000060ea000000000000b8014f6767530000",
+      "sha256": "a3d7564569996dab30d4235c12c1a62617239b4c596d16cf5ab0ab122fe7cfa1",
+      "length": 19653
+    }
+  }
+}

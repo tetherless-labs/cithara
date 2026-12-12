@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:paddingStart="8dp">
+    android:foreground="@drawable/foreground_tile_pressed"
+    android:paddingEnd="8dp"
+    tools:ignore="RtlSymmetry">
 
     <ImageView
         android:id="@+id/discover_song_cover_image_view"
@@ -12,8 +15,22 @@
         android:scaleType="centerCrop"
         android:pivotX="50%"
         android:pivotY="50%"
-        android:background="?attr/colorSurfaceContainerHighest"
-        android:foreground="@drawable/gradient_discover_background_image" />
+        android:background="?attr/colorSurfaceContainerHighest" />
+
+    <!-- Scrim between the cover and the text: it does not zoom with the cover and it is at most
+         160dp tall, so it covers the text on any card size. -->
+    <View
+        android:id="@+id/discover_song_scrim"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/gradient_discover_background_image"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="@id/discover_song_cover_image_view"
+        app:layout_constraintEnd_toEndOf="@id/discover_song_cover_image_view"
+        app:layout_constraintHeight_max="160dp"
+        app:layout_constraintStart_toStartOf="@id/discover_song_cover_image_view"
+        app:layout_constraintTop_toTopOf="@id/discover_song_cover_image_view"
+        app:layout_constraintVertical_bias="0" />
 
     <TextView
         android:id="@+id/title_discover_song_label"
@@ -25,12 +42,12 @@
         android:ellipsize="end"
         android:fontFamily="@font/inter"
         android:maxLines="2"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/discover_song_more_button"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@id/discover_song_cover_image_view"
         android:textColor="@color/gradientTitleColor"
         android:textFontWeight="400"
-        android:textSize="20sp" />
+        android:textSize="22sp" />
 
     <TextView
         android:id="@+id/album_discover_song_label"
@@ -47,4 +64,23 @@
         android:textColor="@color/gradientSubtitleColor"
         android:textFontWeight="400"
         android:textSize="14sp" />
+
+    <!-- In the top-right corner of the cover, over the scrim, so it is white in every theme. -->
+    <FrameLayout
+        android:id="@+id/discover_song_more_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/content_description_more_options"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        app:layout_constraintEnd_toEndOf="@id/discover_song_cover_image_view"
+        app:layout_constraintTop_toTopOf="@id/discover_song_cover_image_view">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_more_vert"
+            app:tint="@color/gradientTitleColor" />
+    </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,162 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getArtist",
+    "scenario": "from-search",
+    "recordedAt": "2026-11-26",
+    "expected": "the artist of a search row",
+    "specRef": "Endpoints/getArtist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "ar-2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "artist": {
+          "id": "ar-2",
+          "name": "Lumen Fields",
+          "coverArt": "ar-2",
+          "albumCount": 2,
+          "roles": [
+            "albumartist",
+            "artist"
+          ],
+          "album": [
+            {
+              "id": "al-3",
+              "name": "Harbour Lights",
+              "version": "",
+              "coverArt": "al-3",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:36+00:00",
+              "duration": 194,
+              "playCount": 0,
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "year": 1978,
+              "genre": "Rock,Folk Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1978
+              },
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ]
+            },
+            {
+              "id": "al-6",
+              "name": "Summer Tape",
+              "version": "",
+              "coverArt": "al-6",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 65,
+              "playCount": 0,
+              "artistId": "ar-6",
+              "artist": "Various Artists",
+              "year": 1984,
+              "genre": "Rock,Pop",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1984
+              }
+            },
+            {
+              "id": "al-2",
+              "name": "Words Without Music",
+              "version": "",
+              "coverArt": "al-2",
+              "songCount": 5,
+              "created": "2026-11-26T07:49:36+00:00",
+              "duration": 108,
+              "playCount": 0,
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2014
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

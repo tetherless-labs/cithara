@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inside an ItemMenuTile: the icon, and the label under it. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <ImageView
+        android:id="@+id/item_menu_item_icon"
+        style="@style/ItemMenuTileIcon"
+        android:contentDescription="@null" />
+
+    <TextView
+        android:id="@+id/item_menu_item_label"
+        style="@style/ItemMenuTileLabel" />
+</merge>

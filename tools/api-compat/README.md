@@ -1,0 +1,400 @@
+# API compatibility test environment
+
+Real Navidrome, Gonic, LMS, Ampache and Nextcloud Music servers in Docker, with one generated music library, so that Cithara's API client and app can be tested against the real servers from the JVM, the emulator and a phone. Everything here is test-only: invented music, throw-away accounts, no real address or credential.
+
+Design and reasons: [docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md](../../docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md). This README is the procedure; per-folder details are in the READMEs it links, and are not repeated.
+
+| Folder or file | What it is | More |
+|---|---|---|
+| `dataset/` | The shared library: specification, expected counts, generator | [dataset/README.md](dataset/README.md) |
+| `servers/<server>/` | One folder per server: compose file, pinned version, `init.sh`, `wait.sh` | [servers/README.md](servers/README.md) |
+| `proxy/` | nginx in front of the five servers, HTTP and HTTPS with a test CA | [proxy/README.md](proxy/README.md) |
+| `aux/` | Podcast feed and radio stream for the podcast and radio suites | [aux/README.md](aux/README.md) |
+| `faultproxy/` | Fault injection for emulator checks: a loopback proxy with rules (latency, stall, HTTP status, Subsonic error, redirect) and a script for the emulator's network rules | "Fault injection" below |
+| `up.sh` `down.sh` `reset.sh` `logs.sh` | Start, stop, wipe, read logs (share `lib.sh`) | below |
+| `wait-ready.sh` | Is the server really ready? Sign-in plus album and song counts | below |
+| `wait-aux.sh` | Are the podcast feed and the radio stream of `aux/` answering? | below |
+| `collect.sh` | Copy logs and facts into `results/`, with credentials filtered | below |
+| `versions.md` | Every pinned version, generated | [versions.md](versions.md) |
+| `.env`, `.data/`, `.secrets/`, `results/`, `dataset/out/` | Local, generated, git-ignored | below |
+
+## Prerequisites
+
+| Need | Why |
+|---|---|
+| Docker with Compose v2 (2.23.1 or newer: Navidrome's inline configuration file) | everything runs in containers; checked with Docker 29.9 and Compose 5.6 |
+| `curl`, `jq` | every script |
+| `openssl` | Navidrome and Ampache `init.sh` |
+| `sqlite3`, `uuidgen` | LMS `init.sh` (it seeds the API keys into LMS's database) |
+| `shasum` or `sha256sum`, and `md5` or `md5sum` | Nextcloud `init.sh`, `wait-ready.sh` |
+| `ruby` | only `dataset/check-spec.rb` |
+| `shellcheck` | only when you change a script |
+| Free disk and memory | the dataset is 26 MB; a laptop runs one or two servers at a time, `all` wants 8 GB free |
+
+Scripts work with the bash 3.2 of macOS and with Linux. The first `init.sh` of Nextcloud downloads the Music app's release archive from GitHub once (2.4 MB, SHA-256 checked, cached under `.data/cache/nextcloud/`); everything else comes from Docker Hub, pinned by digest. Nothing else reaches the internet: init scripts switch off update checks, Last.fm and the like.
+
+Ports 4601 to 4632 must be free. Never 4533: that is the developer's own Navidrome, which these scripts never touch (compose project `cithara-test`, container names `cithara-test-*`).
+
+## Quick start: a ready Navidrome
+
+From the repository root. The scripts read `.env` when it exists and `.env.example` otherwise, so the defaults work without a copy; `cp tools/api-compat/.env.example tools/api-compat/.env` only if you want to change ports or addresses. A variable already set in the shell wins over those files (`AMPACHE_TRANSCODE=1 servers/ampache/init.sh`, `BIND_ADDRESS=0.0.0.0 ./up.sh ...`).
+
+```sh
+cd tools/api-compat
+docker ps --filter name=cithara-test --format '{{.Names}}'   # nothing: someone else's stack would be listed here
+./dataset/generate.sh                    # about 15 s on arm64; builds the generator image the first time
+./up.sh navidrome                        # starts the container
+./servers/navidrome/wait.sh              # "navidrome ready (liveness HTTP 200) after 1 s"
+./servers/navidrome/init.sh              # accounts, secrets, scan; about 5 s
+./wait-ready.sh navidrome                # ends with "navidrome: READY after 2 s: albums 21, songs 663, equal to the expected counts"
+```
+
+Navidrome is now at `http://127.0.0.1:4601` (host), `http://10.0.2.2:4601` (emulator). Then, to leave:
+
+```sh
+./collect.sh navidrome                   # logs and facts into results/<date>/navidrome/
+./down.sh navidrome                      # removes the container
+./reset.sh navidrome --yes               # also deletes .data/navidrome; without --yes it asks first
+```
+
+The same five steps work for the other servers; only the names change (`up.sh gonic`, `servers/gonic/wait.sh`, ...). Times observed on an arm64 laptop with the images already pulled:
+
+| Server | `wait.sh` after `up.sh` | `init.sh` | Remarks |
+|---|---|---|---|
+| Navidrome | 1 s | 5 s | |
+| Gonic | 5 s (includes the scan at start) | 3 s | |
+| LMS | 1 s | 8 s | `init.sh` stops and starts the container once |
+| Ampache | 26 s | 12 s | slowest start; `init.sh` runs `wait.sh` itself |
+| Nextcloud Music | 49 s (use `wait.sh --liveness`: the plain form needs the secrets that `init.sh` writes) | 41 s | first run only; a second `init.sh` takes 1 s and does nothing |
+
+## Commands
+
+All run from `tools/api-compat/` (they also work from anywhere by path). Targets: `navidrome gonic lms ampache nextcloud proxy aux`, and `all` for every target that has a compose file. Exit status is 0 on success, 1 on an error, 2 on a usage error.
+
+| Command | Effect |
+|---|---|
+| `dataset/generate.sh [verify\|image]` | Generates `dataset/out/` (music and `manifest.json`). `verify` regenerates elsewhere and compares |
+| `up.sh <target>` | `docker compose up -d` for the target (builds the Nextcloud variant on first use) |
+| `servers/<server>/wait.sh [seconds]` | Waits for the container's liveness check; needs no credentials |
+| `servers/<server>/init.sh` | Creates accounts, writes `.secrets/<server>.env`, scans the library. Idempotent. **Run it after every `up.sh`** (see below) |
+| `wait-ready.sh <server> [--timeout s] [--details]` | Sign-in with the test account, then album and song counts equal to the manifest after the server's adjustments in `dataset/expected.yaml`. Exit 0 ready, 1 not ready, 2 configuration error |
+| `wait-aux.sh [--timeout s]` | After `up.sh aux`: `feed-prep` has exited 0, `feed.xml` and the radio stream answer on `FEED_PORT` and `RADIO_PORT` (default timeout 60 s). Exit 0 ready, 1 not ready (it says which part), 2 configuration error |
+| `logs.sh <target> [docker compose logs options]` | Live container logs, **unfiltered**: read them, do not save them (use `collect.sh`) |
+| `collect.sh <target\|all> [folder]` | Filtered logs and facts into a folder; see "Logs and results" |
+| `collect.sh --versions` | Prints `versions.md` |
+| `down.sh <target>` | Stops and removes the containers |
+| `reset.sh <target> [--yes]` | `down.sh` plus deleting `.data/<target>`. Asks for `yes` unless `--yes` |
+| `run-integration.sh <server\|all> [--keep] [--record]` | The whole sequence for one server or the five in turn: `up.sh <server>`, `up.sh aux` (podcast feed and radio stream, which the podcast and radio cases need; started and stopped with every server), `wait.sh`, `init.sh`, `wait-aux.sh` (at most 60 s, else the run stops before Gradle with "the aux services did not start"), `wait-ready.sh`, the Gradle gate (`-PserverIt=<server>`), ledger, JUnit XML, HTML report and filtered logs into `results/<date>/<server>/` (the aux logs in its `aux/` sub-folder), then `down.sh aux` and `down.sh <server>` unless `--keep` (both stay up). Exit 1 on any failure that is not an open finding. Refuses to start while `cithara-test` containers run |
+| `ci-emulator.sh start [--allow-macos] \| stop` | A throw-away headless `google_apis` x86_64 test emulator (AVD `cithara_ci`, port 5560, never 5554) built with `sdkmanager`, `avdmanager` and `emulator` only, for the weekly offline suite; prints its serial. Refuses to start on macOS unless `--allow-macos` or `CI_EMULATOR_ALLOW_MACOS=1`. See "The offline subset (CI)" below |
+| `run-e2e.sh <server> <serial> [--class <fqcn> \| --package <pkg>] [--annotation <fqcn>] [--role <ROLE>] [--keep] [--reuse] [--fault-proxy] [--host-harness] [--strict-skips]` | The end-to-end (instrumented, UI Automator) suites of the app against one server on one emulator (E2E-020). `--annotation <fqcn>` runs only the cases tagged with that annotation (the instrumentation argument `annotation`; excludes `--class`; the offline subset is `com.gesaracino.cithara.e2e.support.OfflineSuite`). `--fault-proxy` starts `faultproxy/faultproxy.py` for the run with the server of the run as its explicit upstream (the port of `CLIENT_BASE_URL`; never 4533), waits for its control port, stops it when the run ends (also on failure), keeps its log as `faultproxy.log` and takes the emulator's fault rules out at the end; see "End-to-end suites that need the fault proxy" below. `--host-harness` starts `e2e-host-harness.sh` for the four host-assisted cases (see "Host harness" below). The serial is mandatory and never `emulator-5554`; `ANDROID_SERIAL` is always set. Fresh mode: `up.sh`, `wait.sh`, `init.sh`, `wait-ready.sh`, `./gradlew connectedFullDebugAndroidTest` (default package `com.gesaracino.cithara.e2e`, account role `USER`), then results into `results/<date>/<server>-e2e/`: JUnit XML, `skip-ledger.tsv`, `logcat-filtered.txt` (app and test tags, no query strings), a screenshot after a failure, the server log through `collect.sh`, `summary.txt`; then `down.sh` unless `--keep`. `--reuse`: the server is already up and READY (checked with `wait-ready.sh`): no up, init or down, and running containers are no reason to refuse. `SECRETS_DIR` (default `.secrets`; only with `--reuse`) and `MANIFEST_FILE` for a worktree that has neither. The raw per-test logcat files are deleted from `app/build` on exit, and the results are searched for secrets at the end. `--strict-skips` makes any case skipped with the category "needs configuration" (no root, no fault proxy, ...: a broken setup, read from the category column of `skip-ledger.tsv`) fail the run and names those cases and their reasons in the summary; skips of other categories (for example "unsupported": Navidrome has no podcasts; the other categories are "capability not declared" and "not applicable") stay skips; `--annotation` implies it. On an `emulator-NNNN` serial, whatever the way the run ends (also an interrupt or a failure), the exit trap runs `emulator-rules.sh <serial> rules-off` (a warning when there is no root) and `cmd connectivity airplane-mode disable`, with or without `--fault-proxy`; never on another serial. Exit 0 passed, 1 a failure, a leak or a "needs configuration" skip under `--strict-skips`, 2 usage or configuration error |
+| GitHub Actions workflow `Server integration` (`.github/workflows/server-integration.yml`, INTEG-040) | Also runs on its own every Monday at 03:17 UTC (a schedule, on the default branch): all five servers, one runner each (`fail-fast` off, so one failing server does not stop the others), stock servers (no variant) and `exclusive` off; one artifact per server as below. Started by hand: Actions tab, `Server integration`, Run workflow, choose `server` (`all`, `navidrome`, `gonic`, `lms`, `ampache`, `nextcloud`; `all` starts the same five runners as the schedule, each with its own job, artifact and summary, using the chosen `variant` and `exclusive` for every server). Optional `variant` (Ampache with `AMPACHE_TRANSCODE=1`, Nextcloud with `NEXTCLOUD_VARIANT=ffmpeg`; no effect on the others) and `exclusive` (default on: `CITHARA_IT_EXCLUSIVE=true`, for the cases that need the server to themselves). On an `ubuntu-latest` runner it generates the dataset and makes one call of `run-integration.sh <server>`; nothing is stored in repository secrets, the accounts are generated by `init.sh` and registered with the log masking. It uploads the artifact `integration-results-<server>` (`nextcloud-ffmpeg`, `ampache-transcode` for the variants), kept 30 days: `skip-ledger.tsv`, `junit/`, `html/`, `gradle.log`, the filtered server logs and facts of `collect.sh` (the aux logs in `aux/`), and `summary.txt` (also shown on the run's summary page); never `.secrets/` or `.data/`. The job fails like the runner does (exit 1: a failure that is not an open finding). One run per server at a time. Expected duration (an estimate from the local times and a cold Gradle build, not measured yet): about 20 to 30 minutes for Navidrome, Gonic and LMS, 25 to 35 for Ampache, 30 to 45 for Nextcloud (more with the ffmpeg image build); limit 90 minutes |
+
+Order for one server: `up.sh`, `wait.sh`, `init.sh`, `wait-ready.sh`. For Nextcloud the first `wait.sh` is `wait.sh --liveness`.
+
+**Run `init.sh` after every `up.sh`.** `down.sh` removes containers but keeps `.data/`, except that Navidrome's SQLite database lives on a tmpfs (SQLite failed on a Docker Desktop bind mount) and is lost with the container. After `down.sh navidrome`, `up.sh navidrome`, `wait-ready.sh` stops with "the test account does not sign in (... error 40)"; `init.sh` creates the accounts and scans again (and writes new credentials). For the other servers `init.sh` finds everything in place and does nothing (Nextcloud and LMS: about 1 s), so the habit is free. `docker compose restart` keeps Navidrome's database. See [servers/README.md](servers/README.md).
+
+### Variants
+
+| Variant | How | Notes |
+|---|---|---|
+| Nextcloud with ffmpeg (Music transcodes in `stream`) | `NEXTCLOUD_VARIANT=ffmpeg` in `.env` or in the shell, then use the same scripts: `NEXTCLOUD_VARIANT=ffmpeg ./up.sh nextcloud`, `NEXTCLOUD_VARIANT=ffmpeg servers/nextcloud/init.sh`, and the same value for `down.sh`, `reset.sh`, `logs.sh`, `collect.sh` | The first start builds a local image from the pinned one (a few minutes, downloads a Debian package). Switching needs no reset: data stays in `.data/nextcloud`. `collect.sh` then shows the image `cithara-test/nextcloud-ffmpeg:local` (its base is `NEXTCLOUD_IMAGE` in `servers/nextcloud/versions.env`). Details: `servers/nextcloud/compose.ffmpeg.yaml` |
+| Ampache with transcoding | `AMPACHE_TRANSCODE=1` in `.env` or in the shell (`AMPACHE_TRANSCODE=1 servers/ampache/init.sh`; the shell wins), then `servers/ampache/init.sh` again | `0` turns it off again; no reset and no new scan. Listed in `.env.example`. Every `init.sh` run also keeps sharing (preference `share`) on and a podcast catalogue `podcasts` in place, so `createShare` and `createPodcastChannel` (ADMIN) work |
+| Reverse proxy, HTTP and HTTPS | `up.sh proxy` (with the servers running, or before them: a server that is down answers 502) | [proxy/README.md](proxy/README.md): port map, limits, certificates, CA install |
+| Podcast feed and radio | `up.sh aux` (needs `dataset/generate.sh` first) | [aux/README.md](aux/README.md): addresses inside the network and from the emulator |
+
+## Ports
+
+All on `BIND_ADDRESS` (default `127.0.0.1`), all variables in `.env`.
+
+| Target | Port | Address on the host |
+|---|---|---|
+| Navidrome | 4601 | `http://127.0.0.1:4601` |
+| Gonic | 4602 | `http://127.0.0.1:4602` |
+| LMS | 4603 | `http://127.0.0.1:4603` |
+| Ampache | 4604 | `http://127.0.0.1:4604` |
+| Nextcloud Music | 4605 | `http://127.0.0.1:4605/index.php/apps/music/subsonic` |
+| Proxy, HTTP, same order | 4611 to 4615 | |
+| Proxy, HTTPS (test CA), same order | 4621 to 4625 | `https://127.0.0.1:4621` ... |
+| Podcast feed, radio stream | 4631, 4632 | `/feed.xml`, `/test.ogg` |
+
+The address a user types in Cithara is `CLIENT_BASE_URL` in `.secrets/<server>.env`; the client adds `/rest`.
+
+## Credentials
+
+- Every `init.sh` writes `.secrets/<server>.env` (git-ignored, mode 600): `KEY='value'` lines, sourceable by bash. Keys: `SERVER`, `SERVER_VERSION`, `CLIENT_BASE_URL`, and per account `<ROLE>_USER`, `<ROLE>_SECRET` (what Cithara's password field takes: password, LMS API key, Ampache Subsonic password, Nextcloud API password) and `<ROLE>_AUTH` (`token` or `legacy`), with ROLE `ADMIN`, `USER`, `SPECIAL` or `LIMITED`. Which accounts exist on which server: design section 11.
+- Passwords are random and new after every `reset.sh`. Only `cithara-special` has a fixed, test-only password (the text of the encoding tests).
+- **Never print a secret**: no `cat`, `echo`, `set -x`, `curl -v`, and no request line with `u`, `p`, `t`, `s` or `apiKey` in a query. The scripts print variable names, never values. To use one, `. .secrets/navidrome.env` inside a script and pass the variable on, preferably in a request body or on a `curl --config -` pipe, as `wait-ready.sh` does.
+- Passwords of the Nextcloud database and admin are in `.data/nextcloud/secrets/`; the test CA key is in `.secrets/proxy/`. Test-only, and equally never printed.
+- Icecast's test passwords are the defaults named in [aux/README.md](aux/README.md).
+
+## Reaching the servers from Android
+
+`localhost` on a device is the device, never the computer.
+
+### Emulator
+
+`10.0.2.2` is the host's loopback as the emulator sees it, so the ports above work unchanged (checked from inside `cithara_mig37` on 2026-11-25 with an unauthenticated request to each server).
+
+| Server | Address in Cithara | HTTPS through the proxy |
+|---|---|---|
+| Navidrome | `http://10.0.2.2:4601` | `https://10.0.2.2:4621` |
+| Gonic | `http://10.0.2.2:4602` | `https://10.0.2.2:4622` |
+| LMS | `http://10.0.2.2:4603` | `https://10.0.2.2:4623` |
+| Ampache | `http://10.0.2.2:4604` | `https://10.0.2.2:4624` |
+| Nextcloud Music | `http://10.0.2.2:4605/index.php/apps/music/subsonic` | `https://10.0.2.2:4625/index.php/apps/music/subsonic` |
+
+Cithara allows cleartext and treats `10.0.2.2` as a local address, so on API 37 the local-network permission is asked (the tests grant it). Always pass `-s <serial>` to `adb`: the user's own emulator or phone may be attached.
+
+### HTTPS and the test CA
+
+Cithara trusts user-installed CAs, so the proxy's certificate works once `.secrets/proxy/ca.crt` is installed on the device as a CA certificate (the device needs a screen lock). Steps for the emulator (`adb -s <serial> push`, then Settings > Security > Install a certificate) and the phone are in [proxy/README.md](proxy/README.md), "Install the test CA on Android". The certificate covers `localhost`, `127.0.0.1`, `10.0.2.2` and `ADVERTISED_HOST`.
+
+### A phone on the same network (documented, not tried here)
+
+Ask before using the phone, restore it afterwards, and never accept a consent prompt on the user's behalf. Then:
+
+1. Find the computer's LAN address (macOS `ipconfig getifaddr en0`, Linux `hostname -I`).
+2. In `.env`: `ADVERTISED_HOST=<that address>` and `BIND_ADDRESS=0.0.0.0`. The ports are then open to the whole network: use a trusted network and switch back to `127.0.0.1` afterwards.
+3. Apply it: `down.sh` and `up.sh` for each running target (the proxy reissues its certificate for the new address and keeps its CA), and run `servers/nextcloud/init.sh` again so that Nextcloud's trusted domains include the address.
+4. Open the ports in the host firewall (4601 to 4605 for HTTP, 4611 to 4615 and 4621 to 4625 through the proxy). macOS: System Settings > Network > Firewall > Options, allow incoming connections for Docker. Linux: `sudo ufw allow 4601:4605/tcp` or `sudo firewall-cmd --add-port=4601-4605/tcp` (Docker's own rules may already let published ports through). Windows: an inbound Defender rule for the same ports.
+5. In Cithara use `http://<address>:4601` and so on. If it does not connect: the phone is on another network or a guest Wi-Fi that isolates clients, a VPN or managed profile (Intune) blocks the local network, or the firewall step is missing. `curl http://<address>:4601/ping` from another computer on the network tells which side fails.
+
+## Fault injection
+
+For device checks that need a server or a network that misbehaves in a repeatable way (offline UX, OUX-0.03). Host-side tools in `faultproxy/`, Python 3.9 standard library and bash 3.2, not part of Gradle. Test AVDs only.
+
+### Safety rules
+
+- Test AVDs only: a `cithara_*` AVD started with `-port 5560` (serial `emulator-5560`). **Never `emulator-5554`** (the developer's own emulator) and never a phone; `emulator-rules.sh` refuses both.
+- Always pass the serial: `adb -s emulator-5560 ...`.
+- Remove every rule after a check: `faultproxy/emulator-rules.sh emulator-5560 rules-off`, then `status` must print `no rules`. `status` lists only the rules the script adds: after F8 also check that `iptables -S OUTPUT` and `ip6tables -S OUTPUT` show no `REJECT` rule (see F8 below). Stop the proxy (Ctrl-C), turn airplane mode off, restore animation scales.
+- Checks that only read may use the developer's Navidrome (`10.0.2.2:4533`). **Never write to it** (likes, ratings, playlists, shares, scrobbles, passwords): writes go to the Docker servers (Navidrome on 4601).
+- Scrobbling off unless a check tests scrobbles on a Docker server. On the developer's Navidrome play only tracks shorter than 10 minutes: longer ones create server bookmarks.
+- Process death without `force-stop` when background work is under test: `force-stop` also cancels the app's scheduled work and alarms, which hides what the app does after a real process death. `adb shell am kill` does not end a process that runs a foreground (playback) service; use `adb shell run-as <package> kill <pid>` (debug builds), or `am force-stop` when no background work is under test.
+- Evidence never contains credentials, tokens, full media URLs or query strings. The proxy's log has none by design.
+
+### Fault methods
+
+`<port>` is the server port as the emulator sees it: 4533 (local Navidrome) or 4601 (Docker Navidrome).
+
+| ID | Fault | How |
+|---|---|---|
+| F1 | Device network loss | `adb -s emulator-5560 shell cmd connectivity airplane-mode enable`, later `disable` |
+| F2 | Server refused, device online | `faultproxy/emulator-rules.sh emulator-5560 reject-on <port>` |
+| F3 | Server black-holed (packets dropped) | `faultproxy/emulator-rules.sh emulator-5560 drop-on <port>` |
+| F4 | Latency | Proxy rule `delay_ms` |
+| F5 | One endpoint stalls | Proxy rules `match` (regex on the endpoint name, e.g. `^getAlbum$`) and `stall` |
+| F6 | HTTP status from the server side (5xx, 401, 3xx) | Proxy rules `status`, or `redirect`, with `match` |
+| F7 | Subsonic error envelope on HTTP 200 (e.g. error 40) | Proxy rule `subsonic_error` |
+| F8 | Wi-Fi without validated internet, server reachable | See "F8: a network without validated internet" below (verified on the test AVD; not managed by `emulator-rules.sh`) |
+| F9 | Reverse proxy up, music server down | `./up.sh proxy`, then stop the server's container (`docker stop cithara-test-<server>-1`, e.g. `cithara-test-navidrome-1`; never the developer's own container `navidrome`): the proxy ports 4611 to 4615 (HTTP) and 4621 to 4625 (HTTPS) answer 502 |
+| F10 | Process death | `adb -s emulator-5560 shell run-as <applicationId> kill <pid>` (debug build; `am kill` does not end a process with a foreground playback service; `force-stop` only when no background work is under test) |
+
+### The proxy
+
+`faultproxy/faultproxy.py` listens on `127.0.0.1:4599` only, forwards to the upstream, and applies rules. Run it from the repository root:
+
+```sh
+python3 tools/api-compat/faultproxy/faultproxy.py --upstream 127.0.0.1:4601 # Docker Navidrome (--upstream is required)
+python3 tools/api-compat/faultproxy/faultproxy.py --upstream 127.0.0.1:4601 --rules tools/api-compat/faultproxy/rules.example.json
+python3 tools/api-compat/faultproxy/faultproxy.py --self-test               # no emulator, no server needed
+```
+
+Options: `--upstream host:port` (required, no default; port 4533, the developer's own server, is refused and the proxy does not start), `--listen-port` (4599), `--control-port` (4598), `--rules <file>`. It exits 1 with a message when a port is taken. It forwards method, headers and body, streams large bodies (audio, `Range` requests work), and logs one line per request on stdout: time, endpoint name, outcome (`200 1234B`, `injected 503`, `STALL`, `+8000ms`). Never query strings, headers or bodies. The log is also the "requests sent" count for a check: count the lines of an endpoint. Plain HTTP only: it does not terminate TLS.
+
+To make the app go through it without changing the server address in Cithara, redirect the emulator's traffic for the server port to the proxy (the host's loopback is `10.0.2.2` for the emulator):
+
+```sh
+tools/api-compat/faultproxy/emulator-rules.sh emulator-5560 nat-on 4601    # the Docker server's port
+```
+
+The app keeps `http://10.0.2.2:4601`; the proxy's upstream must be the same server (`--upstream 127.0.0.1:4601`). `GET http://127.0.0.1:4598/__fault` answers `{"source": ..., "rules": [...], "upstream": "127.0.0.1:4601"}`: E2E020OfflineScreensTest reads the upstream from it and fails the case, before any traffic goes through, when it is missing or is port 4533.
+
+**Rules.** A list of rules; the first rule whose `match` fits the endpoint name applies (`/rest/getAlbum.view` is `getAlbum`; empty or absent `match` fits everything, so keep a catch-all last). Examples of each field: `faultproxy/rules.example.json`.
+
+| Field | Effect |
+|---|---|
+| `match` | Regex (`re.search`) on the endpoint name |
+| `delay_ms` | Wait, then do what the rest of the rule says, or forward |
+| `status` | Answer this HTTP status with a short text body |
+| `stall` | Accept the request and never answer; the socket is kept until the client closes it |
+| `subsonic_error` | HTTP 200 with a `failed` envelope and this error code (or `{"code": N, "message": "..."}`): JSON when the request's `f` is `json`, XML when `f` is absent or `xml` |
+| `redirect` | A 3xx status; `Location` is the same path on the origin the client used (from its `Host` header) |
+
+**Where rules come from.** Rules sent to the control port win while they are set (an empty list also wins); `DELETE` clears them and the `--rules` file (re-read on every request) applies again. The control port is `127.0.0.1:4598`, from the emulator `10.0.2.2:4598`:
+
+```sh
+curl -s -X POST 127.0.0.1:4598/__fault -d '[{"match":"^getAlbum$","stall":true}]'   # replace the rules
+curl -s 127.0.0.1:4598/__fault                                                       # {"source": ..., "rules": [...]}
+curl -s -X DELETE 127.0.0.1:4598/__fault                                             # clear
+```
+
+A body is a list of rules, `{"rules": [...]}` or one rule object; a bad rule answers 400 and changes nothing. Typical rules: `[{"delay_ms":8000}]` (F4), `[{"status":503}]` (F6), `[{"match":"^ping$","subsonic_error":40}]` (F7).
+
+### Emulator rules
+
+`faultproxy/emulator-rules.sh <serial> nat-on <port> | reject-on <port> | drop-on <port> | rules-off | status`. It needs an explicit emulator serial, refuses `emulator-5554`, runs `adb root` and waits for the device before it touches `iptables`.
+
+| Command | iptables rule added on the device |
+|---|---|
+| `nat-on <port>` | `-t nat -I OUTPUT -p tcp -d 10.0.2.2 --dport <port> -j DNAT --to-destination 10.0.2.2:4599` |
+| `reject-on <port>` | `-I OUTPUT -p tcp -d 10.0.2.2 --dport <port> -j REJECT --reject-with tcp-reset` |
+| `drop-on <port>` | `-I OUTPUT -p tcp -d 10.0.2.2 --dport <port> -j DROP` |
+| `rules-off` | Deletes every rule of the three kinds above (filter and nat `OUTPUT` to `10.0.2.2`) until none is left; nothing else |
+| `status` | Lists them, or prints `no rules` |
+
+`nat-on` only redirects new connections: connections the app opened before it (OkHttp keeps them alive for minutes) still go straight to the server, so API requests can bypass the proxy while covers go through it. After `nat-on`, restart the app (send it to the background with `adb -s emulator-5560 shell input keyevent 3`, then end the process with `adb -s emulator-5560 shell run-as <applicationId> kill <pid>` (debug builds; `adb shell am kill` does not end a process that runs a foreground playback service) or `adb -s emulator-5560 shell am force-stop <applicationId>` (when no background work is under test), and launch it again) or toggle airplane mode, and check the proxy log for the endpoint you expect.
+
+After `nat-on`, the filter table sees the destination port that the NAT rule produced: **4599**. So with the proxy in the path, `reject-on 4599` or `drop-on 4599` act on the proxied traffic, and `reject-on <port>` no longer matches. Without `nat-on`, use the server port. Rules do not survive a cold boot of the emulator, but do survive a snapshot restore: always run `rules-off`.
+
+### F8: a network without validated internet
+
+Goal: the device's default network is connected and the server is reachable, but Android's connectivity check fails, so the network never gets the `VALIDATED` capability (as on a Wi-Fi with a LAN-only server and no internet). Verified on `cithara_e2e2` (API 37) on 2026-12-02. On these AVDs the default network is the emulated **mobile** network, not Wi-Fi; the procedure works on whichever network is the default. `emulator-rules.sh` does not manage these rules.
+
+1. `adb -s emulator-5560 root`.
+2. Block everything except the emulator's own network (host `10.0.2.2`, DNS `10.0.2.3`) and loopback, for IPv4 **and** IPv6 (the connectivity check also uses IPv6; with the IPv4 rule alone the network still validates):
+   - `adb -s emulator-5560 shell 'iptables -I OUTPUT ! -o lo ! -d 10.0.2.0/24 -j REJECT'`
+   - `adb -s emulator-5560 shell 'ip6tables -I OUTPUT ! -o lo -j REJECT'`
+3. Make Android create and evaluate a new network: `adb -s emulator-5560 shell cmd connectivity airplane-mode enable`, wait 4 s, then `… airplane-mode disable`; wait about 40 s. (`svc wifi` / `svc data` toggles did not trigger a new evaluation.)
+4. Verify: `adb -s emulator-5560 shell dumpsys connectivity | grep -E '^  NetworkAgentInfo'`. The default network's score policies list `EVER_EVALUATED` but neither `EVER_VALIDATED` nor `IS_VALIDATED`. The server still answers: `adb -s emulator-5560 shell 'toybox nc -z -w 3 10.0.2.2 <port> && echo open'`.
+5. Undo: `adb -s emulator-5560 shell 'iptables -D OUTPUT ! -o lo ! -d 10.0.2.0/24 -j REJECT'` and `adb -s emulator-5560 shell 'ip6tables -D OUTPUT ! -o lo -j REJECT'`, then the airplane-mode cycle of step 3; after about 25 s the new network shows `IS_VALIDATED` again. Check with `iptables -S OUTPUT` and `ip6tables -S OUTPUT` that no `REJECT` rule is left.
+
+### End-to-end suites that need the fault proxy
+
+The offline screens suite (`E2E020OfflineScreensTest`, OUX-4.01) drives the proxy from the device. Run it on a test AVD (`emulator-5560`, never `emulator-5554`; an image that allows `su`) against Docker Navidrome and gonic:
+
+```sh
+tools/api-compat/run-e2e.sh navidrome emulator-5560 --fault-proxy --class com.gesaracino.cithara.e2e.E2E020OfflineScreensTest
+tools/api-compat/run-e2e.sh gonic emulator-5560 --fault-proxy --class com.gesaracino.cithara.e2e.E2E020OfflineScreensTest
+```
+
+What `--fault-proxy` does: starts `faultproxy.py --upstream 127.0.0.1:<the server's port>` in the background (the port is read from `CLIENT_BASE_URL`; the script refuses 4533 and a proxy that is already running, and never passes a secret to it), waits until `127.0.0.1:4598` answers, and stops it when the run ends, also after a failure or an interrupt (an `EXIT` trap). When the run ends (also after a failure or an interrupt) it runs `emulator-rules.sh <serial> rules-off` and switches airplane mode off, for every run on an `emulator-NNNN` serial. The proxy's log, endpoint names and outcomes only, is saved as `faultproxy.log` in the results folder.
+
+How the tests use it: a case sends its rules to the control port as `10.0.2.2:4598` (the client refuses any other address), puts in the NAT rule of `emulator-rules.sh nat-on <server port>` itself through `su 0 iptables` (the app keeps its configured address; the app's client is built again so that its connections are new), and removes the rules, the NAT rule, the outage rule of E2E015 and airplane mode in `@After` and in a `finally`. A case that needs the proxy and finds none on the control port skips with the ledger reason `needs configuration`; so does a case on a device without `su`. Cases that a server cannot serve skip with their own reason: the Podcast tab on Navidrome (`getPodcasts` unsupported) and Share on gonic (`createShare` unsupported).
+
+| Class | What it covers |
+|---|---|
+| `E2E020OfflineScreensTest` | Saved, never-opened and known-empty sections offline; folder browsing and the Podcast tab offline; offline search over downloads; "Loading…" under latency; one stalled endpoint; a 502 (server problem chip); refused credentials (sign-in needed, then resumed; the stand-in for a password change, no password is changed anywhere); one message per server-dependent action offline (instant mix, share, create playlist, unlike, pull); the chip clearing by itself within 15 s of the network's return; the start-up check with an unroutable local address (CON-14). Other end-to-end classes (`E2E010Test` to `E2E018Test`, `ArtistSimilarArtistsTest`, `RatingConflictE2eTest`) are described in their own KDoc and need no proxy |
+
+### Offline playback, delivery and flapping (`E2E021OfflinePlaybackSyncTest`) and the host harness
+
+```sh
+tools/api-compat/run-e2e.sh navidrome emulator-5560 --class com.gesaracino.cithara.e2e.E2E021OfflinePlaybackSyncTest
+tools/api-compat/run-e2e.sh gonic emulator-5560 --class com.gesaracino.cithara.e2e.E2E021OfflinePlaybackSyncTest
+```
+
+It needs no proxy; it uses airplane mode (no network) and the server's port refused with `su 0 iptables` (an emulator image that allows `su`; otherwise the cases skip with `needs configuration`). Cases: a mixed queue offline (the song that is not on the phone is skipped within 2 s, with its notice), a queue of remote songs (paused with the reason, no connection tried), a song downloaded after it was queued, a rating + playlist edit + play queue delivered after the network returns with no restart, an artist page with a pending like and rating after the app starts again with its memory gone (a stand-in for process death: the test runs in the app's own process, so a kill from the test would end the run; the real kill is the manual check in the class's KDoc), ten server toggles 2 s apart (chip changes, connections bounded), and the PLB-12, PLB-11 and CON-20 checks (each a case that asserts the expected behaviour: a failure confirms the finding).
+
+**Host harness.** Four cases need something done on the host while the emulator is offline: `RatingConflictE2eTest` and three opt-in cases of `E2E014Test` (`offlineRemovalPreservesConcurrentServerAppend`, `useServerVersionRestoresOpenPlaylistAfterOfflineRemovals`, `applyMyEditResolvesAllOfflinePlaylistRemovals`). `--host-harness` starts `e2e-host-harness.sh <server> <serial>` for the run and passes their opt-in arguments (`e2eRatingHost`, `e2ePlaylistHostAppend`, `e2ePlaylistHostReplace`, `e2eCaptureConflict`):
+
+```sh
+tools/api-compat/run-e2e.sh navidrome emulator-5560 --host-harness --class com.gesaracino.cithara.e2e.RatingConflictE2eTest
+tools/api-compat/run-e2e.sh navidrome emulator-5560 --host-harness --class com.gesaracino.cithara.e2e.E2E014Test#offlineRemovalPreservesConcurrentServerAppend
+```
+
+The harness reads the `E2e` log tag of the emulator (cleared once at its start) and, per marker, uses the run's USER account on the Docker server: `rating-host-four <song>` sets four stars and reads them back, `rating-host-check-three <song>` confirms three, `playlist-host-append <list> <song>` appends a song, `playlist-host-replace <list> A B C D` replaces the playlist with `D C B A D C B`, `playlist-conflict-ready` takes a screenshot into the results folder; each ends by setting `cithara_e2e_rating_host`, `_playlist_append`, `_playlist_replace` or `_conflict_capture` to `done` (or `confirmed`), and leaves it unset, saying why, when its check fails. It refuses `emulator-5554`, a physical device, a server that is not on this machine's loopback and port 4533; `run-e2e.sh` stops it in its exit trap and saves its scrubbed log as `host-harness.log`.
+
+## The offline subset (CI)
+
+The annotation `com.gesaracino.cithara.e2e.support.OfflineSuite` (OUX-4.04) tags the end-to-end cases that cover the server away, the network gone or the connection cut, and what is sent afterwards. Tagged:
+
+- `E2E015Test`: `theOfflineBadgeAndSheetFollowTheServer`, `theOfflineSheetNamesTheNetworkWhenThePhoneIsDisconnected`, `cachedScreensCanBeBrowsedWhileTheServerIsAway`, `aDownloadedSongPlaysWhileTheServerIsAway`, `aLikeMadeOfflineReachesTheServerWithoutRestart`, `aLikeMadeOfflineReachesTheServerAfterReconnect`, `aPlayMadeOfflineReachesTheServerWithItsTime`, `aDownloadAskedForWhileTheServerIsAwayCompletesWhenItIsBack`, `songsAreDownloadedToAFolderTheUserChoseAndPlayOffline`
+- `E2E011Test#lib23_browsingScreensKeepWhatWasLoadedWhenTheServerIsUnreachable`
+- `E2E013Test`: `seeksATranscodeTheCacheHoldsWholeWithNoNetwork`, `reconnectsAStreamAfterAShortInterruption`, `offersRetryAfterALongerInterruption`
+- `E2E014Test`: `aLikeMadeOfflineIsSentWhenTheNetworkIsBack`, `aRatedAlbumKeepsItsStarsWhenThePhoneIsOffline`, `aSongRatingStaysInThePlayerAfterSkippingBackOffline` (the three opt-in host-assisted playlist cases also use airplane mode but need `--host-harness`, so they are not in the subset)
+- the whole classes `E2E018Test`, `E2E020OfflineScreensTest` and `E2E021OfflinePlaybackSyncTest`
+
+Run it on a test emulator against Docker Navidrome:
+
+```sh
+tools/api-compat/run-e2e.sh navidrome emulator-5560 --annotation com.gesaracino.cithara.e2e.support.OfflineSuite --fault-proxy
+```
+
+`--annotation` is combined with the package filter (default `com.gesaracino.cithara.e2e`); it excludes `--class`. A new offline case gets `@OfflineSuite` and a line above.
+
+The weekly workflow `.github/workflows/offline-suite.yml` (Tuesday 03:47 UTC and manual dispatch, `ubuntu-latest`, 120 minutes) does exactly that on a CI emulator, with no third-party action to start the emulator (the project's rule; the workflow uses the same SHA-pinned `gradle/actions/setup-gradle` as the repository's other workflows) and no repository secrets: it opens `/dev/kvm` with the udev rule GitHub documents, generates the dataset like `server-integration.yml`, starts the emulator with `ci-emulator.sh start`, runs `run-e2e.sh navidrome <serial> --annotation … --fault-proxy --strict-skips` (a case skipped as "needs configuration", for example because `adb root` or the proxy failed, fails the job instead of passing as a skip; fresh mode: the script starts and stops the server; the log masking of the integration workflow wraps it), uploads `tools/api-compat/results/` as `offline-suite-results` (never `.secrets/` or `.data/`) and stops the emulator. There is no retry, per case or per job.
+
+`ci-emulator.sh start` installs `system-images;android-<API>;google_apis;x86_64` (default API 35, `CI_EMULATOR_API`), creates the AVD `cithara_ci` (`CI_EMULATOR_AVD`; an AVD of that name is replaced), starts it with `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -port 5560` (`CI_EMULATOR_PORT`; 5554 is refused), waits for `sys.boot_completed` (`CI_EMULATOR_BOOT_TIMEOUT`, 600 s), then sets `svc power stayon true`, a very long screen-off timeout, the three animation scales to 0, and `adb root`, and prints the serial (also to `$GITHUB_OUTPUT`). `ci-emulator.sh stop` kills it. By hand on Linux it needs `ANDROID_HOME` with the command-line tools and a usable `/dev/kvm`. On macOS it refuses (the Mac has its own AVDs) unless you pass `--allow-macos` or set `CI_EMULATOR_ALLOW_MACOS=1`, usually with `CI_EMULATOR_ABI=arm64-v8a`.
+
+## Android Auto offline protocol (desktop head unit)
+
+For OUX-3.05's behaviour (saved library, fast failures, reasons, download marks). It needs a phone with Android Auto and the desktop head unit (DHU); the emulators here do not run Android Auto. **Consent rule: never accept the Android Auto consent or permission screens on the user's own phone on their behalf; the user does it, or the check waits.**
+
+1. Phone: Android Auto in developer mode (tap its version ten times, then "Start head unit server" from the menu). Computer: Android SDK `extras/google/auto/desktop-head-unit` installed.
+2. `adb -s <phone serial> forward tcp:5277 tcp:5277`, then `desktop-head-unit` (from the SDK's `extras/google/auto`). Connect Cithara's `full` or `play` build with a server that holds a saved library (open Albums, Artists, Playlists on the phone once while online) and at least one downloaded album.
+3. Online: browse Albums, Artists, Playlists, Downloads in the car UI; play a song. They load as before.
+4. Airplane mode on the phone (`adb -s <phone serial> shell cmd connectivity airplane-mode enable`). Observe, each in the DHU:
+   - Albums, Artists, Playlists and the starred lists show the **saved library** (what the phone saved), with no long wait; Downloads still lists the downloaded songs; a list with nothing saved shows one message row that opens Downloads.
+   - **Fast failures:** each tap answers at once (under 2 s), also with only the server away (`su 0 iptables -I OUTPUT -p tcp -d <host> --dport <port> -j REJECT --reject-with tcp-reset` on an emulator-hosted server; on a phone, stop the server).
+   - Downloaded songs and albums carry the **download mark** (OUX-3.05); others do not.
+   - Play a song that is not downloaded (for example from Recently played): the car shows the **reason** ("Playback stopped…" or the skip text) and the next downloaded song plays; with none left, playback pauses with the reason.
+   - Search or say "play <title of a downloaded song>": the downloaded match plays.
+5. Airplane mode off: the lists load again by themselves.
+6. Record in the execution log: date, phone and DHU versions, what each step showed, "not validated on a car host" when no phone was available. `docs/ANDROID_AUTO_CAR_CHECKLIST.md` is the list for a real car.
+
+## Logs and results
+
+`collect.sh <target|all> [folder]` writes, per target, to `results/<date>/<target>/` (git-ignored; with `all` and a folder, one sub-folder per target): `<service>.log` of every service (running or stopped), `containers.txt` (state, exit code, image reference with digest, image id), `dataset.txt` (dataset version and manifest hash), Ampache's own log files, and `notes.txt`. A target with no container gets the facts only. Runners can call it on exit. `run-integration.sh` calls it twice per server: for the server into `results/<date>/<server>/`, and for `aux` into `results/<date>/<server>/aux/` (`feed.log`, `feed-prep.log`, `radio.log`, `radio-source.log`, and its own `containers.txt`, `dataset.txt`, `notes.txt`), so that a podcast case that fails because of the feed can be read.
+
+Credentials in logs are real. What each server leaks, and how `collect.sh` deals with it:
+
+| Leak | Where | Handling |
+|---|---|---|
+| LMS logs every failed Subsonic call with its parameters, token and salt (`with params = {s=...}, {t=...}`; FU-31) | LMS container log | the line is replaced by a marker (its time stamp stays) |
+| Ampache's image prints its internal MariaDB password once at the first start (`mysql -uadmin -p...`; FU-36) | Ampache container log | the value is masked, and also searched for in the result |
+| Nextcloud Music logs request URLs with `p` (the API password) when it warns "Request ... is not supported" (FU-37) | `nextcloud.log` | that log is switched off by `init.sh` (`logfile` is `/dev/null`), so nothing is collected from it; the Apache access log is written without query strings. A real server with the log on keeps users' passwords there: mentioned for REL-003 |
+| Request URLs with `u`, `p`, `t`, `s`, `apiKey` | any log | the query string after `?` is removed; any remaining parameter of those names has its value masked |
+| `Authorization` headers, Bearer tokens, JWTs | any log | masked |
+| The values in `.secrets/*.env` and `.data/*/secrets/*`, also URL-encoded | any file | replaced by `[masked secret]` (compared as text, never printed) |
+
+After filtering, `collect.sh` searches the whole target folder again for those values and for unmasked query parameters. A match prints the file name (never the value), removes the file when `collect.sh` wrote it, and exits 1. Do not save container output any other way (`docker logs > file`, `logs.sh > file`). On Linux the containers create the files under `.data/` as root (the Nextcloud secrets with mode 600), which `collect.sh` then cannot read; with `COLLECT_USE_SUDO=1` (set by the CI workflow) it reads them with `sudo -n`, and never calls `sudo` otherwise.
+
+**Instrumented tests on a device or emulator.** The Android Gradle plugin saves a raw logcat per test under `app/build/outputs/androidTest-results/connected/.../logcat-<class>-<test>.txt`. With a debug build these files hold request lines with `u`, `t`, `s` (and `p` in Legacy sign-in mode). Delete them after every run (the runners of E2E-002 to E2E-004 must do it); do not commit, attach or paste them. The test credentials are also visible in the Gradle and `am instrument` command lines, in the process list only.
+
+## Updating a server version
+
+A version update is a change to one `versions.env`, reviewed like code ([DOCKER_TEST_ENVIRONMENT_DESIGN.md](../../docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md) section 12, fixtures in [API_TEST_COVERAGE_PLAN.md](../../docs/api/plans/API_TEST_COVERAGE_PLAN.md) section 11).
+
+1. Find the new tag and the digest of its multi-arch index (for example `docker buildx imagetools inspect <image>:<tag>`; this asks the registry).
+2. Edit `servers/<server>/versions.env`: tag and digest together (Nextcloud: its image, the database image, and the Music version, URL and SHA-256 together). LMS: the schema guard in `init.sh` aborts when `db_version` is not the known one; re-read the two tables it fills first. Ampache: re-check the installer variables and `bin/cli` commands.
+3. Regenerate the list and check it: `./collect.sh --versions > versions.md`, then `git diff versions.md`.
+4. `./reset.sh <server> --yes`, `./up.sh <server>`, `servers/<server>/init.sh`, `./wait-ready.sh <server>`. A count that now differs makes `wait-ready.sh` time out and print the numbers: decide with `dataset/README.md` whether the server changed or the expectation was wrong, and edit `dataset/expected.yaml` only with evidence.
+5. Re-record the fixtures with the integration runner (`run-integration.sh <server> --record`, task INTEG-003): it writes a new `app/src/test/resources/subsonic/<server>-<version>/` folder and leaves the old one. Compare the two with `diff -r`: a changed answer is either harmless (ids, dates) or a behaviour change, to go into the feature matrix and, if it touches Cithara, a backlog task.
+6. Run the JVM tests and the end-to-end suites for that server; remove the old fixture folder when the new one passes.
+
+## Start over
+
+| Goal | Command |
+|---|---|
+| Wipe one server's data and accounts | `./reset.sh <server> --yes`, then the quick-start steps |
+| Stop everything, keep data | `./down.sh all` |
+| Back to nothing | `./down.sh all`, then delete `.data/` and `.secrets/` (and `dataset/out/` to regenerate the library; `results/` holds old runs) |
+
+`reset.sh` deletes only `<DATA_ROOT>/<target>`; `DATA_ROOT` in `.env` must not be empty, `/` or contain `..`.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `docker ps --filter name=cithara-test` lists containers you did not start | The project name is shared: another checkout's stack is running. Wait for it or stop it from its own folder; never run two stacks |
+| `error: '<server>' is not defined yet` | That server's folder has no `compose.yaml` in this checkout |
+| `Cannot connect to the Docker daemon` | Start Docker Desktop (or the daemon) |
+| Port already allocated | Another process uses 46xx: change the port in `.env`. Never use 4533 |
+| `wait-ready.sh`: "the test account does not sign in" (error 40) | The accounts do not exist (Navidrome after `down.sh`) or `.secrets` is stale: run `servers/<server>/init.sh`. Do not retry in a loop: failed sign-ins are throttled (Navidrome locks after 5, LMS blocks for seconds) |
+| `init.sh` stops: "the server has users but the secrets do not match" | Data kept but secrets lost (or the reverse): `./reset.sh <server> --yes` and start again |
+| Nextcloud `wait.sh`: "no .secrets/nextcloud.env" | Before the first `init.sh` use `servers/nextcloud/wait.sh --liveness`; `init.sh` also waits by itself |
+| `wait-ready.sh` times out with counts that stay put | The scan has not seen every file or the expectation differs: `./logs.sh <server> --tail 100`, then `dataset/expected.yaml` |
+| Gonic exits at its first start with `fatal error: fault` (SIGBUS, exit status 2) | Observed once on a Docker Desktop bind mount (its SQLite database; Navidrome had the same problem and moved to a tmpfs). `./reset.sh gonic --yes` and start again fixed it. If it repeats, report it: Gonic's database may need the same tmpfs |
+| `reset.sh`: "could not delete ..." | Files owned by a container user (Linux): `sudo rm -rf .data/<server>`, or, for LMS on Linux, create `.data/lms` yourself and set `LMS_RUN_AS=<uid>:<gid>` in `.env` (see `servers/lms/compose.yaml`) |
+| `up.sh` of the Nextcloud variant is slow at first | It builds a local image (Debian package download); later starts reuse it |
+| HTTP 414 through the proxy on 4611 to 4615 | Intended: nginx's default 8 KB request-line limit (F-07). Use the direct port or a POST |
+| 502 through the proxy | That server is down; start it, the proxy finds it within about 5 s |
+| HTTPS from a device fails | The test CA is not installed, or `ADVERTISED_HOST` changed: reissue with `down.sh proxy`, `up.sh proxy` ([proxy/README.md](proxy/README.md)) |
+| Phone or emulator cannot reach a server | Emulator: `10.0.2.2`, not `localhost`, and the server is up. Phone: see "A phone on the same network" |
+| `collect.sh` exits 1 with "LEAK: ..." | A secret survived in a file named in the message (a foreign file in the folder, or an unforeseen log format). `collect.sh` removed its own file; delete the other, fix the filter, never keep the file |
+
+Fixture, dataset and server-specific facts (counts that differ per server, m3u8 import limits, scan timing) are in `dataset/README.md` and `dataset/expected.yaml`.
+
+## Checked
+
+Every command of "Quick start", the variants, `collect.sh` and `versions.md` was run on macOS (arm64, Docker 29.9, Compose 5.6) on 2026-11-25 with the pinned images: all five servers started, initialised, reached the counts of `wait-ready.sh`, and answered from inside the `cithara_mig37` emulator at `10.0.2.2`. The phone section and the HTTPS install on a device are documented from the proxy task, not run here.

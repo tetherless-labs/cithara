@@ -1,0 +1,111 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "tags-5",
+    "recordedAt": "2026-11-26",
+    "expected": "Первый снег: the tags of the dataset",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "29coVTASPzQIWxllp1KlAe"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "29coVTASPzQIWxllp1KlAe",
+          "parent": "4PDb4pszONRaDhCkMub0mb",
+          "isDir": false,
+          "title": "Первый снег",
+          "album": "Тихие Огни",
+          "artist": "Северный Ветер",
+          "track": 1,
+          "year": 2017,
+          "genre": "Folk",
+          "size": 48938,
+          "contentType": "audio/ogg",
+          "suffix": "ogg",
+          "duration": 26,
+          "bitRate": 14,
+          "path": "Северный Ветер/Тихие Огни/01 - Первый снег.ogg",
+          "created": "2026-11-26T16:30:47.294139386Z",
+          "albumId": "4PDb4pszONRaDhCkMub0mb",
+          "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "первый снег",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Folk"
+            },
+            {
+              "name": "World"
+            }
+          ],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 44100,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "25m6WwuY3LQgkPR2CDsOJB",
+              "name": "Северный Ветер"
+            }
+          ],
+          "displayArtist": "Северный Ветер",
+          "albumArtists": [
+            {
+              "id": "25m6WwuY3LQgkPR2CDsOJB",
+              "name": "Северный Ветер"
+            }
+          ],
+          "displayAlbumArtist": "Северный Ветер",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

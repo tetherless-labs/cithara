@@ -1,0 +1,96 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getStarred2",
+    "scenario": "after-star-song",
+    "recordedAt": "2026-11-26",
+    "expected": "getStarred2 lists the starred song with its starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "starred2": {
+          "song": [
+            {
+              "id": "so-656",
+              "parent": "al-20",
+              "title": "Tick 377",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "starred": "2026-11-26T07:50:19Z",
+              "track": 377,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8312,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/377 Tick 377.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

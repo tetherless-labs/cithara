@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-transcode-all-nolimit-mp3-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=60067- | verdict: honoured: 206 bytes 60067-240267/240268",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "so-56",
+      "mediaType": "song",
+      "transcodeParams": "eyJmb3JtYXQiOiJvZ2ciLCJiaXRyYXRlIjoxMjgwMDAsInYiOiJ0czEifQ.zcGvRAWH3EKuDtTmAAxBr4spWCsUwCda47KdQiQUZnA"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Disposition": "inline; filename=\"Oriel Hart - Short Way Home.mp3\"",
+      "Content-Length": "180201",
+      "Content-Range": "bytes 60067-240267/240268",
+      "Content-Type": "audio/mpeg",
+      "ETag": "56",
+      "Server": "Apache/2.4.69 (Debian)",
+      "X-Content-Duration": "29"
+    },
+    "binary": {
+      "firstBytesHex": "9b01c7953981ec02e189b21601a6e80921826021b1810209e1801002c837c203a4732182a6edde16",
+      "sha256": "d6c77416ef780b7f7a559a6cc529d9b719a5b5862124182e93da383feb377e97",
+      "length": 180201
+    }
+  }
+}

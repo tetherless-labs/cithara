@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "savePlayQueue",
+    "scenario": "get",
+    "recordedAt": "2026-11-26",
+    "expected": "the queue saved with the ids in order, current and position",
+    "specRef": "Endpoints/savePlayQueue.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/savePlayQueue",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": [
+        "tr-17",
+        "tr-15",
+        "tr-16",
+        "tr-14"
+      ],
+      "current": "tr-15",
+      "position": "12500"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1"
+      }
+    }
+  }
+}

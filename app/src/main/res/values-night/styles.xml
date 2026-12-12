@@ -37,6 +37,12 @@
         <item name="snackbarStyle">@style/Widget.App.Snackbar</item>
         <item name="snackbarTextViewStyle">@style/Widget.App.Snackbar.TextView</item>
         <item name="snackbarButtonStyle">@style/Widget.App.Snackbar.Button</item>
+
+        <!-- See the light AppTheme in values/styles.xml. -->
+        <item name="materialButtonStyle">@style/Widget.Material3.Button</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.App.BottomSheetDialog</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.App.HeadlineSmall</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.App.LabelSmall</item>
     </style>
 
     <style name="AppTheme.Amoled.SurfacesOnly" parent="">
@@ -48,8 +54,8 @@
         <item name="colorSurfaceContainer">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutline">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutlineVariant">@color/md_theme_amoled_surface_override</item>
+        <item name="colorOutline">@color/md_theme_dark_outline</item>
+        <item name="colorOutlineVariant">@color/md_theme_dark_outlineVariant</item>
 
         <!-- Extended surface overriding -->
         <item name="materialSwitchStyle">@style/Widget.App.MaterialSwitch.Amoled</item>
@@ -74,7 +80,7 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
 
-    <style name="ThemeOverlay.App.BottomSheetDialog.Amoled" parent="ThemeOverlay.Material3.BottomSheetDialog">
+    <style name="ThemeOverlay.App.BottomSheetDialog.Amoled" parent="ThemeOverlay.App.BottomSheetDialog">
         <!-- This breaks Material3 default elevation -->
         <item name="backgroundTint">@color/md_theme_amoled_surface_override</item>
         <item name="elevationOverlayColor">@color/md_theme_amoled_surface_override</item>
@@ -91,8 +97,8 @@
         <item name="colorSurfaceContainer">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutline">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutlineVariant">@color/md_theme_amoled_surface_override</item>
+        <item name="colorOutline">@color/md_theme_dark_outline</item>
+        <item name="colorOutlineVariant">@color/md_theme_dark_outlineVariant</item>
     </style>
 
     <style name="Widget.App.BottomSheet.Amoled" parent="Widget.Material3.BottomSheet">
@@ -112,8 +118,8 @@
         <item name="colorSurfaceContainer">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutline">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutlineVariant">@color/md_theme_amoled_surface_override</item>
+        <item name="colorOutline">@color/md_theme_dark_outline</item>
+        <item name="colorOutlineVariant">@color/md_theme_dark_outlineVariant</item>
     </style>
 
     <style name="Widget.App.BottomNavigationView.Amoled" parent="Widget.Material3.BottomNavigationView">
@@ -133,8 +139,8 @@
         <item name="colorSurfaceContainer">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutline">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutlineVariant">@color/md_theme_amoled_surface_override</item>
+        <item name="colorOutline">@color/md_theme_dark_outline</item>
+        <item name="colorOutlineVariant">@color/md_theme_dark_outlineVariant</item>
     </style>
 
     <style name="ThemeOverlay.App.MaterialAlertDialog.Amoled" parent="ThemeOverlay.Material3.MaterialAlertDialog">
@@ -154,8 +160,8 @@
         <item name="colorSurfaceContainer">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutline">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutlineVariant">@color/md_theme_amoled_surface_override</item>
+        <item name="colorOutline">@color/md_theme_dark_outline</item>
+        <item name="colorOutlineVariant">@color/md_theme_dark_outlineVariant</item>
     </style>
 
     <style name="ThemeOverlay.App.Dialog.Amoled" parent="ThemeOverlay.Material3.Dialog">
@@ -175,8 +181,8 @@
         <item name="colorSurfaceContainer">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHigh">@color/md_theme_amoled_surface_override</item>
         <item name="colorSurfaceContainerHighest">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutline">@color/md_theme_amoled_surface_override</item>
-        <item name="colorOutlineVariant">@color/md_theme_amoled_surface_override</item>
+        <item name="colorOutline">@color/md_theme_dark_outline</item>
+        <item name="colorOutlineVariant">@color/md_theme_dark_outlineVariant</item>
     </style>
 
     <style name="ThemeOverlay.App.MaterialSwitch.Amoled" parent="">
@@ -208,11 +214,6 @@
         <item name="cornerFamilyTopRight">rounded</item>
         <item name="cornerFamilyBottomLeft">rounded</item>
         <item name="cornerFamilyBottomRight">rounded</item>
-    </style>
-
-    <style name="NoConnectionTextView">
-        <item name="background">?attr/colorErrorContainer</item>
-        <item name="android:textColor">?attr/colorOnErrorContainer</item>
     </style>
 
     <style name="ThemeOverlay.App.Amoled" parent="">

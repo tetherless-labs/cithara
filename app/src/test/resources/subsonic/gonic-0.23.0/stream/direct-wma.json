@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "direct-wma",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file, an audio content type",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-44"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/x-ms-wma",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "3026b2758e66cf11a6d900aa0062ce6c7a03000000000000060000000102a1dcab8c47a9cf118ee400c00c205365680000000000000000000000000000000000",
+      "sha256": "eb97c655f0d6ae32abefd2a68ceaf2a0fce06fcf3e97480e7c074aa41cd8f6c5",
+      "length": 87340
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "direct-range-long",
+    "recordedAt": "2026-11-26",
+    "expected": "206, 100 bytes from the middle of the song",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-85"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Content-Type": "audio/mpeg",
+      "Accept-Ranges": "bytes",
+      "Content-Range": "bytes 2000000-2000099/5760255"
+    },
+    "binary": {
+      "firstBytesHex": "c02330080040300fc077301e00f0304342cd3163191f324843b53065c2a9303981073032002e301140050c00b05800703c037c398380beaffffffb7fffff7fff",
+      "sha256": "b77587a3dcd97e45e91b2e45f40f5786038333be5b9102215121bec68d13cf5a",
+      "length": 100
+    }
+  }
+}

@@ -1,0 +1,5452 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "search3",
+    "scenario": "play-all-pages-of-250-1",
+    "recordedAt": "2026-11-26",
+    "expected": "songs only (album and artist counts 0), songOffset advancing by the songs received",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Tick",
+      "songCount": "250",
+      "songOffset": "500",
+      "albumCount": "0",
+      "albumOffset": "0",
+      "artistCount": "0",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "searchResult3": {
+          "song": [
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-560",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/576 Tick 576.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 576",
+              "track": 576,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-561",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/132 Tick 132.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 132",
+              "track": 132,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-562",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/434 Tick 434.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 434",
+              "track": 434,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-563",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/589 Tick 589.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 589",
+              "track": 589,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-564",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/459 Tick 459.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 459",
+              "track": 459,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-565",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/227 Tick 227.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 227",
+              "track": 227,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-566",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/365 Tick 365.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 365",
+              "track": 365,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-567",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/308 Tick 308.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 308",
+              "track": 308,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-568",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/427 Tick 427.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 427",
+              "track": 427,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-569",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/121 Tick 121.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 121",
+              "track": 121,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-570",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/508 Tick 508.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 508",
+              "track": 508,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-571",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/565 Tick 565.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 565",
+              "track": 565,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-572",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/570 Tick 570.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 570",
+              "track": 570,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-573",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/363 Tick 363.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 363",
+              "track": 363,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-574",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/221 Tick 221.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 221",
+              "track": 221,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-575",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/206 Tick 206.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 206",
+              "track": 206,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-576",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/344 Tick 344.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 344",
+              "track": 344,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-577",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/294 Tick 294.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 294",
+              "track": 294,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-578",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/329 Tick 329.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 329",
+              "track": 329,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-579",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/181 Tick 181.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 181",
+              "track": 181,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-580",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/051 Tick 051.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 051",
+              "track": 51,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-581",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/487 Tick 487.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 487",
+              "track": 487,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-582",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/063 Tick 063.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 063",
+              "track": 63,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-583",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/376 Tick 376.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 376",
+              "track": 376,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-584",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/389 Tick 389.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 389",
+              "track": 389,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-585",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/259 Tick 259.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 259",
+              "track": 259,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-586",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/234 Tick 234.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 234",
+              "track": 234,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-587",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/159 Tick 159.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 159",
+              "track": 159,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-588",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/089 Tick 089.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 089",
+              "track": 89,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-589",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/134 Tick 134.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 134",
+              "track": 134,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-590",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/432 Tick 432.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 432",
+              "track": 432,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-591",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/076 Tick 076.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 076",
+              "track": 76,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-592",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/557 Tick 557.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 557",
+              "track": 557,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-593",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/113 Tick 113.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 113",
+              "track": 113,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-594",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/415 Tick 415.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 415",
+              "track": 415,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-595",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/478 Tick 478.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 478",
+              "track": 478,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-596",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/213 Tick 213.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 213",
+              "track": 213,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-597",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/351 Tick 351.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 351",
+              "track": 351,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-598",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/281 Tick 281.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 281",
+              "track": 281,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-599",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/492 Tick 492.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 492",
+              "track": 492,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-600",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/542 Tick 542.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 542",
+              "track": 542,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-601",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/194 Tick 194.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 194",
+              "track": 194,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-602",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/044 Tick 044.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 044",
+              "track": 44,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-603",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/029 Tick 029.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 029",
+              "track": 29,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-604",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/400 Tick 400.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 400",
+              "track": 400,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-605",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/106 Tick 106.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 106",
+              "track": 106,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-606",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/292 Tick 292.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 292",
+              "track": 292,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-607",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/342 Tick 342.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 342",
+              "track": 342,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-608",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/200 Tick 200.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 200",
+              "track": 200,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-609",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/178 Tick 178.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 178",
+              "track": 178,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-610",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/115 Tick 115.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 115",
+              "track": 115,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-611",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/413 Tick 413.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 413",
+              "track": 413,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-612",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/057 Tick 057.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 057",
+              "track": 57,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-613",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/187 Tick 187.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 187",
+              "track": 187,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-614",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/551 Tick 551.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 551",
+              "track": 551,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-615",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/481 Tick 481.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 481",
+              "track": 481,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-616",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/287 Tick 287.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 287",
+              "track": 287,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-617",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/357 Tick 357.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 357",
+              "track": 357,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-618",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/278 Tick 278.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 278",
+              "track": 278,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-619",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/215 Tick 215.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 215",
+              "track": 215,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-620",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/406 Tick 406.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 406",
+              "track": 406,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-621",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/100 Tick 100.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 100",
+              "track": 100,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-624",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/529 Tick 529.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 529",
+              "track": 529,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-625",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/544 Tick 544.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 544",
+              "track": 544,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-626",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/494 Tick 494.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 494",
+              "track": 494,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-627",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/042 Tick 042.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 042",
+              "track": 42,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-628",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/192 Tick 192.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 192",
+              "track": 192,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-629",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/577 Tick 577.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 577",
+              "track": 577,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-630",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/071 Tick 071.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 071",
+              "track": 71,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-631",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/458 Tick 458.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 458",
+              "track": 458,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-632",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/588 Tick 588.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 588",
+              "track": 588,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-633",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/435 Tick 435.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 435",
+              "track": 435,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-634",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/133 Tick 133.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 133",
+              "track": 133,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-635",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/226 Tick 226.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 226",
+              "track": 226,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-636",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/309 Tick 309.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 309",
+              "track": 309,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-637",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/364 Tick 364.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 364",
+              "track": 364,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-638",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/009 Tick 009.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8310,
+              "suffix": "mp3",
+              "title": "Tick 009",
+              "track": 9,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-639",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/064 Tick 064.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 064",
+              "track": 64,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-640",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/562 Tick 562.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 562",
+              "track": 562,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-641",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/126 Tick 126.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 126",
+              "track": 126,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-642",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/420 Tick 420.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 420",
+              "track": 420,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-643",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/233 Tick 233.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 233",
+              "track": 233,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-644",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/371 Tick 371.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 371",
+              "track": 371,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-645",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/433 Tick 433.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 433",
+              "track": 433,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-646",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/135 Tick 135.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 135",
+              "track": 135,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-647",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/088 Tick 088.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 088",
+              "track": 88,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-648",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/158 Tick 158.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 158",
+              "track": 158,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-649",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/571 Tick 571.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 571",
+              "track": 571,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-650",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/077 Tick 077.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 077",
+              "track": 77,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-651",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/362 Tick 362.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 362",
+              "track": 362,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-652",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/220 Tick 220.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 220",
+              "track": 220,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-653",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/120 Tick 120.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 120",
+              "track": 120,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-654",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/426 Tick 426.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 426",
+              "track": 426,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-655",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/062 Tick 062.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8311,
+              "suffix": "mp3",
+              "title": "Tick 062",
+              "track": 62,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-656",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/564 Tick 564.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 564",
+              "track": 564,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-657",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/509 Tick 509.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 509",
+              "track": 509,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-658",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/377 Tick 377.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 377",
+              "track": 377,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-659",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/235 Tick 235.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 235",
+              "track": 235,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-660",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/258 Tick 258.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 258",
+              "track": 258,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Short Cuts",
+              "albumId": "al-15",
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "bitDepth": 0,
+              "bitRate": 66,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 0,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "tr-661",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Tick Tock Quartet/Short Cuts/388 Tick 388.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 8312,
+              "suffix": "mp3",
+              "title": "Tick 388",
+              "track": 388,
+              "type": "music",
+              "year": 2020,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

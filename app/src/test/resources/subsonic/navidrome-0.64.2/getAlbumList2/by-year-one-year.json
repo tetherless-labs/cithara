@@ -1,0 +1,99 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getAlbumList2",
+    "scenario": "by-year-one-year",
+    "recordedAt": "2026-11-26",
+    "expected": "byYear 2012 to 2012: the albums of 2012",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "500",
+      "offset": "0",
+      "fromYear": "2012",
+      "toYear": "2012"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Total-Count": "1"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "4TiwLdfcqSH6p3jT9z7zuG",
+              "name": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "coverArt": "al-4TiwLdfcqSH6p3jT9z7zuG_f02195b100467e35",
+              "songCount": 4,
+              "duration": 105,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2012,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "cafe nocturne",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

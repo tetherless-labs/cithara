@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        Media3's player controls draw play and pause as icons inside a circle. The player's play
+        button is already a filled circle (bg_player_play_pause), so the plain icons go inside it.
+        The player is the only user of these controls. Overriding these drawables is how Media3
+        lets an app restyle its controls; check them again after a Media3 upgrade.
+    -->
+    <drawable name="exo_styled_controls_play" tools:override="true" tools:ignore="UnusedResources">@drawable/ic_play</drawable>
+    <drawable name="exo_styled_controls_pause" tools:override="true" tools:ignore="UnusedResources">@drawable/ic_pause</drawable>
+    <!--
+        The playback notification is built by Media3's default notification provider, which reads
+        its small icon from this resource (a play circle by default). The app builds no provider
+        of its own, so overriding the resource is how the playback notification gets the lyre like
+        every other notification of the app. Check it again after a Media3 upgrade.
+    -->
+    <drawable name="media3_notification_small_icon" tools:override="true" tools:ignore="UnusedResources">@drawable/ic_stat_cithara</drawable>
+</resources>

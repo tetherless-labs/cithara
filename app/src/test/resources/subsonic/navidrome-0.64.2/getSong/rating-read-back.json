@@ -1,0 +1,108 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "rating-read-back",
+    "recordedAt": "2026-11-26",
+    "expected": "the song with its userRating",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "0hFC7BYWXTAKPNi6Bl0a1q"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "0hFC7BYWXTAKPNi6Bl0a1q",
+          "parent": "0ex9pPKoD6zQt7RYvYnhXC",
+          "isDir": false,
+          "title": "Short Way Home",
+          "album": "Long Road Home",
+          "artist": "Oriel Hart",
+          "track": 2,
+          "year": 2010,
+          "genre": "Folk",
+          "size": 240268,
+          "contentType": "audio/mpeg",
+          "suffix": "mp3",
+          "duration": 29,
+          "bitRate": 64,
+          "path": "Oriel Hart/Long Road Home/02 - Short Way Home.mp3",
+          "created": "2026-11-26T16:30:47.163401428Z",
+          "albumId": "0ex9pPKoD6zQt7RYvYnhXC",
+          "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "short way home",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Folk"
+            }
+          ],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 44100,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "1jHumXTBEu1WCSvdTrQw8V",
+              "name": "Oriel Hart"
+            }
+          ],
+          "displayArtist": "Oriel Hart",
+          "albumArtists": [
+            {
+              "id": "1jHumXTBEu1WCSvdTrQw8V",
+              "name": "Oriel Hart"
+            }
+          ],
+          "displayAlbumArtist": "Oriel Hart",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

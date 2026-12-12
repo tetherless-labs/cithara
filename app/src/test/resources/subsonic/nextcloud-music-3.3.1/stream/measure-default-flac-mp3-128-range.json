@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "measure-default-flac-mp3-128-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=92691- | cap hit: no | verdict: honoured: 206 bytes 92691-370765/370766, the bytes are those of the plain answer",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "mp3",
+      "id": "track-14"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Content-Length": "278075",
+      "Content-Range": "bytes 92691-370765/370766",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "Content-Type": "audio/flac; charset=utf-8",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Referrer-Policy": "no-referrer",
+      "Server": "Apache/2.4.71 (Debian)",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Powered-By": "PHP/8.5.13",
+      "X-Request-Id": "amKj4U0NMVD4wvNqEf4C",
+      "X-Robots-Tag": "noindex, nofollow"
+    },
+    "binary": {
+      "firstBytesHex": "cc9993c927333493993c92499cf32617327324e64cccd24cf84e66649992999cc99a4e6652672199",
+      "sha256": "1b0cd7ecbfee24fdf8477dcb218a5aa526c23e142ccdbae0ef68f5cd5aebb8e2",
+      "length": 278075
+    }
+  }
+}

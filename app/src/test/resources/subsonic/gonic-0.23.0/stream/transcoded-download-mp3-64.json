@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "transcoded-download-mp3-64",
+    "recordedAt": "2026-11-26",
+    "expected": "an MP3 of about 64 kbps",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "64",
+      "format": "mp3",
+      "id": "tr-13"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/mpeg"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000030c5449543200000012000003466f67686f726e204f7665727475726500545045310000000e0000034c756d656e204669656c6473005450",
+      "sha256": "c8104536d83c2da31e4a5acfea5822e6ae9a0b09ed6f40408711838b25761518",
+      "length": 240732
+    }
+  }
+}

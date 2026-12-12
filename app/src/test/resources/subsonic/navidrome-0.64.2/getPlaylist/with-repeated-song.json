@@ -1,0 +1,387 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getPlaylist",
+    "scenario": "with-repeated-song",
+    "recordedAt": "2026-11-26",
+    "expected": "getPlaylist: five entries in the order written, the first song twice",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "0Y6pKB75v3hJwIZ2bkUh1L"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "0Y6pKB75v3hJwIZ2bkUh1L",
+          "name": "it-i024-d12a8307 page",
+          "songCount": 5,
+          "duration": 151,
+          "owner": "{{u}}",
+          "created": "2026-11-26T16:31:11.586988675Z",
+          "changed": "2026-11-26T16:31:11.58737855Z",
+          "coverArt": "pl-0Y6pKB75v3hJwIZ2bkUh1L",
+          "readonly": false,
+          "entry": [
+            {
+              "id": "6SymtuvRt0LIObAYr9eVXg",
+              "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+              "isDir": false,
+              "title": "Foghorn Overture",
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "coverArt": "mf-6SymtuvRt0LIObAYr9eVXg",
+              "size": 370766,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 30,
+              "bitRate": 96,
+              "path": "Lumen Fields/Harbour Lights/01-01 - Foghorn Overture.flac",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.139262303Z",
+              "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "foghorn overture",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -7.4,
+                "albumGain": -8.1,
+                "trackPeak": 0.95,
+                "albumPeak": 0.99
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "0c7V0ErK44lB1gWqD2oTgJ",
+              "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+              "isDir": false,
+              "title": "Salt on the Rail",
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "track": 2,
+              "year": 1978,
+              "genre": "Rock",
+              "coverArt": "mf-0c7V0ErK44lB1gWqD2oTgJ",
+              "size": 335767,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 27,
+              "bitRate": 97,
+              "path": "Lumen Fields/Harbour Lights/01-02 - Salt on the Rail.flac",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.13963072Z",
+              "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "salt on the rail",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -6.9,
+                "albumGain": -8.1,
+                "trackPeak": 0.91,
+                "albumPeak": 0.99
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "6SymtuvRt0LIObAYr9eVXg",
+              "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+              "isDir": false,
+              "title": "Foghorn Overture",
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "coverArt": "mf-6SymtuvRt0LIObAYr9eVXg",
+              "size": 370766,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 30,
+              "bitRate": 96,
+              "path": "Lumen Fields/Harbour Lights/01-01 - Foghorn Overture.flac",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.139262303Z",
+              "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "foghorn overture",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -7.4,
+                "albumGain": -8.1,
+                "trackPeak": 0.95,
+                "albumPeak": 0.99
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "6YWEkTOQtIZwxfXRsOVDUj",
+              "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+              "isDir": false,
+              "title": "Gulls Over Pier Nine",
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "track": 3,
+              "year": 1978,
+              "genre": "Rock",
+              "coverArt": "mf-6YWEkTOQtIZwxfXRsOVDUj",
+              "size": 428843,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 35,
+              "bitRate": 96,
+              "path": "Lumen Fields/Harbour Lights/01-03 - Gulls Over Pier Nine.flac",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.136309886Z",
+              "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "gulls over pier nine",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -8.3,
+                "albumGain": -8.1,
+                "trackPeak": 0.97,
+                "albumPeak": 0.99
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "1s8TceSbKCY4NDuapxlMQW",
+              "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+              "isDir": false,
+              "title": "Lanterns on the Quay",
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "coverArt": "mf-1s8TceSbKCY4NDuapxlMQW",
+              "size": 361016,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 29,
+              "bitRate": 97,
+              "path": "Lumen Fields/Harbour Lights/02-01 - Lanterns on the Quay.flac",
+              "discNumber": 2,
+              "created": "2026-11-26T16:30:47.137852386Z",
+              "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "lanterns on the quay",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -7,
+                "albumGain": -8.1,
+                "trackPeak": 0.89,
+                "albumPeak": 0.99
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

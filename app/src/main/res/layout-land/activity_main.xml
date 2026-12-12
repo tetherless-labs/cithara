@@ -19,7 +19,7 @@
 
             <FrameLayout
                 android:id="@+id/bottom_navigation_frame"
-                android:layout_width="55dp"
+                android:layout_width="48dp"
                 android:layout_height="match_parent">
 
                 <com.google.android.material.bottomnavigation.BottomNavigationView
@@ -28,6 +28,10 @@
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
                     android:rotation="90"
+                    app:itemIconSize="24dp"
+                    app:itemPaddingTop="8dp"
+                    app:itemPaddingBottom="8dp"
+                    app:labelVisibilityMode="unlabeled"
                     app:menu="@menu/bottom_nav_menu" />
             </FrameLayout>
 
@@ -45,21 +49,9 @@
             android:id="@+id/player_bottom_sheet"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            app:behavior_hideable="true"
+            app:behavior_hideable="false"
             app:behavior_peekHeight="@dimen/bottom_sheet_peek_height"
-            app:layout_behavior="@string/bottom_sheet_behavior" />
-
-        <TextView
-            android:id="@+id/offline_mode_text_view"
-            style="@style/NoConnectionTextView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:layout_gravity="top"
-            android:padding="2dp"
-            android:text="@string/activity_info_offline_mode"
-            android:textSize="11sp"
-            android:visibility="gone" />
+            app:layout_behavior="com.gesaracino.cithara.navigation.PlayerSheetBehavior" />
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 

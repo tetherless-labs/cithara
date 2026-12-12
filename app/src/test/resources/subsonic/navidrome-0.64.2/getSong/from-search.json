@@ -1,0 +1,115 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "from-search",
+    "recordedAt": "2026-11-26",
+    "expected": "the song of a search row",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "6sT2ccgbp3UXWzyf5JMQT5"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "6sT2ccgbp3UXWzyf5JMQT5",
+          "parent": "5LAeGLsyZOkDOtQaYsMxAa",
+          "isDir": false,
+          "title": "Harbour Lights",
+          "album": "Harbour Lights",
+          "artist": "Lumen Fields",
+          "track": 3,
+          "year": 1978,
+          "genre": "Rock",
+          "coverArt": "mf-6sT2ccgbp3UXWzyf5JMQT5",
+          "size": 410517,
+          "contentType": "audio/flac",
+          "suffix": "flac",
+          "duration": 33,
+          "bitRate": 97,
+          "path": "Lumen Fields/Harbour Lights/02-03 - Harbour Lights.flac",
+          "discNumber": 2,
+          "created": "2026-11-26T16:30:47.138828386Z",
+          "albumId": "5LAeGLsyZOkDOtQaYsMxAa",
+          "artistId": "1pIgpYl4dbMNqez91Khlhb",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "harbour lights",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "replayGain": {
+            "trackGain": -7.7,
+            "albumGain": -8.1,
+            "trackPeak": 0.93,
+            "albumPeak": 0.99
+          },
+          "channelCount": 1,
+          "samplingRate": 44100,
+          "bitDepth": 16,
+          "moods": [],
+          "artists": [
+            {
+              "id": "1pIgpYl4dbMNqez91Khlhb",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "albumArtists": [
+            {
+              "id": "1pIgpYl4dbMNqez91Khlhb",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayAlbumArtist": "Lumen Fields",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

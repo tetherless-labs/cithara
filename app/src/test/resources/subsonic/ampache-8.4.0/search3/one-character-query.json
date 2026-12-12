@@ -1,0 +1,151 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "one-character-query",
+    "recordedAt": "2026-11-26",
+    "expected": "search3 with a one-character query",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "a",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "so-662",
+              "parent": "al-21",
+              "title": "Ångström Waltz",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 24,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 4,
+              "year": 2012,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 148637,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/04 Ångström Waltz.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-50",
+              "parent": "al-15",
+              "title": "Albumless",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-15",
+              "album": "Unknown (Orphaned)",
+              "artistId": "ar-12",
+              "artist": "Kasper Holm",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 1,
+              "year": 2001,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 160176,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Untagged/No Album/01 Albumless.mp3",
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "displayAlbumArtist": "Kasper Holm",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-mp3-limit48000-mp3-offset",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | offset of 10 s | verdict: honoured: 120245 of 180274 bytes (67%)",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "49Rxpxo7HO2kXB70Di7vLM",
+      "mediaType": "song",
+      "transcodeParams": "{{token}}",
+      "offset": "10"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Content-Length": "120245",
+      "Content-Type": "audio/mpeg",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "binary": {
+      "firstBytesHex": "49443304000000000130544954320000001000000353686f72742057617920486f6d650054504531",
+      "sha256": "d2f43584a42be0d60c165ee2aad833d213e616192d4f06f7d3ea166078b68def",
+      "length": 120245
+    }
+  }
+}

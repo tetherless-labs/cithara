@@ -1,0 +1,289 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "unicode-names-10",
+    "recordedAt": "2026-11-26",
+    "expected": "the ARTIST named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Северный Ветер",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "artist": [
+            {
+              "id": "25m6WwuY3LQgkPR2CDsOJB",
+              "name": "Северный Ветер",
+              "albumCount": 1,
+              "musicBrainzId": "",
+              "sortName": "северный ветер",
+              "roles": [
+                "albumartist",
+                "artist",
+                "maincredit"
+              ]
+            }
+          ],
+          "album": [
+            {
+              "id": "4PDb4pszONRaDhCkMub0mb",
+              "name": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "songCount": 3,
+              "duration": 84,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2017,
+              "genre": "Folk",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "тихие огни",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ],
+          "song": [
+            {
+              "id": "0kY7RJgZm1TzB6DADzIhKg",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Ночной поезд",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 3,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 54078,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 30,
+              "bitRate": 13,
+              "path": "Северный Ветер/Тихие Огни/03 - Ночной поезд.ogg",
+              "created": "2026-11-26T16:30:47.306019178Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "ночной поезд",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "29coVTASPzQIWxllp1KlAe",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Первый снег",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 1,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 48938,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 26,
+              "bitRate": 14,
+              "path": "Северный Ветер/Тихие Огни/01 - Первый снег.ogg",
+              "created": "2026-11-26T16:30:47.294139386Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "первый снег",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "6IV7eZ8ivSKhgTBf5cBGF5",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Огни над рекой",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 2,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 49305,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 28,
+              "bitRate": 13,
+              "path": "Северный Ветер/Тихие Огни/02 - Огни над рекой.ogg",
+              "created": "2026-11-26T16:30:47.30412872Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "огни над рекой",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

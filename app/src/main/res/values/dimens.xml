@@ -1,15 +1,54 @@
 <resources>
     <dimen name="appbar_header_height">296dp</dimen>
     <dimen name="activity_margin_content">24dp</dimen>
-    <dimen name="bottom_sheet_behavior_peek_height">136dp</dimen>
+    <dimen name="bottom_sheet_behavior_peek_height">104dp</dimen>
     <dimen name="bottom_sheet_peek_height">56dp</dimen>
-    <dimen name="now_playing_bottom_peek_height">64dp</dimen>
-    <dimen name="global_padding_bottom">164dp</dimen>
+    <dimen name="global_padding_bottom">132dp</dimen>
     <dimen name="radius">2dp</dimen>
     <dimen name="dots_height">2dp</dimen>
     <dimen name="downloaded_item_padding">12dp</dimen>
-    <dimen name="artist_top_songs_height">@dimen/_147sdp</dimen>
     <!-- Default screen margins, per the Android Design guidelines. -->
     <dimen name="activity_horizontal_margin">16dp</dimen>
     <dimen name="activity_vertical_margin">16dp</dimen>
+    <!-- Server list and server form: the side padding grows on wide screens so the content stays narrow. -->
+    <dimen name="server_list_padding_horizontal">16dp</dimen>
+    <dimen name="server_form_padding_horizontal">24dp</dimen>
+    <dimen name="server_list_padding_bottom">112dp</dimen>
+    <!--
+        Spacing on an 8dp grid for the tabs (Home, Library, Downloads): 16dp at the sides, 32dp between
+        sections, 12dp from a title to its content.
+
+        A section title row is 48dp tall, so that its buttons are 48dp touch targets, while its text line
+        is 28dp: 10dp of the row above and below the text are empty. The values below take that into
+        account, so the distances seen on screen are the ones above.
+    -->
+    <dimen name="screen_margin">16dp</dimen>
+    <dimen name="section_header_height">48dp</dimen>
+    <!-- 32dp between sections = this + the 10dp under the title row of the next one. -->
+    <dimen name="section_margin_bottom">22dp</dimen>
+    <!-- 16dp above the first section = this + the 10dp above its title. -->
+    <dimen name="section_first_margin_top">6dp</dimen>
+    <!-- 12dp from the title text to its content = this + the 10dp under the title row. -->
+    <dimen name="section_list_margin_top">2dp</dimen>
+    <!-- The message of a section sits where its content would: 12dp under the title text, like the list. -->
+    <dimen name="section_notice_margin_top">2dp</dimen>
+    <!-- 8dp from a message line to the list under it = this + section_list_margin_top. -->
+    <dimen name="section_notice_margin_bottom">6dp</dimen>
+    <!-- The box that stands in for the list of a section with nothing to show. -->
+    <dimen name="section_placeholder_min_height">72dp</dimen>
+    <!-- The icon (24dp) of a 48dp button is 12dp from the button's edge, 16dp from the screen's. -->
+    <dimen name="section_header_padding_end">4dp</dimen>
+    <!-- The top bar of a list page (Albums, Artists, a folder...): back arrow and the page's name, always visible. -->
+    <dimen name="list_page_bar_height">64dp</dimen>
+    <!-- The content of a dialog with a layout of its own (DialogContent) is this far from each side. -->
+    <dimen name="dialog_content_padding">24dp</dimen>
+    <!-- Full-screen player: side margin of its content, the cover's own side padding and the sizes of the main controls. The song title (22 sp) and artist (16 sp) take their sizes from Text.Title and Text.Body. -->
+    <dimen name="player_content_margin">24dp</dimen>
+    <dimen name="player_cover_padding">24dp</dimen>
+    <dimen name="player_play_size">72dp</dimen>
+    <!-- The play button plus the loading ring around it (3 dp of gap and 3 dp of ring on each side). -->
+    <dimen name="player_play_ring_size">84dp</dimen>
+    <dimen name="player_skip_size">56dp</dimen>
+    <!-- Opacity of a song row that cannot play offline (Up next and the album page), read with ResourcesCompat.getFloat. -->
+    <item name="unavailable_offline_alpha" format="float" type="dimen">0.5</item>
 </resources>

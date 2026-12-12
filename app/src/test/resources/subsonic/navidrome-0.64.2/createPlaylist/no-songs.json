@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "createPlaylist",
+    "scenario": "no-songs",
+    "recordedAt": "2026-11-26",
+    "expected": "createPlaylist with a name and no songId: an empty playlist",
+    "specRef": "Endpoints/createPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/createPlaylist",
+    "form": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "name": "it-i024-922b976f empty"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "0sCBDD8aymsf8LrYh8QXI5",
+          "name": "it-i024-922b976f empty",
+          "songCount": 0,
+          "duration": 0,
+          "owner": "{{u}}",
+          "created": "2026-11-26T16:31:14.645841635Z",
+          "changed": "2026-11-26T16:31:14.646012343Z",
+          "coverArt": "pl-0sCBDD8aymsf8LrYh8QXI5",
+          "readonly": false
+        }
+      }
+    }
+  }
+}

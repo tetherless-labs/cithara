@@ -20,9 +20,9 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Alto</item>
-        <item>Medio</item>
-        <item>Bajo</item>
+        <item>Alto (500 MiB)</item>
+        <item>Medio (250 MiB)</item>
+        <item>Bajo (125 MiB)</item>
         <item>Extra alto (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -63,7 +63,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Predeterminado del servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -92,7 +92,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Predeterminado del servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -121,7 +121,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Predeterminado del servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -195,9 +195,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Alto</item>
-        <item>Medio</item>
-        <item>Bajo</item>
+        <item>Grande</item>
+        <item>Mediano</item>
+        <item>Pequeño</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -243,7 +243,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
 
     <string-array name="playlist_sort_option_titles">
@@ -252,6 +252,9 @@
         <item>Fecha de creación</item>
         <item>Número de canciones</item>
         <item>Favoritos</item>
+        <item>@string/playlist_sort_last_played</item>
+        <item>@string/playlist_sort_last_updated</item>
+        <item>@string/playlist_sort_both</item>
     </string-array>
     <string-array name="playlist_sort_option_values">
         <item>ORDER_BY_NAME</item>
@@ -259,6 +262,9 @@
         <item>ORDER_BY_DATE</item>
         <item>ORDER_BY_SONGS</item>
         <item>ORDER_BY_PINNED</item>
+        <item>ORDER_BY_LAST_PLAYED</item>
+        <item>ORDER_BY_LAST_UPDATED</item>
+        <item>ORDER_BY_BOTH</item>
     </string-array>
 
 
@@ -292,11 +298,11 @@
     </string-array>
 
     <string-array name="tile_size_titles">
-        <item>Muy pequeño</item>
+        <item>Extra pequeño</item>
         <item>Pequeño</item>
         <item>Mediano</item>
         <item>Grande</item>
-        <item>Por defecto</item>
+        <item>Extra grande (predeterminado)</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -307,10 +313,10 @@
     </string-array>
 
     <string-array name="selected_equalizer_entries">
-        <item>Por defecto</item>
+        <item>Desactivado</item>
         <item>Integrado</item>
         <item>Externo</item>
-        <item>Parametric (AutoEq)</item>
+        <item>Paramétrico (AutoEq)</item>
     </string-array>
     <string-array name="selected_equalizer_values">
         <item>0</item>
@@ -322,7 +328,7 @@
     <string-array name="aa_tab_titles">
         <item>No mostrar</item>
         <item>Inicio</item>
-        <item>Reproducido recientemente</item>
+        <item>Recientes</item>
         <item>Álbumes</item>
         <item>Artistas</item>
         <item>Listas de reproducción</item>
@@ -352,9 +358,6 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
     </string-array>
 
     <string-array name="aa_starred_for_made_for_you_titles">
@@ -371,8 +374,8 @@
     <string-array name="custom_commands_titles">
         <item>Favorito</item>
         <item>Repetir</item>
-        <item>Aletorio</item>
-        <item>Mix instántaneo</item>
+        <item>Aleatorio</item>
+        <item>Mix instantáneo</item>
     </string-array>
     <string-array name="custom_commands_values" translatable="false">
         <item>[heartID]</item>
@@ -380,5 +383,11 @@
         <item>[shuffleID]</item>
         <item>[instantMixID]</item>
     </string-array>
-
+    <string-array name="precache_tracks_titles">
+        <item>Desactivado</item>
+        <item>Siguiente canción</item>
+        <item>Siguientes 2 canciones</item>
+        <item>Siguientes 3 canciones</item>
+        <item>Siguientes 5 canciones</item>
+    </string-array>
 </resources>

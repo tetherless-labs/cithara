@@ -1,0 +1,66 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getTranscodeDecision",
+    "scenario": "ext008-no-such-target",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request: a client with no direct-play profile whose only transcoding target is wma/asf over http, flac source | how the server says that it cannot serve this client",
+    "specRef": "Endpoints/getTranscodeDecision.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/getTranscodeDecision",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "3QtwXbDZF3Lq07h3Kle6cM",
+      "mediaType": "song"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "transcodeDecision": {
+          "canDirectPlay": false,
+          "canTranscode": false,
+          "errorReason": "no compatible playback profile found",
+          "sourceStream": {
+            "protocol": "http",
+            "container": "flac",
+            "codec": "flac",
+            "audioChannels": 1,
+            "audioBitrate": 98000,
+            "audioSamplerate": 44100,
+            "audioBitdepth": 16
+          }
+        }
+      }
+    }
+  }
+}

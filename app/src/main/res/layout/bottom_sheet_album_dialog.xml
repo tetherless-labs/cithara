@@ -1,203 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- An album's menu: header, quick actions, then icon rows in the order every item menu uses. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
-
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="20dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="20dp">
-
-        <!-- Header -->
-        <ImageView
-            android:id="@+id/album_cover_image_view"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
-            android:layout_margin="2dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <ToggleButton
-            android:id="@+id/button_favorite"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/button_favorite_selector"
-            android:checked="false"
-            android:foreground="?android:attr/selectableItemBackgroundBorderless"
-            android:gravity="center_vertical"
-            android:text=""
-            android:textOff=""
-            android:textOn=""
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <TextView
-            android:id="@+id/album_title_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:ellipsize="marquee"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:marqueeRepeatLimit="marquee_forever"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:scrollHorizontally="true"
-            android:singleLine="true"
-            android:text="@string/label_placeholder"
-            app:layout_constraintEnd_toStartOf="@id/button_favorite"
-            app:layout_constraintStart_toEndOf="@+id/album_cover_image_view"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <TextView
-            android:id="@+id/album_artist_text_view"
-            style="@style/LabelSmall"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/label_placeholder"
-            app:layout_constraintEnd_toStartOf="@id/button_favorite"
-            app:layout_constraintStart_toEndOf="@+id/album_cover_image_view"
-            app:layout_constraintTop_toBottomOf="@+id/album_title_text_view" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    android:layout_height="wrap_content">
 
     <LinearLayout
-        android:id="@+id/option_linear_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="8dp"
-        android:paddingBottom="12dp"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent">
+        android:paddingBottom="12dp">
 
-        <TextView
-            android:id="@+id/play_radio_text_view"
-            style="@style/LabelMedium"
+        <include
+            android:id="@+id/item_menu_header"
+            layout="@layout/view_item_menu_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:id="@+id/item_menu_quick_actions"
+            style="@style/ItemMenuQuickActions">
+
+            <com.gesaracino.cithara.ui.components.ItemMenuTile
+                android:id="@+id/play_next_text_view"
+                style="@style/ItemMenuTile"
+                android:text="@string/album_bottom_sheet_play_next"
+                app:itemMenuIcon="@drawable/ic_skip_next" />
+
+            <com.gesaracino.cithara.ui.components.ItemMenuTile
+                android:id="@+id/add_to_queue_text_view"
+                style="@style/ItemMenuTile"
+                android:text="@string/album_bottom_sheet_add_to_queue"
+                app:itemMenuIcon="@drawable/ic_queue" />
+
+            <!-- Download and Remove download share a slot: the sheet shows the one that applies. -->
+            <com.gesaracino.cithara.ui.components.ItemMenuTile
+                android:id="@+id/download_all_text_view"
+                style="@style/ItemMenuTile"
+                android:text="@string/album_bottom_sheet_download_all"
+                app:itemMenuIcon="@drawable/ic_download" />
+
+            <com.gesaracino.cithara.ui.components.ItemMenuTile
+                android:id="@+id/remove_all_text_view"
+                style="@style/ItemMenuTile"
+                android:text="@string/album_bottom_sheet_remove_all"
+                android:visibility="gone"
+                app:itemMenuIcon="@drawable/ic_download_remove" />
+
+            <com.gesaracino.cithara.ui.components.ItemMenuTile
+                android:id="@+id/add_to_playlist_text_view"
+                style="@style/ItemMenuTile"
+                android:text="@string/album_bottom_sheet_add_to_playlist"
+                app:itemMenuIcon="@drawable/ic_playlist_add" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/option_linear_layout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_instant_mix" />
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/play_random_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_shuffle" />
+            <com.gesaracino.cithara.ui.components.ItemMenuRow
+                android:id="@+id/play_random_text_view"
+                style="@style/ItemMenuRow"
+                android:text="@string/album_bottom_sheet_shuffle"
+                app:itemMenuIcon="@drawable/ic_shuffle" />
 
-        <TextView
-            android:id="@+id/play_next_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_play_next" />
+            <com.gesaracino.cithara.ui.components.ItemMenuRow
+                android:id="@+id/play_radio_text_view"
+                style="@style/ItemMenuRow"
+                android:text="@string/album_bottom_sheet_instant_mix"
+                app:itemMenuIcon="@drawable/ic_mix_from_here" />
 
-        <TextView
-            android:id="@+id/add_to_queue_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_add_to_queue" />
+            <com.gesaracino.cithara.ui.components.ItemMenuRow
+                android:id="@+id/rate_text_view"
+                style="@style/ItemMenuRow"
+                android:text="@string/menu_rate_album"
+                app:itemMenuIcon="@drawable/ic_star_outlined" />
 
-        <TextView
-            android:id="@+id/download_all_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_download_all" />
+            <com.gesaracino.cithara.ui.components.ItemMenuRow
+                android:id="@+id/go_to_artist_text_view"
+                style="@style/ItemMenuRow"
+                android:text="@string/album_bottom_sheet_go_to_artist"
+                app:itemMenuIcon="@drawable/ic_artists" />
 
-        <TextView
-            android:id="@+id/add_to_playlist_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_add_to_playlist" />
+            <com.gesaracino.cithara.ui.components.ItemMenuRow
+                android:id="@+id/copy_link_text_view"
+                style="@style/ItemMenuRow"
+                android:text="@string/item_menu_copy_link"
+                app:itemMenuIcon="@drawable/ic_link" />
 
-        <TextView
-            android:id="@+id/remove_all_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:visibility="gone"
-            android:text="@string/album_bottom_sheet_remove_all" />
-
-        <TextView
-            android:id="@+id/go_to_artist_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_go_to_artist" />
-
-        <TextView
-            android:id="@+id/share_text_view"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:paddingStart="20dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="12dp"
-            android:text="@string/album_bottom_sheet_share"
-            android:visibility="gone"/>
+            <com.gesaracino.cithara.ui.components.ItemMenuRow
+                android:id="@+id/share_text_view"
+                style="@style/ItemMenuRow"
+                android:text="@string/album_bottom_sheet_share"
+                android:visibility="gone"
+                app:itemMenuIcon="@drawable/ic_share" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>

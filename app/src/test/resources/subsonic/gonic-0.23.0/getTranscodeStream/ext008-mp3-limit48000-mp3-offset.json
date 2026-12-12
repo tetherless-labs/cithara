@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-mp3-limit48000-mp3-offset",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | offset of 10 s | verdict: honoured: 120245 of 180274 bytes (67%)",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-29",
+      "mediaType": "song",
+      "transcodeParams": "eyJtaWQiOiJ0ci0yOSIsImMiOiJtcDMiLCJiIjo0OH0",
+      "offset": "10"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/mpeg",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "49443304000000000130544954320000001000000353686f72742057617920486f6d650054504531",
+      "sha256": "6fb96835fb256e5246d15eb75bb613ba726097a9264c788803c58ed91c237028",
+      "length": 120245
+    }
+  }
+}

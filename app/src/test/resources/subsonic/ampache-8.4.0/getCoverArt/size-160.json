@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getCoverArt",
+    "scenario": "size-160",
+    "recordedAt": "2026-11-26",
+    "expected": "an image whose longest edge is at most 160",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "size": "160",
+      "id": "al-1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "image/jpeg"
+    },
+    "binary": {
+      "firstBytesHex": "ffd8ffe000104a46494600010200000100010000ffdb0043000806060706070808080808080909090a0a0a090909090a0a0a0a0a0a0c0c0c0a0a0a0a0a0a0a0c",
+      "sha256": "af3ab994c189faccad955c400922cbc0caf9720da75bf79d1a65b889867939ae",
+      "length": 7105
+    }
+  }
+}

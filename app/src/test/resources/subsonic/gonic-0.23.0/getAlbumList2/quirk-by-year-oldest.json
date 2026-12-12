@@ -1,0 +1,88 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getAlbumList2",
+    "scenario": "quirk-by-year-oldest",
+    "recordedAt": "2026-11-26",
+    "expected": "byYear from 1900 to 2100: the albums of the range, newest first on Gonic",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "1",
+      "offset": "0",
+      "fromYear": "1900",
+      "toYear": "2100"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "al-19",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-10",
+              "artist": "Test Pattern Orchestra",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "title": "Format Sampler",
+              "album": "Format Sampler",
+              "name": "Format Sampler",
+              "songCount": 7,
+              "duration": 70,
+              "playCount": 0,
+              "played": "",
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "year": 2025,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

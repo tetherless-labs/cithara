@@ -11,9 +11,9 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Alto</item>
-        <item>Medio</item>
-        <item>Basso</item>
+        <item>Alto (500 MiB)</item>
+        <item>Medio (250 MiB)</item>
+        <item>Basso (125 MiB)</item>
         <item>Extra alto (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -54,7 +54,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Originale</item>
+        <item>Predefinito del server</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -83,7 +83,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Originale</item>
+        <item>Predefinito del server</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -112,7 +112,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Originale</item>
+        <item>Predefinito del server</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -141,7 +141,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Riproduzione diretta</item>
+        <item>Originale</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -156,7 +156,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Riproduzione diretta</item>
+        <item>Originale</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -171,7 +171,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Download diretto</item>
+        <item>Originale</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -186,9 +186,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Alto</item>
-        <item>Medio</item>
-        <item>Basso</item>
+        <item>Grande</item>
+        <item>Media</item>
+        <item>Piccola</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -235,5 +235,66 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+    </string-array>
+
+    <!-- Settings screen -->
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Artisti preferiti</item>
+        <item>Album preferiti</item>
+        <item>Brani preferiti</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>Non mostrare</item>
+        <item>Home</item>
+        <item>Recenti</item>
+        <item>Album</item>
+        <item>Artisti</item>
+        <item>Playlist</item>
+        <item>Podcast</item>
+        <item>Radio</item>
+        <item>Cartelle</item>
+        <item>Album più ascoltati</item>
+        <item>Album aggiunti</item>
+        <item>Per te</item>
+        <item>Preferiti</item>
+        <item>Brani</item>
+        <item>Generi</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>Cuore</item>
+        <item>Ripeti</item>
+        <item>Casuale</item>
+        <item>Mix istantaneo</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>Disattivata</item>
+        <item>Brano successivo</item>
+        <item>Prossimi 2 brani</item>
+        <item>Prossimi 3 brani</item>
+        <item>Prossimi 5 brani</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>Disattivato</item>
+        <item>Integrato</item>
+        <item>Esterno</item>
+        <item>Parametrico (AutoEq)</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5 secondi</item>
+        <item>30 secondi</item>
+        <item>1 minuto</item>
+        <item>3 minuti</item>
+        <item>5 minuti</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>Extra piccola</item>
+        <item>Piccola</item>
+        <item>Media</item>
+        <item>Grande</item>
+        <item>Extra grande (predefinita)</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>Standard</item>
+        <item>AMOLED (nero puro)</item>
     </string-array>
 </resources>

@@ -26,7 +26,7 @@
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
         app:layout_constraintVertical_chainStyle="packed"
-        app:layout_constraintEnd_toStartOf="@+id/placeholder_left_view"
+        app:layout_constraintEnd_toStartOf="@+id/player_header_title_barrier"
         app:layout_constraintStart_toEndOf="@+id/player_header_media_cover_image"
         app:layout_constraintTop_toTopOf="@+id/player_header_media_cover_image"
         app:layout_constraintBottom_toTopOf="@+id/player_header_media_artist_label"/>
@@ -40,16 +40,26 @@
         android:maxLines="1"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
-        app:layout_constraintEnd_toStartOf="@+id/placeholder_left_view"
+        app:layout_constraintEnd_toStartOf="@+id/player_header_title_barrier"
         app:layout_constraintStart_toEndOf="@+id/player_header_media_cover_image"
         app:layout_constraintTop_toBottomOf="@+id/player_header_media_title_label"
         app:layout_constraintBottom_toBottomOf="@+id/player_header_media_cover_image"/>
 
+    <!-- The title ends where the leftmost visible control starts. Hidden controls
+         (rewind, bookmark, remote) give their room back to the title. -->
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/player_header_title_barrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierAllowsGoneWidgets="false"
+        app:barrierDirection="start"
+        app:constraint_referenced_ids="player_header_bookmark_media_button,player_header_rewind_media_button,player_header_remote_button,player_header_button" />
+
+    <!-- Every control below has a 48dp touch area; the icons keep their 28dp (24dp for the remote) size. -->
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/player_header_remote_button"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginEnd="4dp"
         android:padding="12dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/lan_play_on"
@@ -57,34 +67,25 @@
         app:layout_constraintEnd_toStartOf="@id/player_header_button"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toTopOf="@id/player_header_seek_bar" />
-    <View
-        android:id="@+id/placeholder_left_view"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginEnd="4dp"
-        app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
-        app:layout_constraintEnd_toStartOf="@+id/player_header_remote_button"
-        app:layout_constraintTop_toTopOf="parent" />
 
     <View
         android:id="@+id/placeholder_right_view"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <ImageButton
         android:id="@+id/player_header_bookmark_media_button"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginEnd="4dp"
-        android:background="@drawable/ic_bookmark_sync"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@null"
+        android:contentDescription="@string/player_queue_load_queue"
         android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_bookmark_sync"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
         app:layout_constraintEnd_toStartOf="@+id/player_header_remote_button"
@@ -92,25 +93,27 @@
 
     <ImageButton
         android:id="@+id/player_header_rewind_media_button"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="4dp"
-        android:layout_marginEnd="4dp"
-        android:background="@drawable/ic_replay"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@null"
+        android:contentDescription="@string/player_control_rewind"
         android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_replay"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
         app:layout_constraintEnd_toStartOf="@+id/player_header_remote_button"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- The play/pause name follows the playing state; PlayerBottomSheetFragment keeps it in step. -->
     <ToggleButton
         android:id="@+id/player_header_button"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
-        android:background="@drawable/button_play_pause_selector"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/button_play_pause_selector_touch"
         android:checked="false"
+        android:contentDescription="@string/player_control_play"
         android:foreground="?android:attr/selectableItemBackgroundBorderless"
         android:text=""
         android:textOff=""
@@ -119,26 +122,48 @@
         app:layout_constraintEnd_toStartOf="@+id/placeholder_right_view"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- The loading ring around the play/pause icon, over the button; shown only while the song loads. -->
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/player_header_buffering_ring"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="4dp"
+        android:importantForAccessibility="no"
+        android:indeterminate="true"
+        android:visibility="gone"
+        app:indicatorColor="?attr/colorPrimary"
+        app:indicatorInset="0dp"
+        app:indicatorSize="40dp"
+        app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
+        app:layout_constraintEnd_toStartOf="@+id/placeholder_right_view"
+        app:layout_constraintTop_toTopOf="parent"
+        app:trackColor="?attr/colorSecondaryContainer"
+        app:trackThickness="2dp" />
+
     <ImageButton
         android:id="@+id/player_header_next_media_button"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
-        android:background="@drawable/ic_skip_next"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@null"
+        android:contentDescription="@string/player_control_next"
         android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_skip_next"
         app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <ImageButton
         android:id="@+id/player_header_fast_forward_media_button"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
-        android:background="@drawable/ic_forward"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@null"
+        android:contentDescription="@string/player_control_fast_forward"
         android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_forward"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/player_header_seek_bar"
         app:layout_constraintEnd_toEndOf="parent"

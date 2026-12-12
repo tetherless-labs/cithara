@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "direct-range-past-end",
+    "recordedAt": "2026-11-26",
+    "expected": "416 for a range that starts after the end",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-41"
+    }
+  },
+  "response": {
+    "status": 416,
+    "headers": {
+      "Content-Type": "",
+      "Accept-Ranges": "bytes",
+      "Content-Range": "bytes */80426"
+    }
+  }
+}

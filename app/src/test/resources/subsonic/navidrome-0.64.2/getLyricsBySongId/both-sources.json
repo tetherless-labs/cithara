@@ -1,0 +1,75 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getLyricsBySongId",
+    "scenario": "both-sources",
+    "recordedAt": "2026-11-26",
+    "expected": "the .lrc variant and the embedded variant, in the server's order",
+    "specRef": "Endpoints/getLyricsBySongId.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getLyricsBySongId",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "5xX4jxc6OUF1y0HjnkRDuJ"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "lyricsList": {
+          "structuredLyrics": [
+            {
+              "displayArtist": "Lumen Fields",
+              "displayTitle": "Both Ways",
+              "lang": "xxx",
+              "line": [
+                {
+                  "start": 0,
+                  "value": "Sidecar copy: the door opens inward"
+                },
+                {
+                  "start": 6000,
+                  "value": "Sidecar copy: and the light comes in sideways"
+                },
+                {
+                  "start": 12000,
+                  "value": "Sidecar copy: nobody leaves the room"
+                }
+              ],
+              "synced": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

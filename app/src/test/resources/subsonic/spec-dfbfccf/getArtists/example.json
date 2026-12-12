@@ -1,0 +1,74 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "spec",
+    "serverVersion": "dfbfccf",
+    "imageDigest": "n/a",
+    "operation": "getArtists",
+    "scenario": "example",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara reads two index groups (C and I) holding three artists with cover art and album counts, and the ignored articles.",
+    "specRef": "content/en/docs/Endpoints/getartists.md at dfbfccf, tab OpenSubsonic (JSON), copied verbatim",
+    "source": "specification-example"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtists",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.15.0",
+      "c": "Cithara",
+      "f": "json",
+      "t": "{{t}}",
+      "s": "{{s}}"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "AwesomeServerName",
+        "serverVersion": "0.1.3 (tag)",
+        "openSubsonic": true,
+        "artists": {
+          "ignoredArticles": "The An A Die Das Ein Eine Les Le La",
+          "index": [
+            {
+              "name": "C",
+              "artist": [
+                {
+                  "id": "100000016",
+                  "name": "CARNÚN",
+                  "coverArt": "ar-100000016",
+                  "albumCount": 1
+                },
+                {
+                  "id": "100000027",
+                  "name": "Chi.Otic",
+                  "coverArt": "ar-100000027",
+                  "albumCount": 0
+                }
+              ]
+            },
+            {
+              "name": "I",
+              "artist": [
+                {
+                  "id": "100000013",
+                  "name": "IOK-1",
+                  "coverArt": "ar-100000013",
+                  "albumCount": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

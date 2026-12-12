@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app's FileProvider may hand to other apps: only the exported server log. -->
+<paths>
+    <cache-path
+        name="server_log"
+        path="server_log/" />
+</paths>

@@ -1,0 +1,394 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getAlbum",
+    "scenario": "media-album-songs",
+    "recordedAt": "2026-11-26",
+    "expected": "the songs of the album",
+    "specRef": "Endpoints/getAlbum.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbum",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "album": {
+          "id": "al-1",
+          "name": "Orchard Suite",
+          "version": "",
+          "coverArt": "al-1",
+          "songCount": 6,
+          "created": "2026-11-26T07:49:36+00:00",
+          "duration": 171,
+          "playCount": 0,
+          "artistId": "ar-1",
+          "artist": "The Quartz Ensemble",
+          "year": 1965,
+          "genre": "Classical,Folk",
+          "genres": [
+            {
+              "name": "Classical"
+            },
+            {
+              "name": "Folk"
+            }
+          ],
+          "artists": [
+            {
+              "id": "ar-1",
+              "name": "The Quartz Ensemble"
+            }
+          ],
+          "displayArtist": "The Quartz Ensemble",
+          "musicBrainzId": "",
+          "releaseDate": {
+            "year": 1965
+          },
+          "discTitles": [
+            {
+              "disc": 1,
+              "title": "Spring"
+            },
+            {
+              "disc": 2,
+              "title": "Autumn"
+            }
+          ],
+          "song": [
+            {
+              "id": "so-1",
+              "parent": "al-1",
+              "title": "Thaw",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 24,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 46530,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/01 Thaw.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -5.2,
+                "albumGain": -5.9,
+                "trackPeak": 0.81,
+                "albumPeak": 0.88
+              }
+            },
+            {
+              "id": "so-2",
+              "parent": "al-1",
+              "title": "First Blossom",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 31,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 58207,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/02 First Blossom.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -4.8,
+                "trackPeak": 0.77
+              }
+            },
+            {
+              "id": "so-3",
+              "parent": "al-1",
+              "title": "Rain Over Pruned Boughs",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 28,
+              "bitRate": 15,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 55667,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/03 Rain Over Pruned Boughs.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-6",
+              "parent": "al-1",
+              "title": "Windfall",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 26,
+              "bitRate": 15,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 51692,
+              "discNumber": 2,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/01 Windfall.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-4",
+              "parent": "al-1",
+              "title": "Harvest Table",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 33,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1965,
+              "genre": "Classical,Folk",
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 64169,
+              "discNumber": 2,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/02 Harvest Table.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-5",
+              "parent": "al-1",
+              "title": "Last Leaves",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 29,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 56135,
+              "discNumber": 2,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/03 Last Leaves.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

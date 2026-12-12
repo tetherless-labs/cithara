@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getStarred2",
+    "scenario": "after-star-album",
+    "recordedAt": "2026-11-26",
+    "expected": "getStarred2 lists the starred album with its starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "starred2": {
+          "album": [
+            {
+              "artist": "Tick Tock Quartet",
+              "artistId": "ar-14",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Tick Tock Quartet",
+              "duration": 595,
+              "explicitStatus": "",
+              "genre": "Test Tone",
+              "id": "al-15",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Short Cuts",
+              "playCount": 0,
+              "played": "",
+              "songCount": 600,
+              "sortName": "",
+              "starred": "2026-11-26T07:48:10.000Z",
+              "version": "",
+              "year": 2020,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2020
+              },
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

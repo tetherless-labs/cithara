@@ -1,0 +1,149 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getMusicDirectory",
+    "scenario": "lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "a read that finds a dataset item by its name",
+    "specRef": "Endpoints/getMusicDirectory.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getMusicDirectory",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "dir-2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "directory": {
+          "id": "dir-2",
+          "name": "Lumen Fields",
+          "parent": "dir-1",
+          "child": [
+            {
+              "album": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "",
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "dir-4",
+              "isCompilation": false,
+              "isDir": true,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "parent": "dir-2",
+              "playCount": 0,
+              "played": "",
+              "sortName": "",
+              "title": "Harbour Lights",
+              "version": "",
+              "year": 1978,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1978
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ],
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "album": "Words Without Music",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "coverArt": "art-1",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "",
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "dir-3",
+              "isCompilation": false,
+              "isDir": true,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "parent": "dir-2",
+              "playCount": 0,
+              "played": "",
+              "sortName": "",
+              "title": "Words Without Music",
+              "version": "",
+              "year": 2014,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2014
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

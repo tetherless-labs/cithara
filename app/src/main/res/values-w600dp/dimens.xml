@@ -1,3 +1,5 @@
 <resources>
     <dimen name="activity_horizontal_margin">48dp</dimen>
+    <dimen name="server_list_padding_horizontal">120dp</dimen>
+    <dimen name="server_form_padding_horizontal">128dp</dimen>
 </resources>

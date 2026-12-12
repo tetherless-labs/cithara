@@ -1,0 +1,96 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getAlbumList2",
+    "scenario": "flashback-oldest",
+    "recordedAt": "2026-11-26",
+    "expected": "byYear 1900 to this year, size 1: the oldest album",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "1",
+      "offset": "0",
+      "fromYear": "1900",
+      "toYear": "2026"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "albumList2": {
+          "album": [
+            {
+              "artist": "The Quartz Ensemble",
+              "artistId": "ar-10",
+              "coverArt": "art-7",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "The Quartz Ensemble",
+              "duration": 83,
+              "explicitStatus": "",
+              "genre": "Classical",
+              "id": "al-7",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Orchard Suite",
+              "playCount": 0,
+              "played": "",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 1965,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1965
+              },
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring"
+                }
+              ],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

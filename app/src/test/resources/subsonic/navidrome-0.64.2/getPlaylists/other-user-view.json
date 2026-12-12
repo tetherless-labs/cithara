@@ -1,0 +1,89 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getPlaylists",
+    "scenario": "other-user-view",
+    "recordedAt": "2026-11-26",
+    "expected": "the user account lists the playlists, including the admin's public one",
+    "specRef": "Endpoints/getPlaylists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "playlists": {
+          "playlist": [
+            {
+              "id": "6WwNHTeiGULW4pjqwXyPh0",
+              "name": "it-i024-6f26678c shared",
+              "songCount": 2,
+              "duration": 57,
+              "public": true,
+              "owner": "{{secret}}",
+              "created": "2026-11-26T16:31:14.338795968Z",
+              "changed": "2026-11-26T16:31:14.345026718Z",
+              "coverArt": "pl-6WwNHTeiGULW4pjqwXyPh0",
+              "readonly": false
+            },
+            {
+              "id": "7nxSdu7BxT9vTWkn4RT3bz",
+              "name": "Recent Releases",
+              "comment": "Generated from the match rule of pl-smart-recent in spec.yaml",
+              "songCount": 14,
+              "duration": 1049,
+              "owner": "{{secret}}",
+              "created": "2026-11-26T16:30:48.097320845Z",
+              "changed": "2026-11-26T16:31:13.208245384Z",
+              "readonly": true,
+              "validUntil": "2026-11-26T16:31:18.208245384Z"
+            },
+            {
+              "id": "029DalFMeaDIE9owBod6Z8",
+              "name": "Twice Told",
+              "comment": "Auto-imported from 'Twice Told.m3u8'",
+              "songCount": 0,
+              "duration": 0,
+              "owner": "{{secret}}",
+              "created": "2026-11-26T16:30:48.104717137Z",
+              "changed": "2026-11-26T16:30:48.105207762Z",
+              "readonly": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

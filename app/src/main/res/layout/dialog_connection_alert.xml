@@ -1,14 +1,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogContent">
 
     <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="4dp"
-        android:text="@string/connection_alert_dialog_summary" />
+        style="@style/DialogMessage"
+        android:text="@string/connection_alert_dialog_message" />
 </LinearLayout>

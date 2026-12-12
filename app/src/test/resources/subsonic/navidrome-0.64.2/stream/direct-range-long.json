@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "stream",
+    "scenario": "direct-range-long",
+    "recordedAt": "2026-11-26",
+    "expected": "206, 100 bytes from the middle of the song",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "4AvzdbtvbHYFxu6YKOZ1s5"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Content-Range": "bytes 2000000-2000099/5760255",
+      "Content-Type": "audio/mpeg",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": "Origin",
+      "X-Content-Duration": "719.99",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "binary": {
+      "firstBytesHex": "c02330080040300fc077301e00f0304342cd3163191f324843b53065c2a9303981073032002e301140050c00b05800703c037c398380beaffffffb7fffff7fff",
+      "sha256": "b77587a3dcd97e45e91b2e45f40f5786038333be5b9102215121bec68d13cf5a",
+      "length": 100
+    }
+  }
+}

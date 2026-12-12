@@ -44,6 +44,21 @@
         <item name="snackbarStyle">@style/Widget.App.Snackbar</item>
         <item name="snackbarTextViewStyle">@style/Widget.App.Snackbar.TextView</item>
         <item name="snackbarButtonStyle">@style/Widget.App.Snackbar.Button</item>
+
+        <!-- A plain Button is the filled Material3 button everywhere, bottom sheets included.
+             Text buttons are always asked for by name (Widget.Material3.Button.TextButton). -->
+        <item name="materialButtonStyle">@style/Widget.Material3.Button</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.App.BottomSheetDialog</item>
+
+        <!-- Two Material3 text styles sit outside the five sizes of typography.xml. -->
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.App.HeadlineSmall</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.App.LabelSmall</item>
+    </style>
+
+    <!-- Material3's bottom sheet dialog theme turns every plain Button inside it into a text
+         button; this puts the filled one back, like the rest of the app. -->
+    <style name="ThemeOverlay.App.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="materialButtonStyle">@style/Widget.Material3.Button</item>
     </style>
 
     <style name="Divider">
@@ -67,35 +82,146 @@
         <item name="cornerFamilyBottomRight">rounded</item>
     </style>
 
-    <style name="NoConnectionTextView">
-        <item name="background">?attr/colorErrorContainer</item>
-        <item name="android:textColor">?attr/colorOnErrorContainer</item>
+    <!-- A row of facts in the offline details sheet: label at the start, value at the end. -->
+    <style name="OfflineFactRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+
+    <style name="OfflineFactLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="OfflineFactValue">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">end</item>
+        <item name="android:textAlignment">viewEnd</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textIsSelectable">true</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.App.PlayerLyricsCover" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
     </style>
 
     <style name="CircleShapeAppearance" parent="ShapeAppearance.MaterialComponents.SmallComponent">
         <item name="cornerSize">50%</item>
     </style>
 
-    <style name="BottomSheetIconRow">
+    <!-- The item menus (song, album, artist, playlist, downloads) share one look: a drag handle,
+         a header (view_item_menu_header), up to four tonal quick actions, then icon rows. -->
+    <style name="ShapeAppearanceOverlay.App.ItemMenuCover" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="ItemMenuTitle" parent="LabelMedium">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="ItemMenuSubtitle" parent="LabelSmall">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- The row of tonal tiles under the header. Each tile takes an equal share. -->
+    <style name="ItemMenuQuickActions">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:baselineAligned">false</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <style name="ItemMenuTile">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_item_menu_tile</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:padding">8dp</item>
+    </style>
+
+    <style name="ItemMenuTileIcon">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:tint">?attr/colorOnSecondaryContainer</item>
+    </style>
+
+    <style name="ItemMenuTileLabel" parent="LabelSmall">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:textColor">?attr/colorOnSecondaryContainer</item>
+    </style>
+
+    <!-- An icon row: 24 dp icon and the label, at least 52 dp high. -->
+    <style name="ItemMenuRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:background">?attr/selectableItemBackground</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingTop">12dp</item>
-        <item name="android:paddingEnd">20dp</item>
-        <item name="android:paddingBottom">12dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:paddingBottom">8dp</item>
     </style>
 
-    <style name="BottomSheetIconRowIcon">
+    <style name="ItemMenuRowIcon">
         <item name="android:layout_width">24dp</item>
         <item name="android:layout_height">24dp</item>
         <item name="android:layout_marginEnd">16dp</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:importantForAccessibility">no</item>
+        <item name="android:tint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="ItemMenuRowLabel" parent="LabelMedium">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">16sp</item>
     </style>
 
     <!-- Material3 puts a snackbar on the inverse surface, which lands it a light bar in the dark
@@ -116,5 +242,275 @@
     <style name="Widget.App.Snackbar.Button" parent="Widget.Material3.Button.TextButton.Snackbar">
         <item name="android:textColor">?attr/colorPrimary</item>
         <item name="materialThemeOverlay">@style/ThemeOverlay.App.Snackbar.Button</item>
+    </style>
+
+    <!-- A row of the actions sheet of a server -->
+    <style name="ServerActionRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">16dp</item>
+        <item name="drawableTint">?attr/colorOnSurfaceVariant</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <!-- A section title of the server form -->
+    <style name="ServerFormSection">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+
+    <!-- The tabs' sections (see dimens.xml for the spacing): a title row, a notice and the content. -->
+    <style name="SectionSector">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">@dimen/section_margin_bottom</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="SectionHeaderRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">@dimen/section_header_height</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/screen_margin</item>
+        <item name="android:paddingEnd">@dimen/section_header_padding_end</item>
+    </style>
+
+    <style name="SectionTitle" parent="TitleLarge">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
+    <!-- An icon-only button of a title row: 48dp to touch, 24dp icon. -->
+    <style name="SectionIconButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">?attr/colorOnSurface</item>
+    </style>
+
+    <!-- A section's message, centered: a box in place of the list when there is none (SectionViews). -->
+    <style name="SectionNotice">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/section_notice_margin_top</item>
+        <item name="android:layout_marginBottom">@dimen/section_notice_margin_bottom</item>
+        <item name="android:layout_marginStart">@dimen/screen_margin</item>
+        <item name="android:layout_marginEnd">@dimen/screen_margin</item>
+        <item name="android:paddingStart">@dimen/screen_margin</item>
+        <item name="android:paddingEnd">@dimen/screen_margin</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textAlignment">center</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <!--
+        The list pages (Albums, Artists, Genres, Playlists, Podcasts, a folder, the starred songs...)
+        share one top: a 64 dp bar with the back arrow and the page's name (22 sp, bold) that never
+        collapses, then, when the page has something to say, one row with the count at the start and
+        one labelled sort button at the end.
+    -->
+    <style name="ListPageToolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/list_page_bar_height</item>
+        <item name="android:minHeight">@dimen/list_page_bar_height</item>
+        <item name="android:background">?attr/colorSurface</item>
+        <item name="navigationIcon">@drawable/ic_arrow_back</item>
+        <item name="navigationContentDescription">@string/content_description_back</item>
+        <item name="titleTextAppearance">@style/Text.Title</item>
+        <item name="titleMarginStart">4dp</item>
+    </style>
+
+    <style name="ListPageControls">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">@dimen/screen_margin</item>
+        <item name="android:paddingEnd">@dimen/screen_margin</item>
+    </style>
+
+    <style name="ListPageCount" parent="Text.Secondary">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
+    <!-- The one sort button: the current order and a sort icon. 48 dp to touch. -->
+    <style name="ListPageSortButton" parent="Widget.Material3.Button.TonalButton.Icon">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="icon">@drawable/ic_sort_list</item>
+    </style>
+
+    <!-- An icon-only action next to the sort button (filter genres, shuffle): 48 dp to touch. -->
+    <style name="ListPageIconButton" parent="Widget.Material3.Button.TonalButton.Icon">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconGravity">textStart</item>
+    </style>
+
+    <!-- "Couldn't update" and the like, one line under the bar. -->
+    <style name="ListPageNotice" parent="Text.Label">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/screen_margin</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingEnd">@dimen/screen_margin</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <!--
+        Empty states. A whole screen with nothing to show (no downloads, no podcasts, not available
+        offline) is an illustration with one line under it, centred in the screen: EmptyState with an
+        EmptyStateImage and an EmptyStateText. A section inside a screen with nothing to show is the
+        grey box instead (SectionNotice).
+    -->
+    <style name="EmptyState">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">@dimen/screen_margin</item>
+        <item name="android:paddingEnd">@dimen/screen_margin</item>
+        <item name="android:paddingBottom">@dimen/global_padding_bottom</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="EmptyStateImage">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:adjustViewBounds">true</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:maxWidth">240dp</item>
+        <item name="android:maxHeight">240dp</item>
+        <item name="android:scaleType">centerInside</item>
+    </style>
+
+    <style name="EmptyStateText" parent="LabelMedium">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingTop">12dp</item>
+    </style>
+
+    <!-- A scrolling list whose items have no side margin of their own. -->
+    <style name="SectionList">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/section_list_margin_top</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:paddingStart">@dimen/screen_margin</item>
+        <item name="android:paddingEnd">@dimen/screen_margin</item>
+    </style>
+
+    <!-- Rows and pages that already start 16dp from the side. -->
+    <style name="SectionList.Inset">
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+    </style>
+
+    <!-- Pages with dots under them. -->
+    <style name="SectionList.Inset.Paged">
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <!--
+        The dialogs with a layout of their own (MaterialAlertDialogBuilder.setView). The title and the
+        buttons are the Material dialog's (22 sp title, the dismissing button at the left of the main
+        one); the layout is the content, 24 dp from each side. A message is Text.Body, a note under it
+        or a hint Text.Secondary, with 16 dp between blocks. A dialog that draws its own title and
+        buttons (the colour picker, the playlist chooser) uses DialogTitle and the same button rule.
+        test/.../ui/dialog/DialogLayoutsTest.kt checks the padding and the styles.
+    -->
+    <style name="DialogContent">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">@dimen/dialog_content_padding</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">@dimen/dialog_content_padding</item>
+    </style>
+
+    <style name="DialogTitle" parent="Text.Title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
+    <style name="DialogMessage" parent="Text.Body">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
+    <style name="DialogNote" parent="Text.Secondary">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+    </style>
+
+    <!-- An outlined text field; the fields of one dialog sit one under the other, each with its error line. -->
+    <style name="DialogField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColorHint">?android:textColorHint</item>
+        <item name="endIconMode">clear_text</item>
+        <item name="endIconTint">?android:textColorSecondary</item>
+        <item name="errorEnabled">true</item>
+    </style>
+
+    <!-- The details of a track: a label (a third of the width) and its value. -->
+    <style name="TrackInfoKey" parent="Text.Secondary">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">4</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
+    <style name="TrackInfoValue" parent="Text.Body">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">7</item>
     </style>
 </resources>

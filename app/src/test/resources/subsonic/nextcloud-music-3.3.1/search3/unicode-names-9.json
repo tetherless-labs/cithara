@@ -1,0 +1,172 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "search3",
+    "scenario": "unicode-names-9",
+    "recordedAt": "2026-11-26",
+    "expected": "the ALBUM named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/search3",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Тихие Огни",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "CoTSBQDS0dlZEH9IoaFF",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "searchResult3": {
+          "artist": [],
+          "album": [
+            {
+              "id": "album-16",
+              "artist": "Северный Ветер",
+              "created": "2026-11-26T07:55:15.000Z",
+              "year": 2017,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "sortName": "Тихие Огни",
+              "artistId": "artist-15",
+              "name": "Тихие Огни",
+              "songCount": 3,
+              "duration": 84,
+              "isCompilation": false,
+              "recordLabels": []
+            }
+          ],
+          "song": [
+            {
+              "id": "track-57",
+              "parent": "album-16",
+              "discNumber": 1,
+              "title": "Ночной поезд",
+              "artist": "Северный Ветер",
+              "isDir": false,
+              "album": "Тихие Огни",
+              "year": 2017,
+              "size": 54078,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 30,
+              "bitRate": 14,
+              "samplingRate": 44100,
+              "path": "/Северный Ветер/Тихие Огни/03 Ночной поезд.ogg",
+              "isVideo": false,
+              "albumId": "album-16",
+              "artistId": "artist-15",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:15.000Z",
+              "track": 3,
+              "genre": "Folk",
+              "contributors": [],
+              "playCount": 0,
+              "played": "",
+              "sortName": "Ночной поезд"
+            },
+            {
+              "id": "track-56",
+              "parent": "album-16",
+              "discNumber": 1,
+              "title": "Огни над рекой",
+              "artist": "Северный Ветер",
+              "isDir": false,
+              "album": "Тихие Огни",
+              "year": 2017,
+              "size": 49305,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 28,
+              "bitRate": 14,
+              "samplingRate": 44100,
+              "path": "/Северный Ветер/Тихие Огни/02 Огни над рекой.ogg",
+              "isVideo": false,
+              "albumId": "album-16",
+              "artistId": "artist-15",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:15.000Z",
+              "track": 2,
+              "genre": "Folk",
+              "contributors": [],
+              "playCount": 0,
+              "played": "",
+              "sortName": "Огни над рекой"
+            },
+            {
+              "id": "track-58",
+              "parent": "album-16",
+              "discNumber": 1,
+              "title": "Первый снег",
+              "artist": "Северный Ветер",
+              "isDir": false,
+              "album": "Тихие Огни",
+              "year": 2017,
+              "size": 48938,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 26,
+              "bitRate": 15,
+              "samplingRate": 44100,
+              "path": "/Северный Ветер/Тихие Огни/01 Первый снег.ogg",
+              "isVideo": false,
+              "albumId": "album-16",
+              "artistId": "artist-15",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:15.000Z",
+              "track": 1,
+              "genre": "Folk",
+              "contributors": [],
+              "playCount": 0,
+              "played": "",
+              "sortName": "Первый снег"
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

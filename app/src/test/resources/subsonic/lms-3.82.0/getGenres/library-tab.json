@@ -1,0 +1,105 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getGenres",
+    "scenario": "library-tab",
+    "recordedAt": "2026-11-26",
+    "expected": "the genres",
+    "specRef": "Endpoints/getGenres.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getGenres",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "genres": {
+          "genre": [
+            {
+              "albumCount": 1,
+              "songCount": 1,
+              "value": "Ambient"
+            },
+            {
+              "albumCount": 2,
+              "songCount": 6,
+              "value": "Classical"
+            },
+            {
+              "albumCount": 3,
+              "songCount": 11,
+              "value": "Electronic"
+            },
+            {
+              "albumCount": 4,
+              "songCount": 9,
+              "value": "Folk"
+            },
+            {
+              "albumCount": 1,
+              "songCount": 1,
+              "value": "Folk Rock"
+            },
+            {
+              "albumCount": 2,
+              "songCount": 7,
+              "value": "Jazz"
+            },
+            {
+              "albumCount": 4,
+              "songCount": 10,
+              "value": "Pop"
+            },
+            {
+              "albumCount": 1,
+              "songCount": 1,
+              "value": "R&B"
+            },
+            {
+              "albumCount": 4,
+              "songCount": 18,
+              "value": "Rock"
+            },
+            {
+              "albumCount": 2,
+              "songCount": 4,
+              "value": "Soul"
+            },
+            {
+              "albumCount": 1,
+              "songCount": 600,
+              "value": "Test Tone"
+            },
+            {
+              "albumCount": 1,
+              "songCount": 1,
+              "value": "World"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

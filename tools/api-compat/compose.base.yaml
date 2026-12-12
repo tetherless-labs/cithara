@@ -1,0 +1,11 @@
+# Base of the API compatibility test environment. It defines no services:
+# each server adds its own file (servers/<name>/compose.yaml), and up.sh
+# combines them with -f. See servers/README.md for the folder contract.
+name: cithara-test
+
+networks:
+  # Every service joins this network without naming it.
+  default:
+    name: subsonic-test
+    labels:
+      com.cithara.api-compat: "true"

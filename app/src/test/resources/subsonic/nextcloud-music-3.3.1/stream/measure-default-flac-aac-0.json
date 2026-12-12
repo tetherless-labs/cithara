@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "stream",
+    "scenario": "measure-default-flac-aac-0",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: audio flac, length known (370766)",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "0",
+      "format": "aac",
+      "id": "track-14"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Content-Length": "370766",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "Content-Type": "audio/flac; charset=utf-8",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Referrer-Policy": "no-referrer",
+      "Server": "Apache/2.4.71 (Debian)",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Powered-By": "PHP/8.5.13",
+      "X-Request-Id": "cKxC5baFXAP9aTBxvQEd",
+      "X-Robots-Tag": "noindex, nofollow"
+    },
+    "binary": {
+      "firstBytesHex": "664c614300000022120012000000c00005030ac440f000142ff82d655fbad22309113b306d2f4d37",
+      "sha256": "35f290b39093a60389b44717dfad00b1b4a78ba18ff623531fa6cf71c72e389e",
+      "length": 370766
+    }
+  }
+}

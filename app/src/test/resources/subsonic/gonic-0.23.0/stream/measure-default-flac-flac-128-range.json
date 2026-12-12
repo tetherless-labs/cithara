@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "measure-default-flac-flac-128-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=92691- | cap hit: no | verdict: honoured: 206 bytes 92691-370765/370766, the bytes are those of the plain answer",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "flac",
+      "id": "tr-13"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Length": "278075",
+      "Content-Range": "bytes 92691-370765/370766",
+      "Content-Type": "audio/flac",
+      "Last-Modified": "Wed, 01 Jan 2020 00:00:00 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "cc9993c927333493993c92499cf32617327324e64cccd24cf84e66649992999cc99a4e6652672199",
+      "sha256": "1b0cd7ecbfee24fdf8477dcb218a5aa526c23e142ccdbae0ef68f5cd5aebb8e2",
+      "length": 278075
+    }
+  }
+}

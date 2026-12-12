@@ -11,9 +11,9 @@
         <item>AMOLED (helsvart)</item>
     </string-array>
     <string-array name="pref_cache_size_titles">
-        <item>Stor</item>
-        <item>Medelstor</item>
-        <item>Liten</item>
+        <item>Stor (500 MiB)</item>
+        <item>Medelstor (250 MiB)</item>
+        <item>Liten (125 MiB)</item>
         <item>Extra stor (1 GiB)</item>
     </string-array>
     <string-array name="pref_image_size_titles">
@@ -31,7 +31,7 @@
         <item>4096 MiB</item>
     </string-array>
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Serverstandard</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -45,7 +45,7 @@
         <item>320 kbps</item>
     </string-array>
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Serverstandard</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -59,7 +59,7 @@
         <item>320 kbps</item>
     </string-array>
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Serverstandard</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -73,21 +73,21 @@
         <item>320 kbps</item>
     </string-array>
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Direktuppspelning</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
         <item>Flac</item>
     </string-array>
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Direktuppspelning</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
         <item>Flac</item>
     </string-array>
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Direkthämtning</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -136,13 +136,13 @@
         <item>Små</item>
         <item>Medelstora</item>
         <item>Stora</item>
-        <item>Standard</item>
+        <item>Mycket stora (standard)</item>
     </string-array>
     <string-array name="selected_equalizer_entries">
-        <item>Standard</item>
+        <item>Av</item>
         <item>Inbyggd</item>
         <item>Extern</item>
-        <item>Parametric (AutoEq)</item>
+        <item>Parametrisk (AutoEq)</item>
     </string-array>
     <string-array name="aa_tab_titles">
         <item>Visa inte</item>

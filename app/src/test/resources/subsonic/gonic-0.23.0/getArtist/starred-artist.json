@@ -1,0 +1,177 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getArtist",
+    "scenario": "starred-artist",
+    "recordedAt": "2026-11-26",
+    "expected": "the starred artist with its albums",
+    "specRef": "Endpoints/getArtist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "ar-7"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "artist": {
+          "id": "ar-7",
+          "name": "Lumen Fields",
+          "coverArt": "al-9",
+          "albumCount": 3,
+          "musicBrainzId": "",
+          "disambiguation": "",
+          "roles": [
+            "albumartist",
+            "artist"
+          ],
+          "album": [
+            {
+              "id": "al-8",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Harbour Lights",
+              "album": "Harbour Lights",
+              "coverArt": "tr-13",
+              "name": "Harbour Lights",
+              "songCount": 6,
+              "duration": 194,
+              "playCount": 2,
+              "played": "2026-11-26T07:45:42Z",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 1978,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-30",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-14",
+              "artist": "Various Artists",
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "title": "Summer Tape",
+              "album": "Summer Tape",
+              "coverArt": "tr-653",
+              "name": "Summer Tape",
+              "songCount": 4,
+              "duration": 85,
+              "playCount": 0,
+              "played": "",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "year": 1983,
+              "isCompilation": true,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-9",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Words Without Music",
+              "album": "Words Without Music",
+              "coverArt": "al-9",
+              "name": "Words Without Music",
+              "songCount": 5,
+              "duration": 108,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 2014,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            }
+          ],
+          "starred": "2026-11-26T07:45:43.563052502Z"
+        }
+      }
+    }
+  }
+}

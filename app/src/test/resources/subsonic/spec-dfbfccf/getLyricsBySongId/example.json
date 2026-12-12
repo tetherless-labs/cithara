@@ -1,0 +1,85 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "spec",
+    "serverVersion": "dfbfccf",
+    "imageDigest": "n/a",
+    "operation": "getLyricsBySongId",
+    "scenario": "example",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara reads two variants of the song: a synced one with an offset of -100 ms and three timed lines, and an unsynced one with an offset of 100 ms whose lines carry no start.",
+    "specRef": "content/en/docs/Endpoints/getLyricsBySongId.md at dfbfccf, tab OpenSubsonic JSON of 'Version 1 (default)', copied verbatim",
+    "source": "specification-example"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getLyricsBySongId",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json",
+      "t": "{{t}}",
+      "s": "{{s}}",
+      "id": "123"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "AwesomeServerName",
+        "serverVersion": "0.1.3 (tag)",
+        "openSubsonic": true,
+        "lyricsList": {
+          "structuredLyrics": [
+            {
+              "displayArtist": "Muse",
+              "displayTitle": "Hysteria",
+              "lang": "eng",
+              "offset": -100,
+              "synced": true,
+              "line": [
+                {
+                  "start": 0,
+                  "value": "It's bugging me"
+                },
+                {
+                  "start": 2000,
+                  "value": "Grating me"
+                },
+                {
+                  "start": 3001,
+                  "value": "And twisting me around..."
+                }
+              ]
+            },
+            {
+              "displayArtist": "Muse",
+              "displayTitle": "Hysteria",
+              "lang": "und",
+              "offset": 100,
+              "synced": false,
+              "line": [
+                {
+                  "value": "It's bugging me"
+                },
+                {
+                  "value": "Grating me"
+                },
+                {
+                  "value": "And twisting me around..."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

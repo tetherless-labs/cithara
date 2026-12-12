@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The actions of the song: one row of labelled chips that scrolls sideways when it does not fit.
+    In order of use: Like, Rate, Lyrics, Add to playlist, Download, Instant mix, then the two that
+    wait for a condition (Equalizer, LAN). The code finds the chips by id, never by position.
+-->
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/player_action_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:paddingHorizontal="@dimen/player_content_margin"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/player_action_chips"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_like"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checkable="true"
+            android:text="@string/player_action_like"
+            app:checkedIconVisible="false"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/button_favorite_selector"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <!-- "Rate", or the stars the song has ("★ 4"); opens the same dialog as a long press on Like. -->
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_rate"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/song_bottom_sheet_rate"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_star_outlined"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_lyrics"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/player_action_lyrics"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_lyrics"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_add_to_playlist"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/player_overflow_menu_add_to_playlist"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_playlist_add"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_download"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/player_action_download"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_file_download"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_instant_mix"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/player_action_instant_mix"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_mix_from_here"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <!-- Only when the built-in equalizer is the selected one. -->
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_equalizer"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/settings_app_equalizer"
+            android:visibility="gone"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_graphic_eq"
+            app:chipIconTint="@color/player_action_chip_content"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+
+        <!-- Only when a LAN device can be picked. The icon keeps its own colors. -->
+        <com.google.android.material.chip.Chip
+            android:id="@+id/player_chip_lan"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/lan_play_on"
+            android:visibility="gone"
+            app:chipBackgroundColor="@color/player_action_chip_background"
+            app:chipIcon="@drawable/ic_lan_remote"
+            app:chipIconTint="@null"
+            app:chipIconVisible="true"
+            app:chipMinTouchTargetSize="48dp"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="true" />
+    </LinearLayout>
+</HorizontalScrollView>

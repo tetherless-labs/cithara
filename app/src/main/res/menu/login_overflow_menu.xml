@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_restore_backup"
+        android:title="@string/server_list_restore" />
+    <item
+        android:id="@+id/action_permissions"
+        android:title="@string/server_list_menu_permissions" />
+    <item
+        android:id="@+id/action_theme"
+        android:title="@string/server_list_menu_theme" />
+</menu>

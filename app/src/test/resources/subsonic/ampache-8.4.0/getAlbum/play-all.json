@@ -1,0 +1,321 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getAlbum",
+    "scenario": "play-all",
+    "recordedAt": "2026-11-26",
+    "expected": "getAlbum for each album of the artist",
+    "specRef": "Endpoints/getAlbum.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbum",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "album": {
+          "id": "al-2",
+          "name": "Words Without Music",
+          "version": "",
+          "coverArt": "al-2",
+          "songCount": 5,
+          "created": "2026-11-26T07:49:36+00:00",
+          "duration": 108,
+          "playCount": 0,
+          "artistId": "ar-2",
+          "artist": "Lumen Fields",
+          "year": 2014,
+          "genre": "Rock",
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "artists": [
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "musicBrainzId": "",
+          "releaseDate": {
+            "year": 2014
+          },
+          "song": [
+            {
+              "id": "so-10",
+              "parent": "al-2",
+              "title": "Embedded Verse",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 176461,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/01 Embedded Verse.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-8",
+              "parent": "al-2",
+              "title": "Timed Chorus",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 25,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 306037,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Words Without Music/02 Timed Chorus.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-7",
+              "parent": "al-2",
+              "title": "Plain Page",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 160234,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/03 Plain Page.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-11",
+              "parent": "al-2",
+              "title": "Both Ways",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 24,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 4,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 293855,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Words Without Music/04 Both Ways.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-9",
+              "parent": "al-2",
+              "title": "Silent Page",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 5,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 160235,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/05 Silent Page.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

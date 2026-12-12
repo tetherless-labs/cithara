@@ -1,0 +1,119 @@
+# Auxiliary services (DOCKER-013): a local podcast feed and a radio stream, so
+# that servers can subscribe to a podcast and clients can play a radio station
+# without the internet. Started with `tools/api-compat/up.sh aux`; see
+# aux/README.md. The network, project name and DATA_ROOT come from
+# compose.base.yaml and lib.sh. Relative paths resolve from tools/api-compat/.
+#
+# Addresses
+#   inside the network   http://feed/feed.xml        http://radio:8000/test.ogg
+#   from the host        http://127.0.0.1:4631/...   http://127.0.0.1:4632/test.ogg
+#   from the emulator    http://10.0.2.2:4631/...    http://10.0.2.2:4632/test.ogg
+#
+# Images: nginx and Icecast pinned by tag and digest as in
+# DOCKER_TEST_ENVIRONMENT_DESIGN.md section 4. ffmpeg comes from the dataset
+# generator image (cithara-test-dataset-gen, built by `dataset/generate.sh
+# image`, pinned there by Debian snapshot and package versions), so no extra
+# image is pulled; it is never pulled from a registry (pull_policy: never).
+services:
+  # One-shot: cuts the three episodes from the dataset's long track (t-long-01)
+  # and renders feed.xml into ${DATA_ROOT}/aux/feed. Runs as root so that it can
+  # write into the bind mount whoever owns it (make-feed.sh opens the files to
+  # everybody afterwards).
+  feed-prep:
+    image: ${AUX_FFMPEG_IMAGE:-cithara-test-dataset-gen:1}
+    pull_policy: never
+    user: "0:0"
+    entrypoint: ["bash", "/make-feed.sh"]
+    restart: "no"
+    environment:
+      SOURCE_FILE: "/music/Oriel Hart/Long Road Home/01 Long Road Home.mp3"
+      TEMPLATE: /feed.xml.template
+      OUT_DIR: /feed
+      # The servers fetch the enclosures from inside the network, where the
+      # service name "feed" resolves (nginx listens on 80 there). The emulator
+      # and the host can read feed.xml on 4631, but cannot resolve "feed":
+      # episodes are played from the server's own copy after it downloads them.
+      FEED_BASE_URL: ${AUX_FEED_BASE_URL:-http://feed}
+    volumes:
+      - ./aux/make-feed.sh:/make-feed.sh:ro
+      - ./aux/feed/feed.xml.template:/feed.xml.template:ro
+      - ./dataset/out/music:/music:ro
+      - "${DATA_ROOT}/aux/feed:/feed"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: aux
+
+  feed:
+    image: nginx:1.30.8@sha256:54d32270ba0c72499b8ffb13e5a013ff82f64d4410d3b63b4583c5fa500b6f04
+    # No container_name: servers reach the service as feed (port 80).
+    depends_on:
+      feed-prep:
+        condition: service_completed_successfully
+    ports:
+      - "${BIND_ADDRESS}:${FEED_PORT}:80"
+    volumes:
+      - ./aux/feed/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - "${DATA_ROOT}/aux/feed:/usr/share/nginx/html:ro"
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: aux
+
+  radio:
+    image: libretime/icecast:2.5.0@sha256:e3aef0155786a2035d7bd5db78b16a19409902f07c9b9384ac1f62e118ccc517
+    # No container_name: reached as radio:8000 inside the network.
+    ports:
+      - "${BIND_ADDRESS}:${RADIO_PORT}:8000"
+    environment:
+      # Test-only values for a throw-away server; the published port is bound to
+      # BIND_ADDRESS. Override in .env when needed.
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD:-cithara-test-source}
+      ICECAST_RELAY_PASSWORD: ${ICECAST_RELAY_PASSWORD:-cithara-test-relay}
+      ICECAST_ADMIN_PASSWORD: ${ICECAST_ADMIN_PASSWORD:-cithara-test-admin}
+      ICECAST_HOSTNAME: ${ADVERTISED_HOST:-localhost}
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: aux
+
+  # The source: loops the dataset's long track into the mount /test.ogg.
+  # icecast-source.sh retries until Icecast accepts it.
+  radio-source:
+    image: ${AUX_FFMPEG_IMAGE:-cithara-test-dataset-gen:1}
+    pull_policy: never
+    entrypoint: ["bash", "/icecast-source.sh"]
+    depends_on:
+      - radio
+    environment:
+      SOURCE_FILE: "/music/Oriel Hart/Long Road Home/01 Long Road Home.mp3"
+      ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD:-cithara-test-source}
+      ICECAST_HOST: radio
+      ICECAST_PORT: "8000"
+      ICECAST_MOUNT: /test.ogg
+    volumes:
+      - ./aux/icecast-source.sh:/icecast-source.sh:ro
+      - ./dataset/out/music:/music:ro
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: aux

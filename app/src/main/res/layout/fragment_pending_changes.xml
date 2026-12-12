@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Changes waiting to sync: what has not reached the server yet, with Retry and Discard. It reads the phone only. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/ListPageToolbar"
+        app:title="@string/pending_changes_title" />
+
+    <TextView
+        android:id="@+id/pending_changes_notice_text_view"
+        style="@style/ListPageNotice"
+        android:text="@string/section_update_failed" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/pending_changes_recycler_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="4dp"
+            android:paddingBottom="@dimen/global_padding_bottom" />
+
+        <LinearLayout
+            android:id="@+id/pending_changes_empty_layout"
+            style="@style/EmptyState"
+            tools:ignore="UseCompoundDrawables">
+
+            <ImageView
+                style="@style/EmptyStateImage"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ui_empty_list" />
+
+            <TextView
+                android:id="@+id/pending_changes_message_text_view"
+                style="@style/EmptyStateText"
+                android:text="@string/pending_changes_empty" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "tags-3",
+    "recordedAt": "2026-11-26",
+    "expected": "Été à Montréal: the tags of the dataset",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "12WUSqmD2ZHTpXnMzFE4O4"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "12WUSqmD2ZHTpXnMzFE4O4",
+          "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+          "isDir": false,
+          "title": "Été à Montréal",
+          "album": "Café Nocturne",
+          "artist": "Renée Caillaux",
+          "track": 1,
+          "year": 2012,
+          "genre": "Jazz",
+          "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+          "size": 154772,
+          "contentType": "audio/ogg",
+          "suffix": "opus",
+          "duration": 25,
+          "bitRate": 49,
+          "path": "Renée Caillaux/Café Nocturne/01-01 - Été à Montréal.opus",
+          "discNumber": 1,
+          "created": "2026-11-26T16:30:47.178327095Z",
+          "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+          "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+          "type": "music",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "ete a montreal",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Jazz"
+            }
+          ],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 48000,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "3c0rFlhuvIuF7fZV68AWJG",
+              "name": "Renée Caillaux"
+            }
+          ],
+          "displayArtist": "Renée Caillaux",
+          "albumArtists": [
+            {
+              "id": "3c0rFlhuvIuF7fZV68AWJG",
+              "name": "Renée Caillaux"
+            }
+          ],
+          "displayAlbumArtist": "Renée Caillaux",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

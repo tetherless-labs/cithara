@@ -1,0 +1,287 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getArtists",
+    "scenario": "one-folder",
+    "recordedAt": "2026-11-26",
+    "expected": "the artists of one music folder",
+    "specRef": "Endpoints/getArtists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "artists": {
+          "ignoredArticles": "",
+          "lastModified": 946684800000,
+          "index": [
+            {
+              "name": "#",
+              "artist": [
+                {
+                  "albumCount": 1,
+                  "id": "ar-15",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Северный Ветер",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                },
+                {
+                  "albumCount": 1,
+                  "coverArt": "art-4",
+                  "id": "ar-2",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "星屑ラジオ",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "albumCount": 1,
+                  "coverArt": "art-9",
+                  "id": "ar-9",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Dust & Echoes",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "F",
+              "artist": [
+                {
+                  "albumCount": 2,
+                  "id": "ar-7",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Fenwick Lane",
+                  "sortName": "",
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "K",
+              "artist": [
+                {
+                  "albumCount": 2,
+                  "id": "ar-12",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Kasper Holm",
+                  "sortName": "",
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "albumCount": 3,
+                  "coverArt": "art-3",
+                  "id": "ar-1",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Lumen Fields",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "M",
+              "artist": [
+                {
+                  "albumCount": 1,
+                  "coverArt": "art-5",
+                  "id": "ar-3",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Mira Okonkwo",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "N",
+              "artist": [
+                {
+                  "albumCount": 2,
+                  "id": "ar-8",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Nadia Velluto",
+                  "sortName": "",
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "albumCount": 5,
+                  "id": "ar-6",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Oriel Hart",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "albumCount": 2,
+                  "coverArt": "art-10",
+                  "id": "ar-13",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Renée Caillaux",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "albumCount": 1,
+                  "id": "ar-11",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Test Pattern Orchestra",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                },
+                {
+                  "albumCount": 2,
+                  "coverArt": "art-7",
+                  "id": "ar-10",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "The Quartz Ensemble",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                },
+                {
+                  "albumCount": 1,
+                  "id": "ar-14",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Tick Tock Quartet",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                },
+                {
+                  "albumCount": 1,
+                  "coverArt": "art-5",
+                  "id": "ar-4",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Tomas Lindqvist",
+                  "sortName": "",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "albumCount": 1,
+                  "coverArt": "art-6",
+                  "id": "ar-5",
+                  "mediaType": "artist",
+                  "musicBrainzId": "",
+                  "name": "Various Artists",
+                  "sortName": "",
+                  "roles": [
+                    "albumartist"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

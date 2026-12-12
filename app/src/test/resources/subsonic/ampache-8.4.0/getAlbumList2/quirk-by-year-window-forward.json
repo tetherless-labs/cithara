@@ -1,0 +1,254 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getAlbumList2",
+    "scenario": "quirk-by-year-window-forward",
+    "recordedAt": "2026-11-27",
+    "expected": "byYear from 1990 to 2010: the albums of the range, in the server's order",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "500",
+      "offset": "0",
+      "fromYear": "1990",
+      "toYear": "2010"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "al-9",
+              "name": "Lone Single",
+              "version": "",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 19,
+              "playCount": 0,
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "year": 1996,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1996
+              }
+            },
+            {
+              "id": "al-18",
+              "name": "Long Road Home",
+              "version": "",
+              "songCount": 2,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 748,
+              "playCount": 9,
+              "played": "2026-11-27T05:41:30Z",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "year": 2010,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "userRating": 3,
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2010
+              }
+            },
+            {
+              "id": "al-17",
+              "name": "Loose Ends",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 64,
+              "playCount": 7,
+              "played": "2026-11-27T05:37:51Z",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "year": 2006,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2006
+              }
+            },
+            {
+              "id": "al-12",
+              "name": "Midnight Mixtape",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 77,
+              "playCount": 0,
+              "artist": "Various",
+              "year": 1991,
+              "genre": "Electronic,Soul",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "artists": [],
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1991
+              }
+            },
+            {
+              "id": "al-13",
+              "name": "Rainy Day Sampler",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 64,
+              "playCount": 2,
+              "played": "2026-11-26T14:03:16Z",
+              "artist": "Various",
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [],
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1999
+              }
+            },
+            {
+              "id": "al-8",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "version": "",
+              "coverArt": "al-8",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 137,
+              "playCount": 0,
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "year": 2008,
+              "genre": "Rock,R&B",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2008
+              }
+            },
+            {
+              "id": "al-5",
+              "name": "Two Windows",
+              "version": "",
+              "coverArt": "al-5",
+              "songCount": 4,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 111,
+              "playCount": 2,
+              "played": "2026-11-26T16:05:06Z",
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2003
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

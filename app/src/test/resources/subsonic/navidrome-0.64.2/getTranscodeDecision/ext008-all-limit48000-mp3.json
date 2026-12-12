@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getTranscodeDecision",
+    "scenario": "ext008-all-limit48000-mp3",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | client: plays flac, mp3, ogg-opus and aac; asks for opus, mp3, aac | limit: 48000 bps | source: mp3 file of the dataset",
+    "specRef": "Extensions/transcoding.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/getTranscodeDecision",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "49Rxpxo7HO2kXB70Di7vLM",
+      "mediaType": "song"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "transcodeDecision": {
+          "canDirectPlay": false,
+          "canTranscode": true,
+          "transcodeReason": [
+            "audio bitrate not supported"
+          ],
+          "transcodeParams": "{{token}}",
+          "sourceStream": {
+            "protocol": "http",
+            "container": "mp3",
+            "codec": "mp3",
+            "audioChannels": 1,
+            "audioBitrate": 64000,
+            "audioSamplerate": 44100
+          },
+          "transcodeStream": {
+            "protocol": "http",
+            "container": "ogg",
+            "codec": "opus",
+            "audioChannels": 1,
+            "audioBitrate": 48000,
+            "audioSamplerate": 48000
+          }
+        }
+      }
+    }
+  }
+}

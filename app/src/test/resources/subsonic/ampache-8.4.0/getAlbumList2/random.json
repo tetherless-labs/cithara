@@ -1,0 +1,214 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getAlbumList2",
+    "scenario": "random",
+    "recordedAt": "2026-11-26",
+    "expected": "getAlbumList2 type random, size 5",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "random",
+      "size": "5",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "al-1",
+              "name": "Orchard Suite",
+              "version": "",
+              "coverArt": "al-1",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:36+00:00",
+              "duration": 171,
+              "playCount": 0,
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "year": 1965,
+              "genre": "Classical,Folk",
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1965
+              },
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring"
+                },
+                {
+                  "disc": 2,
+                  "title": "Autumn"
+                }
+              ]
+            },
+            {
+              "id": "al-5",
+              "name": "Two Windows",
+              "version": "",
+              "coverArt": "al-5",
+              "songCount": 4,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 111,
+              "playCount": 0,
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2003
+              }
+            },
+            {
+              "id": "al-20",
+              "name": "Short Cuts",
+              "version": "",
+              "songCount": 600,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 0,
+              "playCount": 0,
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2020
+              }
+            },
+            {
+              "id": "al-6",
+              "name": "Summer Tape",
+              "version": "",
+              "coverArt": "al-6",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 65,
+              "playCount": 0,
+              "artistId": "ar-6",
+              "artist": "Various Artists",
+              "year": 1984,
+              "genre": "Rock,Pop",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1984
+              }
+            },
+            {
+              "id": "al-10",
+              "name": "Format Sampler",
+              "version": "",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 59,
+              "playCount": 0,
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2025
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSong",
+    "scenario": "flush-first-after",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-45"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "song": {
+          "album": "Midnight Mixtape",
+          "albumId": "al-11",
+          "artist": "Oriel Hart",
+          "artistId": "ar-6",
+          "bitDepth": 16,
+          "bitRate": 64,
+          "channelCount": 2,
+          "comment": "",
+          "contentType": "audio/mp4",
+          "created": "2020-01-01T00:00:00.000Z",
+          "displayAlbumArtist": "",
+          "displayArtist": "Oriel Hart",
+          "duration": 28,
+          "explicitStatus": "",
+          "genre": "Soul",
+          "id": "tr-45",
+          "isDir": false,
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "path": "Compilations/Midnight Mixtape/03 Taxi Rank Blues.m4a",
+          "playCount": 1,
+          "played": "2026-11-28T05:46:48.000Z",
+          "samplingRate": 44100,
+          "size": 231121,
+          "suffix": "m4a",
+          "title": "Taxi Rank Blues",
+          "track": 3,
+          "type": "music",
+          "year": 1991,
+          "replayGain": {},
+          "albumArtists": [],
+          "artists": [
+            {
+              "id": "ar-6",
+              "name": "Oriel Hart"
+            }
+          ],
+          "contributors": [],
+          "genres": [
+            {
+              "name": "Soul"
+            }
+          ],
+          "movements": [],
+          "works": [],
+          "groupings": [],
+          "moods": []
+        }
+      }
+    }
+  }
+}

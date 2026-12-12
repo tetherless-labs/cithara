@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "measure-transcode-flac-opus-128-repeat",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: none | cap hit: no | verdict: audio ogg-opus, length unknown (chunked), 513418 bytes read",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "opus",
+      "id": "so-13"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "none",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Disposition": "inline; filename=\"Lumen Fields - Foghorn Overture.opus\"",
+      "Content-Type": "audio/ogg; codecs=opus",
+      "Server": "Apache/2.4.69 (Debian)",
+      "Transfer-Encoding": "chunked",
+      "X-Content-Duration": "30"
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000b4f463040000000078bd625c01134f7075734865616401013801",
+      "sha256": "6d62d90287682eabd9ba0692df70a15bcfd2820643d84750846d2e619eb228e2",
+      "length": 513418
+    }
+  }
+}

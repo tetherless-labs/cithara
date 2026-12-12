@@ -1,0 +1,141 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "search3",
+    "scenario": "unicode-names-12",
+    "recordedAt": "2026-11-26",
+    "expected": "the SONG named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "夜明けの地図",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "album": [
+            {
+              "id": "al-34",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-16",
+              "artist": "星屑ラジオ",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "title": "夜明けの地図",
+              "album": "夜明けの地図",
+              "coverArt": "tr-660",
+              "name": "夜明けの地図",
+              "songCount": 3,
+              "duration": 92,
+              "playCount": 0,
+              "played": "",
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "year": 2021,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            }
+          ],
+          "song": [
+            {
+              "id": "tr-662",
+              "album": "夜明けの地図",
+              "albumId": "al-34",
+              "artist": "星屑ラジオ",
+              "artistId": "ar-16",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayAlbumArtist": "星屑ラジオ",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 98,
+              "contentType": "audio/flac",
+              "coverArt": "tr-662",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 34,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-34",
+              "path": "星屑ラジオ/夜明けの地図/03 夜明けの地図.flac",
+              "size": 423633,
+              "suffix": "flac",
+              "title": "夜明けの地図",
+              "track": 3,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2021,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

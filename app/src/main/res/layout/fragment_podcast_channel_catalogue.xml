@@ -1,60 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Podcasts: the compact bar and the count (there is no sort), then the grid. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
+        style="@style/ListPageToolbar"
+        app:title="@string/podcast_channel_catalogue_title" />
+
+    <!-- Offline only. TopBarStatusChip puts it under the title, as on Home (the bar does not change). -->
+    <include
+        android:id="@+id/offline_status_chip"
+        layout="@layout/view_offline_status_chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:visibility="gone" />
+
+    <!-- "Couldn't update", one line over the channels that could not be refreshed. -->
+    <TextView
+        android:id="@+id/podcast_channel_catalogue_notice_text_view"
+        style="@style/ListPageNotice"
+        android:text="@string/section_update_failed" />
+
+    <!-- Shown by the fragment once there is a count. -->
+    <LinearLayout
+        android:id="@+id/podcast_channel_catalogue_controls"
+        style="@style/ListPageControls"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/podcast_channel_catalogue_count_text_view"
+            style="@style/ListPageCount" />
+    </LinearLayout>
+
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        app:layout_collapseMode="pin"
-        app:navigationIcon="@drawable/ic_arrow_back" />
-
-    <androidx.coordinatorlayout.widget.CoordinatorLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <com.google.android.material.appbar.AppBarLayout
-            android:id="@+id/app_bar_layout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/podcast_channel_info_sector"
-                android:layout_width="match_parent"
-                android:layout_height="172dp"
-                android:background="?attr/colorSurface"
-                app:layout_scrollFlags="scroll|exitUntilCollapsed|snap">
-
-                <TextView
-                    style="@style/TitleLarge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="24dp"
-                    android:text="@string/podcast_channel_catalogue_title_expanded"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent" />
-
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.appbar.AppBarLayout>
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/podcast_channel_catalogue_recycler_view"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="16dp"
             android:paddingStart="16dp"
+            android:paddingTop="8dp"
             android:paddingEnd="16dp"
-            android:paddingBottom="@dimen/global_padding_bottom"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
-    </androidx.coordinatorlayout.widget.CoordinatorLayout>
-</LinearLayout>
+            android:paddingBottom="@dimen/global_padding_bottom" />
 
+        <!-- No channel to show: "Loading…", the offline message, "Couldn't update" or "No podcasts yet". -->
+        <LinearLayout
+            android:id="@+id/podcast_channel_catalogue_empty_layout"
+            style="@style/EmptyState"
+            tools:ignore="UseCompoundDrawables">
+
+            <ImageView
+                style="@style/EmptyStateImage"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ui_empty_list" />
+
+            <TextView
+                android:id="@+id/podcast_channel_catalogue_message_text_view"
+                style="@style/EmptyStateText"
+                android:text="@string/section_offline_nothing_saved" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

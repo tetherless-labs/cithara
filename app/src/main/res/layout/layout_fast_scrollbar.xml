@@ -4,11 +4,14 @@
     android:layout_width="wrap_content"
     android:layout_height="match_parent">
 
+    <!-- The one text outside the five-size scale (typography.xml): a single display letter shown in
+         a bubble while the list is dragged, which is a glyph to read at a glance, not text. -->
     <TextView
         android:id="@+id/fastscroller_bubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
+        android:layout_marginEnd="-28dp"
         android:background="@drawable/fast_scrollbar_bubble"
         android:gravity="center"
         android:textColor="?attr/colorOnPrimary"
@@ -16,11 +19,16 @@
         android:visibility="visible"
         tools:text="A" />
 
+    <!-- 48 dp wide, the touch target. The 8 dp pill is drawn at its end, 4 dp from the screen edge:
+         48 = 36 + 8 + 4. FastScrollbar sets it fully transparent until the list scrolls. The bubble's
+         -28 dp end margin keeps it 8 dp from the pill, as before. -->
     <ImageView
         android:id="@+id/fastscroller_handle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="8dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:importantForAccessibility="no"
+        android:paddingStart="36dp"
+        android:paddingEnd="4dp"
+        android:scaleType="fitXY"
         android:src="@drawable/fast_scrollbar_handle" />
 </merge>

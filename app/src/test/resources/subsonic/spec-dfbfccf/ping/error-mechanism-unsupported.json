@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "spec",
+    "serverVersion": "dfbfccf",
+    "imageDigest": "n/a",
+    "operation": "ping",
+    "scenario": "error-mechanism-unsupported",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara reads status failed and error 42 with its message; the help address is a field the app does not read.",
+    "specRef": "content/en/docs/Responses/error.md at dfbfccf, tab OpenSubsonic (JSON): the example is the error element only, so it is wrapped in the failed subsonic-response of Responses/Subsonic-response.md (status failed, fields of the OpenSubsonic example); adapted layout, values copied verbatim",
+    "source": "specification-example"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json",
+      "t": "{{t}}",
+      "s": "{{s}}"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "failed",
+        "version": "1.16.1",
+        "type": "AwesomeServerName",
+        "serverVersion": "0.1.3 (tag)",
+        "openSubsonic": true,
+        "error": {
+          "code": 42,
+          "message": "Authentication mechanism not supported. Use API keys",
+          "helpUrl": "https://example.org/users/apiKey"
+        }
+      }
+    }
+  }
+}

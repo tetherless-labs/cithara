@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "quirk-stream-opus-128",
+    "recordedAt": "2026-11-26",
+    "expected": "audio, or a bare HTTP 400 for flac with a limit",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "id": "tr-36",
+      "format": "opus",
+      "maxBitRate": "128"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/ogg; codecs=\"opus\""
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000bf9acb030000000066107fb701134f707573486561640101380180bb00000000004f67675300000000000000000000bf9acb",
+      "sha256": "51d47bd1dc98ba26791658ca0449cd3609658fa7f7c7fa8ef752dabbd524cbf5",
+      "length": 183698
+    }
+  }
+}

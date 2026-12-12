@@ -1,0 +1,125 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "reserved-characters-1",
+    "recordedAt": "2026-11-26",
+    "expected": "the SONG named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Salt & Pepper",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "40FRx7JT97bkwFDtAzB4J5",
+              "parent": "3RVH7OskJ4l5rMnNzsECZP",
+              "isDir": false,
+              "title": "Salt & Pepper",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artist": "Dust & Echoes",
+              "track": 1,
+              "year": 2008,
+              "genre": "Rock",
+              "coverArt": "al-3RVH7OskJ4l5rMnNzsECZP_9ad02627d31ca9bb",
+              "size": 176437,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 22,
+              "bitRate": 64,
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/01 - Salt & Pepper.mp3",
+              "created": "2026-11-26T16:30:47.151018678Z",
+              "albumId": "3RVH7OskJ4l5rMnNzsECZP",
+              "artistId": "35MCGPqaWuVJwVDisU5VE3",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "salt & pepper",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -6.1,
+                "trackPeak": 0.9
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "35MCGPqaWuVJwVDisU5VE3",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "albumArtists": [
+                {
+                  "id": "35MCGPqaWuVJwVDisU5VE3",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayAlbumArtist": "Dust & Echoes",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

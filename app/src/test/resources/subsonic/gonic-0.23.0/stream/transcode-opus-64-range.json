@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "transcode-opus-64-range",
+    "recordedAt": "2026-11-26",
+    "expected": "206, 200 or 416, consistent with the whole stream",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "64",
+      "format": "opus",
+      "id": "tr-13"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Range": "bytes 100-199/244620",
+      "Content-Type": "audio/ogg",
+      "Last-Modified": "Thu, 26 Nov 2026 07:45:35 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "320e0000001d000000656e636f6465723d4c61766336322e32382e313032206c69626f707573160000005449544c453d466f67686f726e204f76657274757265",
+      "sha256": "a83ea35ae76542d9815b9ab014f45e301593ada6ce75627bb65232a0820aede9",
+      "length": 100
+    }
+  }
+}

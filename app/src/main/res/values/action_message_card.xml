@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="action_message_title" type="id" />
+    <item name="action_message_description" type="id" />
+    <item name="action_message_primary" type="id" />
+    <item name="action_message_secondary" type="id" />
+    <item name="action_message_tertiary" type="id" />
+</resources>

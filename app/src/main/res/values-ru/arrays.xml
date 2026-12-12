@@ -21,10 +21,10 @@
 
 
     <string-array name="pref_cache_size_titles">
-        <item>Большой</item>
-        <item>Средний</item>
-        <item>Маленький</item>
-        <item>Максимальный (1 GiB)</item>
+        <item>Большой (500 МиБ)</item>
+        <item>Средний (250 МиБ)</item>
+        <item>Маленький (125 МиБ)</item>
+        <item>Максимальный (1 ГиБ)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
         <item>500</item>
@@ -46,12 +46,12 @@
 
     <string-array name="streaming_cache_size_titles">
         <item>Отключено</item>
-        <item>128 MiB</item>
-        <item>256 MiB</item>
-        <item>512 MiB</item>
-        <item>1024 MiB</item>
-        <item>2048 MiB</item>
-        <item>4096 MiB</item>
+        <item>128 МиБ</item>
+        <item>256 МиБ</item>
+        <item>512 МиБ</item>
+        <item>1024 МиБ</item>
+        <item>2048 МиБ</item>
+        <item>4096 МиБ</item>
     </string-array>
     <string-array name="streaming_cache_size_values">
         <item>0</item>
@@ -64,7 +64,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Оригинал</item>
+        <item>Как на сервере</item>
         <item>32 кбит/с</item>
         <item>48 кбит/с</item>
         <item>64 кбит/с</item>
@@ -93,7 +93,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Оригинал</item>
+        <item>Как на сервере</item>
         <item>32 кбит/с</item>
         <item>48 кбит/с</item>
         <item>64 кбит/с</item>
@@ -122,7 +122,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Оригинал</item>
+        <item>Как на сервере</item>
         <item>32 кбит/с</item>
         <item>48 кбит/с</item>
         <item>64 кбит/с</item>
@@ -151,7 +151,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Без изменений</item>
+        <item>Оригинал</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -166,7 +166,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Без изменений</item>
+        <item>Оригинал</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -244,7 +244,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
 
     <string-array name="precache_tracks_titles">
@@ -318,7 +318,7 @@
         <item>Маленькие</item>
         <item>Средние</item>
         <item>Большие</item>
-        <item>По умолчанию</item>
+        <item>Очень большие (по умолчанию)</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -329,10 +329,10 @@
     </string-array>
 
     <string-array name="selected_equalizer_entries">
-        <item>По умолчанию</item>
+        <item>Выключен</item>
         <item>Встроенный</item>
         <item>Внешний</item>
-        <item>Parametric (AutoEq)</item>
+        <item>Параметрический (AutoEq)</item>
     </string-array>
     <string-array name="selected_equalizer_values">
         <item>0</item>
@@ -374,9 +374,6 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
     </string-array>
 
     <string-array name="aa_starred_for_made_for_you_titles">

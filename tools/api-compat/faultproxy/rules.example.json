@@ -1,0 +1,10 @@
+[
+  {"comment": "F5 one endpoint stalls (accepted, never answered)", "match": "^getAlbum$", "stall": true},
+  {"comment": "F6 server error on two endpoints", "match": "^(getAlbumList2|getStarred2)$", "status": 503},
+  {"comment": "F6 unauthorised on one endpoint", "match": "^getArtists$", "status": 401},
+  {"comment": "F6 redirect to the same origin and path", "match": "^getCoverArt$", "redirect": 302},
+  {"comment": "F7 Subsonic error 40 on HTTP 200 (JSON or XML following the f parameter)", "match": "^ping$", "subsonic_error": 40},
+  {"comment": "F7 with a custom message", "match": "^getPlaylists$", "subsonic_error": {"code": 70, "message": "The requested data was not found"}},
+  {"comment": "delay then forward, only for the stream endpoint", "match": "^stream$", "delay_ms": 2000},
+  {"comment": "F4 latency: 8 s on every other request (catch-all, keep it last)", "delay_ms": 8000}
+]

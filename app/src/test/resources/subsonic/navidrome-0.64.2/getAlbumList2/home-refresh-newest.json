@@ -1,0 +1,822 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getAlbumList2",
+    "scenario": "home-refresh-newest",
+    "recordedAt": "2026-11-26",
+    "expected": "getAlbumList2 type newest size 20",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "newest",
+      "size": "20",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Total-Count": "21"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "7uUSQmTJ44IMXPkQ7E3Dxz",
+              "name": "Rainy Day Sampler",
+              "artist": "Nadia Velluto",
+              "artistId": "48X7hvhnMXlLtm67CPmV6b",
+              "songCount": 1,
+              "duration": 21,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "48X7hvhnMXlLtm67CPmV6b",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "displayArtist": "Nadia Velluto",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "7e6f4kyd95YbUIA3Y4lXpu",
+              "name": "Rainy Day Sampler",
+              "artist": "Renée Caillaux",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "songCount": 1,
+              "duration": 22,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "72MXbZcrSNrVmiPJ7DP60J",
+              "name": "Words Without Music",
+              "artist": "Lumen Fields",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+              "songCount": 5,
+              "duration": 110,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2014,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "words without music",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "6oHUOruQ5PmrVzWJrpZH7E",
+              "name": "Short Cuts",
+              "artist": "Tick Tock Quartet",
+              "artistId": "5gSJT4C1wixVeMyyDMJPod",
+              "songCount": 600,
+              "duration": 593,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2020,
+              "genre": "Test Tone",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "short cuts",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "5gSJT4C1wixVeMyyDMJPod",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "6GvmWD0UH1nM9su5LF20QW",
+              "name": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "coverArt": "al-6GvmWD0UH1nM9su5LF20QW_075663bbe4576f24",
+              "songCount": 6,
+              "duration": 171,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1965,
+              "genre": "Classical",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "orchard suite",
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring",
+                  "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:1"
+                },
+                {
+                  "disc": 2,
+                  "title": "Autumn",
+                  "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2"
+                }
+              ],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5wRhsUmWe9yu0l0fZZP4PW",
+              "name": "Lone Single",
+              "artist": "Oriel Hart",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "songCount": 1,
+              "duration": 19,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1996,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "lone single",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5vBGNbhCTOMmXSEdjWSbPX",
+              "name": "Format Sampler",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "1VLqiKvdE9Ia4Iicb8EpSj",
+              "songCount": 6,
+              "duration": 60,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2025,
+              "genre": "Electronic",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "format sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5mUX6XzJjbA3WCxlA4jIwS",
+              "name": "Format Sampler",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "1VLqiKvdE9Ia4Iicb8EpSj",
+              "songCount": 1,
+              "duration": 10,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2025,
+              "genre": "Electronic",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "format sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2025
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5aTsuiQZbL2PkQniFI4g06",
+              "name": "Summer Tape",
+              "artist": "Various Artists",
+              "artistId": "63sqASlAfjbGMuLP4JhnZU",
+              "coverArt": "al-5aTsuiQZbL2PkQniFI4g06_d87db992a6db6b6e",
+              "songCount": 4,
+              "duration": 87,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1984,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                },
+                {
+                  "name": "Rock"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": true,
+              "sortName": "summer tape",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5N5jkrl8IJij5fGzQZbtii",
+              "name": "Midnight Mixtape",
+              "artist": "Various Artists",
+              "artistId": "63sqASlAfjbGMuLP4JhnZU",
+              "songCount": 3,
+              "duration": 77,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1991,
+              "genre": "Soul",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Soul"
+                },
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": true,
+              "sortName": "midnight mixtape",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1991
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5LAeGLsyZOkDOtQaYsMxAa",
+              "name": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "coverArt": "al-5LAeGLsyZOkDOtQaYsMxAa_b2c70e5664f14a30",
+              "songCount": 6,
+              "duration": 194,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1978,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "harbour lights",
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak",
+                  "coverArt": "dc-5LAeGLsyZOkDOtQaYsMxAa:1"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall",
+                  "coverArt": "dc-5LAeGLsyZOkDOtQaYsMxAa:2"
+                }
+              ],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "5EwKlCVEQFNC3bgj3wunZo",
+              "name": "Rainy Day Sampler",
+              "artist": "Kasper Holm",
+              "artistId": "1sTP0wMQXVm3p9OLfd2XDt",
+              "songCount": 1,
+              "duration": 23,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "4TiwLdfcqSH6p3jT9z7zuG",
+              "name": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "coverArt": "al-4TiwLdfcqSH6p3jT9z7zuG_f02195b100467e35",
+              "songCount": 4,
+              "duration": 105,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2012,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "cafe nocturne",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "4PDb4pszONRaDhCkMub0mb",
+              "name": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "songCount": 3,
+              "duration": 84,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2017,
+              "genre": "Folk",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "тихие огни",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3nSwSNLvgWtcbqAXJ5AVui",
+              "name": "夜明けの地図",
+              "artist": "星屑ラジオ",
+              "artistId": "7sB1fyZcC5R6QcXfgnC10c",
+              "coverArt": "al-3nSwSNLvgWtcbqAXJ5AVui_71b66e677a603613",
+              "songCount": 3,
+              "duration": 92,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2021,
+              "genre": "Electronic",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "夜明けの地図",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3V3gDOioiZGOWLRjSo7W9T",
+              "name": "[Unknown Album]",
+              "artist": "Kasper Holm",
+              "artistId": "1sTP0wMQXVm3p9OLfd2XDt",
+              "songCount": 1,
+              "duration": 19,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2001,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "[unknown album]",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3RVH7OskJ4l5rMnNzsECZP",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artist": "Dust & Echoes",
+              "artistId": "35MCGPqaWuVJwVDisU5VE3",
+              "coverArt": "al-3RVH7OskJ4l5rMnNzsECZP_9ad02627d31ca9bb",
+              "songCount": 6,
+              "duration": 140,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2008,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "sparks & embers + ashes #3 (100% live)",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "35MCGPqaWuVJwVDisU5VE3",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3P3p2BxoSgvrKRm3isk3aL",
+              "name": "Two Windows",
+              "artist": "Mira Okonkwo • Tomas Lindqvist",
+              "artistId": "51ahYANKOFCNFJXafqrtjK",
+              "coverArt": "al-3P3p2BxoSgvrKRm3isk3aL_eb4b001da8b1d341",
+              "songCount": 4,
+              "duration": 111,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2003,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "two windows",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2003
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "51ahYANKOFCNFJXafqrtjK",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "21IpHFfrImHpLzckwnWfeV",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo • Tomas Lindqvist",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3MS7bVnvVOqcyM56cdXG8L",
+              "name": "Orphans",
+              "artist": "[Unknown Artist]",
+              "artistId": "6QiT23Pg8GAJHZop58uMKH",
+              "songCount": 1,
+              "duration": 19,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1988,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "orphans",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "6QiT23Pg8GAJHZop58uMKH",
+                  "name": "[Unknown Artist]"
+                }
+              ],
+              "displayArtist": "[Unknown Artist]",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "0snkwQvAdm5evi4bnwsiOV",
+              "name": "Loose Ends",
+              "artist": "Oriel Hart",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "songCount": 4,
+              "duration": 89,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2006,
+              "genre": "Folk",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "loose ends",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

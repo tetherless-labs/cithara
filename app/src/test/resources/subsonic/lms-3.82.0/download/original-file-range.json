@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "download",
+    "scenario": "original-file-range",
+    "recordedAt": "2026-11-26",
+    "expected": "206 with the second half of the file",
+    "specRef": "Endpoints/download.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/download",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-36"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Content-Type": "audio/flac",
+      "Accept-Ranges": "bytes",
+      "Content-Range": "bytes 60507-121013/121014"
+    },
+    "binary": {
+      "firstBytesHex": "492666799f99d3f939e4f924c9c2649264c3270e19264cf0c9e64e4fe4c9b93327993264e4cce49272124e499339e4e73399a4fe67399933c9c99c9270c99392",
+      "sha256": "293cca24abe021a7789049221dea816db2ca6666fbab6610ed3cb1b5362a08bf",
+      "length": 60507
+    }
+  }
+}

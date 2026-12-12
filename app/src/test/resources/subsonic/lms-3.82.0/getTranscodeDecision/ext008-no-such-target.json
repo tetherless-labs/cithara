@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getTranscodeDecision",
+    "scenario": "ext008-no-such-target",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request: a client with no direct-play profile whose only transcoding target is wma/asf over http, flac source | how the server says that it cannot serve this client",
+    "specRef": "Endpoints/getTranscodeDecision.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/getTranscodeDecision",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-6",
+      "mediaType": "song"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "transcodeDecision": {
+          "canDirectPlay": false,
+          "canTranscode": false,
+          "errorReason": "No compatible direct play or transcoding profile found",
+          "sourceStream": {
+            "audioBitdepth": 16,
+            "audioBitrate": 96000,
+            "audioChannels": 1,
+            "audioSamplerate": 44100,
+            "codec": "FLAC",
+            "container": "FLAC",
+            "protocol": "http"
+          }
+        }
+      }
+    }
+  }
+}

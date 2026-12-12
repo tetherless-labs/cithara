@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "search3",
+    "scenario": "quirk-song-lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset song by title",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Sine in MP3",
+      "songCount": "20",
+      "songOffset": "0",
+      "albumCount": "0",
+      "albumOffset": "0",
+      "artistCount": "0",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "searchResult3": {
+          "song": [
+            {
+              "album": "Format Sampler",
+              "albumId": "al-10",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 10,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-41",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 80426,
+              "suffix": "mp3",
+              "title": "Sine in MP3",
+              "track": 2,
+              "type": "music",
+              "year": 2025,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

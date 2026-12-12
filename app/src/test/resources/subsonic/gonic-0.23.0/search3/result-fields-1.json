@@ -1,0 +1,157 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "search3",
+    "scenario": "result-fields-1",
+    "recordedAt": "2026-11-26",
+    "expected": "songs, albums and artists with ids and the fields of a row",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Harbour Lights",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "album": [
+            {
+              "id": "al-8",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Harbour Lights",
+              "album": "Harbour Lights",
+              "coverArt": "tr-13",
+              "name": "Harbour Lights",
+              "songCount": 6,
+              "duration": 194,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 1978,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ],
+              "musicBrainzId": "",
+              "version": ""
+            }
+          ],
+          "song": [
+            {
+              "id": "tr-18",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 97,
+              "contentType": "audio/flac",
+              "coverArt": "tr-18",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 33,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/2-03 Harbour Lights.flac",
+              "size": 410517,
+              "suffix": "flac",
+              "title": "Harbour Lights",
+              "track": 3,
+              "discNumber": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -7.7,
+                "trackPeak": 0.93,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

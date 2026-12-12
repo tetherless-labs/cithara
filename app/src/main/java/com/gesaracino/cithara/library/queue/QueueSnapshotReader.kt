@@ -1,0 +1,124 @@
+package com.gesaracino.cithara.library.queue
+
+import androidx.annotation.Keep
+import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
+import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
+import com.gesaracino.cithara.subsonic.RetrofitClient
+import com.gesaracino.cithara.subsonic.Subsonic
+import retrofit2.Retrofit
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.ResponseBody
+import retrofit2.Call
+import retrofit2.awaitResponse
+import retrofit2.http.GET
+import retrofit2.http.Headers
+import retrofit2.http.Url
+
+@Keep
+data class QueueSnapshot(val ids: List<String>, val current: String?, val position: Long?, val changed: String? = null) {
+    fun sameContent(other: QueueSnapshot) = ids == other.ids && current == other.current && position == other.position
+}
+
+sealed interface QueueRead {
+    data class Fresh(val snapshot: QueueSnapshot) : QueueRead
+    data object Authentication : QueueRead
+    data object Unavailable : QueueRead
+}
+
+internal interface QueueReadService {
+    @Headers("Cache-Control: no-cache, no-store") @GET fun read(@Url url: String): Call<ResponseBody>
+}
+
+/** A saved queue used for overwrite decisions must come directly from the captured server. */
+class QueueSnapshotReader internal constructor(
+    private val clientForServer: suspend (String) -> Subsonic?,
+    private val retrofitForClient: (Subsonic) -> Retrofit,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+) {
+    constructor(factory: LibraryRemoteDataSourceFactory) : this(factory::clientForServer, cachedRetrofit())
+    suspend fun read(server: String): QueueRead {
+        val client = clientForServer(server) ?: return QueueRead.Unavailable
+        return withContext(dispatchers.io) {
+            try {
+                val url = client.url.toHttpUrl().newBuilder().addPathSegment("getPlayQueue")
+                client.params.forEach { (key, value) -> url.addQueryParameter(key, value) }
+                val response = retrofitForClient(client).create(QueueReadService::class.java).read(url.build().toString()).awaitResponse()
+                if (response.code() == 401 || response.code() == 403) return@withContext QueueRead.Authentication
+                if (!response.isSuccessful || response.raw().networkResponse == null || response.raw().cacheResponse != null) return@withContext QueueRead.Unavailable
+                val body = response.body()?.use { it.string() } ?: return@withContext QueueRead.Unavailable
+                parse(body)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                QueueRead.Unavailable
+            }
+        }
+    }
+
+    companion object {
+        private fun cachedRetrofit(): (Subsonic) -> Retrofit {
+            val clients = WeakHashMap<Subsonic, WeakReference<Retrofit>>()
+            return { client -> synchronized(clients) {
+                clients[client]?.get() ?: RetrofitClient(client).retrofit.also { clients[client] = WeakReference(it) }
+            } }
+        }
+
+        /** Only documented empty shapes and complete, parseable queue entries are accepted. */
+        internal fun parse(body: String): QueueRead {
+            return try {
+            val wrapper = JsonParser.parseString(body).asJsonObject.getAsJsonObject("subsonic-response") ?: return QueueRead.Unavailable
+            if (wrapper.get("status")?.asString != "ok") {
+                val code = wrapper.getAsJsonObject("error")?.get("code")?.asInt
+                return if (code in setOf(40, 41, 42, 43, 44)) QueueRead.Authentication else QueueRead.Unavailable
+            }
+            val value = wrapper.get("playQueue")
+            if (value == null || value.isJsonNull || (value.isJsonArray && value.asJsonArray.size() == 0)) {
+                return QueueRead.Fresh(QueueSnapshot(emptyList(), null, null))
+            }
+            if (!value.isJsonObject) return QueueRead.Unavailable
+            val queue = value.asJsonObject
+            val entries = queue.get("entry")
+            val items = when {
+                entries == null || entries.isJsonNull -> emptyList()
+                entries.isJsonArray -> entries.asJsonArray.toList()
+                entries.isJsonObject -> listOf(entries)
+                else -> return QueueRead.Unavailable
+            }
+            val ids = items.map {
+                if (!it.isJsonObject) return QueueRead.Unavailable
+                val id = it.asJsonObject.get("id")
+                if (id == null || !id.isJsonPrimitive || !id.asJsonPrimitive.isString || id.asString.isBlank()) return QueueRead.Unavailable
+                id.asString
+            }
+            if (ids.isEmpty()) {
+                val current = queue.get("current")
+                if (current != null && !current.isJsonNull) return QueueRead.Unavailable
+                val position = queue.get("position")
+                if (position != null && !position.isJsonNull && position.asString.toDoubleOrNull() != 0.0) return QueueRead.Unavailable
+                return QueueRead.Fresh(QueueSnapshot(emptyList(), null, null))
+            }
+            fun optionalString(obj: JsonObject, key: String): String? {
+                val item = obj.get(key) ?: return null
+                if (item.isJsonNull) return null
+                require(item.isJsonPrimitive && item.asJsonPrimitive.isString)
+                return item.asString
+            }
+            val current = optionalString(queue, "current")
+            val positionValue = queue.get("position")
+            val position = if (positionValue == null || positionValue.isJsonNull) null else {
+                val raw = positionValue.asString.trim()
+                raw.toLongOrNull() ?: raw.toDoubleOrNull()?.takeIf { it.isFinite() }?.toLong() ?: return QueueRead.Unavailable
+            }
+            if (position != null && position < 0) return QueueRead.Unavailable
+            QueueRead.Fresh(QueueSnapshot(ids, current, position, optionalString(queue, "changed")))
+            } catch (_: Exception) { QueueRead.Unavailable }
+        }
+    }
+}

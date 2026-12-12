@@ -1,0 +1,342 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getPlaylist",
+    "scenario": "road-trip",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset's Road Trip Mix: five songs of several formats and scripts, in order",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "pl-15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "playlist": {
+          "changed": "2026-11-26T07:48:22.000Z",
+          "coverArt": "art-3",
+          "created": "2026-11-26T07:48:22.000Z",
+          "duration": 125,
+          "id": "pl-15",
+          "name": "it-i024-e925b2ba Road Trip Mix",
+          "owner": "{{u}}",
+          "public": false,
+          "readonly": false,
+          "songCount": 5,
+          "entry": [
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 96,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 30,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-6",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 370766,
+              "suffix": "flac",
+              "title": "Foghorn Overture",
+              "track": 1,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -7.4
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Summer Tape",
+              "albumId": "al-5",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "coverArt": "art-6",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Various Artists",
+              "displayArtist": "Lumen Fields",
+              "duration": 24,
+              "explicitStatus": "",
+              "genre": "Pop",
+              "id": "tr-20",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Various Artists/Summer Tape/03 Lumen Fields - Ferry to Nowhere.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 203775,
+              "suffix": "mp3",
+              "title": "Ferry to Nowhere",
+              "track": 3,
+              "type": "music",
+              "year": 1984,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-5",
+                  "name": "Various Artists"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                },
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Format Sampler",
+              "albumId": "al-10",
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 10,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-41",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 80426,
+              "suffix": "mp3",
+              "title": "Sine in MP3",
+              "track": 2,
+              "type": "music",
+              "year": 2025,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Тихие Огни",
+              "albumId": "al-17",
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "bitDepth": 0,
+              "bitRate": 14,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Северный Ветер",
+              "displayArtist": "Северный Ветер",
+              "duration": 26,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "tr-89",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Северный Ветер/Тихие Огни/01 Первый снег.ogg",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 48938,
+              "suffix": "ogg",
+              "title": "Первый снег",
+              "track": 1,
+              "type": "music",
+              "year": 2017,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "夜明けの地図",
+              "albumId": "al-3",
+              "artist": "星屑ラジオ",
+              "artistId": "ar-2",
+              "bitDepth": 16,
+              "bitRate": 98,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "星屑ラジオ",
+              "displayArtist": "星屑ラジオ",
+              "duration": 34,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-13",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "星屑ラジオ/夜明けの地図/03 夜明けの地図.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 423633,
+              "suffix": "flac",
+              "title": "夜明けの地図",
+              "track": 3,
+              "type": "music",
+              "year": 2021,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

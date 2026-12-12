@@ -1,0 +1,67 @@
+# Ampache (ampache/ampache all-in-one: Apache, MariaDB, cron, inotify watcher
+# under supervisord) for the API compatibility environment.
+# Design: docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md section 8 "Ampache".
+# Folder contract: servers/README.md. Relative paths resolve from
+# tools/api-compat/. Started by `up.sh ampache`; the accounts, configuration,
+# catalogue and scan are done by servers/ampache/init.sh.
+services:
+  ampache:
+    # Tag and digest live in versions.env (design section 4).
+    image: ${AMPACHE_IMAGE}
+    # No container_name: the proxy reaches the service as ampache:80
+    # (proxy/README.md), and a fixed name could collide with other containers
+    # (Compose names it cithara-test-ampache-1).
+    #
+    # The wrapper draws the one database password the image's install scripts
+    # need (see the comments in entrypoint.sh), then runs the image's own
+    # entrypoint and command.
+    entrypoint: ["/cithara-entrypoint.sh"]
+    command: ["run.sh"]
+    restart: "no"
+    ports:
+      # Container port 80 (image ExposedPorts). Host 4604 (AMPACHE_PORT, .env).
+      - "${BIND_ADDRESS}:${AMPACHE_PORT}:80"
+    volumes:
+      - ./servers/ampache/entrypoint.sh:/cithara-entrypoint.sh:ro
+      # No access log: the image's Apache would write request lines with
+      # their query strings (credentials). The target is the file that
+      # /etc/apache2/conf-enabled/other-vhosts-access-log.conf links to
+      # (see the comment in the mounted file).
+      - ./servers/ampache/apache-no-access-log.conf:/etc/apache2/conf-available/other-vhosts-access-log.conf:ro
+      # State under ${DATA_ROOT}/ampache, wiped by reset.sh ampache. The image
+      # declares /etc/mysql, /var/lib/mysql and /var/www/config as volumes
+      # (image config); all three are bind-mounted so that down.sh leaves no
+      # anonymous volume behind (entrypoint.sh explains the /etc/mysql file).
+      - ${DATA_ROOT}/ampache/mysql-data:/var/lib/mysql
+      - ${DATA_ROOT}/ampache/mysql-config:/etc/mysql
+      # Holds ampache.cfg.php, written by the installer; init.sh edits it.
+      - ${DATA_ROOT}/ampache/config:/var/www/config
+      # Ampache's own log (design section 8: mount /var/log/ampache).
+      - ${DATA_ROOT}/ampache/log:/var/log/ampache
+      # The dataset, read-only (design section 6). The catalogue path is
+      # /media: the image's inotify watcher and cron scripts use /media.
+      - ./dataset/out/music:/media:ro
+    environment:
+      # Unattended install, variables of install.sh in the image (read there).
+      # DB_USER is left unset on purpose: install.sh then takes MYSQL_USER
+      # (image default "admin", created by create_mysql_admin_user.sh with
+      # MYSQL_PASS) as the database user. No AMPACHE_ADMIN_* variables: no
+      # account is created at install; init.sh creates every account with
+      # bin/cli so that all passwords are known to it.
+      DB_NAME: ampache
+      DB_HOST: localhost
+      # Normally empty: entrypoint.sh draws a password. Set AMPACHE_DB_PASSWORD
+      # in .env only to pin it.
+      MYSQL_PASS: ${AMPACHE_DB_PASSWORD:-}
+      # The image's inotify watcher and nightly cron job update the catalogue
+      # named "music"; on a read-only mount they see no event. Left at the
+      # image default.
+      DISABLE_INOTIFYWAIT_CLEAN: "0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: ampache

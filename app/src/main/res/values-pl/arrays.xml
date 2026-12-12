@@ -11,9 +11,9 @@
     </string-array>
 	
     <string-array name="pref_cache_size_titles">
-        <item>Duży</item>
-        <item>Średni</item>
-        <item>Mały</item>
+        <item>Duży (500 MiB)</item>
+        <item>Średni (250 MiB)</item>
+        <item>Mały (125 MiB)</item>
         <item>Bardzo duży (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -54,7 +54,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Oryginalny</item>
+        <item>Domyślne serwera</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -83,7 +83,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Oryginalny</item>
+        <item>Domyślne serwera</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -112,7 +112,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Oryginalny</item>
+        <item>Domyślne serwera</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -141,7 +141,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Odtwarzanie bezpośrednie</item>
+        <item>Oryginał</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -156,7 +156,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Odtwarzanie bezpośrednie</item>
+        <item>Oryginał</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -171,7 +171,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Pobieranie bezpośrednie</item>
+        <item>Oryginał</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -202,18 +202,13 @@
         <item>Album</item>
         <item>Auto</item>
     </string-array>
-    <string-array name="replay_gain_values">
-        <item>wyłączony</item>
-        <item>utwór</item>
-        <item>album</item>
-        <item>auto</item>
-    </string-array>
+    <!-- replay_gain_values is not translated: the code compares the stored value with disabled/track/album/auto. -->
 
     <string-array name="transcoded_download_option_list_titles">
         <item>Nie transkoduj</item>
         <item>Ustawienia serwera</item>
-        <item>Format transkodowania Wi-FI</item>
-        <item>Format transkodowania sieci komórkowej</item>
+        <item>Format transkodowania Wi-Fi</item>
+        <item>Format transkodowania w sieci komórkowej</item>
     </string-array>
     <string-array name="transcoded_download_option_list_values">
         <item>0</item>
@@ -234,7 +229,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
 
 
@@ -308,7 +303,7 @@
         <item>Mały</item>
         <item>Średni</item>
         <item>Duży</item>
-        <item>Domyślny</item>
+        <item>Bardzo duży (domyślny)</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -319,7 +314,7 @@
     </string-array>
 
 	    <string-array name="selected_equalizer_entries">
-        <item>Domyślny</item>
+        <item>Wyłączony</item>
         <item>Wbudowany</item>
         <item>Zewnętrzny</item>
         <item>Parametryczny (AutoEq)</item>
@@ -364,9 +359,6 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-		<item>16</item>
     </string-array>
 
 	
@@ -375,5 +367,14 @@
         <item>Powtarzanie</item>
         <item>Odtwarzanie losowe</item>
         <item>Natychmiastowy mix</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>Standardowy</item>
+        <item>AMOLED (czysta czerń)</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Wykonawcy oznaczeni gwiazdką</item>
+        <item>Albumy oznaczone gwiazdką</item>
+        <item>Utwory oznaczone gwiazdką</item>
     </string-array>
 </resources>

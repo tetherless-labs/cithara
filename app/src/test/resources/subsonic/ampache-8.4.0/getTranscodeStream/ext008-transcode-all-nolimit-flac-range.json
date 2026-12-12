@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-transcode-all-nolimit-flac-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=28233- | verdict: ignored: 200 with 112933 of 112933 bytes",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "so-13",
+      "mediaType": "song",
+      "transcodeParams": "eyJmb3JtYXQiOiJvZ2ciLCJiaXRyYXRlIjoxMjgwMDAsInYiOiJ0czEifQ.zcGvRAWH3EKuDtTmAAxBr4spWCsUwCda47KdQiQUZnA"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "none",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Disposition": "inline; filename=\"Lumen Fields - Foghorn Overture.ogg\"",
+      "Content-Type": "application/ogg",
+      "Server": "Apache/2.4.69 (Debian)",
+      "Transfer-Encoding": "chunked",
+      "X-Content-Duration": "30"
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000649d72eb000000000843e6d5011e01766f726269730000000001",
+      "sha256": "73b069e64ebeb75831d91feede419e8340085e1a4dbb913285d3f67485f912d0",
+      "length": 112933
+    }
+  }
+}

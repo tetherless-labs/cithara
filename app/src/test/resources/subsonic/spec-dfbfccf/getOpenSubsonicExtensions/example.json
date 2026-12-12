@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "spec",
+    "serverVersion": "dfbfccf",
+    "imageDigest": "n/a",
+    "operation": "getOpenSubsonicExtensions",
+    "scenario": "example",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara reads four extensions with their versions: template (1 and 2), transcodeOffset, sonicSimilarity and topSongsByArtistId (each version 1).",
+    "specRef": "content/en/docs/Endpoints/getopensubsonicextensions.md at dfbfccf, tab OpenSubsonic (JSON), copied verbatim",
+    "source": "specification-example"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getOpenSubsonicExtensions",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json",
+      "t": "{{t}}",
+      "s": "{{s}}"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "AwesomeServerName",
+        "serverVersion": "0.1.3 (tag)",
+        "openSubsonic": true,
+        "openSubsonicExtensions": [
+          {
+            "name": "template",
+            "versions": [
+              1,
+              2
+            ]
+          },
+          {
+            "name": "transcodeOffset",
+            "versions": [
+              1
+            ]
+          },
+          {
+            "name": "sonicSimilarity",
+            "versions": [
+              1
+            ]
+          },
+          {
+            "name": "topSongsByArtistId",
+            "versions": [
+              1
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

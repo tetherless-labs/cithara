@@ -1,0 +1,83 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getAlbumList2",
+    "scenario": "catalogue-pages-of-five",
+    "recordedAt": "2026-11-26",
+    "expected": "alphabeticalByName pages of 5 by offset until a short page",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "alphabeticalByName",
+      "size": "5",
+      "offset": "20"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "al-4",
+              "name": "夜明けの地図",
+              "version": "",
+              "coverArt": "al-4",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 92,
+              "playCount": 0,
+              "artistId": "ar-3",
+              "artist": "星屑ラジオ",
+              "year": 2021,
+              "genre": "Electronic,Ambient",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2021
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

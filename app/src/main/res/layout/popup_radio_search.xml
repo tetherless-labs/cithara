@@ -110,7 +110,7 @@
                 android:padding="16dp"
                 android:text="@string/radio_search_no_results"
                 android:textColor="?android:textColorHint"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:visibility="gone" />
 
             <androidx.recyclerview.widget.RecyclerView

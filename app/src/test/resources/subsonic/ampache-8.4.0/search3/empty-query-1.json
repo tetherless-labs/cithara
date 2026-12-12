@@ -1,0 +1,5697 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "empty-query-1",
+    "recordedAt": "2026-11-26",
+    "expected": "search3 with query= empty: the servers list the library (up to the counts) or nothing",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "artist": [
+            {
+              "id": "ar-10",
+              "name": "Dust & Echoes",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-8",
+              "name": "Fenwick Lane",
+              "coverArt": "ar-8",
+              "albumCount": 0,
+              "roles": [
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=8&object_type=artist&id=15&name=art.png"
+            },
+            {
+              "id": "ar-12",
+              "name": "Kasper Holm",
+              "albumCount": 0,
+              "roles": [
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields",
+              "coverArt": "ar-2",
+              "albumCount": 2,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=2&object_type=artist&id=10&name=art.jpg"
+            },
+            {
+              "id": "ar-5",
+              "name": "Mira Okonkwo",
+              "coverArt": "ar-5",
+              "albumCount": 0,
+              "roles": [
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=5&object_type=artist&id=13&name=art.jpg"
+            },
+            {
+              "id": "ar-9",
+              "name": "Nadia Velluto",
+              "coverArt": "ar-9",
+              "albumCount": 0,
+              "roles": [
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=9&object_type=artist&id=16&name=art.png"
+            },
+            {
+              "id": "ar-7",
+              "name": "Oriel Hart",
+              "coverArt": "ar-7",
+              "albumCount": 4,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=7&object_type=artist&id=14&name=art.png"
+            },
+            {
+              "id": "ar-1",
+              "name": "The Quartz Ensemble",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "sortName": "Quartz Ensemble"
+            },
+            {
+              "id": "ar-13",
+              "name": "Renée Caillaux",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-11",
+              "name": "Test Pattern Orchestra",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-16",
+              "name": "Tick Tock Quartet",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-4",
+              "name": "Tomas Lindqvist",
+              "coverArt": "ar-4",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=4&object_type=artist&id=12&name=art.jpg"
+            },
+            {
+              "id": "ar-14",
+              "name": "Unknown (Orphaned)",
+              "albumCount": 0,
+              "roles": [
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-6",
+              "name": "Various Artists",
+              "albumCount": 2,
+              "roles": [
+                "albumartist"
+              ],
+              "musicBrainzId": "89ad4ac3-39f7-470e-963a-56509c546377"
+            },
+            {
+              "id": "ar-15",
+              "name": "Северный Ветер",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": ""
+            },
+            {
+              "id": "ar-3",
+              "name": "星屑ラジオ",
+              "coverArt": "ar-3",
+              "albumCount": 1,
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=3&object_type=artist&id=11&name=art.jpg"
+            }
+          ],
+          "album": [
+            {
+              "id": "al-21",
+              "name": "Café Nocturne",
+              "version": "",
+              "coverArt": "al-21",
+              "songCount": 4,
+              "created": "2026-11-26T07:49:53+00:00",
+              "duration": 105,
+              "playCount": 0,
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "year": 2012,
+              "genre": "Jazz,Soul",
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2012
+              }
+            },
+            {
+              "id": "al-10",
+              "name": "Format Sampler",
+              "version": "",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 59,
+              "playCount": 0,
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2025
+              }
+            },
+            {
+              "id": "al-11",
+              "name": "Format Sampler",
+              "version": "",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 10,
+              "playCount": 0,
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "musicBrainzId": ""
+            },
+            {
+              "id": "al-3",
+              "name": "Harbour Lights",
+              "version": "",
+              "coverArt": "al-3",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:36+00:00",
+              "duration": 194,
+              "playCount": 0,
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "year": 1978,
+              "genre": "Rock,Folk Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1978
+              },
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ]
+            },
+            {
+              "id": "al-9",
+              "name": "Lone Single",
+              "version": "",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 19,
+              "playCount": 0,
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "year": 1996,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1996
+              }
+            },
+            {
+              "id": "al-18",
+              "name": "Long Road Home",
+              "version": "",
+              "songCount": 2,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 748,
+              "playCount": 0,
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "year": 2010,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2010
+              }
+            },
+            {
+              "id": "al-16",
+              "name": "Loose Ends",
+              "version": "",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 22,
+              "playCount": 0,
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": ""
+            },
+            {
+              "id": "al-17",
+              "name": "Loose Ends",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 64,
+              "playCount": 0,
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "year": 2006,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2006
+              }
+            },
+            {
+              "id": "al-12",
+              "name": "Midnight Mixtape",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 77,
+              "playCount": 0,
+              "artist": "Various",
+              "year": 1991,
+              "genre": "Electronic,Soul",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "artists": [],
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1991
+              }
+            },
+            {
+              "id": "al-1",
+              "name": "Orchard Suite",
+              "version": "",
+              "coverArt": "al-1",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:36+00:00",
+              "duration": 171,
+              "playCount": 0,
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "year": 1965,
+              "genre": "Classical,Folk",
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1965
+              },
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring"
+                },
+                {
+                  "disc": 2,
+                  "title": "Autumn"
+                }
+              ]
+            },
+            {
+              "id": "al-14",
+              "name": "Orphans",
+              "version": "",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 19,
+              "playCount": 0,
+              "artistId": "ar-14",
+              "artist": "Unknown (Orphaned)",
+              "year": 1988,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Unknown (Orphaned)"
+                }
+              ],
+              "displayArtist": "Unknown (Orphaned)",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1988
+              }
+            },
+            {
+              "id": "al-13",
+              "name": "Rainy Day Sampler",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 64,
+              "playCount": 0,
+              "artist": "Various",
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [],
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1999
+              }
+            },
+            {
+              "id": "al-20",
+              "name": "Short Cuts",
+              "version": "",
+              "songCount": 600,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 0,
+              "playCount": 0,
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2020
+              }
+            },
+            {
+              "id": "al-8",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "version": "",
+              "coverArt": "al-8",
+              "songCount": 6,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 137,
+              "playCount": 0,
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "year": 2008,
+              "genre": "Rock,R&B",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2008
+              }
+            },
+            {
+              "id": "al-6",
+              "name": "Summer Tape",
+              "version": "",
+              "coverArt": "al-6",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 65,
+              "playCount": 0,
+              "artistId": "ar-6",
+              "artist": "Various Artists",
+              "year": 1984,
+              "genre": "Rock,Pop",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1984
+              }
+            },
+            {
+              "id": "al-7",
+              "name": "Summer Tape",
+              "version": "",
+              "coverArt": "al-7",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:38+00:00",
+              "duration": 19,
+              "playCount": 0,
+              "artistId": "ar-6",
+              "artist": "Various Artists",
+              "year": 1983,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Various Artists",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 1983
+              }
+            },
+            {
+              "id": "al-5",
+              "name": "Two Windows",
+              "version": "",
+              "coverArt": "al-5",
+              "songCount": 4,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 111,
+              "playCount": 0,
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2003
+              }
+            },
+            {
+              "id": "al-15",
+              "name": "Unknown (Orphaned)",
+              "version": "",
+              "songCount": 1,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 19,
+              "playCount": 0,
+              "artistId": "ar-14",
+              "artist": "Unknown (Orphaned)",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-14",
+                  "name": "Unknown (Orphaned)"
+                },
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Unknown (Orphaned), Kasper Holm",
+              "musicBrainzId": ""
+            },
+            {
+              "id": "al-2",
+              "name": "Words Without Music",
+              "version": "",
+              "coverArt": "al-2",
+              "songCount": 5,
+              "created": "2026-11-26T07:49:36+00:00",
+              "duration": 108,
+              "playCount": 0,
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2014
+              }
+            },
+            {
+              "id": "al-19",
+              "name": "Тихие Огни",
+              "version": "",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:39+00:00",
+              "duration": 84,
+              "playCount": 0,
+              "artistId": "ar-15",
+              "artist": "Северный Ветер",
+              "year": 2017,
+              "genre": "Folk,World",
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2017
+              }
+            },
+            {
+              "id": "al-4",
+              "name": "夜明けの地図",
+              "version": "",
+              "coverArt": "al-4",
+              "songCount": 3,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 92,
+              "playCount": 0,
+              "artistId": "ar-3",
+              "artist": "星屑ラジオ",
+              "year": 2021,
+              "genre": "Electronic,Ambient",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2021
+              }
+            }
+          ],
+          "song": [
+            {
+              "id": "so-43",
+              "parent": "al-12",
+              "title": "Neon Parking Lot",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-12",
+              "album": "Midnight Mixtape",
+              "artistId": "ar-8",
+              "artist": "Fenwick Lane",
+              "duration": 23,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 1,
+              "year": 1991,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 189930,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Compilations/Midnight Mixtape/01 Neon Parking Lot.m4a",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Fenwick Lane",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-44",
+              "parent": "al-12",
+              "title": "Closing Shift",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-12",
+              "album": "Midnight Mixtape",
+              "artistId": "ar-12",
+              "artist": "Kasper Holm",
+              "duration": 26,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 1991,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 214484,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Compilations/Midnight Mixtape/02 Closing Shift.m4a",
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Kasper Holm",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-45",
+              "parent": "al-12",
+              "title": "Taxi Rank Blues",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-12",
+              "album": "Midnight Mixtape",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 28,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 3,
+              "year": 1991,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 231121,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Compilations/Midnight Mixtape/03 Taxi Rank Blues.m4a",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-48",
+              "parent": "al-13",
+              "title": "Umbrella Math",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-13",
+              "album": "Rainy Day Sampler",
+              "artistId": "ar-9",
+              "artist": "Nadia Velluto",
+              "duration": 20,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 1,
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 168361,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Compilations/Rainy Day Sampler/01 Umbrella Math.mp3",
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Nadia Velluto",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-46",
+              "parent": "al-13",
+              "title": "Puddle Jumping Jack",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-13",
+              "album": "Rainy Day Sampler",
+              "artistId": "ar-12",
+              "artist": "Kasper Holm",
+              "duration": 23,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 192189,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Compilations/Rainy Day Sampler/02 Puddle Jumping Jack.mp3",
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Kasper Holm",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-47",
+              "parent": "al-13",
+              "title": "Gouttes de Pluie",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-13",
+              "album": "Rainy Day Sampler",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 3,
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 176307,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Compilations/Rainy Day Sampler/03 Gouttes de Pluie.mp3",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-34",
+              "parent": "al-8",
+              "title": "Salt & Pepper",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 2008,
+              "genre": "Rock,R&B",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "size": 176437,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/01 Salt & Pepper.mp3",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -6.1,
+                "trackPeak": 0.9
+              }
+            },
+            {
+              "id": "so-32",
+              "parent": "al-8",
+              "title": "Two + Two = Five",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 23,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 2,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 192319,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/02 Two + Two = Five.mp3",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -5.5,
+                "trackPeak": 0.86
+              }
+            },
+            {
+              "id": "so-33",
+              "parent": "al-8",
+              "title": "Track #9 (Reprise)",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 26,
+              "bitRate": 94,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 3,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 314269,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/03 Track #9 (Reprise).flac",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-30",
+              "parent": "al-8",
+              "title": "100% Sure",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 23,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 4,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 279721,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/04 100% Sure.flac",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-31",
+              "parent": "al-8",
+              "title": "She Said \"Maybe\"",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 20,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 5,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 168411,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/05 She Said Maybe.mp3",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-29",
+              "parent": "al-8",
+              "title": "Rain's Own Answer",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 24,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 6,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 200386,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/06 Rain's Own Answer.mp3",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-35",
+              "parent": "al-9",
+              "title": "Lone Single",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-9",
+              "album": "Lone Single",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 1996,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 160222,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lone Single.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-13",
+              "parent": "al-3",
+              "title": "Foghorn Overture",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 30,
+              "bitRate": 96,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 370766,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -7.4,
+                "albumGain": -8.1,
+                "trackPeak": 0.95,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-12",
+              "parent": "al-3",
+              "title": "Salt on the Rail",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 27,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1978,
+              "genre": "Rock,Folk Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "size": 335767,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -6.9,
+                "albumGain": -8.1,
+                "trackPeak": 0.91,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-16",
+              "parent": "al-3",
+              "title": "Gulls Over Pier Nine",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 35,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 3,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 428843,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -8.3,
+                "albumGain": -8.1,
+                "trackPeak": 0.97,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-17",
+              "parent": "al-3",
+              "title": "Lanterns on the Quay",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 29,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 361016,
+              "discNumber": 2,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/2-01 Lanterns on the Quay.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -7,
+                "albumGain": -8.1,
+                "trackPeak": 0.89,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-14",
+              "parent": "al-3",
+              "title": "Slack Water",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 40,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 2,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 490385,
+              "discNumber": 2,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/2-02 Slack Water.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -9.1,
+                "albumGain": -8.1,
+                "trackPeak": 0.84,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-15",
+              "parent": "al-3",
+              "title": "Harbour Lights",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 33,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 3,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 410517,
+              "discNumber": 2,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/2-03 Harbour Lights.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -7.7,
+                "albumGain": -8.1,
+                "trackPeak": 0.93,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-10",
+              "parent": "al-2",
+              "title": "Embedded Verse",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 176461,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/01 Embedded Verse.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-8",
+              "parent": "al-2",
+              "title": "Timed Chorus",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 25,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 306037,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Words Without Music/02 Timed Chorus.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-7",
+              "parent": "al-2",
+              "title": "Plain Page",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 160234,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/03 Plain Page.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-11",
+              "parent": "al-2",
+              "title": "Both Ways",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 24,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 4,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 293855,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Words Without Music/04 Both Ways.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-9",
+              "parent": "al-2",
+              "title": "Silent Page",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-2",
+              "album": "Words Without Music",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-2",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 5,
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 160235,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Lumen Fields/Words Without Music/05 Silent Page.mp3",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-24",
+              "parent": "al-5",
+              "title": "Open Shutters",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-5",
+              "album": "Two Windows",
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "coverArt": "al-5",
+              "duration": 27,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 1,
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 229253,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Mira Okonkwo and Tomas Lindqvist/Two Windows/01 Open Shutters.m4a",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "displayAlbumArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-22",
+              "parent": "al-5",
+              "title": "Her Side of the Glass",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-5",
+              "album": "Two Windows",
+              "artistId": "ar-5",
+              "artist": "Mira Okonkwo",
+              "coverArt": "al-5",
+              "duration": 30,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 2,
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 253749,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Mira Okonkwo and Tomas Lindqvist/Two Windows/02 Her Side of the Glass.m4a",
+              "artists": [
+                {
+                  "id": "ar-5",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo",
+              "displayAlbumArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-23",
+              "parent": "al-5",
+              "title": "His Side of the Glass",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-5",
+              "album": "Two Windows",
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "coverArt": "al-5",
+              "duration": 29,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 3,
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 245329,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Mira Okonkwo and Tomas Lindqvist/Two Windows/03 His Side of the Glass.m4a",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "displayAlbumArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-21",
+              "parent": "al-5",
+              "title": "Curtains Drawn",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-5",
+              "album": "Two Windows",
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "coverArt": "al-5",
+              "duration": 25,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 4,
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 212426,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Mira Okonkwo and Tomas Lindqvist/Two Windows/04 Curtains Drawn.m4a",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "displayAlbumArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-55",
+              "parent": "al-18",
+              "title": "Long Road Home",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-18",
+              "album": "Long Road Home",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 719,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 1,
+              "year": 2010,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 5760255,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Oriel Hart/Long Road Home/01 Long Road Home.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-56",
+              "parent": "al-18",
+              "title": "Short Way Home",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-18",
+              "album": "Long Road Home",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 29,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 2010,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 240268,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Oriel Hart/Long Road Home/02 Short Way Home.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-54",
+              "parent": "al-17",
+              "title": "Complete Track",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-17",
+              "album": "Loose Ends",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 20,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 1,
+              "year": 2006,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 168375,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Oriel Hart/Loose Ends/01 Complete Track.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-53",
+              "parent": "al-17",
+              "title": "02 - no title tag",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-17",
+              "album": "Loose Ends",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 2006,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 176290,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Oriel Hart/Loose Ends/02 - no title tag.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-51",
+              "parent": "al-16",
+              "title": "No Year Track",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-16",
+              "album": "Loose Ends",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 22,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 3,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 184450,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Oriel Hart/Loose Ends/03 No Year Track.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-52",
+              "parent": "al-17",
+              "title": "No Genre Track",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-17",
+              "album": "Loose Ends",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 23,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 4,
+              "year": 2006,
+              "size": 192183,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Oriel Hart/Loose Ends/04 No Genre Track.mp3",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "displayAlbumArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-660",
+              "parent": "al-21",
+              "title": "Été à Montréal",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 25,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 1,
+              "year": 2012,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 154772,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/01 Été à Montréal.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-663",
+              "parent": "al-21",
+              "title": "Señorita del Mañana",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 27,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 2,
+              "year": 2012,
+              "genre": "Jazz,Soul",
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 167055,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/02 Señorita del Mañana.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-661",
+              "parent": "al-21",
+              "title": "Smørrebrød Blues",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 29,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 3,
+              "year": 2012,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 179304,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/03 Smørrebrød Blues.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-662",
+              "parent": "al-21",
+              "title": "Ångström Waltz",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 24,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 4,
+              "year": 2012,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "size": 148637,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/04 Ångström Waltz.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-36",
+              "parent": "al-10",
+              "title": "Sine in FLAC",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 94,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 121014,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/01 Sine in FLAC.flac",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-41",
+              "parent": "al-10",
+              "title": "Sine in MP3",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 9,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 80426,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-37",
+              "parent": "al-10",
+              "title": "Sine in Ogg Vorbis",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 3,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 19653,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/03 Sine in Ogg Vorbis.ogg",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-42",
+              "parent": "al-10",
+              "title": "Sine in Opus",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 4,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 62772,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/04 Sine in Opus.opus",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-40",
+              "parent": "al-10",
+              "title": "Sine in AAC",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 5,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 83404,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/05 Sine in AAC.m4a",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-38",
+              "parent": "al-11",
+              "title": "Sine in WAV",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-11",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 689,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "size": 882176,
+              "discNumber": 1,
+              "suffix": "wav",
+              "contentType": "audio/wav",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/06 Sine in WAV.wav",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-39",
+              "parent": "al-10",
+              "title": "Sine in WMA",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 7,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 87340,
+              "discNumber": 1,
+              "suffix": "wma",
+              "contentType": "audio/x-ms-wma",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/07 Sine in WMA.wma",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-1",
+              "parent": "al-1",
+              "title": "Thaw",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 24,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 46530,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/01 Thaw.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -5.2,
+                "albumGain": -5.9,
+                "trackPeak": 0.81,
+                "albumPeak": 0.88
+              }
+            },
+            {
+              "id": "so-2",
+              "parent": "al-1",
+              "title": "First Blossom",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 31,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 58207,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/02 First Blossom.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -4.8,
+                "trackPeak": 0.77
+              }
+            },
+            {
+              "id": "so-3",
+              "parent": "al-1",
+              "title": "Rain Over Pruned Boughs",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 28,
+              "bitRate": 15,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 55667,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/03 Rain Over Pruned Boughs.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-6",
+              "parent": "al-1",
+              "title": "Windfall",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 26,
+              "bitRate": 15,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 51692,
+              "discNumber": 2,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/01 Windfall.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-4",
+              "parent": "al-1",
+              "title": "Harvest Table",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 33,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1965,
+              "genre": "Classical,Folk",
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "size": 64169,
+              "discNumber": 2,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/02 Harvest Table.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-5",
+              "parent": "al-1",
+              "title": "Last Leaves",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 29,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 3,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 56135,
+              "discNumber": 2,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/03 Last Leaves.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-454",
+              "parent": "al-20",
+              "title": "Tick 001",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 1,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/001 Tick 001.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-349",
+              "parent": "al-20",
+              "title": "Tick 002",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:45Z",
+              "track": 2,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/002 Tick 002.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-282",
+              "parent": "al-20",
+              "title": "Tick 003",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 3,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/003 Tick 003.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-322",
+              "parent": "al-20",
+              "title": "Tick 004",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 4,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/004 Tick 004.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-258",
+              "parent": "al-20",
+              "title": "Tick 005",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:43Z",
+              "track": 5,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/005 Tick 005.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-384",
+              "parent": "al-20",
+              "title": "Tick 006",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:46Z",
+              "track": 6,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/006 Tick 006.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-470",
+              "parent": "al-20",
+              "title": "Tick 007",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 7,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/007 Tick 007.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-554",
+              "parent": "al-20",
+              "title": "Tick 008",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:50Z",
+              "track": 8,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/008 Tick 008.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-636",
+              "parent": "al-20",
+              "title": "Tick 009",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:52Z",
+              "track": 9,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8310,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/009 Tick 009.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-248",
+              "parent": "al-20",
+              "title": "Tick 010",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:43Z",
+              "track": 10,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/010 Tick 010.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-332",
+              "parent": "al-20",
+              "title": "Tick 011",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:45Z",
+              "track": 11,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/011 Tick 011.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-461",
+              "parent": "al-20",
+              "title": "Tick 012",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 12,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/012 Tick 012.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-396",
+              "parent": "al-20",
+              "title": "Tick 013",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:46Z",
+              "track": 13,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/013 Tick 013.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-444",
+              "parent": "al-20",
+              "title": "Tick 014",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:47Z",
+              "track": 14,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/014 Tick 014.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-377",
+              "parent": "al-20",
+              "title": "Tick 015",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:46Z",
+              "track": 15,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/015 Tick 015.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-273",
+              "parent": "al-20",
+              "title": "Tick 016",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:43Z",
+              "track": 16,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/016 Tick 016.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-358",
+              "parent": "al-20",
+              "title": "Tick 017",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:45Z",
+              "track": 17,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/017 Tick 017.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-62",
+              "parent": "al-20",
+              "title": "Tick 018",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 18,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/018 Tick 018.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-148",
+              "parent": "al-20",
+              "title": "Tick 019",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:41Z",
+              "track": 19,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/019 Tick 019.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-405",
+              "parent": "al-20",
+              "title": "Tick 020",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:46Z",
+              "track": 20,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/020 Tick 020.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-489",
+              "parent": "al-20",
+              "title": "Tick 021",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 21,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/021 Tick 021.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-304",
+              "parent": "al-20",
+              "title": "Tick 022",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 22,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/022 Tick 022.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-239",
+              "parent": "al-20",
+              "title": "Tick 023",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:43Z",
+              "track": 23,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/023 Tick 023.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-287",
+              "parent": "al-20",
+              "title": "Tick 024",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 24,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/024 Tick 024.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-220",
+              "parent": "al-20",
+              "title": "Tick 025",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:42Z",
+              "track": 25,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/025 Tick 025.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-419",
+              "parent": "al-20",
+              "title": "Tick 026",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:47Z",
+              "track": 26,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/026 Tick 026.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-504",
+              "parent": "al-20",
+              "title": "Tick 027",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:49Z",
+              "track": 27,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/027 Tick 027.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-513",
+              "parent": "al-20",
+              "title": "Tick 028",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:49Z",
+              "track": 28,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/028 Tick 028.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-603",
+              "parent": "al-20",
+              "title": "Tick 029",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:51Z",
+              "track": 29,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/029 Tick 029.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-210",
+              "parent": "al-20",
+              "title": "Tick 030",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:42Z",
+              "track": 30,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/030 Tick 030.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-294",
+              "parent": "al-20",
+              "title": "Tick 031",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 31,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/031 Tick 031.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-496",
+              "parent": "al-20",
+              "title": "Tick 032",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 32,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/032 Tick 032.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-427",
+              "parent": "al-20",
+              "title": "Tick 033",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:47Z",
+              "track": 33,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/033 Tick 033.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-479",
+              "parent": "al-20",
+              "title": "Tick 034",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:48Z",
+              "track": 34,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/034 Tick 034.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-416",
+              "parent": "al-20",
+              "title": "Tick 035",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:47Z",
+              "track": 35,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/035 Tick 035.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-230",
+              "parent": "al-20",
+              "title": "Tick 036",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:42Z",
+              "track": 36,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/036 Tick 036.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-315",
+              "parent": "al-20",
+              "title": "Tick 037",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 37,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/037 Tick 037.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-102",
+              "parent": "al-20",
+              "title": "Tick 038",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:40Z",
+              "track": 38,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/038 Tick 038.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-184",
+              "parent": "al-20",
+              "title": "Tick 039",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:41Z",
+              "track": 39,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/039 Tick 039.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-113",
+              "parent": "al-20",
+              "title": "Tick 040",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:40Z",
+              "track": 40,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/040 Tick 040.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-175",
+              "parent": "al-20",
+              "title": "Tick 041",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:41Z",
+              "track": 41,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/041 Tick 041.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-625",
+              "parent": "al-20",
+              "title": "Tick 042",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:52Z",
+              "track": 42,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/042 Tick 042.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-538",
+              "parent": "al-20",
+              "title": "Tick 043",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:50Z",
+              "track": 43,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/043 Tick 043.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-602",
+              "parent": "al-20",
+              "title": "Tick 044",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:51Z",
+              "track": 44,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/044 Tick 044.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-514",
+              "parent": "al-20",
+              "title": "Tick 045",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:49Z",
+              "track": 45,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/045 Tick 045.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-130",
+              "parent": "al-20",
+              "title": "Tick 046",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:40Z",
+              "track": 46,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/046 Tick 046.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-193",
+              "parent": "al-20",
+              "title": "Tick 047",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:42Z",
+              "track": 47,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/047 Tick 047.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-221",
+              "parent": "al-20",
+              "title": "Tick 048",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:42Z",
+              "track": 48,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/048 Tick 048.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-286",
+              "parent": "al-20",
+              "title": "Tick 049",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-20",
+              "album": "Short Cuts",
+              "artistId": "ar-16",
+              "artist": "Tick Tock Quartet",
+              "duration": 0,
+              "bitRate": 64,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:44Z",
+              "track": 49,
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "size": 8311,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Tick Tock Quartet/Short Cuts/049 Tick 049.mp3",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet"
+                }
+              ],
+              "displayArtist": "Tick Tock Quartet",
+              "displayAlbumArtist": "Tick Tock Quartet",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

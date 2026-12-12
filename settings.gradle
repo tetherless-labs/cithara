@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 include ':app'
-rootProject.name = "Tempus"
+rootProject.name = "Cithara"

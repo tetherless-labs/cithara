@@ -9,12 +9,11 @@
     android:paddingTop="2dp"
     android:paddingBottom="2dp">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <!-- "Disc 2" and the like, in the shared section header style; the line fills what the title leaves. -->
+    <LinearLayout
         android:id="@+id/different_disk_divider_sector"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:layout_marginHorizontal="16dp"
+        style="@style/SectionHeaderRow"
+        android:layout_marginTop="4dp"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -23,27 +22,22 @@
 
         <TextView
             android:id="@+id/disc_title_text_view"
-            style="@style/LabelSmall"
+            style="@style/SectionTitle"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="marquee"
+            android:layout_weight="0"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:paddingEnd="12dp"
-            android:singleLine="true"
-            tools:text="@string/label_placeholder"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/different_disk_divider"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            tools:text="@string/label_placeholder" />
 
         <View
             android:id="@+id/different_disk_divider"
             style="@style/Divider"
             android:layout_width="0dp"
-            app:layout_constraintBottom_toBottomOf="@+id/disc_title_text_view"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@+id/disc_title_text_view"
-            app:layout_constraintTop_toTopOf="@+id/disc_title_text_view"/>
-    </androidx.constraintlayout.widget.ConstraintLayout>
+            android:layout_height="0.5dp"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1" />
+    </LinearLayout>
 
     <ImageView
         android:id="@+id/song_cover_image_view"
@@ -99,12 +93,12 @@
 
     <TextView
         android:id="@+id/search_result_song_title_text_view"
-        style="@style/LabelMedium"
+        style="@style/Text.Body"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
-        android:paddingEnd="12dp"
-        android:singleLine="true"
+        android:ellipsize="end"
+        android:paddingEnd="4dp"
+        android:maxLines="1"
         android:text="@string/label_placeholder"
         app:layout_constraintBottom_toTopOf="@+id/search_result_song_subtitle_text_view"
         app:layout_constraintEnd_toStartOf="@+id/rating_indicator_image_view"
@@ -114,12 +108,12 @@
 
     <TextView
         android:id="@+id/search_result_song_subtitle_text_view"
-        style="@style/LabelSmall"
+        style="@style/Text.Secondary"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
-        android:paddingEnd="12dp"
-        android:singleLine="true"
+        android:ellipsize="end"
+        android:paddingEnd="4dp"
+        android:maxLines="1"
         android:text="@string/label_placeholder"
         app:layout_constraintBottom_toBottomOf="@+id/song_cover_image_view"
         app:layout_constraintEnd_toStartOf="@+id/rating_indicator_image_view"
@@ -215,9 +209,11 @@
         android:id="@+id/search_result_song_more_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp"
-        android:paddingStart="2dp"
+        android:contentDescription="@string/content_description_more_options"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:paddingTop="15dp"
+        android:paddingBottom="15dp"
+        android:paddingStart="18dp"
         android:paddingEnd="12dp"
         app:layout_constraintBottom_toBottomOf="@+id/song_cover_image_view"
         app:layout_constraintEnd_toEndOf="parent"
@@ -226,7 +222,6 @@
         <ImageView
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:background="@drawable/ic_more_vert"
-            android:foreground="?android:attr/selectableItemBackgroundBorderless" />
+            android:background="@drawable/ic_more_vert" />
     </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

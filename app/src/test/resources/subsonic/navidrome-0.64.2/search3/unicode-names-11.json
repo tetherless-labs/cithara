@@ -1,0 +1,119 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "unicode-names-11",
+    "recordedAt": "2026-11-26",
+    "expected": "the SONG named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "始発電車",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "5JEnmBfF0SUYdcF9IsADZj",
+              "parent": "3nSwSNLvgWtcbqAXJ5AVui",
+              "isDir": false,
+              "title": "始発電車",
+              "album": "夜明けの地図",
+              "artist": "星屑ラジオ",
+              "track": 1,
+              "year": 2021,
+              "genre": "Electronic",
+              "coverArt": "mf-5JEnmBfF0SUYdcF9IsADZj",
+              "size": 337167,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 27,
+              "bitRate": 97,
+              "path": "星屑ラジオ/夜明けの地図/01 - 始発電車.flac",
+              "created": "2026-11-26T16:30:47.314435095Z",
+              "albumId": "3nSwSNLvgWtcbqAXJ5AVui",
+              "artistId": "7sB1fyZcC5R6QcXfgnC10c",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "始発電車",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "albumArtists": [
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayAlbumArtist": "星屑ラジオ",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-all-limit48000-mp3",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | the stream named by the decision all-limit48000-mp3 | plain request | verdict: transcode: ogg-opus, no length (chunked), Accept-Ranges -, matches the decision (opus)",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-86",
+      "mediaType": "song",
+      "transcodeParams": "fe7bd68c-7b82-d9c4-69ec-2376495ca639"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/ogg; codecs=\"opus\"",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000cfd92d8f00000000697ba3be01134f7075734865616401013801",
+      "sha256": "2c16d87bdf13f5d61c04b308ecf935ebe51733ccf0a4ba595a69bfcdb76619ab",
+      "length": 263839
+    }
+  }
+}

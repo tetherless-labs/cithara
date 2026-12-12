@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getPlaylist",
+    "scenario": "read-back",
+    "recordedAt": "2026-11-26",
+    "expected": "a read that checks what a write did",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "pl-36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "pl-36",
+          "name": "it-i024-9a1bc2ef empty",
+          "owner": "{{u}}",
+          "public": true,
+          "songCount": 0,
+          "duration": 0,
+          "created": "2026-11-26T07:50:40+00:00",
+          "changed": "2026-11-26T07:50:40+00:00",
+          "readonly": true,
+          "validUntil": "2026-11-26T07:55:40+00:00",
+          "entry": []
+        }
+      }
+    }
+  }
+}

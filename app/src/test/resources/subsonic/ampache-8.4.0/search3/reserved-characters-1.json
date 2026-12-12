@@ -1,0 +1,166 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "reserved-characters-1",
+    "recordedAt": "2026-11-26",
+    "expected": "the SONG named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Salt & Pepper",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "so-34",
+              "parent": "al-8",
+              "title": "Salt & Pepper",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 21,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 2008,
+              "genre": "Rock,R&B",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "size": 176437,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/01 Salt & Pepper.mp3",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -6.1,
+                "trackPeak": 0.9
+              }
+            },
+            {
+              "id": "so-12",
+              "parent": "al-3",
+              "title": "Salt on the Rail",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 27,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1978,
+              "genre": "Rock,Folk Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "size": 335767,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -6.9,
+                "albumGain": -8.1,
+                "trackPeak": 0.91,
+                "albumPeak": 0.99
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

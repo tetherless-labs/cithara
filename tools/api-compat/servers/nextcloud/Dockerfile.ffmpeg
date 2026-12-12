@@ -1,0 +1,24 @@
+# Nextcloud image of the transcoding variant (DOCKER-010): the pinned image of
+# versions.env plus Debian's ffmpeg. Music 3.x transcodes in "stream" only when
+# it finds ffmpeg in the path (or music.use_ffmpeg names it); the official
+# image has none (checked: no ffmpeg binary, no libavcodec, no ffmpeg package
+# in dpkg). See docs/api/evidence/server-nextcloud-music.md section 12.3.
+#
+# Built by compose.ffmpeg.yaml, which binds the named context "nextcloud-base"
+# to NEXTCLOUD_IMAGE of versions.env, so the tag and digest are written in one
+# place only. A build without that context fails (no image called
+# nextcloud-base exists) instead of using another base image.
+FROM nextcloud-base
+
+# The official image is Debian 13 (trixie). The package version is pinned (the
+# same string exists for arm64 and amd64). Change it together with the base
+# image, reviewed like code (design section 12). Debian removes the old
+# version of a package from the mirror when a security update replaces it: the
+# build then fails with "Version ... was not found"; read the new version with
+# "apt-cache policy ffmpeg" in the base image and update it here.
+# --no-install-recommends keeps the image small (no X11, no desktop codecs);
+# the mp3, vorbis, opus, aac and flac encoders Music needs are in libavcodec.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ffmpeg=7:7.1.5-0+deb13u1; \
+    rm -rf /var/lib/apt/lists/*

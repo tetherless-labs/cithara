@@ -1,0 +1,114 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getGenres",
+    "scenario": "lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "a read that finds a dataset item by its name",
+    "specRef": "Endpoints/getGenres.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getGenres",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "genres": {
+          "genre": [
+            {
+              "value": "Test Tone",
+              "songCount": 600,
+              "albumCount": 1
+            },
+            {
+              "value": "Rock",
+              "songCount": 18,
+              "albumCount": 4
+            },
+            {
+              "value": "Electronic",
+              "songCount": 11,
+              "albumCount": 4
+            },
+            {
+              "value": "Pop",
+              "songCount": 10,
+              "albumCount": 7
+            },
+            {
+              "value": "Folk",
+              "songCount": 9,
+              "albumCount": 4
+            },
+            {
+              "value": "Jazz",
+              "songCount": 7,
+              "albumCount": 2
+            },
+            {
+              "value": "Classical",
+              "songCount": 6,
+              "albumCount": 1
+            },
+            {
+              "value": "Soul",
+              "songCount": 4,
+              "albumCount": 2
+            },
+            {
+              "value": "Ambient",
+              "songCount": 1,
+              "albumCount": 1
+            },
+            {
+              "value": "Folk Rock",
+              "songCount": 1,
+              "albumCount": 1
+            },
+            {
+              "value": "R&B",
+              "songCount": 1,
+              "albumCount": 1
+            },
+            {
+              "value": "World",
+              "songCount": 1,
+              "albumCount": 1
+            }
+          ]
+        }
+      }
+    }
+  }
+}

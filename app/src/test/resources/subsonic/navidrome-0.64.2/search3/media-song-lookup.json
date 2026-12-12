@@ -1,0 +1,118 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "media-song-lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset song by title",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Sine in WMA",
+      "songCount": "20",
+      "songOffset": "0",
+      "albumCount": "0",
+      "albumOffset": "0",
+      "artistCount": "0",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "4oLPOlEoAkd7L2blYGCNfx",
+              "parent": "5vBGNbhCTOMmXSEdjWSbPX",
+              "isDir": false,
+              "title": "Sine in WMA",
+              "album": "Format Sampler",
+              "artist": "Test Pattern Orchestra",
+              "track": 7,
+              "year": 2025,
+              "genre": "Electronic",
+              "size": 87340,
+              "contentType": "audio/x-ms-wma",
+              "suffix": "wma",
+              "duration": 10,
+              "bitRate": 64,
+              "path": "Test Pattern Orchestra/Format Sampler/07 - Sine in WMA.wma",
+              "created": "2026-11-26T16:30:47.186524553Z",
+              "albumId": "5vBGNbhCTOMmXSEdjWSbPX",
+              "artistId": "1VLqiKvdE9Ia4Iicb8EpSj",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "sine in wma",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "albumArtists": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

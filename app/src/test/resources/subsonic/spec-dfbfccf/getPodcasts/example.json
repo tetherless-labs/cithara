@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "spec",
+    "serverVersion": "dfbfccf",
+    "imageDigest": "n/a",
+    "operation": "getPodcasts",
+    "scenario": "example",
+    "recordedAt": "2026-11-25",
+    "expected": "Cithara reads the two entries of the channel list: the first carries the fields of an episode (the specification's example mixes the shapes), the second is a channel in error with its url and message.",
+    "specRef": "content/en/docs/Endpoints/getpodcasts.md at dfbfccf, tab OpenSubsonic (JSON), copied verbatim",
+    "source": "specification-example"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPodcasts",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json",
+      "t": "{{t}}",
+      "s": "{{s}}",
+      "includeEpisodes": "false"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "AwesomeServerName",
+        "serverVersion": "0.1.3 (tag)",
+        "openSubsonic": true,
+        "podcasts": {
+          "channel": [
+            {
+              "id": "7390",
+              "parent": "7389",
+              "isDir": "false",
+              "title": "Jonas Gahr Støre",
+              "album": "NRK – Hallo P3",
+              "artist": "Podcast",
+              "year": "2015",
+              "coverArt": "7389",
+              "size": "41808585",
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": "2619",
+              "bitRate": "128",
+              "isVideo": "false",
+              "created": "2015-09-07T20:07:31.000Z",
+              "artistId": "453",
+              "type": "podcast",
+              "streamId": "7410",
+              "channelId": "17",
+              "description": "Jonas Gahr Støre fra Arbeiderpartiet er med i dagens partilederutspørring i Hallo P3!",
+              "status": "completed",
+              "publishDate": "2015-09-07T15:29:00.000Z"
+            },
+            {
+              "id": "3",
+              "url": "https://example.com/404",
+              "status": "error",
+              "errorMessage": "Not Found"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

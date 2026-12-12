@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The album page's ⋮ opens the album's item menu (AlbumBottomSheetDialog), the same sheet as from an
+     album's ⋮ in any list, as on the artist page. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_download_album"
-        android:icon="@drawable/ic_file_download"
-        android:title="@string/menu_download_all_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_add_to_playlist"
-        android:icon="@drawable/ic_add"
-        android:title="@string/menu_add_to_playlist_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_play_next"
-        android:title="@string/album_bottom_sheet_play_next"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_add_to_queue"
-        android:icon="@drawable/ic_queue"
-        android:title="@string/menu_add_to_queue_button"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_rate_album"
-        android:icon="@drawable/ic_add"
-        android:title="@string/menu_rate_album"
-        app:showAsAction="never" />
+        android:id="@+id/action_more_options"
+        android:icon="@drawable/ic_more_vert"
+        android:title="@string/content_description_more_options"
+        app:showAsAction="always" />
 </menu>

@@ -21,10 +21,10 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Alta</item>
-        <item>Mitjana</item>
-        <item>Baixa</item>
-        <item>Extra alta (1 GiB)</item>
+        <item>Alta (500 MiB)</item>
+        <item>Mitjana (250 MiB)</item>
+        <item>Baixa (125 MiB)</item>
+        <item>Molt alta (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
         <item>500</item>
@@ -64,7 +64,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Predeterminat del servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -93,7 +93,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Predeterminat del servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -122,7 +122,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Predeterminat del servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -151,7 +151,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Reproducció directa</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -166,7 +166,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Reproducció directa</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -181,7 +181,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Baixada directa</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -196,9 +196,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Alta</item>
+        <item>Gran</item>
         <item>Mitjana</item>
-        <item>Baixa</item>
+        <item>Petita</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -244,7 +244,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
 
     <string-array name="playlist_sort_option_titles">
@@ -253,6 +253,9 @@
         <item>Data de creació</item>
         <item>Nombre de cançons</item>
         <item>Preferit</item>
+        <item>@string/playlist_sort_last_played</item>
+        <item>@string/playlist_sort_last_updated</item>
+        <item>@string/playlist_sort_both</item>
     </string-array>
     <string-array name="playlist_sort_option_values">
         <item>ORDER_BY_NAME</item>
@@ -260,6 +263,9 @@
         <item>ORDER_BY_DATE</item>
         <item>ORDER_BY_SONGS</item>
         <item>ORDER_BY_PINNED</item>
+        <item>ORDER_BY_LAST_PLAYED</item>
+        <item>ORDER_BY_LAST_UPDATED</item>
+        <item>ORDER_BY_BOTH</item>
     </string-array>
 
 
@@ -297,7 +303,7 @@
         <item>Petita</item>
         <item>Mitjana</item>
         <item>Gran</item>
-        <item>Per defecte</item>
+        <item>Molt gran (per defecte)</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -308,10 +314,10 @@
     </string-array>
 
     <string-array name="selected_equalizer_entries">
-        <item>Per defecte</item>
+        <item>Desactivat</item>
         <item>Incorporat</item>
         <item>Extern</item>
-        <item>Parametric (AutoEq)</item>
+        <item>Paramètric (AutoEq)</item>
     </string-array>
     <string-array name="selected_equalizer_values">
         <item>0</item>
@@ -353,9 +359,6 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
     </string-array>
 
     <string-array name="aa_starred_for_made_for_you_titles">
@@ -381,5 +384,11 @@
         <item>[shuffleID]</item>
         <item>[instantMixID]</item>
     </string-array>
-
+    <string-array name="precache_tracks_titles">
+        <item>Inhabilitada</item>
+        <item>Pista següent</item>
+        <item>2 pistes següents</item>
+        <item>3 pistes següents</item>
+        <item>5 pistes següents</item>
+    </string-array>
 </resources>

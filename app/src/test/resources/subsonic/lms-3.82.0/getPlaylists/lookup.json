@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getPlaylists",
+    "scenario": "lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "finds the playlist the case made by its name",
+    "specRef": "Endpoints/getPlaylists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "playlists": {
+          "playlist": [
+            {
+              "changed": "2026-11-26T07:48:34.000Z",
+              "coverArt": "art-1",
+              "created": "2026-11-26T07:48:34.000Z",
+              "duration": 19,
+              "id": "pl-37",
+              "name": "it-i026-648997af7a",
+              "owner": "{{u}}",
+              "public": false,
+              "readonly": false,
+              "songCount": 1
+            }
+          ]
+        }
+      }
+    }
+  }
+}

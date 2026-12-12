@@ -1,94 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!--
+    The type scale: five sizes, all in sp so they follow the user's text size, and nothing smaller
+    than 12 sp.
+
+        28 sp  Text.Headline   artist, album and playlist names on their pages, welcome titles
+        22 sp  Text.Title      section headers, screen titles, dialog titles, the app name, the player's song title
+        16 sp  Text.Body       list rows, card titles, menu rows, form fields
+        14 sp  Text.Secondary  artist and album lines, buttons, chips
+        12 sp  Text.Label      times, counts, captions
+
+    New code uses Text.*. The 13 older names below are kept so existing layouts follow the scale
+    without a rename; each is one of the five sizes, with the weight and colour it always had
+    (restated only where it differs from its size's). Their names do not match Material's styles
+    of the same name (Material's TitleMedium is 16 sp), so do not reason from them: pick the size
+    you mean from the five above.
+
+        HeadlineLarge  (was 26) -> Headline        LabelExtraLarge (was 22) -> Title
+        HeadlineMedium (was 24) -> Headline        LabelLarge      (was 18) -> Body
+        HeadlineSmall  (was 22) -> Title           LabelMedium     (was 14) -> Secondary
+        TitleLarge     (was 22) -> Title           LabelSmall      (was 12) -> Label
+        TitleMedium    (was 14) -> Secondary       LabelExtraSmall (was 10) -> Label
+                                                   BodyLarge       (was 24) -> Title (the lyrics)
+                                                   BodyMedium      (was 14) -> Secondary
+                                                   BodySmall       (was 12) -> Label
+
+    TitleMedium stays at 14 sp: it is used for subtitles, descriptions, "see all" links and value
+    read-outs, never for list-row or card titles.
+
+    The only text outside the scale is the fast scroller's letter bubble (layout_fast_scrollbar.xml),
+    a 48 sp display letter, which has a comment of its own. test/.../ui/TextSizeScaleTest.kt
+    enforces all of the above.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@style/HeadlineLarge,@style/HeadlineMedium,@style/LabelExtraLarge">
+    <!-- Kept on purpose: the old names no layout uses any more still map onto the five sizes. -->
     <style name="InterFontFamily">
         <item name="android:fontFamily">@font/inter</item>
     </style>
 
+    <!-- The five sizes. -->
+    <style name="Text" parent="InterFontFamily" />
 
-    <style name="HeadlineLarge" parent="InterFontFamily">
-        <item name="android:textSize">26sp</item>
+    <style name="Text.Headline">
+        <item name="android:textSize">28sp</item>
         <item name="android:textFontWeight">700</item>
         <item name="android:textColor">@color/titleTextColor</item>
     </style>
 
-    <style name="HeadlineMedium" parent="InterFontFamily">
-        <item name="android:textSize">24sp</item>
-        <item name="android:textFontWeight">700</item>
-        <item name="android:textColor">@color/titleTextColor</item>
-    </style>
-
-    <style name="HeadlineSmall" parent="InterFontFamily">
+    <style name="Text.Title">
         <item name="android:textSize">22sp</item>
         <item name="android:textFontWeight">700</item>
         <item name="android:textColor">@color/titleTextColor</item>
     </style>
 
-
-    <style name="TitleLarge" parent="InterFontFamily">
-        <item name="android:textSize">22sp</item>
-        <item name="android:textFontWeight">700</item>
+    <style name="Text.Body">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textFontWeight">400</item>
         <item name="android:textColor">@color/titleTextColor</item>
     </style>
 
-    <style name="TitleMedium" parent="InterFontFamily">
+    <style name="Text.Secondary">
         <item name="android:textSize">14sp</item>
         <item name="android:textFontWeight">400</item>
         <item name="android:textColor">@color/subtitleTextColor</item>
     </style>
 
-    <style name="TitleSmall" parent="InterFontFamily">
+    <style name="ActionMessageCardTitle" parent="Text.Body">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnErrorContainer</item>
+    </style>
+
+    <style name="ActionMessageCardMessage" parent="Text.Secondary">
+        <item name="android:textColor">?attr/colorOnErrorContainer</item>
+    </style>
+
+    <style name="Text.Label">
         <item name="android:textSize">12sp</item>
         <item name="android:textFontWeight">400</item>
         <item name="android:textColor">@color/subtitleTextColor</item>
     </style>
 
 
-    <style name="LabelExtraLarge" parent="InterFontFamily">
+    <!-- The two Material3 text appearances that sit outside the five sizes (24 and 11 sp); the
+         themes point textAppearanceHeadlineSmall (dialog titles) and textAppearanceLabelSmall here. -->
+    <style name="TextAppearance.App.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
         <item name="android:textSize">22sp</item>
-        <item name="android:textFontWeight">700</item>
-        <item name="android:textColor">@color/titleTextColor</item>
     </style>
 
-    <style name="LabelLarge" parent="InterFontFamily">
-        <item name="android:textSize">18sp</item>
-        <item name="android:textFontWeight">700</item>
-        <item name="android:textColor">@color/titleTextColor</item>
+    <style name="TextAppearance.App.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">12sp</item>
     </style>
 
-    <style name="LabelMedium" parent="InterFontFamily">
-        <item name="android:textSize">14sp</item>
+
+    <!-- Kept for existing layouts. New code uses Text.* above. Bold, title colour. -->
+    <style name="HeadlineLarge" parent="Text.Headline" />
+
+    <style name="HeadlineMedium" parent="Text.Headline" />
+
+    <style name="HeadlineSmall" parent="Text.Title" />
+
+
+    <style name="TitleLarge" parent="Text.Title" />
+
+    <!-- Regular, subtitle colour. -->
+    <style name="TitleMedium" parent="Text.Secondary" />
+
+
+    <style name="LabelExtraLarge" parent="Text.Title" />
+
+    <style name="LabelLarge" parent="Text.Body">
+        <item name="android:textFontWeight">700</item>
+    </style>
+
+    <style name="LabelMedium" parent="Text.Secondary">
         <item name="android:textFontWeight">500</item>
         <item name="android:textColor">@color/titleTextColor</item>
     </style>
 
-    <style name="LabelSmall" parent="InterFontFamily">
-        <item name="android:textSize">12sp</item>
-        <item name="android:textFontWeight">400</item>
-        <item name="android:textColor">@color/subtitleTextColor</item>
-    </style>
+    <style name="LabelSmall" parent="Text.Label" />
 
-    <style name="LabelExtraSmall" parent="InterFontFamily">
-        <item name="android:textSize">10sp</item>
+    <style name="LabelExtraSmall" parent="Text.Label">
         <item name="android:textFontWeight">300</item>
-        <item name="android:textColor">@color/subtitleTextColor</item>
     </style>
 
 
-    <style name="BodyLarge" parent="InterFontFamily">
-        <item name="android:textSize">24sp</item>
-        <item name="android:textFontWeight">700</item>
-        <item name="android:textColor">@color/titleTextColor</item>
-    </style>
+    <style name="BodyLarge" parent="Text.Title" />
 
-    <style name="BodyMedium" parent="InterFontFamily">
-        <item name="android:textSize">14sp</item>
+    <style name="BodyMedium" parent="Text.Secondary">
         <item name="android:textFontWeight">500</item>
         <item name="android:textColor">@color/titleTextColor</item>
     </style>
 
-    <style name="BodySmall" parent="InterFontFamily">
-        <item name="android:textSize">12sp</item>
-        <item name="android:textFontWeight">400</item>
+    <style name="BodySmall" parent="Text.Label">
         <item name="android:textColor">@color/titleTextColor</item>
     </style>
 </resources>

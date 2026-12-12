@@ -11,9 +11,9 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Alta</item>
-        <item>Média</item>
-        <item>Baixa</item>
+        <item>Alta (500 MiB)</item>
+        <item>Média (250 MiB)</item>
+        <item>Baixa (125 MiB)</item>
         <item>Extra alta (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -35,7 +35,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Padrão do servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -64,7 +64,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Padrão do servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -93,7 +93,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Padrão do servidor</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -122,7 +122,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Reprodução direta</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -137,7 +137,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Reprodução direta</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -152,7 +152,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Download direto</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -167,9 +167,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Alta</item>
-        <item>Média</item>
-        <item>Baixa</item>
+        <item>Grande</item>
+        <item>Médio</item>
+        <item>Pequeno</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -216,5 +216,73 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>Padrão</item>
+        <item>AMOLED (preto puro)</item>
+    </string-array>
+    <string-array name="streaming_cache_size_titles">
+        <item>Desativado</item>
+        <item>128 MiB</item>
+        <item>256 MiB</item>
+        <item>512 MiB</item>
+        <item>1024 MiB</item>
+        <item>2048 MiB</item>
+        <item>4096 MiB</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5 segundos</item>
+        <item>30 segundos</item>
+        <item>1 minuto</item>
+        <item>3 minutos</item>
+        <item>5 minutos</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>Desativado</item>
+        <item>Próxima faixa</item>
+        <item>Próximas 2 faixas</item>
+        <item>Próximas 3 faixas</item>
+        <item>Próximas 5 faixas</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>Extrapequeno</item>
+        <item>Pequeno</item>
+        <item>Médio</item>
+        <item>Grande</item>
+        <item>Extragrande (padrão)</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>Desligado</item>
+        <item>Integrado</item>
+        <item>Externo</item>
+        <item>Paramétrico (AutoEq)</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>Não exibir</item>
+        <item>Início</item>
+        <item>Recentes</item>
+        <item>Álbuns</item>
+        <item>Artistas</item>
+        <item>Playlists</item>
+        <item>Podcast</item>
+        <item>Rádio</item>
+        <item>Pasta</item>
+        <item>Álbuns mais reproduzidos</item>
+        <item>Álbuns adicionados</item>
+        <item>Para você</item>
+        <item>Favoritos</item>
+        <item>Faixas</item>
+        <item>Gêneros</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Artistas favoritos</item>
+        <item>Álbuns favoritos</item>
+        <item>Músicas favoritas</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>Favoritar</item>
+        <item>Repetir</item>
+        <item>Aleatório</item>
+        <item>Mixagem instantânea</item>
     </string-array>
 </resources>

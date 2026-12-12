@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getIndexes",
+    "scenario": "quirk-change-token-unchanged",
+    "recordedAt": "2026-11-26",
+    "expected": "getIndexes with ifModifiedSince equal to the token: no list",
+    "specRef": "Endpoints/getIndexes.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getIndexes",
+    "query": {
+      "u": "{{u}}",
+      "t": "{{t}}",
+      "s": "{{s}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json",
+      "ifModifiedSince": "1795710682000"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "indexes": {
+          "lastModified": 1795710682000,
+          "ignoredArticles": "The El La Los Las Le Les Os As O A"
+        }
+      }
+    }
+  }
+}

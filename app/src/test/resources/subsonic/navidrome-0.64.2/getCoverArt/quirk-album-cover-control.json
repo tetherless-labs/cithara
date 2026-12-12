@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getCoverArt",
+    "scenario": "quirk-album-cover-control",
+    "recordedAt": "2026-11-27",
+    "expected": "getCoverArt with the coverArt of the artist's first album: an image",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-5LAeGLsyZOkDOtQaYsMxAa_b2c70e5664f14a30",
+      "size": "300"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Etag": "\"b2c70e5664f14a30.300.false.q75\"",
+      "Last-Modified": "Thu, 26 Nov 2026 19:43:57 GMT",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Type": "image/jpeg"
+    },
+    "binary": {
+      "firstBytesHex": "ffd8ffdb008400080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c20242e2720222c231c1c2837292c30313434341f27393d",
+      "sha256": "439f49b71916935c87144ebc87d3abfbd6af26f9c63255501bab83a0d806fce8",
+      "length": 3836
+    }
+  }
+}

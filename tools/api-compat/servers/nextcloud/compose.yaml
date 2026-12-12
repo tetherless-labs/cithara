@@ -1,0 +1,149 @@
+# Nextcloud 34 with the Music app (Subsonic API), for the API compatibility
+# environment (DOCKER-009).
+# Design: docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md section 8 "Nextcloud
+# Music" (images, unattended install, trusted domains) and sections 6 and 7.
+# Folder contract: servers/README.md. Relative paths resolve from tools/api-compat/.
+#
+# Three services:
+#   nextcloud          the web server; the proxy forwards to nextcloud:80
+#   nextcloud-db       MariaDB for it (never published; not named "db", because
+#                      all servers share one Compose project)
+#   nextcloud-secrets  one-shot: creates random passwords on the first start
+# Accounts, the Music app, the dataset and the scans are done by
+# servers/nextcloud/init.sh.
+#
+# No container_name anywhere: names stay cithara-test-<service>-1.
+services:
+  nextcloud-secrets:
+    # Random database and admin passwords, written once into
+    # ${DATA_ROOT}/nextcloud/secrets (mode 600, root) so that "up.sh" needs no
+    # earlier step and no password is written in a tracked file (design
+    # section 7: passwords are random and alphanumeric). Both servers read
+    # them through their documented *_FILE variables (nextcloud/docker README,
+    # "Docker Secrets"; mariadb image, "MARIADB_PASSWORD_FILE"). init.sh copies
+    # the admin password into .secrets/nextcloud.env. Idempotent: a file that
+    # exists is kept, so a restart never changes the passwords.
+    # Uses the Nextcloud image only because it is already pulled (it has sh,
+    # tr and head), so no other image is needed.
+    image: ${NEXTCLOUD_IMAGE}
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+        for name in db_password db_root_password admin_password; do
+          if [ ! -s "/secrets/$$name" ]; then
+            LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 >"/secrets/$$name.tmp"
+            mv "/secrets/$$name.tmp" "/secrets/$$name"
+          fi
+        done
+    volumes:
+      - ${DATA_ROOT}/nextcloud/secrets:/secrets
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: nextcloud
+
+  nextcloud-db:
+    image: ${NEXTCLOUD_DB_IMAGE}
+    restart: "no"
+    # READ-COMMITTED is required by Nextcloud (nextcloud/docker README,
+    # "MariaDB ... transaction isolation") and fixed by the design.
+    command: ["--transaction-isolation=READ-COMMITTED"]
+    environment:
+      MARIADB_DATABASE: nextcloud
+      MARIADB_USER: nextcloud
+      MARIADB_PASSWORD_FILE: /run/secrets/db_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      # No automatic upgrade and no telemetry exist in this image; the
+      # database is reachable only inside the compose network (no ports).
+    volumes:
+      - ${DATA_ROOT}/nextcloud/db:/var/lib/mysql
+      - ${DATA_ROOT}/nextcloud/secrets:/run/secrets:ro
+    healthcheck:
+      # healthcheck.sh ships with the mariadb image (it uses the account
+      # created by the entrypoint when a root password is set). The image
+      # itself defines no HEALTHCHECK (design section 4).
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    depends_on:
+      nextcloud-secrets:
+        condition: service_completed_successfully
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: nextcloud
+
+  nextcloud:
+    image: ${NEXTCLOUD_IMAGE}
+    restart: "no"
+    ports:
+      # Container port 80 (design section 8); host 4605 (NEXTCLOUD_PORT in .env).
+      - "${BIND_ADDRESS}:${NEXTCLOUD_PORT}:80"
+    environment:
+      # Unattended install (nextcloud/docker README, "Auto configuration via
+      # environment variables"; entrypoint.sh): the entrypoint installs when
+      # the admin user and the database settings are all given. Passwords come
+      # from files (the *_FILE variants) written by nextcloud-secrets.
+      MYSQL_HOST: nextcloud-db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+      NEXTCLOUD_ADMIN_USER: cithara-admin
+      NEXTCLOUD_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      # Host names the server accepts (design sections 8 and 13): the loopback
+      # names, the emulator's address, the host's LAN address, and the same
+      # with the ports of the proxy HTTP and HTTPS routes (the proxy's Host
+      # header carries the port; proxy/README.md). This list is only used at
+      # install; init.sh replaces it with the same list without duplicates
+      # (for example after ADVERTISED_HOST changed in .env). Observed:
+      # Nextcloud 34 ignores the port when it compares host names.
+      NEXTCLOUD_TRUSTED_DOMAINS: >-
+        localhost 127.0.0.1 10.0.2.2 ${ADVERTISED_HOST}
+        localhost:${PROXY_HTTP_PORT_NEXTCLOUD} 10.0.2.2:${PROXY_HTTP_PORT_NEXTCLOUD} ${ADVERTISED_HOST}:${PROXY_HTTP_PORT_NEXTCLOUD}
+        localhost:${PROXY_TLS_PORT_NEXTCLOUD} 10.0.2.2:${PROXY_TLS_PORT_NEXTCLOUD} ${ADVERTISED_HOST}:${PROXY_TLS_PORT_NEXTCLOUD}
+      # Reverse proxy (proxy/README.md): the proxy container and the Docker
+      # host's gateway have private addresses of the compose network, whose
+      # range Docker picks. The image's reverse-proxy.config.php turns this
+      # into the trusted_proxies setting at every start, so Nextcloud trusts
+      # X-Forwarded-For and X-Forwarded-Proto from them. OVERWRITEPROTOCOL is
+      # NOT set: the HTTP routes (4605, 4615) would then answer as https; the
+      # proxy sends X-Forwarded-Proto itself.
+      TRUSTED_PROXIES: 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+    volumes:
+      # All state under DATA_ROOT, so reset.sh nextcloud gives a clean start:
+      # the application tree with config/, data/ and custom_apps/ (the image
+      # declares /var/www/html as a volume; binding it here avoids anonymous
+      # volumes that "reset.sh" (docker compose down) would leave behind).
+      - ${DATA_ROOT}/nextcloud/html:/var/www/html
+      - ${DATA_ROOT}/nextcloud/secrets:/run/secrets:ro
+      # The dataset, read-only (design section 6). init.sh COPIES it into the
+      # test user's files, because Nextcloud's storage layer must own them.
+      - ./dataset/out/music:/dataset/music:ro
+      # Access log without the query string (see the file).
+      - ./servers/nextcloud/apache-logformat.conf:/etc/apache2/conf-enabled/00-cithara-logformat.conf:ro
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+      nextcloud-secrets:
+        condition: service_completed_successfully
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: nextcloud

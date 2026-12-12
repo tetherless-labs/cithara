@@ -1,0 +1,180 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "createPlaylist",
+    "scenario": "replace",
+    "recordedAt": "2026-11-26",
+    "expected": "createPlaylist with playlistId and songId values and no name: the songs are replaced",
+    "specRef": "Endpoints/createPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/index.php/apps/music/subsonic/rest/createPlaylist",
+    "form": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "playlistId": "22",
+      "songId": [
+        "track-17",
+        "track-14",
+        "track-18"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "Gym8a1oJKa430nnuONSB",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "playlist": {
+          "id": "22",
+          "name": "it-i024-9434078f replace",
+          "owner": "{{u}}",
+          "public": false,
+          "songCount": 3,
+          "duration": 94,
+          "comment": "",
+          "created": "2026-11-26T07:56:13.000Z",
+          "changed": "2026-11-26T07:56:13.000Z",
+          "coverArt": "pl-22",
+          "entry": [
+            {
+              "id": "track-17",
+              "parent": "album-4",
+              "discNumber": 1,
+              "title": "Gulls Over Pier Nine",
+              "artist": "Lumen Fields",
+              "isDir": false,
+              "album": "Harbour Lights",
+              "year": 1978,
+              "size": 428843,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 35,
+              "bitRate": 98,
+              "samplingRate": 44100,
+              "path": "/Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac",
+              "isVideo": false,
+              "albumId": "album-4",
+              "artistId": "artist-3",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:14.000Z",
+              "track": 103,
+              "genre": "Rock",
+              "contributors": [],
+              "coverArt": "album-4",
+              "playCount": 0,
+              "played": "",
+              "sortName": "Gulls Over Pier Nine",
+              "replayGain": {
+                "albumGain": -8.1,
+                "albumPeak": 0.99,
+                "trackGain": -8.3,
+                "trackPeak": 0.97
+              }
+            },
+            {
+              "id": "track-14",
+              "parent": "album-4",
+              "discNumber": 1,
+              "title": "Foghorn Overture",
+              "artist": "Lumen Fields",
+              "isDir": false,
+              "album": "Harbour Lights",
+              "year": 1978,
+              "size": 370766,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 30,
+              "bitRate": 99,
+              "samplingRate": 44100,
+              "path": "/Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "isVideo": false,
+              "albumId": "album-4",
+              "artistId": "artist-3",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:14.000Z",
+              "track": 101,
+              "genre": "Rock",
+              "contributors": [],
+              "coverArt": "album-4",
+              "playCount": 0,
+              "played": "",
+              "sortName": "Foghorn Overture",
+              "replayGain": {
+                "albumGain": -8.1,
+                "albumPeak": 0.99,
+                "trackGain": -7.4,
+                "trackPeak": 0.95
+              }
+            },
+            {
+              "id": "track-18",
+              "parent": "album-4",
+              "discNumber": 2,
+              "title": "Lanterns on the Quay",
+              "artist": "Lumen Fields",
+              "isDir": false,
+              "album": "Harbour Lights",
+              "year": 1978,
+              "size": 361016,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 29,
+              "bitRate": 100,
+              "samplingRate": 44100,
+              "path": "/Lumen Fields/Harbour Lights/2-01 Lanterns on the Quay.flac",
+              "isVideo": false,
+              "albumId": "album-4",
+              "artistId": "artist-3",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:14.000Z",
+              "track": 201,
+              "genre": "Rock",
+              "contributors": [],
+              "coverArt": "album-4",
+              "playCount": 0,
+              "played": "",
+              "sortName": "Lanterns on the Quay",
+              "replayGain": {
+                "albumGain": -8.1,
+                "albumPeak": 0.99,
+                "trackGain": -7,
+                "trackPeak": 0.89
+              }
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

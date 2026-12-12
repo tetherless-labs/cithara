@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "queue-album",
+    "recordedAt": "2026-11-26",
+    "expected": "audio, the first bytes of each song of the album",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "so-1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "ETag": "1",
+      "X-Content-Duration": "24",
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": "inline; filename=\"The Quartz Ensemble - Thaw.ogg\"",
+      "Content-Type": "application/ogg"
+    },
+    "binary": {
+      "firstBytesHex": "4f676753000200000000000000000000000000000000d44073f5011e01766f72626973000000000144ac00000000000060ea000000000000b8014f6767530000",
+      "sha256": "c597d31d7406e7cfec8591a665365b78110ab7ef1daf11672021b7c7d8e3ac4c",
+      "length": 46530
+    }
+  }
+}

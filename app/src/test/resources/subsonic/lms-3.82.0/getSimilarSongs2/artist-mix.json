@@ -1,0 +1,1154 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSimilarSongs2",
+    "scenario": "artist-mix",
+    "recordedAt": "2026-11-26",
+    "expected": "getSimilarSongs2 of an artist, count 20",
+    "specRef": "Endpoints/getSimilarSongs2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSimilarSongs2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "ar-1",
+      "count": "20"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "similarSongs2": {
+          "song": [
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 21,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-34",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/01 Salt & Pepper.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 176437,
+              "suffix": "mp3",
+              "title": "Salt & Pepper",
+              "track": 1,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {
+                "trackGain": -6.1
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Words Without Music",
+              "albumId": "al-1",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 98,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-1",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 25,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-1",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Words Without Music/02 Timed Chorus.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 306037,
+              "suffix": "flac",
+              "title": "Timed Chorus",
+              "track": 2,
+              "type": "music",
+              "year": 2014,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 96,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 30,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-6",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 370766,
+              "suffix": "flac",
+              "title": "Foghorn Overture",
+              "track": 1,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -7.4
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 27,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-17",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/01 Open Shutters.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 229253,
+              "suffix": "m4a",
+              "title": "Open Shutters",
+              "track": 1,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Тихие Огни",
+              "albumId": "al-17",
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "bitDepth": 0,
+              "bitRate": 13,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Северный Ветер",
+              "displayArtist": "Северный Ветер",
+              "duration": 28,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "tr-87",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Северный Ветер/Тихие Огни/02 Огни над рекой.ogg",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 49305,
+              "suffix": "ogg",
+              "title": "Огни над рекой",
+              "track": 2,
+              "type": "music",
+              "year": 2017,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 25,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-14",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/04 Curtains Drawn.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 212426,
+              "suffix": "m4a",
+              "title": "Curtains Drawn",
+              "track": 4,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Тихие Огни",
+              "albumId": "al-17",
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "bitDepth": 0,
+              "bitRate": 14,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Северный Ветер",
+              "displayArtist": "Северный Ветер",
+              "duration": 26,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "tr-89",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Северный Ветер/Тихие Огни/01 Первый снег.ogg",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 48938,
+              "suffix": "ogg",
+              "title": "Первый снег",
+              "track": 1,
+              "type": "music",
+              "year": 2017,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 27,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-17",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/01 Open Shutters.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 229253,
+              "suffix": "m4a",
+              "title": "Open Shutters",
+              "track": 1,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 27,
+              "explicitStatus": "",
+              "genre": "Folk Rock",
+              "id": "tr-5",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 335767,
+              "suffix": "flac",
+              "title": "Salt on the Rail",
+              "track": 2,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -6.9
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk Rock"
+                },
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 21,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-24",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/05 She Said Maybe.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 168411,
+              "suffix": "mp3",
+              "title": "She Said \"Maybe\"",
+              "track": 5,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 23,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-25",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/02 Two + Two = Five.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 192319,
+              "suffix": "mp3",
+              "title": "Two + Two = Five",
+              "track": 2,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {
+                "trackGain": -5.5
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo",
+              "artistId": "ar-3",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo",
+              "duration": 30,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-15",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/02 Her Side of the Glass.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 253749,
+              "suffix": "m4a",
+              "title": "Her Side of the Glass",
+              "track": 2,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 2,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 29,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-10",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/2-01 Lanterns on the Quay.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 361016,
+              "suffix": "flac",
+              "title": "Lanterns on the Quay",
+              "track": 1,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -7
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 24,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-22",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/06 Rain's Own Answer.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 200386,
+              "suffix": "mp3",
+              "title": "Rain's Own Answer",
+              "track": 6,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Тихие Огни",
+              "albumId": "al-17",
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "bitDepth": 0,
+              "bitRate": 13,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Северный Ветер",
+              "displayArtist": "Северный Ветер",
+              "duration": 30,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "tr-88",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Северный Ветер/Тихие Огни/03 Ночной поезд.ogg",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 54078,
+              "suffix": "ogg",
+              "title": "Ночной поезд",
+              "track": 3,
+              "type": "music",
+              "year": 2017,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "albumId": "al-6",
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "bitDepth": 16,
+              "bitRate": 97,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Dust & Echoes",
+              "displayArtist": "Dust & Echoes",
+              "duration": 26,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-33",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/03 Track #9 (Reprise).flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 314269,
+              "suffix": "flac",
+              "title": "Track #9 (Reprise)",
+              "track": 3,
+              "type": "music",
+              "year": 2008,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Tomas Lindqvist",
+              "artistId": "ar-4",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Tomas Lindqvist",
+              "duration": 29,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-16",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/03 His Side of the Glass.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 245329,
+              "suffix": "m4a",
+              "title": "His Side of the Glass",
+              "track": 3,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Harbour Lights",
+              "albumId": "al-2",
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "bitDepth": 16,
+              "bitRate": 96,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-3",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 2,
+              "displayAlbumArtist": "Lumen Fields",
+              "displayArtist": "Lumen Fields",
+              "duration": 40,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "tr-7",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lumen Fields/Harbour Lights/2-02 Slack Water.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 490385,
+              "suffix": "flac",
+              "title": "Slack Water",
+              "track": 2,
+              "type": "music",
+              "year": 1978,
+              "replayGain": {
+                "albumGain": -8.1,
+                "trackGain": -9.1
+              },
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Two Windows",
+              "albumId": "al-4",
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 25,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "tr-14",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/04 Curtains Drawn.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 212426,
+              "suffix": "m4a",
+              "title": "Curtains Drawn",
+              "track": 4,
+              "type": "music",
+              "year": 2003,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

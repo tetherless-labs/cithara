@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getAlbumList2",
+    "scenario": "home-flashback-newest",
+    "recordedAt": "2026-11-26",
+    "expected": "byYear this year to 1900",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "1",
+      "offset": "0",
+      "fromYear": "2026",
+      "toYear": "1900"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "albumList2": {
+          "album": [
+            {
+              "artist": "Test Pattern Orchestra",
+              "artistId": "ar-11",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Test Pattern Orchestra",
+              "duration": 70,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "al-10",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Format Sampler",
+              "playCount": 0,
+              "played": "",
+              "songCount": 7,
+              "sortName": "",
+              "version": "",
+              "year": 2025,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2025
+              },
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

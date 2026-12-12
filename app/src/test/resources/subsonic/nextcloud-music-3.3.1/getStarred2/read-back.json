@@ -1,0 +1,70 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getStarred2",
+    "scenario": "read-back",
+    "recordedAt": "2026-11-26",
+    "expected": "the starred songs, albums and artists of the account, each with a starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getStarred2",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "k7wGycW6J6t61LP4jrkF",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "starred2": {
+          "artist": [
+            {
+              "name": "Lumen Fields",
+              "id": "artist-3",
+              "albumCount": 3,
+              "starred": "2026-11-26T07:56:25.000Z",
+              "sortName": "Lumen Fields",
+              "mediaType": "artist",
+              "roles": [
+                "artist",
+                "albumartist"
+              ]
+            }
+          ],
+          "album": [],
+          "song": []
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

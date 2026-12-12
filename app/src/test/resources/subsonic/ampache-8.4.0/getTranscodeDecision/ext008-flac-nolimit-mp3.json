@@ -1,0 +1,61 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getTranscodeDecision",
+    "scenario": "ext008-flac-nolimit-mp3",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | client: plays only flac; asks for flac | limit: none | source: mp3 file of the dataset",
+    "specRef": "Extensions/transcoding.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/getTranscodeDecision",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "so-56",
+      "mediaType": "song"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "transcodeDecision": {
+          "canDirectPlay": false,
+          "canTranscode": false,
+          "sourceStream": {
+            "protocol": "http",
+            "container": "mp3",
+            "codec": "mp3",
+            "audioBitrate": 64,
+            "audioChannels": 1,
+            "audioSamplerate": 44100
+          },
+          "transcodeReason": [
+            "The client does not support the mp3 container"
+          ],
+          "errorReason": "No transcode output is configured for mp3"
+        }
+      }
+    }
+  }
+}

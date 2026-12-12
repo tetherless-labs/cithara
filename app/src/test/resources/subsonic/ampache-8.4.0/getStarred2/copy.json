@@ -1,0 +1,93 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getStarred2",
+    "scenario": "copy",
+    "recordedAt": "2026-11-26",
+    "expected": "the starred songs, albums and artists of the account, each with a starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "starred2": {
+          "artist": [
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields",
+              "coverArt": "ar-2",
+              "albumCount": 2,
+              "starred": "2026-11-26T07:50:50Z",
+              "roles": [
+                "albumartist",
+                "artist"
+              ],
+              "musicBrainzId": "",
+              "artistImageUrl": "http://host.invalid/image.php?object_id=2&object_type=artist&id=10&name=art.jpg"
+            }
+          ],
+          "album": [
+            {
+              "id": "al-5",
+              "name": "Two Windows",
+              "version": "",
+              "coverArt": "al-5",
+              "songCount": 4,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 111,
+              "playCount": 0,
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "starred": "2026-11-26T07:50:50Z",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2003
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

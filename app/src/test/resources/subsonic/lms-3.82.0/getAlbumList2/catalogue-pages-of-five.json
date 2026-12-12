@@ -1,0 +1,176 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getAlbumList2",
+    "scenario": "catalogue-pages-of-five",
+    "recordedAt": "2026-11-26",
+    "expected": "alphabeticalByName pages of 5 by offset until a short page",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "alphabeticalByName",
+      "size": "5",
+      "offset": "15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "albumList2": {
+          "album": [
+            {
+              "artist": "Lumen Fields",
+              "artistId": "ar-1",
+              "coverArt": "art-1",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Lumen Fields",
+              "duration": 110,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "al-1",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Words Without Music",
+              "playCount": 0,
+              "played": "",
+              "songCount": 5,
+              "sortName": "",
+              "version": "",
+              "year": 2014,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2014
+              },
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Северный Ветер",
+              "artistId": "ar-15",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Северный Ветер",
+              "duration": 84,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "al-17",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Тихие Огни",
+              "playCount": 0,
+              "played": "",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 2017,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2017
+              },
+              "artists": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "星屑ラジオ",
+              "artistId": "ar-2",
+              "coverArt": "art-4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "星屑ラジオ",
+              "duration": 92,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "al-3",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "夜明けの地図",
+              "playCount": 0,
+              "played": "",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 2021,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2021
+              },
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "download",
+    "scenario": "album-songs",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file of each song",
+    "specRef": "Endpoints/download.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/download",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "so-29"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "ETag": "29",
+      "X-Content-Duration": "24",
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": "inline; filename=\"Dust - Echoes - Rain-s Own Answer.mp3\"",
+      "Content-Type": "audio/mpeg"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000012e54495432000000130000035261696e2773204f776e20416e7377657200545045310000000f000003447573742026204563686f657300",
+      "sha256": "f41f8634c281c08300892132e024c91420008592098af2ebb80e2afc2a11330a",
+      "length": 200386
+    }
+  }
+}

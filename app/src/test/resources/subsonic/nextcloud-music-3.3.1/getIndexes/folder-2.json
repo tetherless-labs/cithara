@@ -1,0 +1,210 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getIndexes",
+    "scenario": "folder-2",
+    "recordedAt": "2026-11-26",
+    "expected": "getIndexes of the music folder with index entries and, on some servers, children",
+    "specRef": "Endpoints/getIndexes.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getIndexes",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "-2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "wrMThZOlZqQNieMmZgf4",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "indexes": {
+          "ignoredArticles": "The El La Los Las Le Les",
+          "index": [
+            {
+              "name": "C",
+              "artist": [
+                {
+                  "name": "Compilations",
+                  "id": "folder-95"
+                }
+              ]
+            },
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "name": "Dust & Echoes",
+                  "id": "folder-92"
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "name": "Lumen Fields",
+                  "id": "folder-87"
+                }
+              ]
+            },
+            {
+              "name": "M",
+              "artist": [
+                {
+                  "name": "Mira Okonkwo and Tomas Lindqvist",
+                  "id": "folder-90"
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "name": "Oriel Hart",
+                  "id": "folder-97"
+                }
+              ]
+            },
+            {
+              "name": "P",
+              "artist": [
+                {
+                  "name": "Playlists",
+                  "id": "folder-88"
+                }
+              ]
+            },
+            {
+              "name": "Q",
+              "artist": [
+                {
+                  "name": "The Quartz Ensemble",
+                  "id": "folder-86"
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "name": "Renée Caillaux",
+                  "id": "folder-100"
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "name": "Test Pattern Orchestra",
+                  "id": "folder-94"
+                },
+                {
+                  "name": "Tick Tock Quartet",
+                  "id": "folder-99"
+                }
+              ]
+            },
+            {
+              "name": "U",
+              "artist": [
+                {
+                  "name": "Untagged",
+                  "id": "folder-96"
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "name": "Various Artists",
+                  "id": "folder-91"
+                }
+              ]
+            },
+            {
+              "name": "С",
+              "artist": [
+                {
+                  "name": "Северный Ветер",
+                  "id": "folder-98"
+                }
+              ]
+            },
+            {
+              "name": "星",
+              "artist": [
+                {
+                  "name": "星屑ラジオ",
+                  "id": "folder-89"
+                }
+              ]
+            }
+          ],
+          "child": [
+            {
+              "id": "track-1",
+              "parent": "album-1",
+              "discNumber": 1,
+              "title": "Lone Single",
+              "artist": "Oriel Hart",
+              "isDir": false,
+              "album": "Lone Single",
+              "year": 1996,
+              "size": 160222,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 20,
+              "bitRate": 64,
+              "samplingRate": 44100,
+              "path": "/Lone Single.mp3",
+              "isVideo": false,
+              "albumId": "album-1",
+              "artistId": "artist-1",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:13.000Z",
+              "track": 1,
+              "genre": "Pop",
+              "contributors": [],
+              "playCount": 0,
+              "played": "",
+              "sortName": "Lone Single"
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

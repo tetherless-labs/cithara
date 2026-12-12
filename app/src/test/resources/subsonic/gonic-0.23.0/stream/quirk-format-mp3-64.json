@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "stream",
+    "scenario": "quirk-format-mp3-64",
+    "recordedAt": "2026-11-26",
+    "expected": "stream of a FLAC file with format=mp3 and maxBitRate=64",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-38",
+      "format": "mp3",
+      "maxBitRate": "64"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/mpeg"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000014c544954320000000e00000353696e6520696e20464c414300545045310000001800000354657374205061747465726e204f7263686573",
+      "sha256": "56b54aabe02f0d900b37d0975b1ef8bb29b4dc0cd565cca06b3264b0baf70ff6",
+      "length": 80462
+    }
+  }
+}

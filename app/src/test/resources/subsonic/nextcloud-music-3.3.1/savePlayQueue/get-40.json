@@ -1,0 +1,96 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "savePlayQueue",
+    "scenario": "get-40",
+    "recordedAt": "2026-11-26",
+    "expected": "the queue saved with the ids in order, current and position",
+    "specRef": "Endpoints/savePlayQueue.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/savePlayQueue",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": [
+        "track-453",
+        "track-348",
+        "track-281",
+        "track-321",
+        "track-257",
+        "track-383",
+        "track-469",
+        "track-553",
+        "track-635",
+        "track-247",
+        "track-331",
+        "track-460",
+        "track-395",
+        "track-443",
+        "track-376",
+        "track-272",
+        "track-357",
+        "track-61",
+        "track-147",
+        "track-404",
+        "track-488",
+        "track-303",
+        "track-238",
+        "track-286",
+        "track-219",
+        "track-418",
+        "track-503",
+        "track-512",
+        "track-602",
+        "track-209",
+        "track-293",
+        "track-495",
+        "track-426",
+        "track-478",
+        "track-415",
+        "track-229",
+        "track-314",
+        "track-101",
+        "track-183",
+        "track-112"
+      ],
+      "current": "track-453",
+      "position": "500"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "hGfi9VW5r2UpHh5Bcmu6",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

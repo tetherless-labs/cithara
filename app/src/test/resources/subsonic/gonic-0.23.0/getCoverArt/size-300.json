@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getCoverArt",
+    "scenario": "size-300",
+    "recordedAt": "2026-11-26",
+    "expected": "an image whose longest edge is at most 300",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "size": "300",
+      "id": "tr-653"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Accept-Ranges": "bytes",
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=1209600",
+      "Content-Type": "image/png",
+      "Last-Modified": "Thu, 26 Nov 2026 07:45:35 GMT"
+    },
+    "binary": {
+      "firstBytesHex": "89504e470d0a1a0a0000000d494844520000012c0000012c0802000000f61f192200001ad749444154789cecd3211100300c04c14ea79a1b10f341d1f0640f9d",
+      "sha256": "f05efd155bf897baa9f42a5dd2eca4aef6dd1079407cf3ff576428aeed4e679f",
+      "length": 6928
+    }
+  }
+}

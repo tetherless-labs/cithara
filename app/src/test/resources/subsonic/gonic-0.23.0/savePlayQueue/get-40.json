@@ -1,0 +1,88 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "savePlayQueue",
+    "scenario": "get-40",
+    "recordedAt": "2026-11-26",
+    "expected": "the queue saved with the ids in order, current and position",
+    "specRef": "Endpoints/savePlayQueue.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/savePlayQueue",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": [
+        "tr-51",
+        "tr-52",
+        "tr-53",
+        "tr-54",
+        "tr-55",
+        "tr-56",
+        "tr-57",
+        "tr-58",
+        "tr-59",
+        "tr-60",
+        "tr-61",
+        "tr-62",
+        "tr-63",
+        "tr-64",
+        "tr-65",
+        "tr-66",
+        "tr-67",
+        "tr-68",
+        "tr-69",
+        "tr-70",
+        "tr-71",
+        "tr-72",
+        "tr-73",
+        "tr-74",
+        "tr-75",
+        "tr-76",
+        "tr-77",
+        "tr-78",
+        "tr-79",
+        "tr-80",
+        "tr-81",
+        "tr-82",
+        "tr-83",
+        "tr-84",
+        "tr-85",
+        "tr-86",
+        "tr-87",
+        "tr-88",
+        "tr-89",
+        "tr-90"
+      ],
+      "current": "tr-51",
+      "position": "500"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true
+      }
+    }
+  }
+}

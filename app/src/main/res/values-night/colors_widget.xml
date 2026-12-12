@@ -4,4 +4,7 @@
     <color name="widget_title">#FFFFFFFF</color>
     <color name="widget_subtitle">#B3FFFFFF</color>
     <color name="widget_icon_tint">#FFFFFFFF</color>
+    <!-- A light pill with a dark icon on it (7.9:1) marks shuffle and repeat as on -->
+    <color name="widget_toggle_on_bg">#FFD0BCFF</color>
+    <color name="widget_toggle_on_icon">#FF381E72</color>
 </resources>

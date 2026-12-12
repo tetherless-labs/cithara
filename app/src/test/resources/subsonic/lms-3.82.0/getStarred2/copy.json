@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getStarred2",
+    "scenario": "copy",
+    "recordedAt": "2026-11-26",
+    "expected": "the starred songs, albums and artists of the account, each with a starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "starred2": {
+          "album": [
+            {
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 111,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "al-4",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Two Windows",
+              "playCount": 0,
+              "played": "",
+              "songCount": 4,
+              "sortName": "",
+              "starred": "2026-11-26T07:48:26.000Z",
+              "version": "",
+              "year": 2003,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2003
+              },
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ],
+          "artist": [
+            {
+              "albumCount": 3,
+              "coverArt": "art-3",
+              "id": "ar-1",
+              "mediaType": "artist",
+              "musicBrainzId": "",
+              "name": "Lumen Fields",
+              "sortName": "",
+              "starred": "2026-11-26T07:48:26.000Z",
+              "roles": [
+                "artist",
+                "albumartist"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

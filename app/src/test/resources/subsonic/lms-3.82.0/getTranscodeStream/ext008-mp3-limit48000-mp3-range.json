@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-mp3-limit48000-mp3-range",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request header: Range: bytes=45068- | verdict: ignored: 200 with 180273 of 180273 bytes",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-86",
+      "mediaType": "song",
+      "transcodeParams": "224ee1e8-9f20-3193-aaf7-12d68f9eb06a"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/mpeg",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "4944330400000000012f545045320000000c0000034f7269656c2048617274005444524300000006",
+      "sha256": "893fe403df02dad0f5dc61441cf8143a0a354a689ed8d0b2c680601911dc8787",
+      "length": 180273
+    }
+  }
+}

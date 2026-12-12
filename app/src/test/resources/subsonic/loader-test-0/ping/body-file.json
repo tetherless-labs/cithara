@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "loader-test",
+    "serverVersion": "0",
+    "imageDigest": "n/a",
+    "operation": "ping",
+    "scenario": "body-file",
+    "recordedAt": "2026-11-25",
+    "expected": "FixtureLoaderTest only: the body comes from the file next to this fixture.",
+    "specRef": "none: test-only fixture of the loader",
+    "source": "source-derived"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping.view",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "bodyFile": "body-file.body.json"
+  }
+}

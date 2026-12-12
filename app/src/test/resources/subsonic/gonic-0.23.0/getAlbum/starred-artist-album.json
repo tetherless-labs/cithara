@@ -1,0 +1,423 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getAlbum",
+    "scenario": "starred-artist-album",
+    "recordedAt": "2026-11-26",
+    "expected": "an album of the starred artist",
+    "specRef": "Endpoints/getAlbum.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbum",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "album": {
+          "id": "al-8",
+          "created": "2020-01-01T00:00:00Z",
+          "artistId": "ar-7",
+          "artist": "Lumen Fields",
+          "artists": [
+            {
+              "id": "ar-7",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "title": "Harbour Lights",
+          "album": "Harbour Lights",
+          "coverArt": "tr-13",
+          "name": "Harbour Lights",
+          "songCount": 6,
+          "duration": 194,
+          "playCount": 2,
+          "played": "2026-11-26T07:45:42Z",
+          "genre": "Rock",
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "year": 1978,
+          "song": [
+            {
+              "id": "tr-13",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 96,
+              "contentType": "audio/flac",
+              "coverArt": "tr-13",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 30,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "size": 370766,
+              "suffix": "flac",
+              "title": "Foghorn Overture",
+              "track": 1,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -7.4,
+                "trackPeak": 0.95,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "playCount": 2,
+              "played": "2026-11-26T07:45:42Z"
+            },
+            {
+              "id": "tr-14",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 97,
+              "contentType": "audio/flac",
+              "coverArt": "tr-14",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 27,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "size": 335767,
+              "suffix": "flac",
+              "title": "Salt on the Rail",
+              "track": 2,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -6.9,
+                "trackPeak": 0.91,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            },
+            {
+              "id": "tr-15",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 96,
+              "contentType": "audio/flac",
+              "coverArt": "tr-15",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 35,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac",
+              "size": 428843,
+              "suffix": "flac",
+              "title": "Gulls Over Pier Nine",
+              "track": 3,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -8.3,
+                "trackPeak": 0.97,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            },
+            {
+              "id": "tr-16",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 97,
+              "contentType": "audio/flac",
+              "coverArt": "tr-16",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 29,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/2-01 Lanterns on the Quay.flac",
+              "size": 361016,
+              "suffix": "flac",
+              "title": "Lanterns on the Quay",
+              "track": 1,
+              "discNumber": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -7,
+                "trackPeak": 0.89,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            },
+            {
+              "id": "tr-17",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 96,
+              "contentType": "audio/flac",
+              "coverArt": "tr-17",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 40,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/2-02 Slack Water.flac",
+              "size": 490385,
+              "suffix": "flac",
+              "title": "Slack Water",
+              "track": 2,
+              "discNumber": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -9.1,
+                "trackPeak": 0.84,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            },
+            {
+              "id": "tr-18",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 97,
+              "contentType": "audio/flac",
+              "coverArt": "tr-18",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 33,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/2-03 Harbour Lights.flac",
+              "size": 410517,
+              "suffix": "flac",
+              "title": "Harbour Lights",
+              "track": 3,
+              "discNumber": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "replayGain": {
+                "trackGain": -7.7,
+                "trackPeak": 0.93,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            }
+          ],
+          "isCompilation": false,
+          "releaseTypes": [
+            ""
+          ],
+          "recordLabels": [],
+          "discTitles": [
+            {
+              "disc": 1,
+              "title": "Daybreak"
+            },
+            {
+              "disc": 2,
+              "title": "Nightfall"
+            }
+          ],
+          "musicBrainzId": "",
+          "version": ""
+        }
+      }
+    }
+  }
+}

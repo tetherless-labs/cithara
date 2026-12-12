@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getCoverArt",
+    "scenario": "quirk-bare-artist-id",
+    "recordedAt": "2026-11-27",
+    "expected": "getCoverArt with a bare artist id: an image",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "1pIgpYl4dbMNqez91Khlhb",
+      "size": "300"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Type": "image/webp"
+    },
+    "binary": {
+      "firstBytesHex": "524946461a02000057454250565038200e0200009027009d012a2c012c013e51269246a3a221a122b09888700a09696ee176011bf387a374f9d9a60050240480",
+      "sha256": "521259c652af6d43cb124876106258d93b6b6f7fbe7ad2c73e8345875afe4dcf",
+      "length": 546
+    }
+  }
+}

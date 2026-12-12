@@ -1,0 +1,61 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getInternetRadioStations",
+    "scenario": "lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "the stations of the server: id, name, streamUrl, homePageUrl",
+    "specRef": "Endpoints/getInternetRadioStations.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getInternetRadioStations",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "internetRadioStations": {
+          "internetRadioStation": [
+            {
+              "id": "3HrhuE2i6Bhq4CaBGqm64p",
+              "name": "it-i026-b997d57482",
+              "streamUrl": "http://host.invalid/test.ogg",
+              "homePageUrl": "http://host.invalid/",
+              "coverArt": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

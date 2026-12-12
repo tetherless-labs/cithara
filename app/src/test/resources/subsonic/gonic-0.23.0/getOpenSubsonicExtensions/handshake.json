@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getOpenSubsonicExtensions",
+    "scenario": "handshake",
+    "recordedAt": "2026-11-26",
+    "expected": "the server's extension list, each with versions",
+    "specRef": "Endpoints/getOpenSubsonicExtensions.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getOpenSubsonicExtensions",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "openSubsonicExtensions": [
+          {
+            "name": "transcodeOffset",
+            "versions": [
+              1
+            ]
+          },
+          {
+            "name": "formPost",
+            "versions": [
+              1
+            ]
+          },
+          {
+            "name": "songLyrics",
+            "versions": [
+              1
+            ]
+          },
+          {
+            "name": "topSongsByArtistId",
+            "versions": [
+              1
+            ]
+          },
+          {
+            "name": "transcoding",
+            "versions": [
+              1
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

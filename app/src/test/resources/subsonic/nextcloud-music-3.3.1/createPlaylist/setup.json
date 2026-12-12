@@ -1,0 +1,143 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "createPlaylist",
+    "scenario": "setup",
+    "recordedAt": "2026-11-26",
+    "expected": "a setup write: a playlist of the case",
+    "specRef": "Endpoints/createPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/index.php/apps/music/subsonic/rest/createPlaylist",
+    "form": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "name": "it-i024-7bfb8fcc same-name",
+      "songId": [
+        "track-14",
+        "track-13"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "0oGtK9FwdQx3qIu9BLIp",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "playlist": {
+          "id": "28",
+          "name": "it-i024-7bfb8fcc same-name",
+          "owner": "{{u}}",
+          "public": false,
+          "songCount": 2,
+          "duration": 57,
+          "comment": "",
+          "created": "2026-11-26T07:56:16.000Z",
+          "changed": "2026-11-26T07:56:16.000Z",
+          "coverArt": "pl-28",
+          "entry": [
+            {
+              "id": "track-14",
+              "parent": "album-4",
+              "discNumber": 1,
+              "title": "Foghorn Overture",
+              "artist": "Lumen Fields",
+              "isDir": false,
+              "album": "Harbour Lights",
+              "year": 1978,
+              "size": 370766,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 30,
+              "bitRate": 99,
+              "samplingRate": 44100,
+              "path": "/Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+              "isVideo": false,
+              "albumId": "album-4",
+              "artistId": "artist-3",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:14.000Z",
+              "track": 101,
+              "genre": "Rock",
+              "contributors": [],
+              "coverArt": "album-4",
+              "playCount": 0,
+              "played": "",
+              "sortName": "Foghorn Overture",
+              "replayGain": {
+                "albumGain": -8.1,
+                "albumPeak": 0.99,
+                "trackGain": -7.4,
+                "trackPeak": 0.95
+              }
+            },
+            {
+              "id": "track-13",
+              "parent": "album-4",
+              "discNumber": 1,
+              "title": "Salt on the Rail",
+              "artist": "Lumen Fields",
+              "isDir": false,
+              "album": "Harbour Lights",
+              "year": 1978,
+              "size": 335767,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 27,
+              "bitRate": 99,
+              "samplingRate": 44100,
+              "path": "/Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "isVideo": false,
+              "albumId": "album-4",
+              "artistId": "artist-3",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:14.000Z",
+              "track": 102,
+              "genre": "Rock",
+              "contributors": [],
+              "coverArt": "album-4",
+              "playCount": 0,
+              "played": "",
+              "sortName": "Salt on the Rail",
+              "replayGain": {
+                "albumGain": -8.1,
+                "albumPeak": 0.99,
+                "trackGain": -6.9,
+                "trackPeak": 0.91
+              }
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

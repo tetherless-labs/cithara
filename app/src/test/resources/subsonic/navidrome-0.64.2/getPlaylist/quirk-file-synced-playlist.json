@@ -1,0 +1,62 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getPlaylist",
+    "scenario": "quirk-file-synced-playlist",
+    "recordedAt": "2026-11-26",
+    "expected": "the imported playlist: read-only, with the entries the import resolved",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "029DalFMeaDIE9owBod6Z8"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "029DalFMeaDIE9owBod6Z8",
+          "name": "Twice Told",
+          "comment": "Auto-imported from 'Twice Told.m3u8'",
+          "songCount": 0,
+          "duration": 0,
+          "owner": "{{secret}}",
+          "created": "2026-11-26T16:30:48.104717137Z",
+          "changed": "2026-11-26T16:30:48.105207762Z",
+          "readonly": true
+        }
+      }
+    }
+  }
+}

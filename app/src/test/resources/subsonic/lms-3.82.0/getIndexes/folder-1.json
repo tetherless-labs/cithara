@@ -1,0 +1,215 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getIndexes",
+    "scenario": "folder-1",
+    "recordedAt": "2026-11-26",
+    "expected": "getIndexes of the music folder with index entries and, on some servers, children",
+    "specRef": "Endpoints/getIndexes.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getIndexes",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "indexes": {
+          "ignoredArticles": "",
+          "lastModified": 946684800000,
+          "child": [
+            {
+              "album": "Lone Single",
+              "albumId": "al-9",
+              "artist": "Oriel Hart",
+              "artistId": "ar-6",
+              "bitDepth": 0,
+              "bitRate": 64,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/mpeg",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "Oriel Hart",
+              "displayArtist": "Oriel Hart",
+              "duration": 19,
+              "explicitStatus": "",
+              "genre": "Pop",
+              "id": "tr-35",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Lone Single.mp3",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 160222,
+              "suffix": "mp3",
+              "title": "Lone Single",
+              "track": 1,
+              "type": "music",
+              "year": 1996,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ],
+          "index": [
+            {
+              "name": "C",
+              "artist": [
+                {
+                  "id": "dir-20",
+                  "name": "Compilations"
+                }
+              ]
+            },
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "id": "dir-12",
+                  "name": "Dust & Echoes"
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "id": "dir-2",
+                  "name": "Lumen Fields"
+                }
+              ]
+            },
+            {
+              "name": "M",
+              "artist": [
+                {
+                  "id": "dir-8",
+                  "name": "Mira Okonkwo and Tomas Lindqvist"
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "id": "dir-26",
+                  "name": "Oriel Hart"
+                }
+              ]
+            },
+            {
+              "name": "P",
+              "artist": [
+                {
+                  "id": "dir-5",
+                  "name": "Playlists"
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "id": "dir-33",
+                  "name": "Renée Caillaux"
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "id": "dir-18",
+                  "name": "Test Pattern Orchestra"
+                },
+                {
+                  "id": "dir-14",
+                  "name": "The Quartz Ensemble"
+                },
+                {
+                  "id": "dir-28",
+                  "name": "Tick Tock Quartet"
+                }
+              ]
+            },
+            {
+              "name": "U",
+              "artist": [
+                {
+                  "id": "dir-23",
+                  "name": "Untagged"
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "id": "dir-10",
+                  "name": "Various Artists"
+                }
+              ]
+            },
+            {
+              "name": "#",
+              "artist": [
+                {
+                  "id": "dir-31",
+                  "name": "Северный Ветер"
+                },
+                {
+                  "id": "dir-6",
+                  "name": "星屑ラジオ"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

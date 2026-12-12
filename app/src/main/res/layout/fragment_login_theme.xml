@@ -58,7 +58,19 @@
             android:checked="false"
             android:text="@string/la_theme_switch_default_dynamic"/>
 
+        <!-- Shown instead of the colour controls where Material's dynamic colour does not exist (before Android 12). -->
+        <TextView
+            android:id="@+id/colorsUnavailableNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/la_theme_colors_need_android_12"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone" />
+
         <com.google.android.material.divider.MaterialDivider
+            android:id="@+id/colorsDivider"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -84,7 +96,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/la_theme_title"
-            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textAppearance="?attr/textAppearanceTitleLarge"
             android:textColor="?attr/colorOnSurface"
             android:textStyle="bold" />
 
@@ -113,6 +125,17 @@
                 android:layout_columnWeight="1"
                 android:contentDescription="@string/la_theme_card_flirt_red_description"
                 app:cardCornerRadius="16dp" >
+
+                <!-- This card shows the colour in use and opens the colour picker; the text says which. -->
+                <TextView
+                    android:id="@+id/cardFlirtLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:padding="4dp"
+                    android:text="@string/la_theme_current_colour"
+                    android:textAppearance="?attr/textAppearanceLabelMedium" />
 
             </com.google.android.material.card.MaterialCardView>
 

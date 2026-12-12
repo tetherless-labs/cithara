@@ -1,0 +1,311 @@
+name: Offline suite
+
+# Runs the offline subset of the end-to-end device suite of Cithara (the cases
+# tagged com.gesaracino.cithara.e2e.support.OfflineSuite: what the app does with
+# the server away, the network gone or the connection cut, and what it sends
+# afterwards) on a headless Android emulator against a Navidrome in Docker on a
+# hosted runner, and uploads the results. Two ways to start it:
+#   - by hand from the Actions tab (Run workflow);
+#   - every Tuesday (schedule). A schedule runs on the default branch.
+# Never runs on a push or a pull request.
+#
+# The emulator comes from the Android SDK's own tools, no third-party action:
+# tools/api-compat/ci-emulator.sh installs a google_apis x86_64 system image with
+# sdkmanager, creates the AVD with avdmanager, starts it headless with KVM (the
+# udev rule below makes /dev/kvm usable for the runner user, as GitHub documents
+# for hosted runners), waits for sys.boot_completed and sets it up (screen awake,
+# animations off). tools/api-compat/run-e2e.sh then starts Navidrome and the
+# fault proxy, runs the tagged cases on the serial and collects the evidence.
+# The server and the dataset are prepared exactly as in server-integration.yml.
+#
+# Nothing is stored in repository secrets: every account and password is
+# generated at run time by the server's init.sh into tools/api-compat/.secrets/
+# and is registered with the log masking as soon as it exists. Only
+# tools/api-compat/results/ is uploaded, never .secrets/ or .data/.
+# See tools/api-compat/README.md ("The offline subset").
+
+on:
+  schedule:
+    # Tuesday 03:47 UTC
+    - cron: '47 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: offline-suite
+  cancel-in-progress: false
+
+jobs:
+  offline-suite:
+    name: Offline suite (navidrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # On Linux the containers create their files as root: collect.sh may read
+      # them with "sudo -n" (hosted runners have passwordless sudo).
+      COLLECT_USE_SUDO: '1'
+      # The annotation that selects the subset (run-e2e.sh --annotation).
+      OFFLINE_ANNOTATION: com.gesaracino.cithara.e2e.support.OfflineSuite
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+      # The x86_64 emulator needs KVM; the hosted runner has it, but only root
+      # may use it until this rule (the one GitHub documents) opens it.
+      - name: Enable KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Check the tools
+        run: |
+          set -euo pipefail
+          missing=""
+          for tool in docker curl jq openssl awk sed python3; do
+            command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::missing on the runner:$missing"
+            exit 1
+          fi
+          # The compose files use inline configs: Compose 2.23.1 or newer.
+          compose="$(docker compose version --short)"
+          compose="${compose#v}"
+          echo "docker compose $compose"
+          oldest="$(printf '%s\n%s\n' "2.23.1" "$compose" | sort -V | head -n 1)"
+          if [ "$oldest" != "2.23.1" ]; then
+            echo "::error::Docker Compose $compose is older than 2.23.1"
+            exit 1
+          fi
+
+      - name: Check the Android SDK
+        run: |
+          set -euo pipefail
+          # The hosted image provides the SDK (ANDROID_HOME). Install the platform
+          # and build tools of app/build.gradle only when they are missing (the
+          # emulator and the system image are installed by ci-emulator.sh).
+          if [ ! -d "${ANDROID_HOME:-/nonexistent}" ]; then
+            echo "::error::no Android SDK on the runner (ANDROID_HOME is '${ANDROID_HOME:-}')"
+            exit 1
+          fi
+          compile_sdk="$(sed -n 's/^[[:space:]]*compileSdk[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle | head -n 1)"
+          build_tools="$(sed -n "s/^[[:space:]]*buildToolsVersion[[:space:]]*=[[:space:]]*'\\([0-9.]*\\)'.*/\\1/p" app/build.gradle | head -n 1)"
+          echo "ANDROID_HOME=$ANDROID_HOME; app needs platform $compile_sdk and build tools $build_tools"
+          sdkmanager_bin="$(command -v sdkmanager || true)"
+          [ -n "$sdkmanager_bin" ] || sdkmanager_bin="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          licences_done=0
+          accept_licences() {
+            if [ "$licences_done" = 0 ]; then
+              yes 2>/dev/null | "$sdkmanager_bin" --licenses > /dev/null || true
+              licences_done=1
+            fi
+          }
+          # The platform of an API level with a minor version is named
+          # android-<N>.0 (platforms;android-37.0); older levels are android-<N>.
+          # Either folder counts as present; install the .0 package first.
+          if [ -n "$compile_sdk" ]; then
+            if [ -d "$ANDROID_HOME/platforms/android-$compile_sdk" ] || [ -d "$ANDROID_HOME/platforms/android-$compile_sdk.0" ]; then
+              echo "present: platforms;android-$compile_sdk"
+            else
+              accept_licences
+              echo "installing: platforms;android-$compile_sdk.0"
+              if sdk_out="$("$sdkmanager_bin" "platforms;android-$compile_sdk.0" 2>&1)"; then
+                printf '%s\n' "$sdk_out"
+              else
+                printf '%s\n' "$sdk_out"
+                # Fall back to the plain name only when the .0 package is unknown.
+                case "$sdk_out" in
+                  *"Failed to find package"*) ;;
+                  *) exit 1 ;;
+                esac
+                echo "installing: platforms;android-$compile_sdk"
+                "$sdkmanager_bin" "platforms;android-$compile_sdk"
+              fi
+            fi
+          fi
+          if [ -n "$build_tools" ]; then
+            if [ -d "$ANDROID_HOME/build-tools/$build_tools" ]; then
+              echo "present: build-tools;$build_tools"
+            else
+              accept_licences
+              echo "installing: build-tools;$build_tools"
+              "$sdkmanager_bin" "build-tools;$build_tools"
+            fi
+          fi
+
+      # Also builds the generator image cithara-test-dataset-gen:<dataset version>
+      # and writes dataset/out/music and manifest.json, which run-e2e.sh needs.
+      - name: Generate the dataset
+        run: tools/api-compat/dataset/generate.sh
+
+      - name: Start the emulator
+        id: emulator
+        run: |
+          set -euo pipefail
+          # Prints the serial (emulator-5560) and writes it to $GITHUB_OUTPUT.
+          # Its own log goes to $RUNNER_TEMP (uploaded with the results below).
+          export CI_EMULATOR_LOG="$RUNNER_TEMP/emulator.log"
+          tools/api-compat/ci-emulator.sh start
+
+      # One call of the runner, fresh mode: up.sh navidrome, wait.sh, init.sh,
+      # wait-ready.sh, the fault proxy (--fault-proxy; the cases of
+      # E2E020OfflineScreensTest need it), ./gradlew connectedFullDebugAndroidTest
+      # on the serial with the annotation, the ledger, JUnit XML, filtered
+      # logcat, the server log into results/<date>/navidrome-e2e/, then down.sh.
+      # Exit 0 when it passed (open findings do not fail it), 1 on a failure.
+      # There is no retry: neither per case (the runner has no retry rule) nor
+      # per job; a flaky case shows as a failure of the run.
+      # The output goes through a loop that registers every secret value with
+      # the log masking (::add-mask::) before the next line is shown, so that
+      # no later line can show one. Nothing here prints a value or sets -x.
+      - name: Run the offline suite
+        env:
+          SERIAL: ${{ steps.emulator.outputs.serial }}
+        run: |
+          # No -e on purpose: the exit status of run-e2e.sh is taken from
+          # PIPESTATUS and reported after the loop.
+          set -uo pipefail
+          cd tools/api-compat || exit 1
+          log="$RUNNER_TEMP/run-e2e.log"
+          : > "$log"
+
+          nl=$'\n'
+          seen=""
+          # escape_command <text>: the escaping of a workflow command's value.
+          escape_command() {
+            local v="$1" pct='%'
+            v="${v//"$pct"/%25}"
+            v="${v//$'\r'/%0D}"
+            v="${v//$'\n'/%0A}"
+            printf '%s' "$v"
+          }
+          # mask_value <value>: the value and its URL-encoded form, once. The
+          # values already registered are kept in $seen, one per line (a case
+          # pattern with the value in quotes is a plain text comparison).
+          mask_value() {
+            local value="$1" encoded
+            [ "${#value}" -ge 4 ] || return 0
+            case "$nl$seen" in
+              *"$nl$value$nl"*) return 0 ;;
+            esac
+            seen="$seen$value$nl"
+            printf '::add-mask::%s\n' "$(escape_command "$value")"
+            encoded="$(jq -rn --arg v "$value" '$v | @uri')"
+            if [ "$encoded" != "$value" ]; then
+              printf '::add-mask::%s\n' "$(escape_command "$encoded")"
+            fi
+          }
+          # mask_secrets: every secret value of .secrets/*.env, and the passwords
+          # the containers keep under .data/*/secrets (root-owned).
+          mask_secrets() {
+            local file line key value
+            for file in .secrets/*.env; do
+              [ -f "$file" ] || continue
+              while IFS= read -r line || [ -n "$line" ]; do
+                case "$line" in
+                  [A-Z]*_*=*) ;;
+                  *) continue ;;
+                esac
+                key="${line%%=*}"
+                case "$key" in
+                  SERVER | SERVER_VERSION | CLIENT_BASE_URL | *_USER | *_AUTH) continue ;;
+                esac
+                value="${line#*=}"
+                value="${value#\'}"
+                value="${value%\'}"
+                mask_value "$value"
+              done < "$file"
+            done
+            for file in .data/*/secrets/*; do
+              [ -f "$file" ] || continue
+              value="$(cat "$file" 2>/dev/null || sudo -n cat "$file" 2>/dev/null || true)"
+              mask_value "$value"
+            done
+          }
+
+          last_check=-1
+          ./run-e2e.sh navidrome "$SERIAL" --annotation "$OFFLINE_ANNOTATION" --fault-proxy --strict-skips 2>&1 | while IFS= read -r line || [ -n "$line" ]; do
+            if [ "$SECONDS" != "$last_check" ]; then
+              last_check="$SECONDS"
+              mask_secrets
+            fi
+            printf '%s\n' "$line" >> "$log"
+            printf '%s\n' "$line"
+          done
+          status="${PIPESTATUS[0]}"
+          echo "run-e2e.sh exit status: $status"
+          exit "$status"
+
+      - name: Summarise the run
+        if: always()
+        run: |
+          set -euo pipefail
+          results="tools/api-compat/results"
+          mkdir -p "$results"
+          log="$RUNNER_TEMP/run-e2e.log"
+          {
+            echo "Offline suite: navidrome, annotation $OFFLINE_ANNOTATION"
+            echo "Workflow run: $GITHUB_RUN_ID, commit $GITHUB_SHA"
+            echo
+            if [ -f "$log" ] && grep -q -- '---- summary:' "$log"; then
+              sed -n '/---- summary:/,$p' "$log"
+            else
+              echo "The runner wrote no summary (it stopped before the end): see the step log."
+            fi
+          } > "$results/summary.txt"
+          # The emulator's own log holds no account data; it explains a boot or
+          # crash problem that the run's evidence cannot.
+          if [ -f "$RUNNER_TEMP/emulator.log" ]; then
+            tail -n 500 "$RUNNER_TEMP/emulator.log" > "$results/emulator.log"
+          fi
+          {
+            echo "### Offline suite: navidrome"
+            echo
+            echo '```'
+            cat "$results/summary.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the emulator
+        if: always()
+        run: tools/api-compat/ci-emulator.sh stop || true
+
+      # Only the results folder is uploaded: results/<date>/navidrome-e2e/ (junit/,
+      # skip-ledger.tsv, logcat-filtered.txt, gradle.log, faultproxy.log, the
+      # server log, screenshots after a failure, summary.txt), plus this job's
+      # summary.txt and emulator.log. run-e2e.sh and collect.sh have already
+      # searched it for secret values. Never .secrets/ or .data/.
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: offline-suite-results
+          path: tools/api-compat/results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Remove the generated secrets
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -rf tools/api-compat/.secrets

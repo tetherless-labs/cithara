@@ -8,14 +8,16 @@
     android:clickable="true"
     android:focusable="true"
     android:paddingLeft="16dp"
-    android:paddingTop="16dp"
+    android:paddingTop="4dp"
     android:paddingRight="16dp"
-    android:paddingBottom="16dp">
+    android:paddingBottom="4dp">
 
     <ImageView
         android:id="@+id/search_suggestion_icon"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
         android:src="@drawable/ic_history"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -25,8 +27,9 @@
     <TextView
         android:id="@+id/search_suggestion_title"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_marginHorizontal="12dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="0dp"
         android:text="@string/label_placeholder"
         android:textAppearance="?attr/textAppearanceBody2"
         app:layout_constraintBottom_toBottomOf="@id/search_suggestion_icon"
@@ -36,13 +39,15 @@
 
     <ImageView
         android:id="@+id/search_suggestion_delete_icon"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="-14dp"
         android:background="?selectableItemBackgroundBorderless"
+        android:contentDescription="@string/search_suggestion_delete_description"
+        android:padding="14dp"
         android:src="@drawable/ic_close"
         app:layout_constraintBottom_toBottomOf="@id/search_suggestion_icon"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/search_suggestion_title"
-        app:layout_constraintTop_toTopOf="@id/search_suggestion_icon"
-        tools:ignore="ContentDescription" />
+        app:layout_constraintTop_toTopOf="@id/search_suggestion_icon" />
 </androidx.constraintlayout.widget.ConstraintLayout>

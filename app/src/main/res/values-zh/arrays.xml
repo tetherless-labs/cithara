@@ -11,9 +11,9 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>高</item>
-        <item>中</item>
-        <item>低</item>
+        <item>高 (500 MiB)</item>
+        <item>中 (250 MiB)</item>
+        <item>低 (125 MiB)</item>
         <item>超高 (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
@@ -54,7 +54,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>原始</item>
+        <item>服务器默认</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -83,7 +83,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>原始</item>
+        <item>服务器默认</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -112,7 +112,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>原始</item>
+        <item>服务器默认</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -141,7 +141,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>播放原始</item>
+        <item>原始</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -156,7 +156,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>播放原始</item>
+        <item>原始</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -171,7 +171,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>下载原始</item>
+        <item>原始</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -186,9 +186,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>高</item>
+        <item>大</item>
         <item>中</item>
-        <item>低</item>
+        <item>小</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -235,5 +235,64 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>标准</item>
+        <item>AMOLED（纯黑）</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5 秒</item>
+        <item>30 秒</item>
+        <item>1 分钟</item>
+        <item>3 分钟</item>
+        <item>5 分钟</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>禁用</item>
+        <item>下一首</item>
+        <item>接下来 2 首</item>
+        <item>接下来 3 首</item>
+        <item>接下来 5 首</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>超小</item>
+        <item>小</item>
+        <item>中</item>
+        <item>大</item>
+        <item>超大（默认）</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>关闭</item>
+        <item>内置</item>
+        <item>外部</item>
+        <item>参数均衡 (AutoEq)</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>不显示</item>
+        <item>首页</item>
+        <item>最近</item>
+        <item>专辑</item>
+        <item>艺术家</item>
+        <item>播放列表</item>
+        <item>播客</item>
+        <item>电台</item>
+        <item>文件夹</item>
+        <item>最常播放的专辑</item>
+        <item>新增专辑</item>
+        <item>为您推荐</item>
+        <item>收藏</item>
+        <item>歌曲</item>
+        <item>流派</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>收藏的艺术家</item>
+        <item>收藏的专辑</item>
+        <item>收藏的歌曲</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>收藏</item>
+        <item>循环</item>
+        <item>随机播放</item>
+        <item>即时混听</item>
     </string-array>
 </resources>

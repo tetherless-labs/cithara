@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Why the app is offline and what can be done. Opened from the offline chip. It scrolls, for a phone on its side. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp">
+
+        <!-- The handle says the sheet can be dragged down to close it. -->
+        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal" />
+
+        <!-- Header: icon, title, what happened -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_offline_icon"
+                android:importantForAccessibility="no"
+                android:padding="12dp"
+                android:src="@drawable/ic_cloud_off"
+                app:tint="@color/offline_on_container" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/offline_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textColor="?attr/colorOnSurface"
+                    tools:text="LocalA isn't answering" />
+
+                <TextView
+                    android:id="@+id/offline_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="@string/offline_sheet_server_body" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Facts -->
+        <com.google.android.material.card.MaterialCardView
+            style="?attr/materialCardViewFilledStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHighest">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <LinearLayout
+                    android:id="@+id/offline_row_server"
+                    style="@style/OfflineFactRow">
+
+                    <TextView
+                        style="@style/OfflineFactLabel"
+                        android:text="@string/offline_sheet_server_label" />
+
+                    <TextView
+                        android:id="@+id/offline_server_address"
+                        style="@style/OfflineFactValue"
+                        tools:text="http://10.0.2.2:4533" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/OfflineFactRow">
+
+                    <TextView
+                        style="@style/OfflineFactLabel"
+                        android:text="@string/offline_sheet_network_label" />
+
+                    <TextView
+                        android:id="@+id/offline_network"
+                        style="@style/OfflineFactValue"
+                        tools:text="@string/offline_sheet_network_wifi" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/offline_row_last_reached"
+                    style="@style/OfflineFactRow">
+
+                    <TextView
+                        style="@style/OfflineFactLabel"
+                        android:text="@string/offline_sheet_last_reached_label" />
+
+                    <TextView
+                        android:id="@+id/offline_last_reached"
+                        style="@style/OfflineFactValue"
+                        tools:text="10:42" />
+                </LinearLayout>
+
+                <!-- Shown when "Last reached" is unknown (after a restart): when the library was last updated. -->
+                <LinearLayout
+                    android:id="@+id/offline_row_library_updated"
+                    style="@style/OfflineFactRow"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/OfflineFactLabel"
+                        android:text="@string/offline_sheet_library_updated_label" />
+
+                    <TextView
+                        android:id="@+id/offline_library_updated"
+                        style="@style/OfflineFactValue"
+                        tools:text="10:42" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Shown only while changes made on this phone wait to sync: opens the list -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/offline_waiting_changes"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:visibility="gone"
+            tools:text="Changes waiting to sync (3)"
+            tools:visibility="visible" />
+
+        <!-- The result of "Try again", read out when it changes -->
+        <TextView
+            android:id="@+id/offline_retry_result"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone"
+            tools:text="@string/offline_sheet_still_offline"
+            tools:visibility="visible" />
+
+        <!-- Actions -->
+        <!-- Shown only when the server refused the saved credentials -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/offline_sign_in"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/offline_sheet_sign_in_again"
+            android:visibility="gone" />
+
+        <!-- Shown only when a write was redirected: the saved address needs fixing -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/offline_edit_server"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/offline_sheet_edit_server"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/offline_try_again"
+            style="@style/Widget.Material3.Button.Icon"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/offline_sheet_try_again"
+            app:icon="@drawable/ic_refresh"
+            app:iconGravity="textStart" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/offline_switch_server"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/offline_sheet_switch_server" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

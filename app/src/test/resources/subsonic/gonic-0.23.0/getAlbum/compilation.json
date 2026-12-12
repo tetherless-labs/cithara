@@ -1,0 +1,275 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getAlbum",
+    "scenario": "compilation",
+    "recordedAt": "2026-11-26",
+    "expected": "Summer Tape: a compilation with its own artist on each song",
+    "specRef": "Endpoints/getAlbum.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbum",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-30"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "album": {
+          "id": "al-30",
+          "created": "2020-01-01T00:00:00Z",
+          "artistId": "ar-14",
+          "artist": "Various Artists",
+          "artists": [
+            {
+              "id": "ar-14",
+              "name": "Various Artists"
+            }
+          ],
+          "displayArtist": "Various Artists",
+          "title": "Summer Tape",
+          "album": "Summer Tape",
+          "coverArt": "tr-653",
+          "name": "Summer Tape",
+          "songCount": 4,
+          "duration": 85,
+          "playCount": 0,
+          "played": "",
+          "genre": "Pop",
+          "genres": [
+            {
+              "name": "Pop"
+            }
+          ],
+          "year": 1983,
+          "song": [
+            {
+              "id": "tr-653",
+              "album": "Summer Tape",
+              "albumId": "al-30",
+              "artist": "Fenwick Lane",
+              "artistId": "ar-1",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "displayArtist": "Fenwick Lane",
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 64,
+              "contentType": "audio/mpeg",
+              "coverArt": "tr-653",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 19,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-30",
+              "path": "Various Artists/Summer Tape/01 Fenwick Lane - Beach Radio.mp3",
+              "size": 163641,
+              "suffix": "mp3",
+              "title": "Beach Radio",
+              "track": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1983,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-654",
+              "album": "Summer Tape",
+              "albumId": "al-30",
+              "artist": "Nadia Velluto",
+              "artistId": "ar-4",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "displayArtist": "Nadia Velluto",
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 64,
+              "contentType": "audio/mpeg",
+              "coverArt": "tr-654",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 21,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-30",
+              "path": "Various Artists/Summer Tape/02 Nadia Velluto - Sunburn Sunday.mp3",
+              "size": 179736,
+              "suffix": "mp3",
+              "title": "Sunburn Sunday",
+              "track": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1984,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-655",
+              "album": "Summer Tape",
+              "albumId": "al-30",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 64,
+              "contentType": "audio/mpeg",
+              "coverArt": "tr-655",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 24,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-30",
+              "path": "Various Artists/Summer Tape/03 Lumen Fields - Ferry to Nowhere.mp3",
+              "size": 203775,
+              "suffix": "mp3",
+              "title": "Ferry to Nowhere",
+              "track": 3,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1984,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-656",
+              "album": "Summer Tape",
+              "albumId": "al-30",
+              "artist": "Oriel Hart",
+              "artistId": "ar-3",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "albumArtists": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 64,
+              "contentType": "audio/mpeg",
+              "coverArt": "tr-656",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 21,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-30",
+              "path": "Various Artists/Summer Tape/04 Oriel Hart - Lemonade Static.mp3",
+              "size": 171793,
+              "suffix": "mp3",
+              "title": "Lemonade Static",
+              "track": 4,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1984,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ],
+          "isCompilation": true,
+          "releaseTypes": [
+            ""
+          ],
+          "recordLabels": [],
+          "discTitles": [],
+          "musicBrainzId": "",
+          "version": ""
+        }
+      }
+    }
+  }
+}

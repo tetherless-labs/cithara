@@ -1,0 +1,292 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSongsByGenre",
+    "scenario": "filter-soul",
+    "recordedAt": "2026-11-26",
+    "expected": "getSongsByGenre Soul count 500",
+    "specRef": "Endpoints/getSongsByGenre.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSongsByGenre",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "genre": "Soul",
+      "count": "500",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "songsByGenre": {
+          "song": [
+            {
+              "id": "0AIw9nN0V6K8su6q8Jey23",
+              "parent": "5N5jkrl8IJij5fGzQZbtii",
+              "isDir": false,
+              "title": "Closing Shift",
+              "album": "Midnight Mixtape",
+              "artist": "Kasper Holm",
+              "track": 2,
+              "year": 1991,
+              "genre": "Soul",
+              "size": 214484,
+              "contentType": "audio/mp4",
+              "suffix": "m4a",
+              "duration": 26,
+              "bitRate": 64,
+              "path": "Various Artists/Midnight Mixtape/02 - Closing Shift.m4a",
+              "created": "2026-11-26T16:30:47.122284928Z",
+              "albumId": "5N5jkrl8IJij5fGzQZbtii",
+              "artistId": "1sTP0wMQXVm3p9OLfd2XDt",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "closing shift",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 2,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "albumArtists": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "1MOEHSwVB6mPORrkYwNCc0",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Señorita del Mañana",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 2,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 167055,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 27,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-02 - Señorita del Mañana.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.178797345Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "senorita del manana",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "22tWlJviFqj24TEZ1MtzhF",
+              "parent": "5N5jkrl8IJij5fGzQZbtii",
+              "isDir": false,
+              "title": "Taxi Rank Blues",
+              "album": "Midnight Mixtape",
+              "artist": "Oriel Hart",
+              "track": 3,
+              "year": 1991,
+              "genre": "Soul",
+              "size": 231121,
+              "contentType": "audio/mp4",
+              "suffix": "m4a",
+              "duration": 28,
+              "bitRate": 64,
+              "path": "Various Artists/Midnight Mixtape/03 - Taxi Rank Blues.m4a",
+              "created": "2026-11-26T16:30:47.122736928Z",
+              "albumId": "5N5jkrl8IJij5fGzQZbtii",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "taxi rank blues",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 2,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "albumArtists": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayAlbumArtist": "Various Artists",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5Nvs5bEdWk4MY8DQfR3j1H",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Smørrebrød Blues",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 3,
+              "year": 2012,
+              "genre": "Soul",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 179304,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 29,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-03 - Smørrebrød Blues.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.179130011Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "smorrebrod blues",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

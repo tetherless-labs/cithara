@@ -1,0 +1,239 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getPlaylists",
+    "scenario": "quirk-visibility-after-public-false",
+    "recordedAt": "2026-11-26",
+    "expected": "the account's playlists, read to find the case's own",
+    "specRef": "Endpoints/getPlaylists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "playlists": {
+          "playlist": [
+            {
+              "id": "sp-10",
+              "name": "Album 1* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-9",
+              "name": "Album 2* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-8",
+              "name": "Album 3* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-7",
+              "name": "Album 4* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-6",
+              "name": "Album 5* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-5",
+              "name": "Artist 1* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-4",
+              "name": "Artist 2* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-3",
+              "name": "Artist 3* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-2",
+              "name": "Artist 4* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-1",
+              "name": "Artist 5* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "pl-3",
+              "name": "it-i033-7a8c6b9d visibility renamed",
+              "owner": "{{u}}",
+              "public": false,
+              "songCount": 2,
+              "duration": 57,
+              "created": "2026-11-26T07:50:20+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": true,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-15",
+              "name": "Song 1* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-14",
+              "name": "Song 2* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-13",
+              "name": "Song 3* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-12",
+              "name": "Song 4* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 0,
+              "duration": 0,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            },
+            {
+              "id": "sp-11",
+              "name": "Song 5* (System)",
+              "owner": "System",
+              "public": true,
+              "songCount": 2,
+              "duration": 609,
+              "created": "1970-01-01T00:00:00+00:00",
+              "changed": "2026-11-26T07:50:21+00:00",
+              "readonly": false,
+              "validUntil": "2026-11-26T07:55:21+00:00"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

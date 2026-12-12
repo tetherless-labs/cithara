@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="theme_list_titles">
+        <item>Argia</item>
+        <item>Iluna</item>
+        <item>Sistemaren lehenetsia</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>Estandarra</item>
+        <item>AMOLED (beltz hutsa)</item>
+    </string-array>
+    <string-array name="pref_cache_size_titles">
+        <item>Handia (500 MiB)</item>
+        <item>Ertaina (250 MiB)</item>
+        <item>Txikia (125 MiB)</item>
+        <item>Oso handia (1 GiB)</item>
+    </string-array>
+    <string-array name="pref_image_size_titles">
+        <item>Handia</item>
+        <item>Ertaina</item>
+        <item>Txikia</item>
+    </string-array>
+    <string-array name="streaming_cache_size_titles">
+        <item>Desgaituta</item>
+        <item>128 MiB</item>
+        <item>256 MiB</item>
+        <item>512 MiB</item>
+        <item>1024 MiB</item>
+        <item>2048 MiB</item>
+        <item>4096 MiB</item>
+    </string-array>
+    <string-array name="max_bitrate_wifi_list_titles">
+        <item>Zerbitzariaren lehenetsia</item>
+        <item>32 kbps</item>
+        <item>48 kbps</item>
+        <item>64 kbps</item>
+        <item>80 kbps</item>
+        <item>96 kbps</item>
+        <item>112 kbps</item>
+        <item>128 kbps</item>
+        <item>160 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps</item>
+    </string-array>
+    <string-array name="max_bitrate_mobile_list_titles">
+        <item>Zerbitzariaren lehenetsia</item>
+        <item>32 kbps</item>
+        <item>48 kbps</item>
+        <item>64 kbps</item>
+        <item>80 kbps</item>
+        <item>96 kbps</item>
+        <item>112 kbps</item>
+        <item>128 kbps</item>
+        <item>160 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps</item>
+    </string-array>
+    <string-array name="max_bitrate_download_list_titles">
+        <item>Zerbitzariaren lehenetsia</item>
+        <item>32 kbps</item>
+        <item>48 kbps</item>
+        <item>64 kbps</item>
+        <item>80 kbps</item>
+        <item>96 kbps</item>
+        <item>112 kbps</item>
+        <item>128 kbps</item>
+        <item>160 kbps</item>
+        <item>192 kbps</item>
+        <item>256 kbps</item>
+        <item>320 kbps</item>
+    </string-array>
+    <string-array name="audio_transcode_format_wifi_list_titles">
+        <item>Jatorrizkoa</item>
+        <item>Opus</item>
+        <item>AAC</item>
+        <item>Mp3</item>
+        <item>Flac</item>
+    </string-array>
+    <string-array name="audio_transcode_format_mobile_list_titles">
+        <item>Jatorrizkoa</item>
+        <item>Opus</item>
+        <item>AAC</item>
+        <item>Mp3</item>
+        <item>Flac</item>
+    </string-array>
+    <string-array name="audio_transcode_format_download_list_titles">
+        <item>Jatorrizkoa</item>
+        <item>Opus</item>
+        <item>AAC</item>
+        <item>Mp3</item>
+        <item>Flac</item>
+    </string-array>
+    <string-array name="rounded_corner_size_titles">
+        <item>Handia</item>
+        <item>Ertaina</item>
+        <item>Txikia</item>
+    </string-array>
+    <string-array name="replay_gain_titles">
+        <item>Desgaituta</item>
+        <item>Abestia</item>
+        <item>Diskoa</item>
+        <item>Automatikoa</item>
+    </string-array>
+    <string-array name="transcoded_download_option_list_titles">
+        <item>Ez transkodetu</item>
+        <item>Zerbitzariaren ezarpenak</item>
+        <item>Wi-Fi transkodetze-formatua</item>
+        <item>Datu mugikorren transkodetze-formatua</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5 segundo</item>
+        <item>30 segundo</item>
+        <item>1 minutu</item>
+        <item>3 minutu</item>
+        <item>5 minutu</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>Desgaituta</item>
+        <item>Hurrengo abestia</item>
+        <item>Hurrengo 2 abestiak</item>
+        <item>Hurrengo 3 abestiak</item>
+        <item>Hurrengo 5 abestiak</item>
+    </string-array>
+    <string-array name="skip_min_star_rating_titles">
+        <item>0 izar gutxienez</item>
+        <item>1 izar gutxienez</item>
+        <item>2 izar gutxienez</item>
+        <item>3 izar gutxienez</item>
+        <item>4 izar gutxienez</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>Oso txikia</item>
+        <item>Txikia</item>
+        <item>Ertaina</item>
+        <item>Handia</item>
+        <item>Oso handia (lehenetsia)</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>Itzalita</item>
+        <item>Barnekoa</item>
+        <item>Kanpokoa</item>
+        <item>Parametrikoa (AutoEq)</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>Ez bistaratu</item>
+        <item>Hasiera</item>
+        <item>Berrienak</item>
+        <item>Diskak</item>
+        <item>Artistak</item>
+        <item>Zerrendak</item>
+        <item>Podcasta</item>
+        <item>Irratia</item>
+        <item>Karpeta</item>
+        <item>Gehien entzundako diskak</item>
+        <item>Gehitutako diskak</item>
+        <item>Zuretzat</item>
+        <item>Gogokoak</item>
+        <item>Abestiak</item>
+        <item>Generoak</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Gogoko artistak</item>
+        <item>Gogoko diskak</item>
+        <item>Gogoko abestiak</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>Bihotza</item>
+        <item>Errepikatu</item>
+        <item>Nahastu</item>
+        <item>Berehalako nahasketa</item>
+    </string-array>
+</resources>

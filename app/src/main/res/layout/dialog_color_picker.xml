@@ -17,12 +17,8 @@
         <!-- Dialog Title -->
         <TextView
             android:id="@+id/tvDialogTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/DialogTitle"
             android:text="@string/la_theme_dialog_color_picker_title"
-            android:textAppearance="?attr/textAppearanceHeadline6"
-            android:textColor="?attr/colorOnSurface"
-            android:gravity="center"
             android:layout_marginBottom="16dp" />
 
         <com.skydoves.colorpickerview.ColorPickerView
@@ -40,18 +36,18 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCancel"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Cancel"
+                android:text="@string/color_picker_cancel"
                 android:layout_marginEnd="8dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAccept"
-                style="?attr/materialButtonStyle"
+                style="@style/Widget.Material3.Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Accept" />
+                android:text="@string/color_picker_accept" />
 
         </LinearLayout>
 

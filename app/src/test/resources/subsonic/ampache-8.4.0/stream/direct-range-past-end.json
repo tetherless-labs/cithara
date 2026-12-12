@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "direct-range-past-end",
+    "recordedAt": "2026-11-26",
+    "expected": "416 for a range that starts after the end",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "so-41"
+    }
+  },
+  "response": {
+    "status": 416,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "ETag": "41",
+      "Content-Range": "bytes */80426",
+      "Content-Type": "text/html; charset=UTF-8"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+SUB-AUTH-001	Every request carries `u` and either `t` with `s`, or `p` (or `apiKey` alone).
+SUB-AUTH-002	Token is the lower-case hex MD5 of the UTF-8 password followed by the salt.
+SUB-AUTH-003	A new random salt of at least six characters for each call.
+SUB-AUTH-004	The password method may send `p=enc:` with the hex of the password's bytes.
+SUB-AUTH-005	All parameters are URL-encoded, on every request including media URLs.
+OS-AUTH-001	On error 41 or 42 the client should retry with another authentication method.
+OS-AUTH-002	Errors 40, 41, 42, 43 and 44 have distinct meanings; 41 means token authentication is not supported for any reason.
+OS-AUTH-003	Clients should prefer API-key authentication when the server declares it, after checking the extension list.
+OS-AUTH-004	Over plain HTTP, clients should warn about the risks.
+SUB-REQ-001	Every request carries the client protocol version `v` and the client name `c`.
+SUB-REQ-002	The declared version matches the operations the client uses.
+SUB-REQ-003	The client reads the server's `version` and does not call operations newer than it.
+SUB-REQ-004	API calls ask for JSON (`f=json`); binary calls handle an XML error document.
+SUB-REQ-005	Optional parameters are omitted when unset; zero values are sent and preserved.
+SUB-REQ-006	List parameters (`id`, `songId`, `songIdToAdd`, `songIndexToRemove`) are repeated keys in order.
+SUB-REQ-007	Operations are addressed as `<base>/rest/<operation>`; `.view` is optional.
+OS-REQ-001	Use form POST when the server declares formPost, to avoid URL size limits.
+SUB-RESP-001	Answers are wrapped in `subsonic-response` with `status`; a failure carries `error.code` and `message`.
+SUB-RESP-002	Fields marked optional may be absent; the client must not fail.
+SUB-RESP-003	Empty lists may be absent or empty; an ok answer without a list is an empty result.
+SUB-RESP-004	Field names follow the specification (`indexes.shortcut`, `indexes.child`).
+SUB-RESP-005	Dates are ISO 8601; ids are strings.
+SUB-RESP-006	Unknown fields are ignored.
+SUB-RESP-007	An empty string where a date is expected (`played: ""`, sent by LMS, Gonic, Nextcloud Music) is read as no date.
+SUB-ERR-001	Error codes are interpreted by meaning: 70 not found, 50 not authorised, 40 to 44 authentication, 10 missing parameter, 0 generic.
+SUB-ERR-002	A binary operation answering with an XML or JSON document is an error, not media.
+SUB-ERR-003	An operation the server lacks is recognised and not requested again for a while.
+SUB-ERR-004	Error answers never enter the streaming cache, the download store or the cover cache.
+SUB-MEDIA-001	stream: `maxBitRate` 0 means no limit, `format=raw` means the original; requested formats are ones the server produces.
+SUB-MEDIA-002	download returns the original file; a refused download is reported.
+SUB-MEDIA-003	getCoverArt `id` is a coverArt value returned by the server; `size` is optional.
+SUB-MEDIA-004	Seeking: byte ranges on direct streams; transcoded streams handled whether or not they support ranges.
+OS-MEDIA-001	`timeOffset` on music only when the server declares transcodeOffset.
+SUB-BROWSE-001	ID3 browsing (getArtists, getArtist, getAlbum, getSong) with opaque string ids.
+SUB-BROWSE-002	Folder browsing (getIndexes, getMusicDirectory) including songs at the root.
+SUB-BROWSE-003	getScanStatus: `scanning` required, `count` optional.
+SUB-LIST-001	getAlbumList2: size at most 500, paging by offset; byYear with fromYear > toYear is reverse chronological.
+SUB-LIST-002	getRandomSongs filters by genre and years.
+SUB-SEARCH-001	search3 with counts and offsets; the client never sends an empty query.
+SUB-ID-001	Ids of the right kind per operation: media files for scrobble and createBookmark; song, album or video for createShare.
+SUB-PLAYLIST-001	createPlaylist with playlistId replaces the songs; name required only when creating.
+SUB-PLAYLIST-002	updatePlaylist removes by zero-based index, including index 0.
+OS-PLAYLIST-001	A playlist with `readonly: true` is not edited; `owner` tells whose it is.
+SUB-ANNOT-001	star and unstar with id, albumId or artistId.
+SUB-ANNOT-002	setRating 1 to 5, 0 removes; the answer is checked.
+SUB-ANNOT-003	scrobble: submission false is "now playing"; a delayed submission carries `time`.
+SUB-QUEUE-001	savePlayQueue with current among the ids; getPlayQueue may be absent before any save.
+SUB-QUEUE-002	createBookmark with a media file id and a position in milliseconds.
+SUB-RADIO-001	Radio writes exist since 1.16.0; homepageUrl is optional.
+SUB-RADIO-002	An empty station list is a valid answer; stations belong to their server.
+SUB-SHARE-001	`expires` is optional; createShare returns the created share.
+SUB-POD-001	Episodes carry `status`; streaming uses `streamId`.
+OS-LYRICS-001	With songLyrics, several entries may come back; `offset` shifts the lines.
+OS-LYRICS-002	`line.value` is required; `line.start` is omitted for unsynced lyrics.
+OS-EXT-001	The extension list is read per server and versions are compared.
+OS-EXT-002	Capabilities of one server are never applied to another; they are refreshed on server change.
+OS-EXT-003	An unknown or failed extension list means no extensions.
+OS-EXT-004	topSongsByArtistId: send the artist id when declared.
+OS-EXT-005	transcoding: evaluate getTranscodeDecision for format negotiation.
+APP-SEC-001	No credential (token, salt, password, API key) is written to the log.
+APP-SEC-002	Over plain HTTP the password is sent only after the user agrees.
+APP-CAP-001	After a clear "not supported" answer the app stops sending that request to that server; screens stay as they are.
+APP-CAP-002	Server-specific behaviour lives in one registry, each rule with its source and confirmed server version.
+APP-CACHE-001	Offline mode keeps reading previously fetched API answers.
+APP-ARCH-001	View models do not depend on Retrofit or wire response types.
+APP-TRACE-001	Every requirement in this catalogue is linked to at least one test.

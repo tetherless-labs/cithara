@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:cithara:api-compat:dataset-manifest",
+  "title": "Cithara API compatibility test dataset manifest",
+  "description": "out/manifest.json, written by generate.sh (DOCKER-003). Paths are relative to out/music/, use '/', and are NFC-normalised UTF-8. No time stamp: the manifest is a pure function of spec.yaml and the pinned generator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dataset", "generator", "totals", "files"],
+  "properties": {
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "generator": {
+      "type": "object",
+      "description": "Versions of the tools that wrote the bytes.",
+      "additionalProperties": false,
+      "required": ["ffmpeg", "mutagen", "pyyaml"],
+      "properties": {
+        "ffmpeg": {"type": "string", "minLength": 1},
+        "mutagen": {"type": "string", "minLength": 1},
+        "pyyaml": {"type": "string", "minLength": 1}
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files", "audio_files", "bytes"],
+      "properties": {
+        "files": {"type": "integer", "minimum": 0},
+        "audio_files": {"type": "integer", "minimum": 0},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Every file under out/music/, sorted by path.",
+      "items": {"$ref": "#/definitions/file"}
+    }
+  },
+  "definitions": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size", "kind", "format", "codec", "duration_s", "track_id", "compare", "pcm_sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "not": {"pattern": "^/|\\\\|(^|/)\\.\\.(/|$)"}},
+        "sha256": {"$ref": "#/definitions/sha256"},
+        "size": {"type": "integer", "minimum": 0},
+        "kind": {"enum": ["audio", "cover", "lyrics", "playlist"]},
+        "format": {"type": "string", "description": "spec.yaml format key for audio (flac, mp3, ogg, opus, m4a, wav, wma); the file extension for the others (jpg, png, lrc, txt, m3u8, nsp)."},
+        "codec": {"type": ["string", "null"], "description": "ffprobe codec name of the audio stream; null for other files."},
+        "duration_s": {"type": ["number", "null"], "minimum": 0, "description": "Seconds, three decimals; null for other files."},
+        "track_id": {"type": ["string", "null"], "pattern": "^t-", "description": "Track id of spec.yaml; null for other files."},
+        "compare": {"enum": ["bytes", "decoded"], "description": "How verify compares this file: by sha256 or, where the bytes are not reproducible, by pcm_sha256."},
+        "pcm_sha256": {"anyOf": [{"$ref": "#/definitions/sha256"}, {"type": "null"}], "description": "SHA-256 of the decoded first audio stream as 16-bit PCM; null for other files."}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "audio"}}},
+          "then": {"properties": {"codec": {"type": "string"}, "duration_s": {"type": "number"}, "track_id": {"type": "string"}, "pcm_sha256": {"$ref": "#/definitions/sha256"}}},
+          "else": {"properties": {"codec": {"type": "null"}, "duration_s": {"type": "null"}, "track_id": {"type": "null"}, "pcm_sha256": {"type": "null"}, "compare": {"const": "bytes"}}}
+        }
+      ]
+    }
+  }
+}

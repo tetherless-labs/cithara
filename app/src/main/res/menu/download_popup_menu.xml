@@ -1,25 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:id="@+id/menu_download_group_by_track"
-        android:title="@string/menu_group_by_track" />
-    <item
-        android:id="@+id/menu_download_group_by_album"
-        android:title="@string/menu_group_by_album" />
-    <item
-        android:id="@+id/menu_download_group_by_artist"
-        android:title="@string/menu_group_by_artist" />
-    <item
-        android:id="@+id/menu_download_group_by_genre"
-        android:title="@string/menu_group_by_genre" />
-    <item
-        android:id="@+id/menu_download_group_by_playlist"
-        android:title="@string/menu_group_by_playlist" />
+    <!-- How the downloads are grouped: one choice, ticked in code before the menu opens. -->
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/menu_download_group_by_track"
+            android:title="@string/menu_group_by_track" />
+        <item
+            android:id="@+id/menu_download_group_by_album"
+            android:title="@string/menu_group_by_album" />
+        <item
+            android:id="@+id/menu_download_group_by_artist"
+            android:title="@string/menu_group_by_artist" />
+        <item
+            android:id="@+id/menu_download_group_by_genre"
+            android:title="@string/menu_group_by_genre" />
+        <item
+            android:id="@+id/menu_download_group_by_playlist"
+            android:title="@string/menu_group_by_playlist" />
+        <item
+            android:id="@+id/menu_download_group_by_year"
+            android:title="@string/menu_group_by_year" />
+    </group>
 
-    <item
-        android:id="@+id/menu_download_group_by_year"
-        android:title="@string/menu_group_by_year" />
-    <item
-        android:id="@+id/menu_download_set_directory"
-        android:title="@string/download_directory_set" />
+    <!-- An action, not a grouping: never ticked, and set apart by a divider. -->
+    <group android:id="@+id/menu_download_actions_group">
+        <item
+            android:id="@+id/menu_download_set_directory"
+            android:title="@string/download_directory_set" />
+    </group>
 </menu>

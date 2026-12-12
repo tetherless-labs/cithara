@@ -1,0 +1,118 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getAlbumList2",
+    "scenario": "catalogue-pages-of-five",
+    "recordedAt": "2026-11-26",
+    "expected": "alphabeticalByName pages of 5 by offset until a short page",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getAlbumList2",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "alphabeticalByName",
+      "size": "5",
+      "offset": "15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "3ydqlbrwP8roqbMuo5BE",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "albumList2": {
+          "album": [
+            {
+              "id": "album-3",
+              "artist": "Lumen Fields",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-3",
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "sortName": "Words Without Music",
+              "artistId": "artist-3",
+              "name": "Words Without Music",
+              "songCount": 5,
+              "duration": 111,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-16",
+              "artist": "Северный Ветер",
+              "created": "2026-11-26T07:55:15.000Z",
+              "year": 2017,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "sortName": "Тихие Огни",
+              "artistId": "artist-15",
+              "name": "Тихие Огни",
+              "songCount": 3,
+              "duration": 84,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-5",
+              "artist": "星屑ラジオ",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-5",
+              "year": 2021,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "sortName": "夜明けの地図",
+              "artistId": "artist-4",
+              "name": "夜明けの地図",
+              "songCount": 3,
+              "duration": 92,
+              "isCompilation": false,
+              "recordLabels": []
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

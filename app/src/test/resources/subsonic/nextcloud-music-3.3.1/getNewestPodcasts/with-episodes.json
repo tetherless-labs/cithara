@@ -1,0 +1,126 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getNewestPodcasts",
+    "scenario": "with-episodes",
+    "recordedAt": "2026-11-26",
+    "expected": "up to 20 episodes, newest first, with the new channel's episodes",
+    "specRef": "Endpoints/getNewestPodcasts.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getNewestPodcasts",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "count": "20"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "YqKqhbJ7UMRxxPEFahBr",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "newestPodcasts": {
+          "episode": [
+            {
+              "id": "podcast_episode-3",
+              "streamId": "podcast_episode-3",
+              "channelId": "podcast_channel-1",
+              "title": "The Lamplighter's Map",
+              "artist": "",
+              "track": 1,
+              "description": "A lamplighter finds that the streets of Harbour Lane are not where the map says they are.",
+              "publishDate": "2025-11-03T09:00:00.000Z",
+              "status": "completed",
+              "parent": "podcast_channel-1",
+              "isDir": false,
+              "year": 2025,
+              "genre": "Podcast",
+              "coverArt": "podcast_channel-1",
+              "size": 1920358,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 240,
+              "bitRate": 64,
+              "type": "podcast",
+              "created": "2026-11-26T07:56:36.000Z"
+            },
+            {
+              "id": "podcast_episode-2",
+              "streamId": "podcast_episode-2",
+              "channelId": "podcast_channel-1",
+              "title": "A Bell for the Baker",
+              "artist": "",
+              "track": 2,
+              "description": "The baker's door bell rings by itself every morning at four, and nobody is at the door.",
+              "publishDate": "2025-11-10T09:00:00.000Z",
+              "status": "completed",
+              "parent": "podcast_channel-1",
+              "isDir": false,
+              "year": 2025,
+              "genre": "Podcast",
+              "coverArt": "podcast_channel-1",
+              "size": 1920566,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 240,
+              "bitRate": 64,
+              "type": "podcast",
+              "created": "2026-11-26T07:56:36.000Z"
+            },
+            {
+              "id": "podcast_episode-1",
+              "streamId": "podcast_episode-1",
+              "channelId": "podcast_channel-1",
+              "title": "Seven Gulls and a Ledger",
+              "artist": "",
+              "track": 3,
+              "description": "The harbour master counts gulls for a living, and this week the count does not add up.",
+              "publishDate": "2025-11-17T09:00:00.000Z",
+              "status": "completed",
+              "parent": "podcast_channel-1",
+              "isDir": false,
+              "year": 2025,
+              "genre": "Podcast",
+              "coverArt": "podcast_channel-1",
+              "size": 1920149,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 240,
+              "bitRate": 64,
+              "type": "podcast",
+              "created": "2026-11-26T07:56:36.000Z"
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

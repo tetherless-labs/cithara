@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- An action of an item menu, as a row (ItemMenuRow) or as a quick-action tile (ItemMenuTile). -->
+    <declare-styleable name="ItemMenuItem">
+        <!-- The icon above (tile) or before (row) the label. -->
+        <attr name="itemMenuIcon" format="reference" />
+        <!-- Replaces the color of the icon and the label, for a destructive action. -->
+        <attr name="itemMenuColor" format="color" />
+        <attr name="android:text" />
+    </declare-styleable>
+</resources>

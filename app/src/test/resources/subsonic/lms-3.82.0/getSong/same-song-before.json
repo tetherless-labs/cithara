@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSong",
+    "scenario": "same-song-before",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-31"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "song": {
+          "album": "Orchard Suite",
+          "albumId": "al-8",
+          "artist": "The Quartz Ensemble",
+          "artistId": "ar-10",
+          "bitDepth": 0,
+          "bitRate": 15,
+          "channelCount": 1,
+          "comment": "",
+          "contentType": "audio/ogg",
+          "coverArt": "art-8",
+          "created": "2020-01-01T00:00:00.000Z",
+          "discNumber": 2,
+          "displayAlbumArtist": "The Quartz Ensemble",
+          "displayArtist": "The Quartz Ensemble",
+          "duration": 26,
+          "explicitStatus": "",
+          "genre": "Classical",
+          "id": "tr-31",
+          "isDir": false,
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "path": "The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/01 Windfall.ogg",
+          "playCount": 0,
+          "played": "",
+          "samplingRate": 44100,
+          "size": 51692,
+          "suffix": "ogg",
+          "title": "Windfall",
+          "track": 1,
+          "type": "music",
+          "year": 1965,
+          "replayGain": {},
+          "albumArtists": [
+            {
+              "id": "ar-10",
+              "name": "The Quartz Ensemble"
+            }
+          ],
+          "artists": [
+            {
+              "id": "ar-10",
+              "name": "The Quartz Ensemble"
+            }
+          ],
+          "contributors": [],
+          "genres": [
+            {
+              "name": "Classical"
+            }
+          ],
+          "movements": [],
+          "works": [],
+          "groupings": [],
+          "moods": []
+        }
+      }
+    }
+  }
+}

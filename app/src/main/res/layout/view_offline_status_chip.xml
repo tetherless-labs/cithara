@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The connection status chip (OfflineStatusChip): the toolbar and the headers of the pages that
+    depend on the server include it. Amber, not the red of an error: being offline is a state, not
+    a failure. It starts hidden; the component sets its text, description and visibility. A screen
+    that must not move when the chip appears includes it with android:visibility="invisible"; the
+    others use "gone". No touch-target padding here (the toolbar's status line must not grow):
+    OfflineStatusChip.bind restores the 48 dp target everywhere but in the toolbar.
+-->
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/offline_status_chip"
+    style="@style/Widget.Material3.Chip.Assist"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:contentDescription="@string/offline_chip_description"
+    android:ellipsize="end"
+    android:maxWidth="240dp"
+    android:textColor="@color/offline_on_container"
+    android:visibility="invisible"
+    app:chipBackgroundColor="@color/offline_container"
+    app:chipIcon="@drawable/ic_cloud_off"
+    app:chipIconSize="16dp"
+    app:chipIconTint="@color/offline_on_container"
+    app:chipMinHeight="28dp"
+    app:chipStrokeWidth="0dp"
+    app:ensureMinTouchTargetSize="false"
+    tools:text="Offline · LocalA"
+    tools:visibility="visible" />

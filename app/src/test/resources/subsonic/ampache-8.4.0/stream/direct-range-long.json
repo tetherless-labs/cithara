@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "direct-range-long",
+    "recordedAt": "2026-11-26",
+    "expected": "206, 100 bytes from the middle of the song",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "so-55"
+    }
+  },
+  "response": {
+    "status": 206,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "ETag": "55",
+      "Content-Range": "bytes 2000000-2000099/5760255",
+      "X-Content-Duration": "719",
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": "inline; filename=\"Oriel Hart - Long Road Home.mp3\"",
+      "Content-Type": "audio/mpeg"
+    },
+    "binary": {
+      "firstBytesHex": "c02330080040300fc077301e00f0304342cd3163191f324843b53065c2a9303981073032002e301140050c00b05800703c037c398380beaffffffb7fffff7fff",
+      "sha256": "b77587a3dcd97e45e91b2e45f40f5786038333be5b9102215121bec68d13cf5a",
+      "length": 100
+    }
+  }
+}

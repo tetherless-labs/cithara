@@ -1,0 +1,97 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getPlaylist",
+    "scenario": "duplicates-off",
+    "recordedAt": "2026-11-26",
+    "expected": "the songs of the playlist: the ids Cithara compares with the ones it adds",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getPlaylist",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "31"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "sLvnSLpYcN7sTOnwf81E",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "playlist": {
+          "id": "31",
+          "name": "it-i026-70271adfeb",
+          "owner": "{{u}}",
+          "public": false,
+          "songCount": 1,
+          "duration": 20,
+          "comment": "",
+          "created": "2026-11-26T07:56:34.000Z",
+          "changed": "2026-11-26T07:56:34.000Z",
+          "coverArt": "pl-31",
+          "entry": [
+            {
+              "id": "track-8",
+              "parent": "album-3",
+              "discNumber": 1,
+              "title": "Plain Page",
+              "artist": "Lumen Fields",
+              "isDir": false,
+              "album": "Words Without Music",
+              "year": 2014,
+              "size": 160234,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 20,
+              "bitRate": 64,
+              "samplingRate": 44100,
+              "path": "/Lumen Fields/Words Without Music/03 Plain Page.mp3",
+              "isVideo": false,
+              "albumId": "album-3",
+              "artistId": "artist-3",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:14.000Z",
+              "track": 3,
+              "genre": "Rock",
+              "contributors": [],
+              "coverArt": "album-3",
+              "playCount": 0,
+              "played": "",
+              "sortName": "Plain Page"
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

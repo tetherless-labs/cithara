@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "played-after",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "26FjoIN0EhS0fB2Qkl99Tk"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "26FjoIN0EhS0fB2Qkl99Tk",
+          "parent": "0snkwQvAdm5evi4bnwsiOV",
+          "isDir": false,
+          "title": "02 - no title tag",
+          "album": "Loose Ends",
+          "artist": "Oriel Hart",
+          "track": 2,
+          "year": 2006,
+          "genre": "Folk",
+          "size": 176290,
+          "contentType": "audio/mpeg",
+          "suffix": "mp3",
+          "duration": 22,
+          "bitRate": 64,
+          "path": "Oriel Hart/Loose Ends/02 - 02 - no title tag.mp3",
+          "playCount": 1,
+          "created": "2026-11-27T10:13:11.200563839Z",
+          "albumId": "0snkwQvAdm5evi4bnwsiOV",
+          "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+          "type": "music",
+          "played": "2026-11-28T05:53:12Z",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "02 - no title tag",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Folk"
+            }
+          ],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 44100,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "1jHumXTBEu1WCSvdTrQw8V",
+              "name": "Oriel Hart"
+            }
+          ],
+          "displayArtist": "Oriel Hart",
+          "albumArtists": [
+            {
+              "id": "1jHumXTBEu1WCSvdTrQw8V",
+              "name": "Oriel Hart"
+            }
+          ],
+          "displayAlbumArtist": "Oriel Hart",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

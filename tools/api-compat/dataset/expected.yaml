@@ -1,0 +1,859 @@
+# Cithara API compatibility test dataset: expectations (DOCKER-002).
+#
+# What tests and readiness checks may rely on, for the dataset in spec.yaml.
+# Tests read these numbers and statements from here; none is hard-coded in a suite.
+#
+# Layout
+#   counts            facts of spec.yaml; check-spec.rb fails when they drift from it
+#   independent       statements that hold on all five servers (or are plain facts of the spec)
+#   count_adjustments per server: what to add to the nominal album and song counts
+#   per_server        documented differences between servers, one entry per topic and server
+#
+# Status of every per-server entry
+#   documented       the evidence note states the behaviour (cited with file and line or section)
+#   none-documented  the evidence note describes the area and lists no difference; the
+#                    recording run may still find one
+#   unknown          the evidence does not settle it; "settled_by" says what will (the
+#                    recording run of INTEG-003: run-integration.sh <server> --record, or the
+#                    first readiness run). Nothing is guessed.
+#   observed         measured in a live run; "observed_in" names the run (task, date, server
+#                    version, image digest prefix, method); "evidence" is optional.
+#
+# Citations point at the evidence notes under docs/api/evidence/ (not tracked by git
+# in this repository: they live in the planning package of 2026-11-25). Airsonic
+# Advanced is no longer a target. Nextcloud Music is the 3.3.1 line (section 12 of its note).
+#
+# Validate with:  ruby tools/api-compat/dataset/check-spec.rb
+
+expected_version: 1
+dataset_version: 1
+
+# ---------------------------------------------------------------------------
+# counts: nominal numbers computed from spec.yaml (what the dataset contains,
+# before any server groups or drops anything). "songs" on a server = tracks.
+# ---------------------------------------------------------------------------
+counts:
+  tracks: {curated: 63, generated: 600, total: 663}
+  albums: 17            # album records of spec.yaml (the track without an album tag is not one)
+  artists: {total: 15, album_artists: 12, track_only: 3}   # album_artists includes 'Various Artists'
+  playlists: 6
+  tracks_by_format: {flac: 14, m4a: 8, mp3: 624, ogg: 10, opus: 5, wav: 1, wma: 1}
+  genres_distinct: 12   # includes the 'Test Tone' genre of the 600 short tracks
+  decades: [1960, 1970, 1980, 1990, 2000, 2010, 2020]      # Flashback: every one must appear
+  albums_song_count:
+    al-orchard: 6
+    al-harbour: 6
+    al-comp-va: 4
+    al-comp-noaa: 3
+    al-comp-bare: 3
+    al-duo: 4
+    al-reserved: 6
+    al-accents: 4
+    al-cyrillic: 3
+    al-japanese: 3
+    al-formats: 7
+    al-lyrics: 5
+    al-long: 2
+    al-single: 1
+    al-loose: 4
+    al-noartist: 1
+    al-shorts: 600
+  playlist_entries:
+    pl-empty: 0
+    pl-road-trip: 5
+    pl-six-hundred: 600
+    pl-smart-recent: 14      # result of the rule (year 2010 to 2019), not stored entries
+    pl-special-name: 6
+    pl-twice-told: 4         # 3 distinct tracks, t-harbour-1-02 twice
+
+# ---------------------------------------------------------------------------
+# independent: hold on every server, each backed by the five evidence notes,
+# or ("spec") are plain facts of spec.yaml that tests may rely on.
+# ---------------------------------------------------------------------------
+independent:
+  - id: ind-album-order
+    statement: "getAlbum returns the songs of a multi-disc album ordered by disc number, then track number (al-harbour: Daybreak 1-3, then Nightfall 1-3). Nextcloud Music numbers the tracks differently (nc-multi-disc) but keeps the order."
+    spec_ids: [al-harbour]
+    evidence:
+      lms: "docs/api/evidence/server-lms.md section 7 (lines 430-431)"
+      navidrome: "docs/api/evidence/server-navidrome.md section 7 (lines 461-463)"
+      gonic: "docs/api/evidence/server-gonic.md section 7 (line 347)"
+      ampache: "docs/api/evidence/server-ampache.md section 3 (line 124)"
+      nextcloud-music: "docs/api/evidence/server-nextcloud-music.md section 3 (line 125)"
+  - id: ind-playlist-duplicates
+    statement: "A playlist built through the API keeps a duplicate entry: pl-twice-told has 4 entries, t-harbour-1-02 at positions 0 and 2. (Ampache keeps duplicates only while its preference unique_playlist is off, the default.)"
+    spec_ids: [pl-twice-told, t-harbour-1-02]
+    evidence:
+      lms: "docs/api/evidence/server-lms.md section 8 (line 453)"
+      navidrome: "docs/api/evidence/server-navidrome.md section 8 (line 477)"
+      gonic: "docs/api/evidence/server-gonic.md section 8 (line 367)"
+      ampache: "docs/api/evidence/server-ampache.md section 8 (line 358)"
+      nextcloud-music: "docs/api/evidence/server-nextcloud-music.md section 8 (line 312)"
+  - id: ind-track-only-artists
+    statement: "Three artists appear only as track artists and never as album artists: Fenwick Lane, Nadia Velluto, Kasper Holm. Whether and where each server lists them is in the per-server entries (nav/gon/lms/amp/nc 'artists')."
+    spec_ids: [ar-fenwick, ar-nadia, ar-kasper]
+    evidence: spec
+  - id: ind-one-year-less-track
+    statement: "Exactly one track has no year tag (t-loose-03); the other 662 tracks have a year from 1965 to 2025, covering the decades listed in counts.decades."
+    spec_ids: [t-loose-03, t-orchard-1-01, t-formats-01]
+    evidence: spec
+  - id: ind-tag-values
+    statement: "Titles, artist names and album names in spec.yaml are the exact tag values written to the files (Unicode NFC). A server that shows a different text for them is the difference to record."
+    spec_ids: [al-reserved, al-accents, al-cyrillic, al-japanese, pl-special-name]
+    evidence: spec
+
+# ---------------------------------------------------------------------------
+# count_adjustments: how a server's album and song counts differ from counts.*.
+#   documented_delta = sum of the numeric components (all other cases of the
+#   dataset behave as nominal on that server, according to the evidence).
+#   A component with delta "unknown" can move the count by an amount nobody
+#   knows yet: wait-ready.sh compares only what is settled and reports the
+#   rest. A component with status "observed" was measured in a live run
+#   (observed_in names it); "documented" ones come from the evidence notes.
+#   First recording run: DOCKER-011, 2026-11-25, settled every component below.
+#   Song counts are the songs reachable through albums (sum of getAlbum).
+# ---------------------------------------------------------------------------
+count_adjustments:
+  navidrome:
+    albums:
+      documented_delta: 4
+      components:
+        - {spec_id: al-orchard,    delta: 0, status: documented, evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 461-463): multi-disc albums are one album"}
+        - {spec_id: al-comp-noaa,  delta: 0, status: documented, evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 454-456): fixed 'Various Artists' album artist"}
+        - {spec_id: al-comp-bare,  delta: 2, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Navidrome 0.64.2 sha256:38dc2727bfcf", note: "Rainy Day Sampler is listed three times, one album per track artist, 1 song each (FU-29)"}
+        - {spec_id: t-noalbum-01,  delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Navidrome 0.64.2 sha256:38dc2727bfcf", note: "placeholder album '[Unknown Album]' with 1 song (FU-29)"}
+        - {spec_id: t-formats-05,  delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Navidrome 0.64.2 sha256:38dc2727bfcf", note: "the M4A track leaves Format Sampler (6 songs) and becomes an album of its own named Format Sampler (FU-29)"}
+    songs:
+      documented_delta: 0
+      components:
+        - {spec_id: t-formats-04, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Navidrome 0.64.2 sha256:38dc2727bfcf", note: "Opus is listed: 663 songs through getAlbum"}
+        - {spec_id: t-formats-06, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Navidrome 0.64.2 sha256:38dc2727bfcf", note: "WAV is listed"}
+        - {spec_id: t-formats-07, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Navidrome 0.64.2 sha256:38dc2727bfcf", note: "WMA is listed"}
+  gonic:
+    albums:
+      documented_delta: 1
+      components:
+        - {spec_id: al-orchard,    delta: 1, status: documented, evidence: "docs/api/evidence/server-gonic.md section 7 (line 346): discs in separate sub-directories are separate albums"}
+        - {spec_id: al-comp-noaa,  delta: 0, status: documented, evidence: "docs/api/evidence/server-gonic.md section 7 (lines 346-348): an album is a directory, filed under the first track's artist"}
+        - {spec_id: al-comp-bare,  delta: 0, status: documented, evidence: "docs/api/evidence/server-gonic.md section 7 (lines 346-348): same rule"}
+        - {spec_id: al-single,     delta: -1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Gonic v0.23.0 sha256:7b2298d90514", note: "no album Lone Single: the song at the library root is in no album (FU-25)"}
+        - {spec_id: t-noalbum-01,  delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Gonic v0.23.0 sha256:7b2298d90514", note: "album 'Unknown Album' with 1 song (FU-25)"}
+    songs:
+      documented_delta: -1
+      components:
+        - {spec_id: t-single-01,  delta: -1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Gonic v0.23.0 sha256:7b2298d90514", note: "songs = manifest minus the root song: 662 songs through getAlbum (FU-25)"}
+        - {spec_id: t-formats-04, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Gonic v0.23.0 sha256:7b2298d90514", note: "Format Sampler has 7 songs, Opus included"}
+        - {spec_id: t-formats-06, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Gonic v0.23.0 sha256:7b2298d90514", note: "WAV is listed"}
+        - {spec_id: t-formats-07, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Gonic v0.23.0 sha256:7b2298d90514", note: "WMA is listed"}
+  lms:
+    albums:
+      documented_delta: 1
+      components:
+        - {spec_id: al-orchard,    delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, LMS 3.82.0 sha256:f05b37d6297e", note: "Orchard Suite is listed twice, 3 songs each: one release per disc folder (FU-31)"}
+        - {spec_id: al-comp-noaa,  delta: 0, status: documented, evidence: "docs/api/evidence/server-lms.md section 7 (lines 424-426): one album under the literal 'Various Artists'"}
+        - {spec_id: al-comp-bare,  delta: 0, status: documented, evidence: "docs/api/evidence/server-lms.md section 7 (lines 424-426): same rule, no compilation flag needed"}
+        - {spec_id: t-noalbum-01,  delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, LMS 3.82.0 sha256:f05b37d6297e", note: "no album is formed for a song without an album tag (FU-31)"}
+    songs:
+      # LMS songs are the songs reachable through albums (getAlbum): the song without an
+      # album tag is in no album, so the count is 662 although the server indexes 663.
+      documented_delta: -1
+      components:
+        - {spec_id: t-noalbum-01, delta: -1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, LMS 3.82.0 sha256:f05b37d6297e", note: "songs reachable through albums: this song is in no album, so no getAlbum answer lists it (662 of 663; the server indexes all 663, DOCKER-007)"}
+        - {spec_id: t-formats-04, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, LMS 3.82.0 sha256:f05b37d6297e", note: "Format Sampler has 7 songs, Opus included"}
+        - {spec_id: t-formats-06, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, LMS 3.82.0 sha256:f05b37d6297e", note: "WAV is listed"}
+        - {spec_id: t-formats-07, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, LMS 3.82.0 sha256:f05b37d6297e", note: "WMA is listed"}
+  ampache:
+    albums:
+      documented_delta: 4
+      components:
+        - {spec_id: al-orchard,    delta: 0, status: documented, evidence: "docs/api/evidence/server-ampache.md section 7 (line 342): discs of one release are a single album"}
+        - {spec_id: al-comp-noaa,  delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "Midnight Mixtape is one album with 3 songs"}
+        - {spec_id: al-comp-bare,  delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "Rainy Day Sampler is one album with 3 songs"}
+        - {spec_id: t-noalbum-01,  delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "album 'Unknown (Orphaned)' with 1 song (FU-36)"}
+        - {spec_id: t-formats-05,  delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "the M4A track leaves Format Sampler (6 songs) and becomes an album of its own: year-based split (FU-36)"}
+        - {spec_id: t-loose-03,    delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "the track without a year leaves Loose Ends (3 songs) and becomes an album of its own: year-based split (FU-36)"}
+        - {spec_id: t-summer-01,   delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "Summer Tape is listed twice (3 and 1 songs): the track of 1983 is split off by year (FU-36)"}
+    songs:
+      documented_delta: 0
+      components:
+        - {spec_id: t-formats-04, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "Opus is listed: 663 songs through getAlbum"}
+        - {spec_id: t-formats-06, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "WAV is listed"}
+        - {spec_id: t-formats-07, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Ampache 8.4.0 sha256:6ed90523c4f3", note: "WMA is listed"}
+  nextcloud-music:
+    albums:
+      documented_delta: 1
+      components:
+        - {spec_id: al-orchard,    delta: 0, status: documented, evidence: "docs/api/evidence/server-nextcloud-music.md section 7 (line 302): multi-disc albums are one album"}
+        - {spec_id: al-comp-noaa,  delta: 0, status: documented, evidence: "docs/api/evidence/server-nextcloud-music.md section 12.2 (line 429): merged under 'Various Artists' in 3.3.1"}
+        - {spec_id: al-comp-bare,  delta: 0, status: documented, evidence: "docs/api/evidence/server-nextcloud-music.md section 12.2 (line 429): tracks sharing an album name are merged (Music 2.6.2 split them per track artist; not a target)"}
+        - {spec_id: t-noalbum-01,  delta: 1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Nextcloud Music 3.3.1 (Nextcloud 34.0.6-apache) sha256:82f16a4729bf", note: "album 'No Album' with 1 song (FU-37)"}
+    songs:
+      documented_delta: -1
+      components:
+        - {spec_id: t-formats-07, delta: -1, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Nextcloud Music 3.3.1 (Nextcloud 34.0.6-apache) sha256:82f16a4729bf", note: "WMA is not audio for Nextcloud Music: 662 songs through getAlbum (FU-37)"}
+        - {spec_id: t-formats-04, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Nextcloud Music 3.3.1 (Nextcloud 34.0.6-apache) sha256:82f16a4729bf", note: "Format Sampler has 6 songs: Opus is listed"}
+        - {spec_id: t-formats-06, delta: 0, status: observed, observed_in: "DOCKER-011 live run 2026-11-25, wait-ready.sh --details, Nextcloud Music 3.3.1 (Nextcloud 34.0.6-apache) sha256:82f16a4729bf", note: "WAV is listed"}
+
+# ---------------------------------------------------------------------------
+# per_server: documented differences. Each entry: id, topic, spec_ids, status,
+# expectation (what the server does with the dataset), evidence, settled_by.
+# ---------------------------------------------------------------------------
+per_server:
+
+  navidrome:
+    - id: nav-multi-disc
+      topic: "multi-disc albums"
+      spec_ids: [al-harbour, al-orchard]
+      status: documented
+      expectation: "One album each, also for al-orchard whose discs sit in sub-directories. Songs carry discNumber; the album carries discTitles[] (Daybreak, Nightfall; Spring, Autumn); songs come in disc, then track order."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 461-463)"
+    - id: nav-comp-with-album-artist
+      topic: "compilation with album-artist tag"
+      spec_ids: [al-comp-va]
+      status: documented
+      expectation: "One album whose artist is 'Various Artists'; isCompilation true from the tag; every song keeps its own track artist (artists[], albumArtists[], displayAlbumArtist)."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 454-458)"
+    - id: nav-comp-without-album-artist
+      topic: "compilation without album-artist tag"
+      spec_ids: [al-comp-noaa]
+      status: documented
+      expectation: "One album under the fixed 'Various Artists' artist; isCompilation true."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 454-456)"
+    - id: nav-comp-bare
+      topic: "tracks of different artists, no album-artist tag, no compilation flag"
+      spec_ids: [al-comp-bare]
+      status: unknown
+      expectation: "The evidence describes compilations only; how an unflagged album of mixed artists is grouped is not stated."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 454-456)"
+      settled_by: "recording run: getAlbumList2 and getAlbum for Rainy Day Sampler"
+    - id: nav-two-artists
+      topic: "album by two artists"
+      spec_ids: [al-duo]
+      status: unknown
+      expectation: "The evidence lists the albumArtists[] and displayAlbumArtist fields but not which artist is the album's artistId when the album-artist tag has two values."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 457-458)"
+      settled_by: "recording run: getAlbum of Two Windows (artist, artistId, albumArtists[])"
+    - id: nav-artists
+      topic: "artists that are only track artists"
+      spec_ids: [ar-fenwick, ar-nadia, ar-kasper]
+      status: documented
+      expectation: "getArtists and getIndexes list album artists only; getArtist of a track-only artist returns no albums (Subsonic.ArtistParticipations is false by default); search3 still returns them, with albumCount 0."
+      evidence:
+        - "docs/api/evidence/server-navidrome.md section 3 (lines 134-135)"
+        - "docs/api/evidence/server-navidrome.md section 7 (lines 438, 459-460)"
+    - id: nav-articles
+      topic: "leading article in an artist name"
+      spec_ids: [ar-quartz]
+      status: documented
+      expectation: "getArtists returns ignoredArticles 'The El La Los Las Le Les Os As O A' (configurable), so 'The Quartz Ensemble' is indexed by the name after the article."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 443-444)"
+    - id: nav-root-song
+      topic: "song at the library root"
+      spec_ids: [t-single-01]
+      status: documented
+      expectation: "getIndexes is tag-based (the same data as getArtists, no child, no shortcut): the root-level song is not a child of any index entry; it is reachable through its album."
+      evidence: "docs/api/evidence/server-navidrome.md section 3 (line 131)"
+    - id: nav-lyrics
+      topic: "lyrics sources"
+      spec_ids: [t-lyrics-01, t-lyrics-02, t-lyrics-03, t-lyrics-04, t-lyrics-05]
+      status: documented
+      expectation: "Local sources only, in LyricsPriority order: side-car files (.ttml, .yaml, .yml, .elrc, .lrc, .srt, .txt) first, then embedded tags. So .lrc (t-lyrics-02), .txt (t-lyrics-03) and embedded (t-lyrics-01) all return lyrics, and t-lyrics-04 returns the side-car wording ('Sidecar copy'). getLyrics returns synced lyrics as plain lines; no lyrics gives lyricsList {} (getLyricsBySongId) or an empty value (getLyrics). getLyrics needs the stored title and artist to match exactly."
+      evidence:
+        - "docs/api/evidence/server-navidrome.md section 9 (line 499)"
+        - "docs/api/evidence/server-navidrome.md section 3 (lines 199-200)"
+    - id: nav-replay-gain
+      topic: "replay-gain tags"
+      spec_ids: [t-harbour-1-01, t-orchard-1-02, t-reserved-01]
+      status: documented
+      expectation: "replayGain {trackGain, albumGain, trackPeak, albumPeak}: each field only when its tag exists (t-orchard-1-02 and t-reserved-01 have track values only)."
+      evidence: "docs/api/evidence/server-navidrome.md section 4 (line 248)"
+    - id: nav-cover
+      topic: "artwork"
+      spec_ids: [al-cyrillic, al-accents, t-lyrics-04, al-harbour]
+      status: documented
+      expectation: "An item without art (al-cyrillic) answers HTTP 200 with a placeholder image; an id that matches nothing answers 200 plus error 70. A song with embedded art (al-harbour, t-lyrics-04) gets coverArt mf-<songId>; otherwise dc-<albumId>:<disc> when it has a disc number (al-accents tracks), else the album token."
+      evidence:
+        - "docs/api/evidence/server-navidrome.md section 3 (line 208)"
+        - "docs/api/evidence/server-navidrome.md section 5 (line 277)"
+    - id: nav-smart-playlist
+      topic: "smart playlist (.nsp)"
+      spec_ids: [pl-smart-recent]
+      status: documented
+      expectation: "Listed like any playlist with readonly true and validUntil; contents re-evaluated on getPlaylist (14 tracks); createPlaylist replace, songIdToAdd and songIndexToRemove give error 50; rename, comment, public and delete work."
+      evidence: "docs/api/evidence/server-navidrome.md section 8 (line 478)"
+    - id: nav-m3u-import
+      topic: "m3u8 playlist file in the library"
+      spec_ids: [pl-twice-told]
+      status: unknown
+      expectation: "A file-synced m3u playlist has read-only tracks (documented); whether the dataset's file is imported at all, and whether its duplicate entry survives the import, is not stated."
+      evidence: "docs/api/evidence/server-navidrome.md section 8 (line 479)"
+      settled_by: "DOCKER-004 (import path, noted 'to confirm' in the Docker design) and the recording run: getPlaylists and getPlaylist for Twice Told"
+    - id: nav-genres
+      topic: "genres: two on one track, none on one track"
+      spec_ids: [t-harbour-1-02, t-orchard-2-02, t-loose-04]
+      status: unknown
+      expectation: "An empty genre name is returned by getGenres as '<Empty>' (documented, t-loose-04). Whether two genres in the tags become two genres[] entries is not stated."
+      evidence: "docs/api/evidence/server-navidrome.md section 3 (line 133)"
+      settled_by: "recording run: getSong genres[] for t-harbour-1-02 and getGenres"
+    - id: nav-search
+      topic: "search3 with accents, Japanese and one-character queries"
+      spec_ids: [al-accents, al-japanese]
+      status: documented
+      expectation: "SQLite FTS5, lower-case and accent-insensitive: 'Cafe' finds Café Nocturne; every word must match as a whole word or prefix; CJK text falls back to LIKE; a query shorter than 2 bytes returns nothing."
+      evidence: "docs/api/evidence/server-navidrome.md section 7 (lines 431-434)"
+    - id: nav-paging
+      topic: "list size caps and the 600-track folder"
+      spec_ids: [gf-shorts, al-shorts]
+      status: documented
+      expectation: "getAlbumList2 size, getRandomSongs size and getSongsByGenre count are capped at 500: the 600 'Test Tone' songs need two pages."
+      evidence:
+        - "docs/api/evidence/server-navidrome.md section 7 (line 413)"
+        - "docs/api/evidence/server-navidrome.md section 7 (lines 419, 422)"
+    - id: nav-formats
+      topic: "Opus, WAV and WMA files"
+      spec_ids: [t-formats-04, t-formats-06, t-formats-07]
+      status: unknown
+      expectation: "The evidence note lists no supported-extension set."
+      settled_by: "recording run: getAlbum of al-formats (which songs, suffix and contentType)"
+    - id: nav-long-request
+      topic: "600-entry playlist request"
+      spec_ids: [pl-six-hundred]
+      status: unknown
+      expectation: "Go allows about 1 MB of request line and headers; what a reverse proxy with default limits does to a 600-id GET is not known."
+      evidence: "docs/api/evidence/server-navidrome.md section 11 (lines 596-599)"
+      settled_by: "proxy run (X/proxy, F-07): createPlaylist with 600 songId values through port 4611"
+
+  gonic:
+    - id: gon-multi-disc-one-directory
+      topic: "multi-disc album, both discs in one directory"
+      spec_ids: [al-harbour]
+      status: documented
+      expectation: "One album; songs carry discNumber; discTitles comes from the DISCSUBTITLE tag; ordered disc, then track."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (line 347)"
+    - id: gon-multi-disc-subdirectories
+      topic: "multi-disc album, discs in sub-directories"
+      spec_ids: [al-orchard]
+      status: documented
+      expectation: "An album is a directory: 'Disc 1 - Spring' and 'Disc 2 - Autumn' become two albums (the +1 in count_adjustments)."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (line 346)"
+    - id: gon-comp-with-album-artist
+      topic: "compilation with album-artist tag"
+      spec_ids: [al-comp-va]
+      status: documented
+      expectation: "Filed under 'Various Artists' (ALBUMARTIST); isCompilation reflects the COMPILATION tag; getArtist lists the compilation under every track artist as well."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (lines 348-349)"
+    - id: gon-comp-without-album-artist
+      topic: "compilation or mixed-artist album without album-artist tag"
+      spec_ids: [al-comp-noaa, al-comp-bare]
+      status: documented
+      expectation: "Still one album per directory; the album artist falls back to the ARTIST of the first track scanned, so the album is filed under one of its track artists. Which track is scanned first is not stated."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (lines 346, 348)"
+    - id: gon-no-artist
+      topic: "no artist and no album-artist tag"
+      spec_ids: [al-noartist, t-noartist-01]
+      status: documented
+      expectation: "The album artist is 'Unknown Artist'."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (line 348)"
+    - id: gon-two-artists
+      topic: "album by two artists"
+      spec_ids: [al-duo]
+      status: documented
+      expectation: "artist and artistId are the album artist with the lowest id; displayArtist carries the tag text."
+      evidence: "docs/api/evidence/server-gonic.md section 3 (line 94)"
+    - id: gon-artists
+      topic: "artists that are only track artists"
+      spec_ids: [ar-fenwick, ar-nadia, ar-kasper]
+      status: documented
+      expectation: "getArtists lists album artists only (none of the three); getArtist of a track-only artist lists the albums they appear on."
+      evidence:
+        - "docs/api/evidence/server-gonic.md section 3 (lines 92-93)"
+        - "docs/api/evidence/server-gonic.md section 7 (lines 341, 349)"
+    - id: gon-articles
+      topic: "leading article in an artist name"
+      spec_ids: [ar-quartz]
+      status: documented
+      expectation: "ignoredArticles is empty and nothing is stripped: 'The Quartz Ensemble' is indexed under 't'."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (line 341)"
+    - id: gon-root-song
+      topic: "song at the library root: getIndexes"
+      spec_ids: [t-single-01]
+      status: documented
+      expectation: "getIndexes entries are second-level folders with no child: the root-level song is not listed."
+      evidence: "docs/api/evidence/server-gonic.md section 3 (line 89)"
+    - id: gon-lyrics
+      topic: "lyrics sources"
+      spec_ids: [t-lyrics-01, t-lyrics-02, t-lyrics-03, t-lyrics-05]
+      status: documented
+      expectation: "Sources are the lyrics tag, a <file>.lrc side-car (synced) and a <file>.txt side-car (unsynced). getLyrics strips timestamps; a track without lyrics gives a lyrics node without value; getLyricsBySongId gives structuredLyrics null, lang 'xxx', no start on unsynced lines."
+      evidence:
+        - "docs/api/evidence/server-gonic.md section 4 (line 188)"
+        - "docs/api/evidence/server-gonic.md section 3 (lines 156-157)"
+    - id: gon-lyrics-priority
+      topic: "embedded lyrics and .lrc on the same track"
+      spec_ids: [t-lyrics-04]
+      status: unknown
+      expectation: "Which source wins when both exist is not stated."
+      evidence: "docs/api/evidence/server-gonic.md section 9 (line 387)"
+      settled_by: "recording run: getLyricsBySongId for t-lyrics-04 (embedded or 'Sidecar copy' wording)"
+    - id: gon-replay-gain
+      topic: "replay-gain tags"
+      spec_ids: [t-harbour-1-01, t-lyrics-01]
+      status: documented
+      expectation: "replayGain {trackGain, trackPeak, albumGain, albumPeak}, or null for a file without gain tags (t-lyrics-01)."
+      evidence:
+        - "docs/api/evidence/server-gonic.md section 2 (line 72)"
+        - "docs/api/evidence/server-gonic.md section 4 (line 201)"
+    - id: gon-cover
+      topic: "artwork"
+      spec_ids: [al-cyrillic, al-orchard, al-harbour]
+      status: documented
+      expectation: "No art (al-cyrillic): HTTP 200 with a Subsonic error 70, no placeholder. An album's coverArt is al-N when its directory holds a cover image (al-orchard), else tr-N of a track with embedded art (al-harbour), else absent. Without size the image is limited to 600 px."
+      evidence:
+        - "docs/api/evidence/server-gonic.md section 3 (line 165)"
+        - "docs/api/evidence/server-gonic.md section 5 (lines 234-235)"
+    - id: gon-playlists
+      topic: "playlist files and smart playlists"
+      spec_ids: [pl-twice-told, pl-smart-recent]
+      status: documented
+      expectation: "Playlists are m3u files under <playlists-path>/<user id>/, not read from the music folder (DOCKER-005 places the file there); there are no smart playlists, so the .nsp has no effect."
+      evidence:
+        - "docs/api/evidence/server-gonic.md section 8 (line 355)"
+        - "docs/api/evidence/server-gonic.md section 8 (line 368)"
+    - id: gon-search
+      topic: "search3 with accents"
+      spec_ids: [al-accents]
+      status: documented
+      expectation: "Case-insensitive LIKE, words joined with % so they must appear in order; names also match in a transliterated ASCII form ('Cafe' finds Café Nocturne); songs are not matched by artist or album name."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (line 332)"
+    - id: gon-paging
+      topic: "list size caps and the 600-track folder"
+      spec_ids: [gf-shorts, al-shorts]
+      status: documented
+      expectation: "No cap on getAlbumList2 size, getRandomSongs size, getSongsByGenre count or search3 counts."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (lines 322, 327-328, 335)"
+    - id: gon-root-song-album
+      topic: "song at the library root: its album"
+      spec_ids: [t-single-01, al-single]
+      status: unknown
+      expectation: "An album is a directory; what the library root directory becomes is not stated."
+      evidence: "docs/api/evidence/server-gonic.md section 7 (line 346)"
+      settled_by: "recording run: getAlbumList2 and getAlbum for Lone Single"
+    - id: gon-genres
+      topic: "genres: two on one track, none on one track"
+      spec_ids: [t-harbour-1-02, t-orchard-2-02, t-loose-04]
+      status: unknown
+      expectation: "Not stated how a multi-valued genre tag or a missing genre appears."
+      settled_by: "recording run: getSong genre fields for these tracks and getGenres"
+    - id: gon-formats
+      topic: "Opus, WAV and WMA files"
+      spec_ids: [t-formats-04, t-formats-06, t-formats-07]
+      status: unknown
+      expectation: "The evidence note lists no supported-extension set."
+      settled_by: "recording run: getAlbum of al-formats"
+    - id: gon-long-request
+      topic: "600-entry playlist request"
+      spec_ids: [pl-six-hundred]
+      status: unknown
+      expectation: "Go's default header limit is about 1 MB; a reverse proxy may allow far less."
+      evidence: "docs/api/evidence/server-gonic.md section 11 (line 422)"
+      settled_by: "proxy run (X/proxy, F-07): createPlaylist with 600 songId values through port 4612"
+
+  lms:
+    - id: lms-multi-disc
+      topic: "multi-disc albums"
+      spec_ids: [al-harbour, al-orchard]
+      status: documented
+      expectation: "One album each; songs carry discNumber; discTitles only for titled discs (both albums are fully titled); songs ordered disc, then track."
+      evidence: "docs/api/evidence/server-lms.md section 7 (lines 430-431)"
+    - id: lms-comp-with-album-artist
+      topic: "compilation with album-artist tag"
+      spec_ids: [al-comp-va]
+      status: documented
+      expectation: "'Various Artists' is a normal artist with an artistId; isCompilation comes from the tags."
+      evidence: "docs/api/evidence/server-lms.md section 7 (lines 426-427)"
+    - id: lms-comp-without-album-artist
+      topic: "compilation or mixed-artist album without album-artist tag"
+      spec_ids: [al-comp-noaa, al-comp-bare]
+      status: documented
+      expectation: "One album whose artist is the literal 'Various Artists' with NO artistId (no album-artist link and several track artists)."
+      evidence: "docs/api/evidence/server-lms.md section 7 (lines 424-426)"
+    - id: lms-two-artists
+      topic: "album by two artists"
+      spec_ids: [al-duo]
+      status: documented
+      expectation: "artist is the display string and artistId is absent; artists[] carries both."
+      evidence: "docs/api/evidence/server-lms.md section 7 (lines 428-429)"
+    - id: lms-artists
+      topic: "artists that are only track artists"
+      spec_ids: [ar-fenwick, ar-nadia, ar-kasper]
+      status: documented
+      expectation: "getArtists in the default 'artist list mode' lists all artists (other roles included), so the three appear. getArtist lists album-artist releases first, then 'appears on' releases, each group in no defined order."
+      evidence:
+        - "docs/api/evidence/server-lms.md section 3 (lines 176-177)"
+        - "docs/api/evidence/server-lms.md section 7 (lines 432-433)"
+    - id: lms-articles
+      topic: "leading article in an artist name"
+      spec_ids: [ar-quartz]
+      status: documented
+      expectation: "ignoredArticles is always empty; the index letter comes from the sort name."
+      evidence: "docs/api/evidence/server-lms.md section 7 (lines 415-417)"
+    - id: lms-root-song
+      topic: "song at the library root: getIndexes"
+      spec_ids: [t-single-01]
+      status: documented
+      expectation: "getIndexes is directory based: each top-level sub-directory is an 'artist' (dir-N) and root-level tracks come under child."
+      evidence: "docs/api/evidence/server-lms.md section 3 (line 173)"
+    - id: lms-lyrics
+      topic: "lyrics sources"
+      spec_ids: [t-lyrics-01, t-lyrics-02, t-lyrics-03, t-lyrics-04]
+      status: documented
+      expectation: "Local lyrics only: .lrc, .txt and embedded; external files are preferred over embedded (t-lyrics-04 returns the 'Sidecar copy' wording). getLyrics matches title and artist exactly, returns plain text, and a node only when exactly one track matches; getLyricsBySongId returns synced and unsynced lyrics."
+      evidence:
+        - "docs/api/evidence/server-lms.md section 3 (lines 221-222)"
+        - "docs/api/evidence/server-lms.md section 9 (lines 481-482)"
+    - id: lms-replay-gain
+      topic: "replay-gain tags"
+      spec_ids: [t-harbour-1-01, t-orchard-1-02]
+      status: documented
+      expectation: "replayGain carries only trackGain and albumGain; the peaks are not sent."
+      evidence: "docs/api/evidence/server-lms.md section 3 (line 147)"
+    - id: lms-cover
+      topic: "artwork"
+      spec_ids: [al-cyrillic, al-harbour]
+      status: documented
+      expectation: "An item without art (al-cyrillic) has no coverArt attribute at all; requesting an art id with no readable image gives HTTP 404 with an empty body, not a Subsonic error."
+      evidence:
+        - "docs/api/evidence/server-lms.md section 3 (line 225)"
+        - "docs/api/evidence/server-lms.md section 6 (lines 358-362)"
+    - id: lms-playlists
+      topic: "playlist files and smart playlists"
+      spec_ids: [pl-twice-told, pl-smart-recent]
+      status: documented
+      expectation: "A playlist file found by the scanner becomes a public, ownerless, read-only playlist (no owner, readonly true; every change gives error 50). There are no smart playlists, so the .nsp has no effect. Playlists created through the API keep duplicates."
+      evidence:
+        - "docs/api/evidence/server-lms.md section 8 (lines 453, 456)"
+        - "docs/api/evidence/server-lms.md section 8 (line 457)"
+    - id: lms-search
+      topic: "search3"
+      spec_ids: [al-accents, al-japanese]
+      status: documented
+      expectation: "Songs match on the track title only; albums on album or disc name; artists on name or sort name; every keyword must be a substring; results in id order. A query like 'Fenwick Beach' finds no song."
+      evidence: "docs/api/evidence/server-lms.md section 7 (lines 393-401)"
+    - id: lms-paging
+      topic: "list size caps and the 600-track folder"
+      spec_ids: [gf-shorts, al-shorts]
+      status: documented
+      expectation: "getAlbumList2 size, getRandomSongs size, getSongsByGenre count and search3 counts above 1000 fail: 600 fits in one page."
+      evidence:
+        - "docs/api/evidence/server-lms.md section 7 (lines 380, 386-389)"
+        - "docs/api/evidence/server-lms.md section 7 (line 410)"
+    - id: lms-year-filter
+      topic: "year filter and the track without year"
+      spec_ids: [t-loose-03]
+      status: documented
+      expectation: "getRandomSongs does not read genre, fromYear or toYear: a year or genre filter cannot be tested there."
+      evidence: "docs/api/evidence/server-lms.md section 7 (line 387)"
+    - id: lms-genres
+      topic: "genres: two on one track, none on one track"
+      spec_ids: [t-harbour-1-02, t-orchard-2-02, t-loose-04]
+      status: unknown
+      expectation: "getSongsByGenre matches the exact genre name and answers error 70 for an unknown genre (documented); how a multi-valued tag and a missing genre appear is not stated."
+      evidence: "docs/api/evidence/server-lms.md section 7 (line 389)"
+      settled_by: "recording run: getGenres and getSong genres for these tracks"
+    - id: lms-formats
+      topic: "Opus, WAV and WMA files"
+      spec_ids: [t-formats-04, t-formats-06, t-formats-07]
+      status: unknown
+      expectation: "The evidence note lists no supported-extension set."
+      settled_by: "recording run: getAlbum of al-formats"
+    - id: lms-long-request
+      topic: "600-entry playlist request"
+      spec_ids: [pl-six-hundred]
+      status: unknown
+      expectation: "Long songId lists are limited only by Wt's HTTP request parser, which is not in the source tree read."
+      evidence: "docs/api/evidence/server-lms.md section 8 (lines 460-461)"
+      settled_by: "proxy run (X/proxy, F-07): createPlaylist with 600 songId values through port 4613"
+
+  ampache:
+    - id: amp-multi-disc
+      topic: "multi-disc albums"
+      spec_ids: [al-harbour, al-orchard]
+      status: documented
+      expectation: "Discs of one release are a single album with discNumber on each song; getAlbum orders disc, track, title."
+      evidence:
+        - "docs/api/evidence/server-ampache.md section 3 (line 124)"
+        - "docs/api/evidence/server-ampache.md section 7 (line 342)"
+    - id: amp-disc-titles
+      topic: "disc subtitles"
+      spec_ids: [al-harbour, al-orchard]
+      status: unknown
+      expectation: "discTitles is described as optional; whether the DISCSUBTITLE tag fills it is not stated."
+      evidence: "docs/api/evidence/server-ampache.md section 7 (line 342)"
+      settled_by: "recording run: getAlbum of Harbour Lights and Orchard Suite (discTitles)"
+    - id: amp-comp-with-album-artist
+      topic: "compilation with album-artist tag"
+      spec_ids: [al-comp-va]
+      status: documented
+      expectation: "One album artist (artistId, artist) plus artists[] and displayArtist; each song has its own track artist; isCompilation is never sent."
+      evidence:
+        - "docs/api/evidence/server-ampache.md section 7 (line 342)"
+        - "docs/api/evidence/server-ampache.md section 3 (line 124)"
+    - id: amp-comp-without-album-artist
+      topic: "compilation or mixed-artist album without album-artist tag"
+      spec_ids: [al-comp-noaa, al-comp-bare]
+      status: unknown
+      expectation: "The evidence describes albums that have an album artist; grouping without one is not stated."
+      evidence: "docs/api/evidence/server-ampache.md section 7 (line 342)"
+      settled_by: "recording run: getAlbumList2 and getAlbum for Midnight Mixtape and Rainy Day Sampler"
+    - id: amp-two-artists
+      topic: "album by two artists"
+      spec_ids: [al-duo]
+      status: unknown
+      expectation: "An album has one album artist plus artists[] and displayArtist (documented); which of the two is the album artist is not stated."
+      evidence: "docs/api/evidence/server-ampache.md section 7 (line 342)"
+      settled_by: "recording run: getAlbum of Two Windows"
+    - id: amp-artists
+      topic: "artists that are only track artists"
+      spec_ids: [ar-fenwick, ar-nadia, ar-kasper]
+      status: documented
+      expectation: "getArtists lists every artist, track artists too (unless the user sets subsonic_force_album_artist); albumCount may be 0; getArtist lists albums the artist only appears on."
+      evidence:
+        - "docs/api/evidence/server-ampache.md section 3 (line 122)"
+        - "docs/api/evidence/server-ampache.md section 7 (line 342)"
+    - id: amp-articles
+      topic: "leading article in an artist name"
+      spec_ids: [ar-quartz]
+      status: documented
+      expectation: "ignoredArticles is catalog_prefix_pattern (default 'The An A Die Das Ein Eine Les Le La'); letter buckets come from the sort name."
+      evidence: "docs/api/evidence/server-ampache.md section 7 (line 340)"
+    - id: amp-root-song
+      topic: "song at the library root: getIndexes"
+      spec_ids: [t-single-01]
+      status: unknown
+      expectation: "For a scanned catalog getIndexes is the real folder tree (fo-N ids); where a song directly in the catalog root appears is not stated."
+      evidence: "docs/api/evidence/server-ampache.md section 3 (line 119)"
+      settled_by: "recording run: getIndexes (child entries) for the catalog"
+    - id: amp-lyrics
+      topic: "lyrics sources"
+      spec_ids: [t-lyrics-01, t-lyrics-02, t-lyrics-03, t-lyrics-04]
+      status: documented
+      expectation: "Lyrics come from tags or an enabled lyrics plugin; side-car .lrc and .txt files are not a listed source, so t-lyrics-02 and t-lyrics-03 are expected to return none and t-lyrics-04 its embedded wording. The recording run confirms the omission."
+      evidence:
+        - "docs/api/evidence/server-ampache.md section 3 (lines 207-208)"
+        - "docs/api/evidence/server-ampache.md section 9 (line 376)"
+    - id: amp-replay-gain
+      topic: "replay-gain tags"
+      spec_ids: [t-harbour-1-01, t-lyrics-01]
+      status: documented
+      expectation: "replayGain is always an object ({} when empty) with trackGain, albumGain, trackPeak, albumPeak and baseGain."
+      evidence: "docs/api/evidence/server-ampache.md section 4 (line 244)"
+    - id: amp-cover
+      topic: "artwork"
+      spec_ids: [al-cyrillic, al-harbour]
+      status: documented
+      expectation: "An item without art answers a Subsonic error 70 (XML) with HTTP 200, no placeholder. size is honoured only when resize_images is on (off in the dist config): otherwise the original image is returned."
+      evidence: "docs/api/evidence/server-ampache.md section 3 (line 216)"
+    - id: amp-playlists-name
+      topic: "playlist names and duplicates"
+      spec_ids: [pl-road-trip, pl-twice-told, pl-special-name, pl-six-hundred, pl-empty]
+      status: documented
+      expectation: "createPlaylist with a name the caller already has returns the existing public list and, when songId values are sent, clears and refills it: dataset playlist names are unique per owner. Duplicate entries are kept unless the preference unique_playlist is on (default off)."
+      evidence:
+        - "docs/api/evidence/server-ampache.md section 8 (lines 351, 358)"
+    - id: amp-playlists-smart
+      topic: "smart playlists"
+      spec_ids: [pl-smart-recent]
+      status: documented
+      expectation: "Ampache's smart playlists are its own (sp-N); the Navidrome .nsp file is not imported and the case does not apply."
+      evidence: "docs/api/evidence/server-ampache.md section 8 (line 359)"
+    - id: amp-m3u-import
+      topic: "m3u8 playlist file"
+      spec_ids: [pl-twice-told]
+      status: unknown
+      expectation: "The evidence does not describe importing playlist files."
+      settled_by: "DOCKER-008 (catalog and playlist import) and the recording run"
+    - id: amp-search
+      topic: "search3"
+      spec_ids: [al-accents, al-japanese]
+      status: documented
+      expectation: "A plain word is a 'starts with' match on the whole album, artist or song-title name (articles optional), words are joined with OR, songs match on title only: 'Nocturne' does NOT find Café Nocturne, 'Café' does. Accent folding is not stated."
+      evidence: "docs/api/evidence/server-ampache.md section 7 (lines 331-334)"
+    - id: amp-paging
+      topic: "list size caps and the 600-track folder"
+      spec_ids: [gf-shorts, al-shorts]
+      status: documented
+      expectation: "No cap found on getAlbumList2 size or getRandomSongs size; getSongsByGenre count 0 or absent means no limit; search3 counts are uncapped but a count of 0 becomes 20."
+      evidence:
+        - "docs/api/evidence/server-ampache.md section 7 (lines 325, 327)"
+        - "docs/api/evidence/server-ampache.md section 7 (line 336)"
+    - id: amp-genres
+      topic: "genres: two on one track, none on one track"
+      spec_ids: [t-harbour-1-02, t-orchard-2-02, t-loose-04]
+      status: unknown
+      expectation: "Not stated how a multi-valued genre tag or a missing genre appears."
+      settled_by: "recording run: getGenres and getSong genre fields"
+    - id: amp-formats
+      topic: "Opus, WAV and WMA files"
+      spec_ids: [t-formats-04, t-formats-06, t-formats-07]
+      status: unknown
+      expectation: "The evidence note lists no supported-extension set; the catalog's supported types are configured, not fixed."
+      settled_by: "recording run: getAlbum of al-formats"
+    - id: amp-long-request
+      topic: "600-entry playlist request"
+      spec_ids: [pl-six-hundred]
+      status: unknown
+      expectation: "Query-string limits depend on the web server in front of Ampache."
+      evidence: "docs/api/evidence/server-ampache.md section 11 (lines 402, 408)"
+      settled_by: "proxy run (X/proxy, F-07): createPlaylist with 600 songId values through port 4614"
+
+  nextcloud-music:
+    - id: nc-multi-disc
+      topic: "multi-disc albums"
+      spec_ids: [al-harbour, al-orchard]
+      status: documented
+      expectation: "One album each; songs carry discNumber and track = 100 x disc + n (101, 102, 103, 201, 202, 203); discTitles is never sent; getAlbum orders by disc, track, file name."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 3 (line 101)"
+        - "docs/api/evidence/server-nextcloud-music.md section 4 (line 207)"
+        - "docs/api/evidence/server-nextcloud-music.md section 7 (line 302)"
+        - "docs/api/evidence/server-nextcloud-music.md section 10 (line 346)"
+    - id: nc-single-disc-numbering
+      topic: "single-disc album with an explicit disc number 1"
+      spec_ids: [al-accents]
+      status: unknown
+      expectation: "The evidence states the 100 x disc + n rule for multi-disc albums only; whether tracks of a one-disc album tagged disc 1 become 101..104 is not stated."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 3 (line 101)"
+      settled_by: "recording run: getAlbum of Café Nocturne (track numbers)"
+    - id: nc-comp-with-album-artist
+      topic: "compilation with album-artist tag"
+      spec_ids: [al-comp-va]
+      status: documented
+      expectation: "One album; also listed under each track artist in getArtist (getAlbum returns all its tracks); getArtists lists album artists only; isCompilation is sent in 3.3.1, for files scanned by 3.2.0 or later."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 7 (line 301)"
+        - "docs/api/evidence/server-nextcloud-music.md section 12.2 (line 407)"
+    - id: nc-comp-without-album-artist
+      topic: "compilation or mixed-artist album without album-artist tag"
+      spec_ids: [al-comp-noaa, al-comp-bare]
+      status: documented
+      expectation: "Music 3.3.1 merges tracks that share an album name into one album under 'Various Artists' (a compilation tag alone also gives 'Various Artists'). Music 2.6.2 split such albums per track artist; it is not a target."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 12.2 (line 429)"
+        - "docs/api/evidence/server-nextcloud-music.md section 12.5 (line 475)"
+    - id: nc-two-artists
+      topic: "album by two artists"
+      spec_ids: [al-duo]
+      status: unknown
+      expectation: "Album identity is (name, album artist, MusicBrainz release id); how a two-valued album-artist tag is stored is not stated."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 12.4 (line 467)"
+      settled_by: "recording run: getAlbumList2 and getAlbum for Two Windows"
+    - id: nc-artists
+      topic: "artists that are only track artists"
+      spec_ids: [ar-fenwick, ar-nadia, ar-kasper]
+      status: documented
+      expectation: "getArtists lists album artists only (artists owning an album), none of the three; getArtist lists albums where the artist is album artist or has a track; search3 artists include track-only artists."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 3 (lines 123-124)"
+        - "docs/api/evidence/server-nextcloud-music.md section 7 (line 292)"
+    - id: nc-articles
+      topic: "leading article in an artist name"
+      spec_ids: [ar-quartz]
+      status: documented
+      expectation: "ignoredArticles is a per-user Music setting, default 'The El La Los Las Le Les'."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 3 (line 123)"
+    - id: nc-root-song
+      topic: "song at the library root: getIndexes"
+      spec_ids: [t-single-01]
+      status: documented
+      expectation: "In folder mode (musicFolderId -2) getIndexes adds root-level songs as child; in the default mode it lists album artists."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 3 (line 120)"
+    - id: nc-lyrics
+      topic: "lyrics sources"
+      spec_ids: [t-lyrics-01, t-lyrics-02, t-lyrics-03, t-lyrics-04]
+      status: documented
+      expectation: "Plain text from file tags or a side-by-side .lrc file, read on every call; a .txt side-car is not a listed source (t-lyrics-03 returns none). getLyricsBySongId may return several variants, the .lrc first. ID3v1 and Lyrics3 tags are off by default."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 3 (lines 174-175)"
+        - "docs/api/evidence/server-nextcloud-music.md section 9 (line 333)"
+        - "docs/api/evidence/server-nextcloud-music.md section 12.2 (line 430)"
+    - id: nc-replay-gain
+      topic: "replay-gain tags"
+      spec_ids: [t-harbour-1-01, t-orchard-1-02, t-lyrics-01]
+      status: documented
+      expectation: "replayGain {albumGain, albumPeak, trackGain, trackPeak} as numbers, omitted when all four are empty (t-lyrics-01), only for files scanned by Music 3.2.0 or later."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 12.2 (line 406)"
+        - "docs/api/evidence/server-nextcloud-music.md section 1 (line 35)"
+    - id: nc-cover
+      topic: "artwork"
+      spec_ids: [al-cyrillic, al-harbour]
+      status: documented
+      expectation: "An item without art gets a generated placeholder PNG with HTTP 200; coverArt is omitted from an album that has no art."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 3 (line 179)"
+        - "docs/api/evidence/server-nextcloud-music.md section 3 (line 105)"
+    - id: nc-playlists
+      topic: "playlists"
+      spec_ids: [pl-twice-told, pl-smart-recent]
+      status: documented
+      expectation: "createPlaylist always makes a new list (duplicate names allowed); duplicate songs allowed; public is ignored and reported false; there are no smart playlists through Subsonic, so the .nsp has no effect."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 8 (lines 308, 312-313, 317)"
+    - id: nc-m3u-import
+      topic: "m3u8 playlist file"
+      spec_ids: [pl-twice-told]
+      status: unknown
+      expectation: "The evidence does not describe importing playlist files."
+      settled_by: "DOCKER-009 (occ music:scan and playlist import) and the recording run"
+    - id: nc-search
+      topic: "search3"
+      spec_ids: [al-accents, al-japanese]
+      status: documented
+      expectation: "Case-insensitive LIKE; whitespace-separated words joined with % so they must appear in order; songs match on title, artist or album name; albums on album or album-artist name. Accent folding follows the database collation (not stated)."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 7 (lines 291-292)"
+    - id: nc-paging
+      topic: "list size caps and the 600-track folder"
+      spec_ids: [gf-shorts, al-shorts]
+      status: documented
+      expectation: "getAlbumList2 size and getRandomSongs size are capped at 500; getSongsByGenre count is uncapped."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 7 (lines 285, 287-288)"
+    - id: nc-genres
+      topic: "song without a genre"
+      spec_ids: [t-loose-04]
+      status: documented
+      expectation: "Songs without a genre fall into the localized 'Unknown genre' bucket, which getSongsByGenre maps back to the empty genre."
+      evidence:
+        - "docs/api/evidence/server-nextcloud-music.md section 3 (line 122)"
+        - "docs/api/evidence/server-nextcloud-music.md section 7 (line 288)"
+    - id: nc-genre-two
+      topic: "two genres on one track"
+      spec_ids: [t-harbour-1-02, t-orchard-2-02]
+      status: unknown
+      expectation: "The album object comma-joins genres and has genres[]; how a two-valued tag is split is not stated."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 3 (line 105)"
+      settled_by: "recording run: getSong genre and getAlbum genres for these tracks"
+    - id: nc-year-filter
+      topic: "year filter and the track without year"
+      spec_ids: [t-loose-03]
+      status: documented
+      expectation: "getRandomSongs with a year bound excludes songs that have no year."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 7 (line 287)"
+    - id: nc-missing-names
+      topic: "tracks with no title, artist or album name"
+      spec_ids: [t-loose-02, t-noartist-01, t-noalbum-01]
+      status: unknown
+      expectation: "search3 with an empty query leaves out albums and artists whose name is NULL; the placeholder names ('Unknown artist', 'Unknown album') depend on the language of the instance."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 7 (line 293)"
+      settled_by: "recording run: getAlbumList2, getArtists and getSong for these tracks"
+    - id: nc-formats
+      topic: "Opus, WAV and WMA files"
+      spec_ids: [t-formats-04, t-formats-06, t-formats-07]
+      status: unknown
+      expectation: "The evidence note lists no supported-extension set."
+      settled_by: "recording run: getAlbum of al-formats after occ music:scan"
+    - id: nc-long-request
+      topic: "600-entry playlist request"
+      spec_ids: [pl-six-hundred]
+      status: unknown
+      expectation: "Query-string limits of the instance's web server are not known."
+      evidence: "docs/api/evidence/server-nextcloud-music.md section 11 (line 363)"
+      settled_by: "proxy run (X/proxy, F-07): createPlaylist with 600 songId values through port 4615"

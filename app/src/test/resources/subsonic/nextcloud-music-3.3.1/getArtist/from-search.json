@@ -1,0 +1,126 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getArtist",
+    "scenario": "from-search",
+    "recordedAt": "2026-11-26",
+    "expected": "the artist of a search row",
+    "specRef": "Endpoints/getArtist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getArtist",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "artist-3"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "hOyK4rKV0ieQo0oTlP3V",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "artist": {
+          "name": "Lumen Fields",
+          "id": "artist-3",
+          "albumCount": 3,
+          "sortName": "Lumen Fields",
+          "mediaType": "artist",
+          "roles": [
+            "artist",
+            "albumartist"
+          ],
+          "album": [
+            {
+              "id": "album-4",
+              "artist": "Lumen Fields",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-4",
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "sortName": "Harbour Lights",
+              "artistId": "artist-3",
+              "name": "Harbour Lights",
+              "songCount": 6,
+              "duration": 194,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-7",
+              "artist": "Various Artists",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-7",
+              "year": 1984,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "sortName": "Summer Tape",
+              "artistId": "artist-7",
+              "name": "Summer Tape",
+              "songCount": 4,
+              "duration": 88,
+              "isCompilation": true,
+              "recordLabels": []
+            },
+            {
+              "id": "album-3",
+              "artist": "Lumen Fields",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-3",
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "sortName": "Words Without Music",
+              "artistId": "artist-3",
+              "name": "Words Without Music",
+              "songCount": 5,
+              "duration": 111,
+              "isCompilation": false,
+              "recordLabels": []
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

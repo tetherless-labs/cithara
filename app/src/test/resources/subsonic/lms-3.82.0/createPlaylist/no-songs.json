@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "createPlaylist",
+    "scenario": "no-songs",
+    "recordedAt": "2026-11-26",
+    "expected": "createPlaylist with a name and no songId: an empty playlist",
+    "specRef": "Endpoints/createPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/createPlaylist",
+    "form": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "name": "it-i024-b087ab24 empty"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "playlist": {
+          "changed": "2026-11-26T07:48:25.000Z",
+          "created": "2026-11-26T07:48:25.000Z",
+          "duration": 0,
+          "id": "pl-35",
+          "name": "it-i024-b087ab24 empty",
+          "owner": "{{u}}",
+          "public": false,
+          "readonly": false,
+          "songCount": 0
+        }
+      }
+    }
+  }
+}

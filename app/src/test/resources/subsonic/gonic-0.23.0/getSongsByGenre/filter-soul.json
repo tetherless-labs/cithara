@@ -1,0 +1,194 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getSongsByGenre",
+    "scenario": "filter-soul",
+    "recordedAt": "2026-11-26",
+    "expected": "getSongsByGenre Soul count 500",
+    "specRef": "Endpoints/getSongsByGenre.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSongsByGenre",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "genre": "Soul",
+      "count": "500",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "songsByGenre": {
+          "song": [
+            {
+              "id": "tr-2",
+              "album": "Midnight Mixtape",
+              "albumId": "al-3",
+              "artist": "Kasper Holm",
+              "artistId": "ar-2",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "displayAlbumArtist": "Fenwick Lane",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 65,
+              "contentType": "audio/mp4",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 26,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-3",
+              "path": "Compilations/Midnight Mixtape/02 Closing Shift.m4a",
+              "size": 214484,
+              "suffix": "m4a",
+              "title": "Closing Shift",
+              "track": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1991,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-3",
+              "album": "Midnight Mixtape",
+              "albumId": "al-3",
+              "artist": "Oriel Hart",
+              "artistId": "ar-3",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "displayAlbumArtist": "Fenwick Lane",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 65,
+              "contentType": "audio/mp4",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 28,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-3",
+              "path": "Compilations/Midnight Mixtape/03 Taxi Rank Blues.m4a",
+              "size": 231121,
+              "suffix": "m4a",
+              "title": "Taxi Rank Blues",
+              "track": 3,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1991,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-36",
+              "album": "Café Nocturne",
+              "albumId": "al-17",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-5",
+              "artists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 49,
+              "contentType": "audio/ogg",
+              "coverArt": "al-17",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 29,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-17",
+              "path": "Renée Caillaux/Café Nocturne/03 Smørrebrød Blues.opus",
+              "size": 179304,
+              "suffix": "opus",
+              "title": "Smørrebrød Blues",
+              "track": 3,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2012,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

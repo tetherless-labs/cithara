@@ -1,0 +1,238 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getAlbumList2",
+    "scenario": "random",
+    "recordedAt": "2026-11-26",
+    "expected": "getAlbumList2 type random, size 5",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "random",
+      "size": "5",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "al-13",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-3",
+              "artist": "Oriel Hart",
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "title": "Long Road Home",
+              "album": "Long Road Home",
+              "name": "Long Road Home",
+              "songCount": 2,
+              "duration": 748,
+              "playCount": 0,
+              "played": "",
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "year": 2010,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-9",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Words Without Music",
+              "album": "Words Without Music",
+              "coverArt": "al-9",
+              "name": "Words Without Music",
+              "songCount": 5,
+              "duration": 108,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 2014,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-8",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-7",
+              "artist": "Lumen Fields",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "title": "Harbour Lights",
+              "album": "Harbour Lights",
+              "coverArt": "tr-13",
+              "name": "Harbour Lights",
+              "songCount": 6,
+              "duration": 194,
+              "playCount": 0,
+              "played": "",
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "year": 1978,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall"
+                }
+              ],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-34",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-16",
+              "artist": "星屑ラジオ",
+              "artists": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "title": "夜明けの地図",
+              "album": "夜明けの地図",
+              "coverArt": "tr-660",
+              "name": "夜明けの地図",
+              "songCount": 3,
+              "duration": 92,
+              "playCount": 0,
+              "played": "",
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "year": 2021,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            },
+            {
+              "id": "al-4",
+              "created": "2020-01-01T00:00:00Z",
+              "artistId": "ar-4",
+              "artist": "Nadia Velluto",
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "displayArtist": "Nadia Velluto",
+              "title": "Rainy Day Sampler",
+              "album": "Rainy Day Sampler",
+              "name": "Rainy Day Sampler",
+              "songCount": 3,
+              "duration": 65,
+              "playCount": 0,
+              "played": "",
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "year": 1999,
+              "isCompilation": false,
+              "releaseTypes": [
+                ""
+              ],
+              "recordLabels": [],
+              "discTitles": [],
+              "musicBrainzId": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

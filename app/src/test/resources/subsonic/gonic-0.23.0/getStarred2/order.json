@@ -1,0 +1,160 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getStarred2",
+    "scenario": "order",
+    "recordedAt": "2026-11-26",
+    "expected": "the starred songs, albums and artists of the account, each with a starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "starred2": {
+          "song": [
+            {
+              "id": "tr-15",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 96,
+              "contentType": "audio/flac",
+              "coverArt": "tr-15",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 35,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac",
+              "size": 428843,
+              "suffix": "flac",
+              "title": "Gulls Over Pier Nine",
+              "track": 3,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "starred": "2026-11-26T07:45:45.272013586Z",
+              "replayGain": {
+                "trackGain": -8.3,
+                "trackPeak": 0.97,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            },
+            {
+              "id": "tr-17",
+              "album": "Harbour Lights",
+              "albumId": "al-8",
+              "artist": "Lumen Fields",
+              "artistId": "ar-7",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 96,
+              "contentType": "audio/flac",
+              "coverArt": "tr-17",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 40,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-8",
+              "path": "Lumen Fields/Harbour Lights/2-02 Slack Water.flac",
+              "size": 490385,
+              "suffix": "flac",
+              "title": "Slack Water",
+              "track": 2,
+              "discNumber": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "starred": "2026-11-26T07:45:44.163173752Z",
+              "replayGain": {
+                "trackGain": -9.1,
+                "trackPeak": 0.84,
+                "albumGain": -8.1,
+                "albumPeak": 0.99
+              },
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

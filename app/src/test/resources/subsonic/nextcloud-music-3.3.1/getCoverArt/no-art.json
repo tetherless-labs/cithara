@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getCoverArt",
+    "scenario": "no-art",
+    "recordedAt": "2026-11-26",
+    "expected": "a placeholder image, or a refusal",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getCoverArt",
+    "query": {
+      "u": "{{u}}",
+      "p": "{{p}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "size": "160",
+      "id": "album-15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "6f94O7ERoaBcdBPzJ82h",
+      "Cache-Control": "private, max-age=2592000, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Expires": "Sat, 26 Dec 2026 07:55:56 GMT",
+      "Pragma": "cache",
+      "Content-Type": "image/png; charset=utf-8"
+    },
+    "binary": {
+      "firstBytesHex": "89504e470d0a1a0a0000000d49484452000000a0000000a0080200000004adf07a000000097048597300000ec400000ec401952b0e1b000006d549444154789c",
+      "sha256": "7535819704326e34e7aa74904994d9a9749c47311b88ee18ffa1e0deb5f7e12b",
+      "length": 1827
+    }
+  }
+}

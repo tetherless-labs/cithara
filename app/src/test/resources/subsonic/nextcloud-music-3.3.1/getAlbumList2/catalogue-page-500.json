@@ -1,0 +1,418 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getAlbumList2",
+    "scenario": "catalogue-page-500",
+    "recordedAt": "2026-11-26",
+    "expected": "alphabeticalByName, size 500, offset 0: every album",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getAlbumList2",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "alphabeticalByName",
+      "size": "500",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "aero348AGMkZQzaXyftD",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "albumList2": {
+          "album": [
+            {
+              "id": "album-18",
+              "artist": "Renée Caillaux",
+              "created": "2026-11-26T07:55:24.000Z",
+              "coverArt": "album-18",
+              "year": 2012,
+              "genre": "Jazz, Soul",
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "sortName": "Café Nocturne",
+              "artistId": "artist-13",
+              "name": "Café Nocturne",
+              "songCount": 4,
+              "duration": 105,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-9",
+              "artist": "Test Pattern Orchestra",
+              "created": "2026-11-26T07:55:14.000Z",
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "sortName": "Format Sampler",
+              "artistId": "artist-11",
+              "name": "Format Sampler",
+              "songCount": 6,
+              "duration": 60,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-4",
+              "artist": "Lumen Fields",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-4",
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "sortName": "Harbour Lights",
+              "artistId": "artist-3",
+              "name": "Harbour Lights",
+              "songCount": 6,
+              "duration": 194,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-1",
+              "artist": "Oriel Hart",
+              "created": "2026-11-26T07:55:13.000Z",
+              "year": 1996,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "sortName": "Lone Single",
+              "artistId": "artist-1",
+              "name": "Lone Single",
+              "songCount": 1,
+              "duration": 20,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-15",
+              "artist": "Oriel Hart",
+              "created": "2026-11-26T07:55:15.000Z",
+              "year": 2010,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "sortName": "Long Road Home",
+              "artistId": "artist-1",
+              "name": "Long Road Home",
+              "songCount": 2,
+              "duration": 750,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-14",
+              "artist": "Oriel Hart",
+              "created": "2026-11-26T07:55:14.000Z",
+              "year": 2006,
+              "genre": "Folk, (Unknown genre)",
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "(Unknown genre)"
+                }
+              ],
+              "sortName": "Loose Ends",
+              "artistId": "artist-1",
+              "name": "Loose Ends",
+              "songCount": 4,
+              "duration": 90,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-10",
+              "artist": "Various Artists",
+              "created": "2026-11-26T07:55:14.000Z",
+              "year": 1991,
+              "genre": "Electronic, Soul",
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "sortName": "Midnight Mixtape",
+              "artistId": "artist-7",
+              "name": "Midnight Mixtape",
+              "songCount": 3,
+              "duration": 77,
+              "isCompilation": true,
+              "recordLabels": []
+            },
+            {
+              "id": "album-13",
+              "artist": "Kasper Holm",
+              "created": "2026-11-26T07:55:14.000Z",
+              "year": 2001,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "sortName": "No Album",
+              "artistId": "artist-12",
+              "name": "No Album",
+              "songCount": 1,
+              "duration": 20,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-2",
+              "artist": "The Quartz Ensemble",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-2",
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "sortName": "Orchard Suite",
+              "artistId": "artist-2",
+              "name": "Orchard Suite",
+              "songCount": 6,
+              "duration": 171,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-12",
+              "artist": "Untagged",
+              "created": "2026-11-26T07:55:14.000Z",
+              "year": 1988,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "sortName": "Orphans",
+              "artistId": "artist-14",
+              "name": "Orphans",
+              "songCount": 1,
+              "duration": 20,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-11",
+              "artist": "Various Artists",
+              "created": "2026-11-26T07:55:14.000Z",
+              "year": 1999,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "sortName": "Rainy Day Sampler",
+              "artistId": "artist-7",
+              "name": "Rainy Day Sampler",
+              "songCount": 3,
+              "duration": 67,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-17",
+              "artist": "Tick Tock Quartet",
+              "created": "2026-11-26T07:55:15.000Z",
+              "year": 2020,
+              "genre": "Test Tone",
+              "genres": [
+                {
+                  "name": "Test Tone"
+                }
+              ],
+              "sortName": "Short Cuts",
+              "artistId": "artist-16",
+              "name": "Short Cuts",
+              "songCount": 600,
+              "duration": 600,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-8",
+              "artist": "Dust & Echoes",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-8",
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "sortName": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "artist-10",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "songCount": 6,
+              "duration": 141,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-7",
+              "artist": "Various Artists",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-7",
+              "year": 1984,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "sortName": "Summer Tape",
+              "artistId": "artist-7",
+              "name": "Summer Tape",
+              "songCount": 4,
+              "duration": 88,
+              "isCompilation": true,
+              "recordLabels": []
+            },
+            {
+              "id": "album-6",
+              "artist": "Tomas Lindqvist",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-6",
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "sortName": "Two Windows",
+              "artistId": "artist-5",
+              "name": "Two Windows",
+              "songCount": 4,
+              "duration": 111,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-3",
+              "artist": "Lumen Fields",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-3",
+              "year": 2014,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "sortName": "Words Without Music",
+              "artistId": "artist-3",
+              "name": "Words Without Music",
+              "songCount": 5,
+              "duration": 111,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-16",
+              "artist": "Северный Ветер",
+              "created": "2026-11-26T07:55:15.000Z",
+              "year": 2017,
+              "genre": "Folk",
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "sortName": "Тихие Огни",
+              "artistId": "artist-15",
+              "name": "Тихие Огни",
+              "songCount": 3,
+              "duration": 84,
+              "isCompilation": false,
+              "recordLabels": []
+            },
+            {
+              "id": "album-5",
+              "artist": "星屑ラジオ",
+              "created": "2026-11-26T07:55:14.000Z",
+              "coverArt": "album-5",
+              "year": 2021,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "sortName": "夜明けの地図",
+              "artistId": "artist-4",
+              "name": "夜明けの地図",
+              "songCount": 3,
+              "duration": 92,
+              "isCompilation": false,
+              "recordLabels": []
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

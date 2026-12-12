@@ -12,10 +12,10 @@
     </string-array>
 
     <string-array name="pref_cache_size_titles">
-        <item>Înalt</item>
-        <item>Mediu</item>
-        <item>Scăzut</item>
-        <item>Extra mare (1 GiB)</item>
+        <item>Mare (500 MiB)</item>
+        <item>Medie (250 MiB)</item>
+        <item>Mică (125 MiB)</item>
+        <item>Foarte mare (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
         <item>500</item>
@@ -25,9 +25,9 @@
     </string-array>
 
     <string-array name="pref_image_size_titles">
-        <item>Înalt</item>
-        <item>Mediu</item>
-        <item>Scăzut</item>
+        <item>Ridicată</item>
+        <item>Medie</item>
+        <item>Scăzută</item>
     </string-array>
     <string-array name="pref_image_size_values">
         <item>-1</item>
@@ -55,7 +55,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Implicit al serverului</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -84,7 +84,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Implicit al serverului</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -113,7 +113,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Implicit al serverului</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -142,7 +142,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Redare directă</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -157,7 +157,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Redare directă</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -172,7 +172,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Descărcare directă</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -187,9 +187,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>Înalt</item>
-        <item>Mediu</item>
-        <item>Scăzut</item>
+        <item>Mari</item>
+        <item>Medii</item>
+        <item>Mici</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -236,5 +236,64 @@
         <item>2</item>
         <item>3</item>
         <item>4</item>
+    </string-array>
+    <string-array name="dark_theme_style_titles">
+        <item>Standard</item>
+        <item>AMOLED (negru pur)</item>
+    </string-array>
+    <string-array name="song_preload_buffer_titles">
+        <item>5 secunde</item>
+        <item>30 de secunde</item>
+        <item>1 minut</item>
+        <item>3 minute</item>
+        <item>5 minute</item>
+    </string-array>
+    <string-array name="precache_tracks_titles">
+        <item>Dezactivat</item>
+        <item>Piesa următoare</item>
+        <item>Următoarele 2 piese</item>
+        <item>Următoarele 3 piese</item>
+        <item>Următoarele 5 piese</item>
+    </string-array>
+    <string-array name="tile_size_titles">
+        <item>Foarte mici</item>
+        <item>Mici</item>
+        <item>Medii</item>
+        <item>Mari</item>
+        <item>Foarte mari (implicit)</item>
+    </string-array>
+    <string-array name="selected_equalizer_entries">
+        <item>Dezactivat</item>
+        <item>Încorporat</item>
+        <item>Extern</item>
+        <item>Parametric (AutoEq)</item>
+    </string-array>
+    <string-array name="aa_tab_titles">
+        <item>Nu afișați</item>
+        <item>Acasă</item>
+        <item>Recente</item>
+        <item>Albume</item>
+        <item>Artiști</item>
+        <item>Playlisturi</item>
+        <item>Podcast</item>
+        <item>Radio</item>
+        <item>Folder</item>
+        <item>Albume cele mai ascultate</item>
+        <item>Albume adăugate</item>
+        <item>Pentru dvs.</item>
+        <item>Marcate</item>
+        <item>Piese</item>
+        <item>Genuri</item>
+    </string-array>
+    <string-array name="aa_starred_for_made_for_you_titles">
+        <item>Artiști marcați</item>
+        <item>Albume marcate</item>
+        <item>Piese marcate</item>
+    </string-array>
+    <string-array name="custom_commands_titles">
+        <item>Inimă</item>
+        <item>Repetare</item>
+        <item>Amestecare</item>
+        <item>Mix instant</item>
     </string-array>
 </resources>

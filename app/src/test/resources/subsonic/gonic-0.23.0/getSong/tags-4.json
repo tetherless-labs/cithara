@@ -1,0 +1,93 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getSong",
+    "scenario": "tags-4",
+    "recordedAt": "2026-11-26",
+    "expected": "路地裏の猫: the tags of the dataset",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-661"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "tr-661",
+          "album": "夜明けの地図",
+          "albumId": "al-34",
+          "artist": "星屑ラジオ",
+          "artistId": "ar-16",
+          "artists": [
+            {
+              "id": "ar-16",
+              "name": "星屑ラジオ"
+            }
+          ],
+          "displayArtist": "星屑ラジオ",
+          "albumArtists": [
+            {
+              "id": "ar-16",
+              "name": "星屑ラジオ"
+            }
+          ],
+          "displayAlbumArtist": "星屑ラジオ",
+          "contributors": [],
+          "displayComposer": "",
+          "bitRate": 96,
+          "contentType": "audio/flac",
+          "coverArt": "tr-661",
+          "created": "2020-01-01T00:00:00Z",
+          "duration": 31,
+          "genre": "Electronic",
+          "genres": [
+            {
+              "name": "Electronic"
+            }
+          ],
+          "isDir": false,
+          "isVideo": false,
+          "parent": "al-34",
+          "path": "星屑ラジオ/夜明けの地図/02 路地裏の猫.flac",
+          "size": 382402,
+          "suffix": "flac",
+          "title": "路地裏の猫",
+          "track": 2,
+          "type": "music",
+          "mediaType": "song",
+          "year": 2021,
+          "musicBrainzId": "",
+          "isrc": [],
+          "played": ""
+        }
+      }
+    }
+  }
+}

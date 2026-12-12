@@ -1,0 +1,283 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getArtists",
+    "scenario": "one-folder",
+    "recordedAt": "2026-11-26",
+    "expected": "the artists of one music folder",
+    "specRef": "Endpoints/getArtists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "artists": {
+          "ignoredArticles": "",
+          "index": [
+            {
+              "name": "d",
+              "artist": [
+                {
+                  "id": "ar-6",
+                  "name": "Dust & Echoes",
+                  "coverArt": "al-6",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "f",
+              "artist": [
+                {
+                  "id": "ar-1",
+                  "name": "Fenwick Lane",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "k",
+              "artist": [
+                {
+                  "id": "ar-2",
+                  "name": "Kasper Holm",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "l",
+              "artist": [
+                {
+                  "id": "ar-7",
+                  "name": "Lumen Fields",
+                  "coverArt": "al-9",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "m",
+              "artist": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "n",
+              "artist": [
+                {
+                  "id": "ar-4",
+                  "name": "Nadia Velluto",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "o",
+              "artist": [
+                {
+                  "id": "ar-3",
+                  "name": "Oriel Hart",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "r",
+              "artist": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux",
+                  "coverArt": "al-17",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "t",
+              "artist": [
+                {
+                  "id": "ar-10",
+                  "name": "Test Pattern Orchestra",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                },
+                {
+                  "id": "ar-11",
+                  "name": "The Quartz Ensemble",
+                  "coverArt": "al-22",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                },
+                {
+                  "id": "ar-12",
+                  "name": "Tick Tock Quartet",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "u",
+              "artist": [
+                {
+                  "id": "ar-13",
+                  "name": "Unknown Artist",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "v",
+              "artist": [
+                {
+                  "id": "ar-14",
+                  "name": "Various Artists",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "s",
+              "artist": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "x",
+              "artist": [
+                {
+                  "id": "ar-16",
+                  "name": "星屑ラジオ",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

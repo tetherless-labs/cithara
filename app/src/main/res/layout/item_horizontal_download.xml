@@ -44,9 +44,9 @@
         style="@style/LabelMedium"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
+        android:ellipsize="end"
         android:paddingEnd="12dp"
-        android:singleLine="true"
+        android:maxLines="1"
         android:text="@string/label_placeholder"
         app:layout_constraintVertical_chainStyle="packed"
         app:layout_constraintEnd_toStartOf="@+id/downloaded_item_more_button"
@@ -59,10 +59,10 @@
         style="@style/LabelSmall"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
+        android:ellipsize="end"
         android:paddingEnd="12dp"
         android:paddingBottom="6dp"
-        android:singleLine="true"
+        android:maxLines="1"
         android:text="@string/label_placeholder"
         app:layout_constraintTop_toBottomOf="@id/downloaded_item_title_text_view"
         app:layout_constraintEnd_toStartOf="@+id/downloaded_item_more_button"
@@ -73,8 +73,12 @@
         android:id="@+id/downloaded_item_more_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingVertical="12dp"
-        android:paddingStart="12dp"
+        android:contentDescription="@string/content_description_more_options"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:paddingStart="18dp"
+        android:paddingTop="15dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="15dp"
         app:layout_constraintBottom_toBottomOf="@+id/item_cover_image_view"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@+id/item_cover_image_view" >
@@ -82,7 +86,20 @@
         <ImageView
             android:layout_width="18dp"
             android:layout_height="18dp"
-            android:background="@drawable/ic_more_vert"
-            android:foreground="?android:attr/selectableItemBackgroundBorderless" />
+            android:background="@drawable/ic_more_vert" />
     </FrameLayout>
+
+    <!-- The pressed and focused highlight of the row, without the album or artist heading above it. It
+         takes the item's state and is not clickable itself, so every touch goes to the item. -->
+    <View
+        android:id="@+id/tile_highlight"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="?attr/selectableItemBackground"
+        android:duplicateParentState="true"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/divider" />
 </androidx.constraintlayout.widget.ConstraintLayout>

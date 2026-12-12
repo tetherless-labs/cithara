@@ -1,0 +1,492 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "all-libraries-1",
+    "recordedAt": "2026-11-26",
+    "expected": "the answer without musicFolderId",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Quartz",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "artist": [
+            {
+              "id": "11TW081JQ1b8nbteMtpyyq",
+              "name": "The Quartz Ensemble",
+              "albumCount": 1,
+              "musicBrainzId": "",
+              "sortName": "quartz ensemble",
+              "roles": [
+                "artist",
+                "maincredit",
+                "albumartist"
+              ]
+            }
+          ],
+          "album": [
+            {
+              "id": "6GvmWD0UH1nM9su5LF20QW",
+              "name": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "coverArt": "al-6GvmWD0UH1nM9su5LF20QW_075663bbe4576f24",
+              "songCount": 6,
+              "duration": 171,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1965,
+              "genre": "Classical",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "orchard suite",
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Spring",
+                  "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:1"
+                },
+                {
+                  "disc": 2,
+                  "title": "Autumn",
+                  "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2"
+                }
+              ],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ],
+          "song": [
+            {
+              "id": "51LFYDoCvE78OcX2zqKVTy",
+              "parent": "6GvmWD0UH1nM9su5LF20QW",
+              "isDir": false,
+              "title": "Thaw",
+              "album": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:1",
+              "size": 46530,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 24,
+              "bitRate": 14,
+              "path": "The Quartz Ensemble/Orchard Suite/01-01 - Thaw.ogg",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.182362261Z",
+              "albumId": "6GvmWD0UH1nM9su5LF20QW",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "thaw",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -5.2,
+                "albumGain": -5.9,
+                "trackPeak": 0.81,
+                "albumPeak": 0.88
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "albumArtists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5h9hhLtw6VhDu1HemKbxBb",
+              "parent": "6GvmWD0UH1nM9su5LF20QW",
+              "isDir": false,
+              "title": "Windfall",
+              "album": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2",
+              "size": 51692,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 26,
+              "bitRate": 15,
+              "path": "The Quartz Ensemble/Orchard Suite/02-01 - Windfall.ogg",
+              "discNumber": 2,
+              "created": "2026-11-26T16:30:47.190405678Z",
+              "albumId": "6GvmWD0UH1nM9su5LF20QW",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "windfall",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "albumArtists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5XdUyjSxXBRm6Wrjm8rc0g",
+              "parent": "6GvmWD0UH1nM9su5LF20QW",
+              "isDir": false,
+              "title": "First Blossom",
+              "album": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "track": 2,
+              "year": 1965,
+              "genre": "Classical",
+              "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:1",
+              "size": 58207,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 31,
+              "bitRate": 14,
+              "path": "The Quartz Ensemble/Orchard Suite/01-02 - First Blossom.ogg",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.182825845Z",
+              "albumId": "6GvmWD0UH1nM9su5LF20QW",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "first blossom",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "replayGain": {
+                "trackGain": -4.8,
+                "trackPeak": 0.77
+              },
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "albumArtists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "03iN8v0smLQXDhc8jg5I6Y",
+              "parent": "6GvmWD0UH1nM9su5LF20QW",
+              "isDir": false,
+              "title": "Harvest Table",
+              "album": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "track": 2,
+              "year": 1965,
+              "genre": "Classical",
+              "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2",
+              "size": 64169,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 33,
+              "bitRate": 14,
+              "path": "The Quartz Ensemble/Orchard Suite/02-02 - Harvest Table.ogg",
+              "discNumber": 2,
+              "created": "2026-11-26T16:30:47.191153886Z",
+              "albumId": "6GvmWD0UH1nM9su5LF20QW",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "harvest table",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                },
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "albumArtists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5aJUEuiCrKsB2CndqZrlaZ",
+              "parent": "6GvmWD0UH1nM9su5LF20QW",
+              "isDir": false,
+              "title": "Last Leaves",
+              "album": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "track": 3,
+              "year": 1965,
+              "genre": "Classical",
+              "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2",
+              "size": 56135,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 29,
+              "bitRate": 14,
+              "path": "The Quartz Ensemble/Orchard Suite/02-03 - Last Leaves.ogg",
+              "discNumber": 2,
+              "created": "2026-11-26T16:30:47.190012553Z",
+              "albumId": "6GvmWD0UH1nM9su5LF20QW",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "last leaves",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "albumArtists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "3vfnsWypOa4mVZZsrOSXTx",
+              "parent": "6GvmWD0UH1nM9su5LF20QW",
+              "isDir": false,
+              "title": "Rain Over Pruned Boughs",
+              "album": "Orchard Suite",
+              "artist": "The Quartz Ensemble",
+              "track": 3,
+              "year": 1965,
+              "genre": "Classical",
+              "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:1",
+              "size": 55667,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 28,
+              "bitRate": 15,
+              "path": "The Quartz Ensemble/Orchard Suite/01-03 - Rain Over Pruned Boughs.ogg",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.183175845Z",
+              "albumId": "6GvmWD0UH1nM9su5LF20QW",
+              "artistId": "11TW081JQ1b8nbteMtpyyq",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "rain over pruned boughs",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "albumArtists": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

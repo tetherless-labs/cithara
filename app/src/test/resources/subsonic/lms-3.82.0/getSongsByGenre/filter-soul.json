@@ -1,0 +1,261 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSongsByGenre",
+    "scenario": "filter-soul",
+    "recordedAt": "2026-11-26",
+    "expected": "getSongsByGenre Soul count 500",
+    "specRef": "Endpoints/getSongsByGenre.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSongsByGenre",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "genre": "Soul",
+      "count": "500",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "songsByGenre": {
+          "song": [
+            {
+              "album": "Midnight Mixtape",
+              "albumId": "al-11",
+              "artist": "Kasper Holm",
+              "artistId": "ar-12",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "",
+              "displayArtist": "Kasper Holm",
+              "duration": 26,
+              "explicitStatus": "",
+              "genre": "Soul",
+              "id": "tr-44",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Compilations/Midnight Mixtape/02 Closing Shift.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 214484,
+              "suffix": "m4a",
+              "title": "Closing Shift",
+              "track": 2,
+              "type": "music",
+              "year": 1991,
+              "replayGain": {},
+              "albumArtists": [],
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Midnight Mixtape",
+              "albumId": "al-11",
+              "artist": "Oriel Hart",
+              "artistId": "ar-6",
+              "bitDepth": 16,
+              "bitRate": 64,
+              "channelCount": 2,
+              "comment": "",
+              "contentType": "audio/mp4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "",
+              "displayArtist": "Oriel Hart",
+              "duration": 28,
+              "explicitStatus": "",
+              "genre": "Soul",
+              "id": "tr-45",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Compilations/Midnight Mixtape/03 Taxi Rank Blues.m4a",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 231121,
+              "suffix": "m4a",
+              "title": "Taxi Rank Blues",
+              "track": 3,
+              "type": "music",
+              "year": 1991,
+              "replayGain": {},
+              "albumArtists": [],
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Café Nocturne",
+              "albumId": "al-18",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-13",
+              "bitDepth": 0,
+              "bitRate": 49,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "coverArt": "art-10",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Renée Caillaux",
+              "displayArtist": "Renée Caillaux",
+              "duration": 27,
+              "explicitStatus": "",
+              "genre": "Soul",
+              "id": "tr-623",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Renée Caillaux/Café Nocturne/02 Señorita del Mañana.opus",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 48000,
+              "size": 167055,
+              "suffix": "opus",
+              "title": "Señorita del Mañana",
+              "track": 2,
+              "type": "music",
+              "year": 2012,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                },
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            },
+            {
+              "album": "Café Nocturne",
+              "albumId": "al-18",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-13",
+              "bitDepth": 0,
+              "bitRate": 49,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/ogg",
+              "coverArt": "art-10",
+              "created": "2020-01-01T00:00:00.000Z",
+              "discNumber": 1,
+              "displayAlbumArtist": "Renée Caillaux",
+              "displayArtist": "Renée Caillaux",
+              "duration": 29,
+              "explicitStatus": "",
+              "genre": "Soul",
+              "id": "tr-663",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "Renée Caillaux/Café Nocturne/03 Smørrebrød Blues.opus",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 48000,
+              "size": 179304,
+              "suffix": "opus",
+              "title": "Smørrebrød Blues",
+              "track": 3,
+              "type": "music",
+              "year": 2012,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

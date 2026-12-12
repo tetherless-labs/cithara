@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getSong",
+    "scenario": "quirk-play-count-before",
+    "recordedAt": "2026-11-26",
+    "expected": "the song with its playCount, absent while it is 0",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-2"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "tr-2",
+          "album": "Midnight Mixtape",
+          "albumId": "al-3",
+          "artist": "Kasper Holm",
+          "artistId": "ar-2",
+          "artists": [
+            {
+              "id": "ar-2",
+              "name": "Kasper Holm"
+            }
+          ],
+          "displayArtist": "Kasper Holm",
+          "albumArtists": [
+            {
+              "id": "ar-1",
+              "name": "Fenwick Lane"
+            }
+          ],
+          "displayAlbumArtist": "Fenwick Lane",
+          "contributors": [],
+          "displayComposer": "",
+          "bitRate": 65,
+          "contentType": "audio/mp4",
+          "created": "2020-01-01T00:00:00Z",
+          "duration": 26,
+          "genre": "Soul",
+          "genres": [
+            {
+              "name": "Soul"
+            }
+          ],
+          "isDir": false,
+          "isVideo": false,
+          "parent": "al-3",
+          "path": "Compilations/Midnight Mixtape/02 Closing Shift.m4a",
+          "size": 214484,
+          "suffix": "m4a",
+          "title": "Closing Shift",
+          "track": 2,
+          "type": "music",
+          "mediaType": "song",
+          "year": 1991,
+          "musicBrainzId": "",
+          "isrc": [],
+          "played": ""
+        }
+      }
+    }
+  }
+}

@@ -6,11 +6,11 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
-    <androidx.core.widget.NestedScrollView
+    <com.gesaracino.cithara.ui.components.FocusSafeNestedScrollView
         android:id="@+id/search_result_nested_scroll_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:layout_behavior="@string/searchbar_scrolling_view_behavior">
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <!-- Search result -->
         <LinearLayout
@@ -18,123 +18,205 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingTop="64dp"
+            android:paddingTop="8dp"
             android:paddingBottom="@dimen/global_padding_bottom">
 
-            <!--  Artist  -->
-            <LinearLayout
-                android:id="@+id/search_artist_sector"
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/search_loading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingBottom="8dp"
-                android:visibility="gone">
+                android:indeterminate="true"
+                android:visibility="gone" />
 
-                <TextView
-                    style="@style/TitleLarge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingTop="20dp"
-                    android:paddingEnd="16dp"
-                    android:text="@string/search_title_artist" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/search_result_artist_recycler_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="8dp"
-                    android:clipToPadding="false"
-                    android:paddingStart="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="8dp" />
-            </LinearLayout>
-
-            <!--  Album  -->
-            <LinearLayout
-                android:id="@+id/search_album_sector"
+            <!-- "Can't search right now" (the saved playlists below it still answer) -->
+            <TextView
+                android:id="@+id/search_error_message"
+                style="@style/LabelMedium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
+                android:minHeight="56dp"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="12dp"
+                android:text="@string/search_suggestion_error"
+                android:textColor="@color/subtitleTextColor"
+                android:visibility="gone" />
+
+            <!-- Online failure: "Couldn't search. Try again." -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/search_retry"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/action_feedback_retry"
+                android:visibility="gone" />
+
+            <!-- Offline answer built from what is saved on the phone -->
+            <TextView
+                android:id="@+id/search_offline_notice"
+                style="@style/LabelMedium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="16dp"
                 android:paddingBottom="8dp"
-                android:visibility="gone">
+                android:text="@string/offline_refresh"
+                android:textColor="@color/subtitleTextColor"
+                android:visibility="gone" />
 
-                <TextView
-                    style="@style/TitleLarge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingTop="20dp"
-                    android:paddingEnd="16dp"
-                    android:text="@string/search_title_album" />
+            <!-- Top result -->
+            <TextView
+                android:id="@+id/search_top_result_title_label"
+                style="@style/TitleLarge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="8dp"
+                android:text="@string/search_top_result"
+                android:visibility="gone" />
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/search_result_album_recycler_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="8dp"
-                    android:clipToPadding="false"
-                    android:paddingStart="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="8dp" />
-            </LinearLayout>
+            <include
+                android:id="@+id/search_top_result"
+                layout="@layout/item_search_top_result" />
 
-            <!--  Songs  -->
+            <!-- Songs -->
             <LinearLayout
                 android:id="@+id/search_song_sector"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingBottom="8dp"
-                android:visibility="gone">
+                style="@style/SectionSector"
+                tools:visibility="visible">
+
+                <LinearLayout style="@style/SectionHeaderRow">
+
+                    <TextView
+                        style="@style/SectionTitle"
+                        android:text="@string/search_title_song" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/search_song_see_all"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/section_see_all"
+                        android:visibility="gone" />
+                </LinearLayout>
 
                 <TextView
-                    style="@style/TitleLarge"
+                    android:id="@+id/search_play_all"
+                    style="@style/LabelMedium"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:drawablePadding="12dp"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
                     android:paddingStart="16dp"
-                    android:paddingTop="20dp"
                     android:paddingEnd="16dp"
-                    android:text="@string/search_title_song" />
+                    android:textColor="?attr/colorPrimary"
+                    android:visibility="gone"
+                    app:drawableStartCompat="@drawable/ic_play"
+                    app:drawableTint="?attr/colorPrimary" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/search_result_tracks_recycler_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="8dp"
-                    android:clipToPadding="false"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp" />
-
-                <TextView
-                    android:id="@+id/allSongs"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:text="@string/search_all_songs_loading"
-                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/allsongsview"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-
+                    style="@style/SectionList.Inset"
+                    android:nestedScrollingEnabled="false" />
             </LinearLayout>
 
+            <!-- Albums -->
+            <LinearLayout
+                android:id="@+id/search_album_sector"
+                style="@style/SectionSector"
+                tools:visibility="visible">
+
+                <LinearLayout style="@style/SectionHeaderRow">
+
+                    <TextView
+                        style="@style/SectionTitle"
+                        android:text="@string/search_title_album" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/search_album_see_all"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/section_see_all"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/search_result_album_recycler_view"
+                    style="@style/SectionList.Inset"
+                    android:nestedScrollingEnabled="false" />
+            </LinearLayout>
+
+            <!-- Artists -->
+            <LinearLayout
+                android:id="@+id/search_artist_sector"
+                style="@style/SectionSector"
+                tools:visibility="visible">
+
+                <LinearLayout style="@style/SectionHeaderRow">
+
+                    <TextView
+                        style="@style/SectionTitle"
+                        android:text="@string/search_title_artist" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/search_artist_see_all"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/section_see_all"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/search_result_artist_recycler_view"
+                    style="@style/SectionList.Inset"
+                    android:nestedScrollingEnabled="false" />
+            </LinearLayout>
+
+            <!-- Playlists -->
+            <LinearLayout
+                android:id="@+id/search_playlist_sector"
+                style="@style/SectionSector"
+                tools:visibility="visible">
+
+                <LinearLayout style="@style/SectionHeaderRow">
+
+                    <TextView
+                        style="@style/SectionTitle"
+                        android:text="@string/search_title_playlist" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/search_playlist_see_all"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/section_see_all"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/search_result_playlist_recycler_view"
+                    style="@style/SectionList.Inset"
+                    android:nestedScrollingEnabled="false" />
+            </LinearLayout>
+
+            <!-- No results -->
             <LinearLayout
                 android:id="@+id/emptyResponseContainer"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:paddingTop="@dimen/_150sdp"
+                android:layout_height="wrap_content"
                 android:gravity="center"
                 android:orientation="vertical"
+                android:paddingTop="@dimen/_150sdp"
                 android:visibility="gone"
                 tools:visibility="visible">
 
@@ -142,31 +224,29 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:adjustViewBounds="true"
+                    android:importantForAccessibility="no"
                     android:maxWidth="240dp"
                     android:maxHeight="240dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ui_empty_response" />
 
                 <TextView
+                    android:id="@+id/search_no_results_text"
                     style="@style/LabelMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="12dp"
-                    android:text="@string/search_title_empty_response" />
-
-                <TextView
-                    style="@style/LabelSmall"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_horizontal"
-                    android:paddingStart="6dp"
-                    android:paddingEnd="6dp"
-                    android:text="@string/search_description_empty_response" />
+                    android:paddingStart="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="16dp"
+                    tools:text="No results for “zzz”" />
             </LinearLayout>
         </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
+    </com.gesaracino.cithara.ui.components.FocusSafeNestedScrollView>
 
+    <!-- The bar and the chips stay put: no scroll flags on the bar (it has them by default). -->
     <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/search_app_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
@@ -177,9 +257,76 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/search_hint"
-            app:elevation="0dp"
-            app:backgroundTint="?attr/colorSurfaceContainer"/>
+            app:backgroundTint="?attr/colorSurfaceContainer"
+            app:defaultScrollFlagsEnabled="false"
+            app:elevation="0dp" />
 
+        <!-- The connection status, under the bar: saved results are not current while it shows. -->
+        <include
+            android:id="@+id/offline_status_chip"
+            layout="@layout/view_offline_status_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:visibility="gone" />
+
+        <HorizontalScrollView
+            android:id="@+id/search_chips_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/search_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="4dp"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/search_chip_all"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="@string/search_filter_all" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/search_chip_songs"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/search_title_song" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/search_chip_albums"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/search_title_album" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/search_chip_artists"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/search_title_artist" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/search_chip_playlists"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/search_title_playlist" />
+            </com.google.android.material.chip.ChipGroup>
+        </HorizontalScrollView>
     </com.google.android.material.appbar.AppBarLayout>
 
     <com.google.android.material.search.SearchView

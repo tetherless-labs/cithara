@@ -1,0 +1,326 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getAlbumList2",
+    "scenario": "quirk-by-year-window-forward",
+    "recordedAt": "2026-11-27",
+    "expected": "byYear from 1990 to 2010: the albums of the range, in the server's order",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "byYear",
+      "size": "500",
+      "offset": "0",
+      "fromYear": "1990",
+      "toYear": "2010"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "albumList2": {
+          "album": [
+            {
+              "artist": "Various Artists",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "",
+              "duration": 77,
+              "explicitStatus": "",
+              "genre": "Soul",
+              "id": "al-11",
+              "isCompilation": true,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Midnight Mixtape",
+              "playCount": 0,
+              "played": "",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 1991,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1991
+              },
+              "artists": [],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                },
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Oriel Hart",
+              "artistId": "ar-6",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Oriel Hart",
+              "duration": 19,
+              "explicitStatus": "",
+              "genre": "Pop",
+              "id": "al-9",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Lone Single",
+              "playCount": 0,
+              "played": "",
+              "songCount": 1,
+              "sortName": "",
+              "version": "",
+              "year": 1996,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1996
+              },
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Various Artists",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "",
+              "duration": 66,
+              "explicitStatus": "",
+              "genre": "Pop",
+              "id": "al-12",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Rainy Day Sampler",
+              "playCount": 0,
+              "played": "2026-11-26T19:16:53.000Z",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 1999,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 1999
+              },
+              "artists": [],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Mira Okonkwo, Tomas Lindqvist",
+              "coverArt": "art-5",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Mira Okonkwo, Tomas Lindqvist",
+              "duration": 111,
+              "explicitStatus": "",
+              "genre": "Jazz",
+              "id": "al-4",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Two Windows",
+              "playCount": 0,
+              "played": "2026-11-26T14:34:38.000Z",
+              "songCount": 4,
+              "sortName": "",
+              "version": "",
+              "year": 2003,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2003
+              },
+              "artists": [
+                {
+                  "id": "ar-3",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Oriel Hart",
+              "artistId": "ar-6",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Oriel Hart",
+              "duration": 89,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "al-14",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Loose Ends",
+              "playCount": 0,
+              "played": "2026-11-26T19:13:59.000Z",
+              "songCount": 4,
+              "sortName": "",
+              "version": "",
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Dust & Echoes",
+              "artistId": "ar-9",
+              "coverArt": "art-9",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Dust & Echoes",
+              "duration": 140,
+              "explicitStatus": "",
+              "genre": "Rock",
+              "id": "al-6",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "playCount": 0,
+              "played": "",
+              "songCount": 6,
+              "sortName": "",
+              "version": "",
+              "year": 2008,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2008
+              },
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            },
+            {
+              "artist": "Oriel Hart",
+              "artistId": "ar-6",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "Oriel Hart",
+              "duration": 749,
+              "explicitStatus": "",
+              "genre": "Folk",
+              "id": "al-16",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "Long Road Home",
+              "playCount": 0,
+              "played": "2026-11-26T19:21:23.000Z",
+              "songCount": 2,
+              "sortName": "",
+              "version": "",
+              "year": 2010,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2010
+              },
+              "artists": [
+                {
+                  "id": "ar-6",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

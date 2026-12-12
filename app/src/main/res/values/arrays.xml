@@ -21,10 +21,10 @@
 
 
     <string-array name="pref_cache_size_titles">
-        <item>High</item>
-        <item>Medium</item>
-        <item>Low</item>
-        <item>Extra High (1 GiB)</item>
+        <item>High (500 MiB)</item>
+        <item>Medium (250 MiB)</item>
+        <item>Low (125 MiB)</item>
+        <item>Extra high (1 GiB)</item>
     </string-array>
     <string-array name="pref_cache_size_values">
         <item>500</item>
@@ -64,7 +64,7 @@
     </string-array>
 
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>Original</item>
+        <item>Server default</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -93,7 +93,7 @@
     </string-array>
 
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>Original</item>
+        <item>Server default</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -122,7 +122,7 @@
     </string-array>
 
     <string-array name="max_bitrate_download_list_titles">
-        <item>Original</item>
+        <item>Server default</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -151,7 +151,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>Direct play</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -166,7 +166,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>Direct play</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -181,7 +181,7 @@
     </string-array>
 
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>Direct download</item>
+        <item>Original</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>Mp3</item>
@@ -196,9 +196,9 @@
     </string-array>
 
     <string-array name="rounded_corner_size_titles">
-        <item>High</item>
+        <item>Large</item>
         <item>Medium</item>
-        <item>Low</item>
+        <item>Small</item>
     </string-array>
     <string-array name="rounded_corner_size_values">
         <item>18</item>
@@ -244,7 +244,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
 
     <string-array name="precache_tracks_titles">
@@ -314,11 +314,11 @@
     </string-array>
 		
     <string-array name="tile_size_titles">
-        <item>Tiny</item>
+        <item>Extra small</item>
         <item>Small</item>
         <item>Medium</item>
         <item>Large</item>
-        <item>Default</item>
+        <item>Extra large (default)</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -329,7 +329,7 @@
     </string-array>
 
     <string-array name="selected_equalizer_entries">
-        <item>Default</item>
+        <item>Off</item>
         <item>Built-in</item>
         <item>External</item>
         <item>Parametric (AutoEq)</item>
@@ -374,15 +374,12 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
     </string-array>
 
     <string-array name="aa_starred_for_made_for_you_titles">
-        <item>Star artists</item>
-        <item>Star albums</item>
-        <item>Star tracks</item>
+        <item>Starred artists</item>
+        <item>Starred albums</item>
+        <item>Starred tracks</item>
     </string-array>
     <string-array name="aa_starred_for_made_for_you_values" translatable="false">
         <item>0</item>
@@ -401,12 +398,6 @@
         <item>[repeatID]</item>
         <item>[shuffleID]</item>
         <item>[instantMixID]</item>
-    </string-array>
-
-    <string-array name="la_backups_automatic_dropdown_items">
-        <item>@string/la_backups_section_automatic_dropdown_item_hourly</item>
-        <item>@string/la_backups_section_automatic_dropdown_item_daily</item>
-        <item>@string/la_backups_section_automatic_dropdown_item_weekly</item>
     </string-array>
 
 </resources>

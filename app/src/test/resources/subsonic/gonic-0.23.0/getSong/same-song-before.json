@@ -1,0 +1,93 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getSong",
+    "scenario": "same-song-before",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-22"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "tr-22",
+          "album": "Words Without Music",
+          "albumId": "al-9",
+          "artist": "Lumen Fields",
+          "artistId": "ar-7",
+          "artists": [
+            {
+              "id": "ar-7",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "albumArtists": [
+            {
+              "id": "ar-7",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayAlbumArtist": "Lumen Fields",
+          "contributors": [],
+          "displayComposer": "",
+          "bitRate": 97,
+          "contentType": "audio/flac",
+          "coverArt": "tr-22",
+          "created": "2020-01-01T00:00:00Z",
+          "duration": 24,
+          "genre": "Rock",
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "isDir": false,
+          "isVideo": false,
+          "parent": "al-9",
+          "path": "Lumen Fields/Words Without Music/04 Both Ways.flac",
+          "size": 293855,
+          "suffix": "flac",
+          "title": "Both Ways",
+          "track": 4,
+          "type": "music",
+          "mediaType": "song",
+          "year": 2014,
+          "musicBrainzId": "",
+          "isrc": [],
+          "played": ""
+        }
+      }
+    }
+  }
+}

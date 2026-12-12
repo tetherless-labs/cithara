@@ -1,1016 +1,532 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Pull down to load every section again from the server (HomeViewModel.refreshAll). -->
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/fragment_home_nested_scroll_view"
+    android:id="@+id/home_music_swipe_refresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+<androidx.core.widget.NestedScrollView
+    android:id="@+id/fragment_home_nested_scroll_view"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:id="@+id/home_linear_layout_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:paddingTop="@dimen/section_first_margin_top"
         android:paddingBottom="@dimen/global_padding_bottom">
 
-        <!--  Download/Sync starred  -->
+        <!--  Starred music that is not downloaded yet  -->
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/home_sync_starred_card"
-            style="?attr/materialCardViewOutlinedStyle"
+            android:id="@+id/home_download_row"
+            style="?attr/materialCardViewFilledStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="24dp"
-            android:visibility="gone">
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="12dp">
-
-                <!-- Title, secondary and supporting text -->
-                <TextView
-                    android:id="@+id/home_sync_starred_title"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_sync_starred_title"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textFontWeight="600"
-                    app:layout_constraintEnd_toStartOf="@id/vertical_guideline"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <TextView
-                    android:id="@+id/home_sync_starred_subtitle"
-                    style="@style/TitleMedium"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_sync_starred_subtitle"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_title" />
-
-                <TextView
-                    android:id="@+id/home_sync_starred_tracks_to_sync"
-                    style="@style/TitleSmall"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="16dp"
-                    android:text="@string/home_sync_starred_subtitle"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_subtitle" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:gravity="end"
-                    android:orientation="horizontal"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_tracks_to_sync">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/home_sync_starred_cancel"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="8dp"
-                        android:text="@string/home_sync_starred_cancel" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/home_sync_starred_download"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/home_sync_starred_download" />
-
-                </LinearLayout>
-
-                <androidx.constraintlayout.widget.Guideline
-                    android:id="@+id/vertical_guideline"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    app:layout_constraintGuide_percent="0.90" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!--  Download/Sync starred albums  -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/home_sync_starred_albums_card"
-            style="?attr/materialCardViewOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="24dp"
-            android:visibility="gone">
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="12dp">
-
-                <!-- Title, secondary and supporting text -->
-                <TextView
-                    android:id="@+id/home_sync_starred_albums_title"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_sync_starred_albums_title"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textFontWeight="600"
-                    app:layout_constraintEnd_toStartOf="@id/vertical_guideline_albums"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <TextView
-                    android:id="@+id/home_sync_starred_albums_subtitle"
-                    style="@style/TitleMedium"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_sync_starred_albums_subtitle"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_albums_title" />
-
-                <TextView
-                    android:id="@+id/home_sync_starred_albums_to_sync"
-                    style="@style/TitleSmall"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="16dp"
-                    android:text="@string/home_sync_starred_albums_subtitle"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_albums_subtitle" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:gravity="end"
-                    android:orientation="horizontal"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_albums_to_sync">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/home_sync_starred_albums_cancel"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="8dp"
-                        android:text="@string/home_sync_starred_cancel" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/home_sync_starred_albums_download"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/home_sync_starred_download" />
-
-                </LinearLayout>
-
-                <androidx.constraintlayout.widget.Guideline
-                    android:id="@+id/vertical_guideline_albums"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    app:layout_constraintGuide_percent="0.90" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!--  Download/Sync starred artists  -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/home_sync_starred_artists_card"
-            style="?attr/materialCardViewOutlinedStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="24dp"
-            android:visibility="gone">
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="12dp">
-
-                <!-- Title, secondary and supporting text -->
-                <TextView
-                    android:id="@+id/home_sync_starred_artists_title"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_sync_starred_artists_title"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textFontWeight="600"
-                    app:layout_constraintEnd_toStartOf="@id/vertical_guideline_artists"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <TextView
-                    android:id="@+id/home_sync_starred_artists_subtitle"
-                    style="@style/TitleMedium"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_sync_starred_artists_subtitle"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_artists_title" />
-
-                <TextView
-                    android:id="@+id/home_sync_starred_artists_to_sync"
-                    style="@style/TitleSmall"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="16dp"
-                    android:text="@string/home_sync_starred_artists_subtitle"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_artists_subtitle" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:gravity="end"
-                    android:orientation="horizontal"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/home_sync_starred_artists_to_sync">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/home_sync_starred_artists_cancel"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="8dp"
-                        android:text="@string/home_sync_starred_cancel" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/home_sync_starred_artists_download"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/home_sync_starred_download" />
-
-                </LinearLayout>
-
-                <androidx.constraintlayout.widget.Guideline
-                    android:id="@+id/vertical_guideline_artists"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    app:layout_constraintGuide_percent="0.90" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!--  Discover music  -->
-        <LinearLayout
-            android:id="@+id/home_discover_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
+            android:layout_marginHorizontal="@dimen/screen_margin"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="@dimen/section_margin_bottom"
             android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorSurfaceContainer"
+            app:cardCornerRadius="12dp"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="4dp"
                 android:paddingBottom="8dp">
 
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_download"
+                    app:tint="?attr/colorOnSurface" />
+
                 <TextView
-                    android:id="@+id/discovery_text_view_refreshable"
-                    style="@style/TitleLarge"
+                    android:id="@+id/home_download_row_text"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_discovery" />
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textFontWeight="500"
+                    tools:text="12 starred songs and 2 albums aren't downloaded" />
 
-                <TextView
-                    android:id="@+id/discovery_text_view_clickable"
-                    style="@style/TitleMedium"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/home_download_row_button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_discovery_shuffle_all_button" />
+                    android:text="@string/home_sync_starred_download" />
+
+                <ImageButton
+                    android:id="@+id/home_download_row_dismiss"
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/home_download_row_dismiss"
+                    android:src="@drawable/ic_close" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Discover music -->
+        <LinearLayout
+            android:id="@+id/home_discover_sector"
+            style="@style/SectionSector"
+            tools:visibility="visible">
+
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/discovery_title_text_view"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_discovery" />
+
+                <ImageButton
+                    android:id="@+id/discovery_text_view_clickable"
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/home_title_discovery_shuffle_all_button"
+                    android:src="@drawable/ic_shuffle" />
             </LinearLayout>
 
-            <!--  slideview  -->
+            <TextView
+                android:id="@+id/discover_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/discover_song_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <!--  Continue listening -->
+        <!-- Continue listening -->
         <LinearLayout
             android:id="@+id/home_continue_listening_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
+            style="@style/SectionSector"
+            tools:visibility="visible">
+
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/continue_listening_title"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_continue_listening" />
+            </LinearLayout>
 
             <TextView
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="8dp"
-                android:text="@string/home_title_continue_listening" />
+                android:id="@+id/continue_listening_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/continue_listening_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <!--  Similar tracks -->
+        <!-- Similar tracks -->
         <LinearLayout
             android:id="@+id/home_similar_tracks_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <TextView
-                android:id="@+id/similar_tracks_pre_text_view"
-                style="@style/TitleMedium"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_subtitle_made_for_you"
-                android:textAllCaps="true" />
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/similar_tracks_title_text_view"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_made_for_you" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/similar_tracks_text_view_refreshable"
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_made_for_you" />
+                android:id="@+id/similar_tracks_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/similar_tracks_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
-
-            <TextView
-                android:id="@+id/most_streamed_song_pre_text_view"
-                style="@style/TitleMedium"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_subtitle_best_of"
-                android:textAllCaps="true" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <!--  Best of -->
+        <!-- Best of -->
         <LinearLayout
             android:id="@+id/home_best_of_artist_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/best_of_artist_title_text_view"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_best_of" />
+            </LinearLayout>
+
             <TextView
-                android:id="@+id/best_of_artist_text_view_refreshable"
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_best_of" />
+                android:id="@+id/best_of_artist_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/best_of_artist_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <!--  Radio Artist -->
-        <LinearLayout
-            android:id="@+id/home_radio_artist_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <TextView
-                android:id="@+id/radio_artist_text_view_refreshable"
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_radio_station" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/radio_artist_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
-        </LinearLayout>
-
-        <View
-            android:id="@+id/after_radio_artist_divider"
-            style="@style/Divider"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginBottom="8dp"
-            android:visibility="gone"
-            tools:visibility="visible" />
-
-        <!--  Grid tracks -->
+        <!-- Grid tracks -->
         <LinearLayout
             android:id="@+id/home_grid_tracks_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <TextView
-                android:id="@+id/grid_tracks_pre_text_view"
-                style="@style/TitleMedium"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_last_week"
-                android:textAllCaps="true" />
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/grid_tracks_text_view"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_top_songs" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/top_songs_period_button"
+                    style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="12dp"
+                    android:insetTop="8dp"
+                    android:insetBottom="8dp"
+                    android:minWidth="0dp"
+                    android:minHeight="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="0dp"
+                    android:text="@string/home_top_songs_period_week"
+                    android:textSize="14sp"
+                    app:cornerRadius="8dp"
+                    app:icon="@drawable/ic_expand_more"
+                    app:iconGravity="textEnd"
+                    app:iconPadding="4dp"
+                    app:iconSize="18dp" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/grid_tracks_text_view"
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_top_songs" />
+                android:id="@+id/top_songs_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/top_songs_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
-
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
-
-        <View
-            android:id="@+id/after_grid_divider"
-            style="@style/Divider"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginBottom="8dp"
-            android:visibility="gone"
-            tools:visibility="visible" />
 
         <!-- Favorites -->
         <LinearLayout
             android:id="@+id/starred_tracks_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
 
                 <TextView
-                    android:id="@+id/starred_tracks_text_view_refreshable"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:id="@+id/starred_tracks_title_text_view"
+                    style="@style/SectionTitle"
                     android:text="@string/home_title_starred_tracks" />
 
-                <TextView
+                <ImageButton
                     android:id="@+id/starred_tracks_text_view_clickable"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_starred_tracks_see_all_button" />
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/starred_tracks_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/starred_tracks_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
 
-        <!--Starred Albums-->
+        <!-- Starred albums -->
         <LinearLayout
             android:id="@+id/starred_albums_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
 
                 <TextView
-                    android:id="@+id/starred_albums_text_view_refreshable"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:id="@+id/starred_albums_title_text_view"
+                    style="@style/SectionTitle"
                     android:text="@string/home_title_starred_albums" />
 
-                <TextView
+                <ImageButton
                     android:id="@+id/starred_albums_text_view_clickable"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_starred_albums_see_all_button" />
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/starred_albums_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/starred_albums_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
 
-        <!--Starred Artists-->
+        <!-- Starred artists -->
         <LinearLayout
             android:id="@+id/starred_artists_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
 
                 <TextView
-                    android:id="@+id/starred_artists_text_view_refreshable"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:id="@+id/starred_artists_title_text_view"
+                    style="@style/SectionTitle"
                     android:text="@string/home_title_starred_artists" />
 
-                <TextView
+                <ImageButton
                     android:id="@+id/starred_artists_text_view_clickable"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_starred_artists_see_all_button" />
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/starred_artists_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/starred_artists_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
 
-        <View
-            android:id="@+id/after_favorites_divider"
-            style="@style/Divider"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginBottom="8dp"
-            android:visibility="gone"
-            tools:visibility="visible" />
-
+        <!-- New releases -->
         <LinearLayout
             android:id="@+id/home_new_releases_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  New releases  -->
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/new_releases_title"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_new_releases" />
+            </LinearLayout>
+
             <TextView
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_new_releases" />
+                android:id="@+id/new_releases_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/new_releases_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
 
-        <!-- Fashback -->
+        <!-- Flashback -->
         <LinearLayout
             android:id="@+id/home_flashback_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/flashback_title"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_flashback" />
+            </LinearLayout>
+
             <TextView
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_flashback" />
+                android:id="@+id/flashback_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/years_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <View
-            style="@style/Divider"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginBottom="8dp"
-            android:visibility="gone"
-            tools:visibility="visible" />
-
-        <!--  Most played albums -->
+        <!-- Most played albums -->
         <LinearLayout
             android:id="@+id/home_most_played_albums_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
 
                 <TextView
-                    android:id="@+id/most_played_albums_text_view_refreshable"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:id="@+id/most_played_albums_title_text_view"
+                    style="@style/SectionTitle"
                     android:text="@string/home_title_most_played" />
 
-                <TextView
+                <ImageButton
                     android:id="@+id/most_played_albums_text_view_clickable"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_most_played_see_all_button" />
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/most_played_albums_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/most_played_albums_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <!--  Recently played albums -->
+        <!-- Recently played albums -->
         <LinearLayout
             android:id="@+id/home_recently_played_albums_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
 
                 <TextView
-                    android:id="@+id/recently_played_albums_text_view_refreshable"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:id="@+id/recently_played_albums_title_text_view"
+                    style="@style/SectionTitle"
                     android:text="@string/home_title_last_played" />
 
-
-                <TextView
+                <ImageButton
                     android:id="@+id/recently_played_albums_text_view_clickable"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_last_played_see_all_button" />
-
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/recently_played_albums_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recently_played_albums_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
-        <!--  Recently added albums -->
+        <!-- Recently added albums -->
         <LinearLayout
             android:id="@+id/home_recently_added_albums_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-            <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
 
                 <TextView
-                    android:id="@+id/recently_added_albums_text_view_refreshable"
-                    style="@style/TitleLarge"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
+                    android:id="@+id/recently_added_albums_title_text_view"
+                    style="@style/SectionTitle"
                     android:text="@string/home_title_recently_added" />
 
-
-                <TextView
+                <ImageButton
                     android:id="@+id/recently_added_albums_text_view_clickable"
-                    style="@style/TitleMedium"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/home_title_recently_added_see_all_button" />
-
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/recently_added_albums_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recently_added_albums_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList" />
         </LinearLayout>
 
         <!-- Playlists -->
         <LinearLayout
             android:id="@+id/pinned_playlists_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
-                <!--  Label and button  -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/pinned_playlists_text_view"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_pinned_playlists" />
+
+                <ImageButton
+                    android:id="@+id/playlist_catalogue_text_view_clickable"
+                    style="@style/SectionIconButton"
+                    android:contentDescription="@string/section_see_all"
+                    android:src="@drawable/ic_chevron_right" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/pinned_playlists_text_view"
-                style="@style/TitleLarge"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:text="@string/home_title_pinned_playlists" />
-
-            <TextView
-                android:id="@+id/playlist_catalogue_text_view_clickable"
-                style="@style/TitleMedium"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:text="@string/library_title_playlist_see_all_button" />
-                </LinearLayout>
+                android:id="@+id/pinned_playlists_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/pinned_playlists_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
 
         <!-- Shares -->
         <LinearLayout
             android:id="@+id/shares_sector"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
+            style="@style/SectionSector"
             tools:visibility="visible">
 
+            <LinearLayout style="@style/SectionHeaderRow">
+
+                <TextView
+                    android:id="@+id/shares_title_text_view"
+                    style="@style/SectionTitle"
+                    android:text="@string/home_title_shares" />
+            </LinearLayout>
+
             <TextView
-                android:id="@+id/shares_text_view_refreshable"
-                style="@style/TitleLarge"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="16dp"
-                android:paddingTop="16dp"
-                android:paddingEnd="16dp"
-                android:text="@string/home_title_shares" />
+                android:id="@+id/shares_notice"
+                style="@style/SectionNotice"
+                tools:text="@string/section_offline_nothing_saved"
+                tools:visibility="visible" />
+
+            <TextView
+                android:id="@+id/shares_revocation_pending"
+                style="@style/SectionNotice"
+                android:text="@string/share_revoke_pending"
+                android:visibility="gone" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/shares_recycler_view"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:clipToPadding="false"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp" />
+                style="@style/SectionList.Inset.Paged" />
         </LinearLayout>
 
         <Button
@@ -1021,7 +537,7 @@
             android:layout_gravity="center"
             android:text="@string/home_option_reorganize"
             android:visibility="gone"
-            tools:visibility="visible"/>
+            tools:visibility="visible" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
-
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

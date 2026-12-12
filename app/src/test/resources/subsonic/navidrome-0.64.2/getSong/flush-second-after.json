@@ -1,0 +1,115 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getSong",
+    "scenario": "flush-second-after",
+    "recordedAt": "2026-11-28",
+    "expected": "the song with its playCount and its played date",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "7oFrrQquV1HLHndfjR5fVK"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "song": {
+          "id": "7oFrrQquV1HLHndfjR5fVK",
+          "parent": "6GvmWD0UH1nM9su5LF20QW",
+          "isDir": false,
+          "title": "Harvest Table",
+          "album": "Orchard Suite",
+          "artist": "The Quartz Ensemble",
+          "track": 2,
+          "year": 1965,
+          "genre": "Classical",
+          "coverArt": "dc-6GvmWD0UH1nM9su5LF20QW:2",
+          "size": 64169,
+          "contentType": "audio/ogg",
+          "suffix": "ogg",
+          "duration": 33,
+          "bitRate": 14,
+          "path": "The Quartz Ensemble/Orchard Suite/02-02 - Harvest Table.ogg",
+          "playCount": 1,
+          "discNumber": 2,
+          "created": "2026-11-27T10:13:11.218961631Z",
+          "albumId": "6GvmWD0UH1nM9su5LF20QW",
+          "artistId": "11TW081JQ1b8nbteMtpyyq",
+          "type": "music",
+          "played": "2026-11-28T05:51:13Z",
+          "bpm": 0,
+          "comment": "",
+          "sortName": "harvest table",
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "isrc": [],
+          "genres": [
+            {
+              "name": "Classical"
+            },
+            {
+              "name": "Folk"
+            }
+          ],
+          "replayGain": {},
+          "channelCount": 1,
+          "samplingRate": 44100,
+          "bitDepth": 0,
+          "moods": [],
+          "artists": [
+            {
+              "id": "11TW081JQ1b8nbteMtpyyq",
+              "name": "The Quartz Ensemble"
+            }
+          ],
+          "displayArtist": "The Quartz Ensemble",
+          "albumArtists": [
+            {
+              "id": "11TW081JQ1b8nbteMtpyyq",
+              "name": "The Quartz Ensemble"
+            }
+          ],
+          "displayAlbumArtist": "The Quartz Ensemble",
+          "contributors": [],
+          "displayComposer": "",
+          "explicitStatus": "",
+          "groupings": [],
+          "works": [],
+          "movements": []
+        }
+      }
+    }
+  }
+}

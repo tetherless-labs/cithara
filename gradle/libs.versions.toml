@@ -1,7 +1,7 @@
 [versions]
 agp = "9.2.1"
 colorpickerview = "2.4.0"
-kotlin = "2.2.20"
+kotlin = "2.3.21"
 reorderable = "3.1.0"
 
 # AndroidX / Material
@@ -11,7 +11,8 @@ coordinatorlayout = "1.2.0"
 preferenceKtx = "1.2.1"
 navigation = "2.8.6"
 recyclerview = "1.4.0"
-room = "2.7.0"
+room = "2.8.5"
+work = "2.12.0"
 splashscreen = "1.0.1"
 appcompat = "1.7.0"
 swiperefreshlayout = "1.2.0"
@@ -27,13 +28,18 @@ sdp = "1.1.1"
 customactivityoncrash = "2.4.0"
 shimmer = "0.5.0"
 annotation = "1.10.0"
+coroutines = "1.9.0"
+kotlinxSerialization = "1.8.1"
 activityKtx = "1.13.0"
 lifecycleLivedataKtx = "2.11.0"
 lifecycleViewmodelKtx = "2.11.0"
+playBilling = "9.1.0"
 
 # Testing
 androidxTestExtJunit = "1.2.1"
 androidxTestRunner = "1.6.2"
+androidxTestUiautomator = "2.3.0"
+robolectric = "4.18.1"
 
 # Compose
 composeBom = "2026.08.00"
@@ -58,6 +64,12 @@ androidx-navigation-ui-ktx = { group = "androidx.navigation", name = "navigation
 androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "work" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinxSerialization" }
 androidx-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
@@ -84,6 +96,8 @@ media3-cast = { group = "androidx.media3", name = "media3-cast", version.ref = "
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttpLogging" }
+# Test only. Shares the version of logging-interceptor, which is what puts OkHttp 5.0.0-alpha.14 on the classpath: keep them equal.
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttpLogging" }
 
 sdp-android = { group = "com.intuit.sdp", name = "sdp-android", version.ref = "sdp" }
 customactivityoncrash = { group = "cat.ereza", name = "customactivityoncrash", version.ref = "customactivityoncrash" }
@@ -93,10 +107,14 @@ kotlin-metadata = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm"
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityKtx" }
 androidx-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "lifecycleLivedataKtx" }
+androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycleLivedataKtx" }
 androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycleViewmodelKtx" }
+google-play-billing = { group = "com.android.billingclient", name = "billing", version.ref = "playBilling" }
 
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxTestUiautomator" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

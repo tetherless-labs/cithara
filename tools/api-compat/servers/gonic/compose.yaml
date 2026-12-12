@@ -1,0 +1,48 @@
+# Gonic (sentriz/gonic) for the API compatibility environment.
+# Design: docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md section 8 "Gonic".
+# Folder contract: servers/README.md. Relative paths resolve from tools/api-compat/.
+services:
+  gonic:
+    # Tag and digest live in versions.env (design section 4).
+    image: ${GONIC_IMAGE}
+    # No container_name: the proxy reaches the service as gonic:80.
+    ports:
+      # Container port 80: the image sets GONIC_LISTEN_ADDR=:80 (Dockerfile:29).
+      - "${BIND_ADDRESS}:${GONIC_PORT}:80"
+    environment:
+      # Initial scan at start (README configuration table, flag -scan-at-start-enabled).
+      GONIC_SCAN_AT_START_ENABLED: "true"
+      # No request logging: gonic's HTTP log carries the full request line, and
+      # the Subsonic query string holds the credentials (AGENTS.md:239; contract
+      # section 2). The flag -http-log is on by default ("gonic -h").
+      GONIC_HTTP_LOG: "false"
+      # The other paths come from the image (Dockerfile:28-33):
+      #   GONIC_DB_PATH=/data/gonic.db, GONIC_MUSIC_PATH=/music,
+      #   GONIC_PODCAST_PATH=/podcasts, GONIC_CACHE_PATH=/cache,
+      #   GONIC_PLAYLISTS_PATH=/playlists.
+      # Nothing reaches the internet by default: Last.fm needs an API key set in
+      # the admin UI and ListenBrainz needs a user token; none is configured.
+      # The "podcast refresh" job ("gonic -h" lists no flag to disable it) has
+      # nothing to fetch until a channel is added, and the podcast suites only
+      # add the internal feed (http://feed/feed.xml). MusicBrainz is queried only
+      # for artists with a MusicBrainz id tag, which the dataset does not have.
+    volumes:
+      # State: database (and the cover and transcode caches below).
+      - "${DATA_ROOT}/gonic/data:/data"
+      # The dataset, read-only (design section 6).
+      - "./dataset/out/music:/music:ro"
+      # Mandatory although the image does not declare it as a volume: the
+      # process exits when the path is missing (cmd/gonic/gonic.go:141-143,549-561).
+      # init.sh puts the dataset's playlist file under <user id>/ here.
+      - "${DATA_ROOT}/gonic/playlists:/playlists"
+      - "${DATA_ROOT}/gonic/podcasts:/podcasts"
+      - "${DATA_ROOT}/gonic/cache:/cache"
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: gonic

@@ -1,0 +1,341 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "search3",
+    "scenario": "top-result-5",
+    "recordedAt": "2026-11-26",
+    "expected": "the item named like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Café Nocturne",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "searchResult3": {
+          "album": [
+            {
+              "id": "4TiwLdfcqSH6p3jT9z7zuG",
+              "name": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "coverArt": "al-4TiwLdfcqSH6p3jT9z7zuG_f02195b100467e35",
+              "songCount": 4,
+              "duration": 105,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2012,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "cafe nocturne",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ],
+          "song": [
+            {
+              "id": "5Nvs5bEdWk4MY8DQfR3j1H",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Smørrebrød Blues",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 3,
+              "year": 2012,
+              "genre": "Soul",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 179304,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 29,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-03 - Smørrebrød Blues.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.179130011Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "smorrebrod blues",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "2nlsoanIAnN0M9iiQ8iRRd",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Ångström Waltz",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 4,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 148637,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 24,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-04 - Ångström Waltz.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.179477345Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "angstrom waltz",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "1MOEHSwVB6mPORrkYwNCc0",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Señorita del Mañana",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 2,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 167055,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 27,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-02 - Señorita del Mañana.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.178797345Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "senorita del manana",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "12WUSqmD2ZHTpXnMzFE4O4",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Été à Montréal",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 1,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 154772,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 25,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-01 - Été à Montréal.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.178327095Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "ete a montreal",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

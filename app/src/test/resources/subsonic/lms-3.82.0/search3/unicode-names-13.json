@@ -1,0 +1,156 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "search3",
+    "scenario": "unicode-names-13",
+    "recordedAt": "2026-11-26",
+    "expected": "the ALBUM named exactly like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "夜明けの地図",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "searchResult3": {
+          "album": [
+            {
+              "artist": "星屑ラジオ",
+              "artistId": "ar-2",
+              "coverArt": "art-4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayArtist": "星屑ラジオ",
+              "duration": 92,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "al-3",
+              "isCompilation": false,
+              "mediaType": "album",
+              "musicBrainzId": "",
+              "name": "夜明けの地図",
+              "playCount": 0,
+              "played": "",
+              "songCount": 3,
+              "sortName": "",
+              "version": "",
+              "year": 2021,
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2021
+              },
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "discTitles": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "recordLabels": [],
+              "groupings": [],
+              "moods": [],
+              "releaseTypes": []
+            }
+          ],
+          "song": [
+            {
+              "album": "夜明けの地図",
+              "albumId": "al-3",
+              "artist": "星屑ラジオ",
+              "artistId": "ar-2",
+              "bitDepth": 16,
+              "bitRate": 98,
+              "channelCount": 1,
+              "comment": "",
+              "contentType": "audio/flac",
+              "coverArt": "art-4",
+              "created": "2020-01-01T00:00:00.000Z",
+              "displayAlbumArtist": "星屑ラジオ",
+              "displayArtist": "星屑ラジオ",
+              "duration": 34,
+              "explicitStatus": "",
+              "genre": "Electronic",
+              "id": "tr-13",
+              "isDir": false,
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "path": "星屑ラジオ/夜明けの地図/03 夜明けの地図.flac",
+              "playCount": 0,
+              "played": "",
+              "samplingRate": 44100,
+              "size": 423633,
+              "suffix": "flac",
+              "title": "夜明けの地図",
+              "track": 3,
+              "type": "music",
+              "year": 2021,
+              "replayGain": {},
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "contributors": [],
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "movements": [],
+              "works": [],
+              "groupings": [],
+              "moods": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

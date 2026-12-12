@@ -1,0 +1,256 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getArtists",
+    "scenario": "folder-1",
+    "recordedAt": "2026-11-26",
+    "expected": "getArtists with musicFolderId of a library",
+    "specRef": "Endpoints/getArtists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getArtists",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "-1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "LPWjbxzShTCvTU3mHEEX",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "artists": {
+          "ignoredArticles": "The El La Los Las Le Les",
+          "index": [
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "name": "Dust & Echoes",
+                  "id": "artist-10",
+                  "albumCount": 1,
+                  "sortName": "Dust & Echoes",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "K",
+              "artist": [
+                {
+                  "name": "Kasper Holm",
+                  "id": "artist-12",
+                  "albumCount": 3,
+                  "sortName": "Kasper Holm",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "name": "Lumen Fields",
+                  "id": "artist-3",
+                  "albumCount": 3,
+                  "sortName": "Lumen Fields",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "name": "Oriel Hart",
+                  "id": "artist-1",
+                  "albumCount": 5,
+                  "sortName": "Oriel Hart",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Q",
+              "artist": [
+                {
+                  "name": "The Quartz Ensemble",
+                  "id": "artist-2",
+                  "albumCount": 1,
+                  "sortName": "Quartz Ensemble",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "name": "Renée Caillaux",
+                  "id": "artist-13",
+                  "albumCount": 2,
+                  "sortName": "Renée Caillaux",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "name": "Test Pattern Orchestra",
+                  "id": "artist-11",
+                  "albumCount": 1,
+                  "sortName": "Test Pattern Orchestra",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                },
+                {
+                  "name": "Tick Tock Quartet",
+                  "id": "artist-16",
+                  "albumCount": 1,
+                  "sortName": "Tick Tock Quartet",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                },
+                {
+                  "name": "Tomas Lindqvist",
+                  "id": "artist-5",
+                  "albumCount": 1,
+                  "sortName": "Tomas Lindqvist",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "U",
+              "artist": [
+                {
+                  "name": "Untagged",
+                  "id": "artist-14",
+                  "albumCount": 1,
+                  "sortName": "Untagged",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "name": "Various Artists",
+                  "id": "artist-7",
+                  "albumCount": 3,
+                  "sortName": "Various Artists",
+                  "mediaType": "artist",
+                  "roles": [
+                    "albumartist"
+                  ],
+                  "musicBrainzId": "89ad4ac3-39f7-470e-963a-56509c546377"
+                }
+              ]
+            },
+            {
+              "name": "С",
+              "artist": [
+                {
+                  "name": "Северный Ветер",
+                  "id": "artist-15",
+                  "albumCount": 1,
+                  "sortName": "Северный Ветер",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "星",
+              "artist": [
+                {
+                  "name": "星屑ラジオ",
+                  "id": "artist-4",
+                  "albumCount": 1,
+                  "sortName": "星屑ラジオ",
+                  "mediaType": "artist",
+                  "roles": [
+                    "artist",
+                    "albumartist"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

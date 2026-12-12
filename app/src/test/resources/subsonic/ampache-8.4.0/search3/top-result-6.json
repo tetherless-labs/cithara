@@ -1,0 +1,138 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "top-result-6",
+    "recordedAt": "2026-11-26",
+    "expected": "the item named like the query is in the answer",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Two Windows",
+      "songCount": "100",
+      "songOffset": "0",
+      "albumCount": "50",
+      "albumOffset": "0",
+      "artistCount": "50",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "album": [
+            {
+              "id": "al-5",
+              "name": "Two Windows",
+              "version": "",
+              "coverArt": "al-5",
+              "songCount": 4,
+              "created": "2026-11-26T07:49:37+00:00",
+              "duration": 111,
+              "playCount": 0,
+              "artistId": "ar-4",
+              "artist": "Tomas Lindqvist",
+              "year": 2003,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "artists": [
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "musicBrainzId": "",
+              "releaseDate": {
+                "year": 2003
+              }
+            }
+          ],
+          "song": [
+            {
+              "id": "so-32",
+              "parent": "al-8",
+              "title": "Two + Two = Five",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-8",
+              "album": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artistId": "ar-10",
+              "artist": "Dust & Echoes",
+              "coverArt": "al-8",
+              "duration": 23,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 2,
+              "year": 2008,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 192319,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/02 Two + Two = Five.mp3",
+              "artists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "displayAlbumArtist": "Dust & Echoes",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -5.5,
+                "trackPeak": 0.86
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

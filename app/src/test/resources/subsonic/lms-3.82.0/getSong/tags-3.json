@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSong",
+    "scenario": "tags-3",
+    "recordedAt": "2026-11-26",
+    "expected": "Été à Montréal: the tags of the dataset",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-662"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "song": {
+          "album": "Café Nocturne",
+          "albumId": "al-18",
+          "artist": "Renée Caillaux",
+          "artistId": "ar-13",
+          "bitDepth": 0,
+          "bitRate": 49,
+          "channelCount": 1,
+          "comment": "",
+          "contentType": "audio/ogg",
+          "coverArt": "art-10",
+          "created": "2020-01-01T00:00:00.000Z",
+          "discNumber": 1,
+          "displayAlbumArtist": "Renée Caillaux",
+          "displayArtist": "Renée Caillaux",
+          "duration": 25,
+          "explicitStatus": "",
+          "genre": "Jazz",
+          "id": "tr-662",
+          "isDir": false,
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "path": "Renée Caillaux/Café Nocturne/01 Été à Montréal.opus",
+          "playCount": 0,
+          "played": "",
+          "samplingRate": 48000,
+          "size": 154772,
+          "suffix": "opus",
+          "title": "Été à Montréal",
+          "track": 1,
+          "type": "music",
+          "year": 2012,
+          "replayGain": {},
+          "albumArtists": [
+            {
+              "id": "ar-13",
+              "name": "Renée Caillaux"
+            }
+          ],
+          "artists": [
+            {
+              "id": "ar-13",
+              "name": "Renée Caillaux"
+            }
+          ],
+          "contributors": [],
+          "genres": [
+            {
+              "name": "Jazz"
+            }
+          ],
+          "movements": [],
+          "works": [],
+          "groupings": [],
+          "moods": []
+        }
+      }
+    }
+  }
+}

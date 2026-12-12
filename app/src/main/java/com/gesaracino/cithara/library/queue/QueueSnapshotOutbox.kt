@@ -1,0 +1,200 @@
+package com.gesaracino.cithara.library.queue
+
+import androidx.annotation.Keep
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.asLiveData
+import androidx.room.withTransaction
+import com.gesaracino.cithara.core.coroutines.AppCoroutines
+import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.outbox.OutboxHandler
+import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.WriteOperation
+import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
+import com.google.gson.Gson
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+@Keep
+private data class QueueIntent(val desired: QueueSnapshot, val approved: QueueSnapshot? = null, val conflict: QueueSnapshot? = null)
+@Keep
+data class QueueConflict(val revision: String, val epoch: Long, val serverItems: Int, val deviceItems: Int)
+
+/** A latest-only snapshot, guarded by a fresh comparison with the last acknowledged server state. */
+@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+class QueueSnapshotOutbox(
+    private val db: AppDatabase,
+    private val changes: ServerChangeCounter,
+    private val read: suspend (String) -> QueueRead,
+    private val write: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult,
+    private val schedule: () -> Unit,
+    private val scope: CoroutineScope = AppCoroutines.applicationScope,
+    // "Play queue sync" (queue_syncing). Off: saved snapshots wait, and go out if it is turned back on.
+    private val enabled: () -> Boolean = { true },
+) : OutboxHandler {
+    constructor(db: AppDatabase, changes: ServerChangeCounter, reader: QueueSnapshotReader,
+        writer: OutboxWriteClient, schedule: () -> Unit, enabled: () -> Boolean = { true }) :
+        this(db, changes, reader::read, writer::send, schedule, enabled = enabled)
+
+    override val kind = KIND
+    override fun isReady() = enabled()
+    override fun refusalState(code: String): String = if (code == CONFLICT_CODE) CONFLICT else OutboxProcessor.REFUSED
+    private val gson = Gson()
+    private val verified = mutableMapOf<String, QueueSnapshot>()
+    private fun intent(row: OutboxEntry) = gson.fromJson(row.payload, QueueIntent::class.java)
+    private fun snapshot(row: OutboxEntry) = gson.fromJson(row.payload, QueueSnapshot::class.java)
+
+    suspend fun enqueue(server: String, epoch: Long, desired: QueueSnapshot): Boolean {
+        require(desired.ids.none { it.isBlank() } && desired.position != null && desired.position >= 0)
+        var saved = false
+        changes.commitIfCurrentSuspending(server, epoch) {
+            db.withTransaction {
+                if (db.serverDao().getById(server) == null) return@withTransaction
+                val old = db.outboxDao().get(server, OPERATION)
+                val previous = old?.takeIf { it.kind == kind }?.let(::intent)
+                val conflict = if (old?.state == CONFLICT) previous?.conflict else null
+                val value = QueueIntent(desired, conflict = conflict)
+                val now = System.currentTimeMillis()
+                db.outboxDao().put(OutboxEntry(server, OPERATION, UUID.randomUUID().toString(), kind,
+                    OPERATION, gson.toJson(value), now, now, 0, if (conflict != null) CONFLICT else OutboxProcessor.PENDING))
+                saved = true
+            }
+        }
+        if (saved) schedule()
+        return saved
+    }
+
+    fun observeConflict(server: String): LiveData<QueueConflict?> =
+        combine(db.outboxDao().observe(server, OPERATION), changes.counts, changes.purgeCompletions) { row, _, _ -> row }.map { row ->
+            val epoch = changes.current(server)
+            var conflict: QueueConflict? = null
+            changes.commitIfCurrentSuspending(server, epoch) {
+                val fresh = db.outboxDao().get(server, OPERATION)
+                if (row != null && fresh?.revision == row.revision && fresh.kind == kind && fresh.state == CONFLICT) {
+                    val value = intent(fresh)
+                    val remote = value.conflict
+                    if (remote != null) conflict = QueueConflict(fresh.revision, epoch, remote.ids.size, value.desired.ids.size)
+                }
+            }
+            conflict
+        }.asLiveData()
+
+    /** The choice applies only to the exact revision shown; stale dialogs cannot clear newer work. */
+    suspend fun resolve(server: String, epoch: Long, revision: String, keepDevice: Boolean): Boolean {
+        var changed = false
+        changes.commitIfCurrentSuspending(server, epoch) {
+            db.withTransaction {
+                val row = db.outboxDao().get(server, OPERATION) ?: return@withTransaction
+                if (row.kind != kind || row.state != CONFLICT || row.revision != revision) return@withTransaction
+                val value = intent(row)
+                val remote = value.conflict ?: return@withTransaction
+                if (keepDevice) {
+                    db.outboxDao().put(row.copy(revision = UUID.randomUUID().toString(),
+                        payload = gson.toJson(value.copy(approved = remote, conflict = null)), state = OutboxProcessor.PENDING))
+                } else {
+                    putBaseline(server, remote)
+                    db.outboxDao().acknowledge(server, OPERATION, revision)
+                }
+                changed = true
+            }
+        }
+        if (changed && keepDevice) schedule()
+        return changed
+    }
+
+    /**
+     * Drops the queued snapshot on the person's request. A snapshot in conflict is dropped as "Keep server copy"
+     * does (the server's queue becomes the baseline); any other is just removed and the baseline stays. Playback
+     * is not touched. The exact revision, inside the epoch fence; never while it is being sent.
+     */
+    suspend fun discard(entry: OutboxEntry, epoch: Long): Boolean {
+        if (entry.kind != kind || entry.operationId != OPERATION) return false
+        if (entry.state == CONFLICT) return resolve(entry.serverId, epoch, entry.revision, keepDevice = false)
+        var discarded = false
+        changes.commitIfCurrentSuspending(entry.serverId, epoch) {
+            db.withTransaction {
+                val row = db.outboxDao().get(entry.serverId, OPERATION) ?: return@withTransaction
+                if (row.kind != kind || row.revision != entry.revision || row.state == OutboxProcessor.SENDING || row.state == CONFLICT) return@withTransaction
+                discarded = db.outboxDao().acknowledge(entry.serverId, OPERATION, entry.revision) == 1
+            }
+        }
+        return discarded
+    }
+
+    fun resolveAsync(server: String, epoch: Long, revision: String, keepDevice: Boolean, completed: (Boolean) -> Unit) {
+        scope.launch {
+            val success = try {
+                resolve(server, epoch, revision, keepDevice)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { completed(success) }
+        }
+    }
+
+    override suspend fun send(entry: OutboxEntry): WriteResult = inspectAndSend(entry)
+    override suspend fun reconcile(entry: OutboxEntry): WriteResult = inspectAndSend(entry)
+
+    private suspend fun inspectAndSend(entry: OutboxEntry): WriteResult {
+        val current = when (val answer = read(entry.serverId)) {
+            is QueueRead.Fresh -> answer.snapshot
+            QueueRead.Authentication -> return WriteResult.AuthenticationRequired(entry.revision, "QUEUE_AUTH")
+            QueueRead.Unavailable -> return WriteResult.Retryable(entry.revision, "QUEUE_READ_UNAVAILABLE")
+        }
+        val value = intent(entry)
+        if (current.sameContent(value.desired)) {
+            verified[entry.revision] = current
+            return WriteResult.Confirmed(entry.revision)
+        }
+        val baseline = db.outboxDao().get(entry.serverId, BASELINE)?.let(::snapshot)
+        val expected = value.approved ?: baseline
+        if (expected == null) {
+            // The first sync has nothing to compare with (a new install, an update or an edited server): the
+            // server's queue is the starting point, not a conflict. The phone's queue then replaces it.
+            putBaseline(entry.serverId, current)
+        } else if (current != expected) {
+            return conflict(entry, value, current)
+        }
+        val params = value.desired.ids.map { "id" to it } +
+            listOfNotNull(value.desired.current?.let { "current" to it }, value.desired.position?.let { "position" to it.toString() })
+        val outcome = write(entry.serverId, entry.revision, WriteOperation.SAVE_PLAY_QUEUE, params)
+        if (outcome !is WriteResult.Confirmed) return outcome
+        return when (val after = read(entry.serverId)) {
+            is QueueRead.Fresh -> if (after.snapshot.sameContent(value.desired)) {
+                verified[entry.revision] = after.snapshot
+                WriteResult.Confirmed(entry.revision)
+            } else conflict(entry, value, after.snapshot)
+            else -> WriteResult.Uncertain(entry.revision, "QUEUE_CONFIRMATION_UNAVAILABLE")
+        }
+    }
+
+    private suspend fun conflict(entry: OutboxEntry, value: QueueIntent, remote: QueueSnapshot): WriteResult {
+        // Persist the conflict before returning, so interruption cannot accidentally replay it.
+        db.outboxDao().put(entry.copy(payload = gson.toJson(value.copy(approved = null, conflict = remote)), state = CONFLICT))
+        return WriteResult.Refused(entry.revision, CONFLICT_CODE)
+    }
+
+    override suspend fun confirmed(entry: OutboxEntry) {
+        putBaseline(entry.serverId, checkNotNull(verified.remove(entry.revision)))
+    }
+
+    private suspend fun putBaseline(server: String, value: QueueSnapshot) {
+        db.outboxDao().put(OutboxEntry(server, BASELINE, UUID.randomUUID().toString(), BASELINE,
+            BASELINE, gson.toJson(value), 0, 0, 0, BASELINE))
+    }
+
+    companion object {
+        const val KIND = "play-queue-snapshot"
+        const val OPERATION = "play-queue-snapshot"
+        const val BASELINE = "play-queue-baseline"
+        const val CONFLICT = "conflict"
+        private const val CONFLICT_CODE = "QUEUE_CONFLICT"
+    }
+}

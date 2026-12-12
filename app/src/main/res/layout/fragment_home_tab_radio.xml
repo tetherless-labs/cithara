@@ -1,38 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Pull down to load the tab again from the server. -->
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/home_radio_swipe_refresh"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/internet_radio_station_pre_text_view"
-        style="@style/TitleMedium"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:text="@string/home_subtitle_new_internet_radio_station"
-        android:textAllCaps="true"
-        android:textColor="?attr/colorPrimary"
-        android:textStyle="bold"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+<androidx.constraintlayout.widget.ConstraintLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
 
-    <TextView
-        android:id="@+id/internet_radio_station_title_text_view"
-        style="@style/TitleLarge"
-        android:layout_width="match_parent"
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/internet_radio_station_pre_text_view"
+        style="@style/Widget.Material3.Button.TonalButton.Icon"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:text="@string/home_title_internet_radio_station"
-        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_pre_text_view"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:layout_marginTop="16dp"
+        android:text="@string/home_subtitle_new_internet_radio_station"
+        app:icon="@drawable/ic_add"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <LinearLayout
+        android:id="@+id/internet_radio_station_title_row"
+        style="@style/SectionHeaderRow"
+        android:layout_marginTop="@dimen/section_margin_bottom"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_pre_text_view">
+
+        <TextView
+            android:id="@+id/internet_radio_station_title_text_view"
+            style="@style/SectionTitle"
+            android:text="@string/home_title_internet_radio_station" />
+    </LinearLayout>
+
+    <!-- "Couldn't update", one line over the stations that could not be refreshed. -->
+    <TextView
+        android:id="@+id/internet_radio_station_notice_text_view"
+        style="@style/ListPageNotice"
+        android:layout_width="0dp"
+        android:text="@string/section_update_failed"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_title_row" />
 
     <!-- The RecyclerView is its own bounded (0dp) scroll container so it recycles views.
          Previously it was wrap_content inside a NestedScrollView, which inflated EVERY row at
@@ -41,13 +54,35 @@
         android:id="@+id/internet_radio_station_recycler_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="@dimen/section_list_margin_top"
         android:clipToPadding="false"
-        android:paddingTop="8dp"
         android:paddingBottom="@dimen/global_padding_bottom"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_title_text_view" />
+        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_notice_text_view" />
+
+    <!-- No station to show and no answer to say there is none: the offline message or "Couldn't update". -->
+    <LinearLayout
+        android:id="@+id/internet_radio_station_message_layout"
+        style="@style/EmptyState"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_title_row"
+        tools:ignore="UseCompoundDrawables">
+
+        <ImageView
+            style="@style/EmptyStateImage"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ui_empty_list" />
+
+        <TextView
+            android:id="@+id/internet_radio_station_message_text_view"
+            style="@style/EmptyStateText"
+            android:text="@string/section_offline_nothing_saved" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/empty_radio_station_layout"
@@ -60,13 +95,14 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_title_text_view">
+        app:layout_constraintTop_toBottomOf="@id/internet_radio_station_title_row">
 
         <ImageView
             android:id="@+id/empty_description_image_view"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
             android:maxWidth="240dp"
             android:maxHeight="240dp"
             android:scaleType="centerInside"
@@ -80,28 +116,13 @@
             android:paddingTop="12dp"
             android:text="@string/radio_station_info_empty_title" />
 
-        <TextView
-            android:id="@+id/subtitle_empty_description_label"
-            style="@style/LabelSmall"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/hide_section_button"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingStart="56dp"
-            android:paddingEnd="56dp"
-            android:text="@string/radio_station_info_empty_subtitle" />
-
-        <View
-            style="@style/Divider"
-            android:layout_width="64dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="12dp" />
-
-        <TextView
-            android:id="@+id/hide_section_button"
-            style="@style/LabelMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:gravity="center"
+            android:layout_marginTop="8dp"
             android:text="@string/radio_station_info_empty_button" />
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

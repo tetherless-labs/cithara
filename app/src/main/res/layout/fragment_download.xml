@@ -8,7 +8,7 @@
 
     <fragment
         android:id="@+id/toolbar_fragment"
-        android:name="com.eddyizm.tempus.ui.fragment.ToolbarFragment"
+        android:name="com.gesaracino.cithara.ui.fragment.ToolbarFragment"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
@@ -21,10 +21,61 @@
         android:indeterminate="true"
         android:minWidth="128dp" />
 
+    <!-- The songs queued and not downloaded yet: shown while there are any, above the downloads
+         and also when nothing is downloaded. -->
+    <LinearLayout
+        android:id="@+id/download_waiting_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <LinearLayout
+            style="@style/SectionHeaderRow"
+            android:layout_marginTop="@dimen/section_first_margin_top">
+
+            <TextView
+                android:id="@+id/download_waiting_title"
+                style="@style/SectionTitle"
+                android:text="@string/download_waiting_title" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/download_waiting_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingEnd="@dimen/screen_margin" />
+
+        <TextView
+            android:id="@+id/download_waiting_more"
+            style="@style/LabelSmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="4dp"
+            android:paddingEnd="@dimen/screen_margin"
+            android:visibility="gone" />
+
+        <!-- Shown while a waiting song failed: sends the failed downloads again (OTH-09). -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/download_retry_failed"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/screen_margin"
+            android:minHeight="48dp"
+            android:text="@string/download_retry_failed"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/empty_download_layout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:gravity="center"
         android:orientation="vertical"
         android:paddingBottom="@dimen/global_padding_bottom"
@@ -35,6 +86,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
             android:maxWidth="240dp"
             android:maxHeight="240dp"
             android:scaleType="centerInside"
@@ -47,81 +99,46 @@
             android:layout_height="wrap_content"
             android:paddingTop="12dp"
             android:text="@string/download_info_empty_title" />
-
-        <TextView
-            android:id="@+id/subtitle_empty_description_label"
-            style="@style/LabelSmall"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:paddingStart="56dp"
-            android:paddingEnd="56dp"
-            android:text="@string/download_info_empty_subtitle" />
     </LinearLayout>
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <!-- Title row: shuffle, refresh, back (below the first level) and group by -->
+    <LinearLayout
         android:id="@+id/download_downloaded_sector"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="16dp"
+        style="@style/SectionHeaderRow"
+        android:layout_marginTop="@dimen/section_first_margin_top"
         android:visibility="gone"
         tools:visibility="visible">
 
         <TextView
             android:id="@+id/downloaded_text_view_refreshable"
-            style="@style/TitleLarge"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:text="@string/download_title_section"
-            app:layout_constraintEnd_toStartOf="@+id/downloaded_refresh_image_view"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            style="@style/SectionTitle"
+            android:text="@string/download_title_section" />
 
-        <TextView
+        <ImageButton
             android:id="@+id/shuffle_downloaded_text_view_clickable"
-            style="@style/TitleMedium"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/download_shuffle_all_subtitle"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/downloaded_text_view_refreshable" />
+            style="@style/SectionIconButton"
+            android:contentDescription="@string/download_shuffle_all_subtitle"
+            android:src="@drawable/ic_shuffle" />
 
-        <ImageView
+        <ImageButton
             android:id="@+id/downloaded_refresh_image_view"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/ic_refresh"
+            style="@style/SectionIconButton"
             android:contentDescription="@string/download_refresh_button_content_description"
-            app:layout_constraintBottom_toBottomOf="@+id/downloaded_text_view_refreshable"
-            app:layout_constraintEnd_toStartOf="@id/downloaded_go_back_image_view"
-            app:layout_constraintStart_toEndOf="@id/downloaded_text_view_refreshable"
-            app:layout_constraintTop_toTopOf="@+id/downloaded_text_view_refreshable" />
+            android:src="@drawable/ic_refresh" />
 
-        <ImageView
+        <ImageButton
             android:id="@+id/downloaded_go_back_image_view"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_gravity="center"
-            android:layout_marginHorizontal="12dp"
-            android:background="@drawable/ic_arrow_back"
-            app:layout_constraintBottom_toBottomOf="@+id/downloaded_text_view_refreshable"
-            app:layout_constraintEnd_toStartOf="@id/downloaded_group_by_image_view"
-            app:layout_constraintStart_toEndOf="@id/downloaded_refresh_image_view"
-            app:layout_constraintTop_toTopOf="@+id/downloaded_text_view_refreshable" />
+            style="@style/SectionIconButton"
+            android:contentDescription="@string/download_back_button_content_description"
+            android:src="@drawable/ic_arrow_back"
+            android:visibility="gone" />
 
-        <ImageView
+        <ImageButton
             android:id="@+id/downloaded_group_by_image_view"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_gravity="center"
-            android:background="@drawable/ic_filter_list"
-            app:layout_constraintBottom_toBottomOf="@+id/downloaded_text_view_refreshable"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@+id/downloaded_text_view_refreshable" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
+            style="@style/SectionIconButton"
+            android:contentDescription="@string/download_group_by_button_content_description"
+            android:src="@drawable/ic_group_by" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -133,12 +150,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingStart="12dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="36dp"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="@dimen/section_list_margin_top"
+            android:paddingEnd="0dp"
             android:paddingBottom="@dimen/global_padding_bottom" />
 
-        <com.eddyizm.tempus.helper.recyclerview.FastScrollbar
+        <com.gesaracino.cithara.helper.recyclerview.FastScrollbar
             android:id="@+id/download_fast_scrollbar"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"

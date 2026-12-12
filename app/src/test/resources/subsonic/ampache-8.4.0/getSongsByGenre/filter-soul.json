@@ -1,0 +1,235 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getSongsByGenre",
+    "scenario": "filter-soul",
+    "recordedAt": "2026-11-26",
+    "expected": "getSongsByGenre Soul count 500",
+    "specRef": "Endpoints/getSongsByGenre.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSongsByGenre",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "genre": "Soul",
+      "count": "500",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "songsByGenre": {
+          "song": [
+            {
+              "id": "so-44",
+              "parent": "al-12",
+              "title": "Closing Shift",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-12",
+              "album": "Midnight Mixtape",
+              "artistId": "ar-12",
+              "artist": "Kasper Holm",
+              "duration": 26,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 1991,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 214484,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Compilations/Midnight Mixtape/02 Closing Shift.m4a",
+              "artists": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Kasper Holm",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-45",
+              "parent": "al-12",
+              "title": "Taxi Rank Blues",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-12",
+              "album": "Midnight Mixtape",
+              "artistId": "ar-7",
+              "artist": "Oriel Hart",
+              "duration": 28,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 3,
+              "year": 1991,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 231121,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Compilations/Midnight Mixtape/03 Taxi Rank Blues.m4a",
+              "artists": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "albumArtists": [],
+              "displayArtist": "Oriel Hart",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-661",
+              "parent": "al-21",
+              "title": "Smørrebrød Blues",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 29,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 3,
+              "year": 2012,
+              "genre": "Soul",
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 179304,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/03 Smørrebrød Blues.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-663",
+              "parent": "al-21",
+              "title": "Señorita del Mañana",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-21",
+              "album": "Café Nocturne",
+              "artistId": "ar-13",
+              "artist": "Renée Caillaux",
+              "coverArt": "al-21",
+              "duration": 27,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:53Z",
+              "track": 2,
+              "year": 2012,
+              "genre": "Jazz,Soul",
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "size": 167055,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Renée Caillaux/Café Nocturne/02 Señorita del Mañana.opus",
+              "artists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "displayAlbumArtist": "Renée Caillaux",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

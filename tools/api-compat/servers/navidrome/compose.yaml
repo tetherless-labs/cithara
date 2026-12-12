@@ -1,0 +1,77 @@
+# Navidrome (DOCKER-004). Started with `tools/api-compat/up.sh navidrome`;
+# accounts and the scan are done by servers/navidrome/init.sh. Source of
+# every fact: DOCKER_TEST_ENVIRONMENT_DESIGN.md section 8 "Navidrome" and
+# docs/api/evidence/server-navidrome.md. Relative paths resolve from
+# tools/api-compat/ (servers/README.md).
+#
+# The service is named "navidrome" because the proxy forwards to
+# navidrome:4533 (proxy/README.md). There is deliberately NO container_name:
+# the developer's own Navidrome container is called "navidrome" and listens
+# on host port 4533; this one must never collide with it (Compose names it
+# cithara-test-navidrome-1).
+services:
+  navidrome:
+    # Tag and digest come from versions.env (exported by up.sh).
+    image: ${NAVIDROME_IMAGE}
+    restart: "no"
+    ports:
+      # Host 4601 (NAVIDROME_PORT in .env), container 4533 (image config).
+      - "${BIND_ADDRESS}:${NAVIDROME_PORT}:4533"
+    volumes:
+      # /data: cache, artwork and plugins, on the host under DATA_ROOT and
+      # wiped by reset.sh navidrome. /music: the generated dataset,
+      # read-only (Dockerfile:205 declares both volumes).
+      - ${DATA_ROOT}/navidrome:/data
+      - ./dataset/out/music:/music:ro
+      # The SQLite database lives in memory (tmpfs, see "configs" below), not
+      # in /data. On a Docker Desktop bind mount (macOS) SQLite failed during
+      # the first scan with "disk I/O error" (extended code 522, short read)
+      # and "database disk image is malformed", and 0.64.2 then crashed in
+      # its artwork worker, with no request from us; with the database on a
+      # tmpfs the same scan ran clean (observed in DOCKER-004).
+      # Consequence: the database is lost when the container is removed
+      # (down.sh or reset.sh), so run init.sh after every up.sh; it survives
+      # `docker compose restart`.
+      - type: tmpfs
+        target: /db
+        tmpfs:
+          size: 268435456
+    configs:
+      - source: navidrome_toml
+        target: /config/navidrome.toml
+    environment:
+      # ND_MUSICFOLDER=/music and ND_DATAFOLDER=/data are set by the image.
+      ND_CONFIGFILE: /config/navidrome.toml
+      ND_LOGLEVEL: info
+      # Nothing may reach the internet (task acceptance): the insights
+      # collector, Last.fm and every external agent (Deezer, ListenBrainz,
+      # artist and album info, ...). Keys of conf/configuration.go.
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      ND_LASTFM_ENABLED: "false"
+      ND_ENABLEEXTERNALSERVICES: "false"
+      # Scan when the server starts (design section 8). init.sh runs one more
+      # full scan after the accounts exist.
+      ND_SCANNER_SCANONSTARTUP: "true"
+      # Sharing is on by default; stated so a change of default is visible.
+      ND_ENABLESHARING: "true"
+      # Default (5 failed sign-ins per client and user, then a lock-out),
+      # kept on purpose: a test checks the limiter (design section 8).
+      ND_AUTHREQUESTLIMIT: "5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: navidrome
+
+configs:
+  # Inline configuration file (needs Docker Compose 2.23.1 or newer). The
+  # environment variable ND_DBPATH is ignored by 0.64.2 (the printed
+  # configuration kept /data/navidrome.db); the same key in a configuration
+  # file is honoured (verified with ND_LOGLEVEL=debug). The value is the
+  # documented default of DbPath with /data replaced by /db (the tmpfs).
+  navidrome_toml:
+    content: |
+      DbPath = "/db/navidrome.db?cache=shared&_busy_timeout=15000&_journal_mode=WAL&_foreign_keys=on&synchronous=normal"

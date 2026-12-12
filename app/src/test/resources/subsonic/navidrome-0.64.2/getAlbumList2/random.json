@@ -1,0 +1,245 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getAlbumList2",
+    "scenario": "random",
+    "recordedAt": "2026-11-26",
+    "expected": "getAlbumList2 type random, size 5",
+    "specRef": "Endpoints/getAlbumList2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbumList2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "type": "random",
+      "size": "5",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Total-Count": "21"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "albumList2": {
+          "album": [
+            {
+              "id": "3RVH7OskJ4l5rMnNzsECZP",
+              "name": "Sparks & Embers + Ashes #3 (100% Live)",
+              "artist": "Dust & Echoes",
+              "artistId": "35MCGPqaWuVJwVDisU5VE3",
+              "coverArt": "al-3RVH7OskJ4l5rMnNzsECZP_9ad02627d31ca9bb",
+              "songCount": 6,
+              "duration": 140,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2008,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "R&B"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "sparks & embers + ashes #3 (100% live)",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "35MCGPqaWuVJwVDisU5VE3",
+                  "name": "Dust & Echoes"
+                }
+              ],
+              "displayArtist": "Dust & Echoes",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3V3gDOioiZGOWLRjSo7W9T",
+              "name": "[Unknown Album]",
+              "artist": "Kasper Holm",
+              "artistId": "1sTP0wMQXVm3p9OLfd2XDt",
+              "songCount": 1,
+              "duration": 19,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2001,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "[unknown album]",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm"
+                }
+              ],
+              "displayArtist": "Kasper Holm",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "4TiwLdfcqSH6p3jT9z7zuG",
+              "name": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "coverArt": "al-4TiwLdfcqSH6p3jT9z7zuG_f02195b100467e35",
+              "songCount": 4,
+              "duration": 105,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2012,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "cafe nocturne",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "3nSwSNLvgWtcbqAXJ5AVui",
+              "name": "夜明けの地図",
+              "artist": "星屑ラジオ",
+              "artistId": "7sB1fyZcC5R6QcXfgnC10c",
+              "coverArt": "al-3nSwSNLvgWtcbqAXJ5AVui_71b66e677a603613",
+              "songCount": 3,
+              "duration": 92,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2021,
+              "genre": "Electronic",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Electronic"
+                },
+                {
+                  "name": "Ambient"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "夜明けの地図",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ"
+                }
+              ],
+              "displayArtist": "星屑ラジオ",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "7uUSQmTJ44IMXPkQ7E3Dxz",
+              "name": "Rainy Day Sampler",
+              "artist": "Nadia Velluto",
+              "artistId": "48X7hvhnMXlLtm67CPmV6b",
+              "songCount": 1,
+              "duration": 21,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1999,
+              "genre": "Pop",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "rainy day sampler",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "48X7hvhnMXlLtm67CPmV6b",
+                  "name": "Nadia Velluto"
+                }
+              ],
+              "displayArtist": "Nadia Velluto",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

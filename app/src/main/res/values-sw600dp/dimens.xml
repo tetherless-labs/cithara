@@ -1,0 +1,7 @@
+<resources>
+    <dimen name="player_content_margin">48dp</dimen>
+    <dimen name="player_cover_padding">64dp</dimen>
+    <dimen name="player_play_size">88dp</dimen>
+    <dimen name="player_play_ring_size">100dp</dimen>
+    <dimen name="player_skip_size">64dp</dimen>
+</resources>

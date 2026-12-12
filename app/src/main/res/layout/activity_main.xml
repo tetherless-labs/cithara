@@ -26,9 +26,9 @@
             android:background="?attr/colorSurface"
             app:enableEdgeToEdge="true"
             app:paddingBottomSystemWindowInsets="true"
-            app:behavior_hideable="true"
+            app:behavior_hideable="false"
             app:behavior_peekHeight="@dimen/bottom_sheet_behavior_peek_height"
-            app:layout_behavior="@string/bottom_sheet_behavior" />
+            app:layout_behavior="com.gesaracino.cithara.navigation.PlayerSheetBehavior" />
 
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottom_navigation"
@@ -39,19 +39,12 @@
             android:paddingEnd="24dp"
             android:elevation="0dp"
             android:background="?attr/colorSurface"
+            android:minHeight="48dp"
+            app:itemIconSize="24dp"
+            app:itemPaddingTop="8dp"
+            app:itemPaddingBottom="8dp"
+            app:labelVisibilityMode="unlabeled"
             app:menu="@menu/bottom_nav_menu" />
-
-        <TextView
-            android:id="@+id/offline_mode_text_view"
-            style="@style/NoConnectionTextView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:layout_gravity="top"
-            android:padding="2dp"
-            android:text="@string/activity_info_offline_mode"
-            android:textSize="11sp"
-            android:visibility="gone" />
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 

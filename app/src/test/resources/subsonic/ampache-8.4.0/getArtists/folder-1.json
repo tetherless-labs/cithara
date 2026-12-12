@@ -1,0 +1,259 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getArtists",
+    "scenario": "folder-1",
+    "recordedAt": "2026-11-26",
+    "expected": "getArtists with musicFolderId of a library",
+    "specRef": "Endpoints/getArtists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtists",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "artists": {
+          "ignoredArticles": "The An A Die Das Ein Eine Les Le La",
+          "index": [
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "id": "ar-10",
+                  "name": "Dust & Echoes",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "F",
+              "artist": [
+                {
+                  "id": "ar-8",
+                  "name": "Fenwick Lane",
+                  "coverArt": "ar-8",
+                  "albumCount": 0,
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "K",
+              "artist": [
+                {
+                  "id": "ar-12",
+                  "name": "Kasper Holm",
+                  "albumCount": 0,
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields",
+                  "coverArt": "ar-2",
+                  "albumCount": 2,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "M",
+              "artist": [
+                {
+                  "id": "ar-5",
+                  "name": "Mira Okonkwo",
+                  "coverArt": "ar-5",
+                  "albumCount": 0,
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "N",
+              "artist": [
+                {
+                  "id": "ar-9",
+                  "name": "Nadia Velluto",
+                  "coverArt": "ar-9",
+                  "albumCount": 0,
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "id": "ar-7",
+                  "name": "Oriel Hart",
+                  "coverArt": "ar-7",
+                  "albumCount": 4,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Q",
+              "artist": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "id": "ar-13",
+                  "name": "Renée Caillaux",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                },
+                {
+                  "id": "ar-16",
+                  "name": "Tick Tock Quartet",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                },
+                {
+                  "id": "ar-4",
+                  "name": "Tomas Lindqvist",
+                  "coverArt": "ar-4",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "U",
+              "artist": [
+                {
+                  "id": "ar-14",
+                  "name": "Unknown (Orphaned)",
+                  "albumCount": 0,
+                  "roles": [
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists",
+                  "albumCount": 2,
+                  "roles": [
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "#",
+              "artist": [
+                {
+                  "id": "ar-15",
+                  "name": "Северный Ветер",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                },
+                {
+                  "id": "ar-3",
+                  "name": "星屑ラジオ",
+                  "coverArt": "ar-3",
+                  "albumCount": 1,
+                  "roles": [
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

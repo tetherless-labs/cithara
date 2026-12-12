@@ -1,0 +1,112 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getStarred2",
+    "scenario": "copy",
+    "recordedAt": "2026-11-26",
+    "expected": "the starred songs, albums and artists of the account, each with a starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "starred2": {
+          "artist": [
+            {
+              "id": "1pIgpYl4dbMNqez91Khlhb",
+              "name": "Lumen Fields",
+              "albumCount": 2,
+              "starred": "2026-11-26T16:31:16.022346011Z",
+              "musicBrainzId": "",
+              "sortName": "lumen fields",
+              "roles": [
+                "albumartist",
+                "artist",
+                "maincredit"
+              ]
+            }
+          ],
+          "album": [
+            {
+              "id": "3P3p2BxoSgvrKRm3isk3aL",
+              "name": "Two Windows",
+              "artist": "Mira Okonkwo • Tomas Lindqvist",
+              "artistId": "51ahYANKOFCNFJXafqrtjK",
+              "coverArt": "al-3P3p2BxoSgvrKRm3isk3aL_eb4b001da8b1d341",
+              "songCount": 4,
+              "duration": 111,
+              "created": "2020-01-01T00:00:00Z",
+              "starred": "2026-11-26T16:31:16.019387677Z",
+              "year": 2003,
+              "genre": "Jazz",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "two windows",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {
+                "year": 2003
+              },
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "51ahYANKOFCNFJXafqrtjK",
+                  "name": "Mira Okonkwo"
+                },
+                {
+                  "id": "21IpHFfrImHpLzckwnWfeV",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo • Tomas Lindqvist",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

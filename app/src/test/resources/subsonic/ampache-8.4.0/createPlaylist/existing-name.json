@@ -1,0 +1,170 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "createPlaylist",
+    "scenario": "existing-name",
+    "recordedAt": "2026-11-26",
+    "expected": "createPlaylist with the name of an existing playlist of the account",
+    "specRef": "Endpoints/createPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/createPlaylist",
+    "form": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "name": "it-i024-c05a5694 same-name",
+      "songId": [
+        "so-16",
+        "so-17"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "pl-31",
+          "name": "it-i024-c05a5694 same-name",
+          "owner": "{{u}}",
+          "public": true,
+          "songCount": 2,
+          "duration": 57,
+          "created": "2026-11-26T07:50:39+00:00",
+          "changed": "2026-11-26T07:50:39+00:00",
+          "readonly": true,
+          "validUntil": "2026-11-26T07:55:39+00:00",
+          "entry": [
+            {
+              "id": "so-16",
+              "parent": "al-3",
+              "title": "Gulls Over Pier Nine",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 35,
+              "bitRate": 95,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 3,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 428843,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -8.3,
+                "albumGain": -8.1,
+                "trackPeak": 0.97,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-17",
+              "parent": "al-3",
+              "title": "Lanterns on the Quay",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 29,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:37Z",
+              "track": 1,
+              "year": 1978,
+              "genre": "Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "size": 361016,
+              "discNumber": 2,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/2-01 Lanterns on the Quay.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -7,
+                "albumGain": -8.1,
+                "trackPeak": 0.89,
+                "albumPeak": 0.99
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

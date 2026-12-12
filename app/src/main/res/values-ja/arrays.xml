@@ -18,10 +18,10 @@
         <item>amoled</item>
     </string-array>
     <string-array name="pref_cache_size_titles">
-        <item>大</item>
-        <item>中</item>
-        <item>小</item>
-        <item>特大 (1 GiB)</item>
+        <item>大（500 MiB）</item>
+        <item>中（250 MiB）</item>
+        <item>小（125 MiB）</item>
+        <item>特大（1 GiB）</item>
     </string-array>
     <string-array name="pref_cache_size_values">
         <item>500</item>
@@ -58,7 +58,7 @@
         <item>4096</item>
     </string-array>
     <string-array name="max_bitrate_wifi_list_titles">
-        <item>オリジナル</item>
+        <item>サーバーの既定</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -86,7 +86,7 @@
         <item>320</item>
     </string-array>
     <string-array name="max_bitrate_mobile_list_titles">
-        <item>オリジナル</item>
+        <item>サーバーの既定</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -114,7 +114,7 @@
         <item>320</item>
     </string-array>
     <string-array name="max_bitrate_download_list_titles">
-        <item>オリジナル</item>
+        <item>サーバーの既定</item>
         <item>32 kbps</item>
         <item>48 kbps</item>
         <item>64 kbps</item>
@@ -142,7 +142,7 @@
         <item>320</item>
     </string-array>
     <string-array name="audio_transcode_format_wifi_list_titles">
-        <item>ダイレクト再生</item>
+        <item>オリジナル</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -156,7 +156,7 @@
         <item>flac</item>
     </string-array>
     <string-array name="audio_transcode_format_mobile_list_titles">
-        <item>ダイレクト再生</item>
+        <item>オリジナル</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -170,7 +170,7 @@
         <item>flac</item>
     </string-array>
     <string-array name="audio_transcode_format_download_list_titles">
-        <item>ダイレクトダウンロード</item>
+        <item>オリジナル</item>
         <item>Opus</item>
         <item>AAC</item>
         <item>MP3</item>
@@ -229,7 +229,7 @@
         <item>30</item>
         <item>60</item>
         <item>180</item>
-        <item>600</item>
+        <item>300</item>
     </string-array>
     <string-array name="precache_tracks_titles">
         <item>無効</item>
@@ -298,7 +298,7 @@
         <item>小</item>
         <item>中</item>
         <item>大</item>
-        <item>デフォルト</item>
+        <item>特大（デフォルト）</item>
     </string-array>
     <string-array name="tile_size_divisor">
         <item>6</item>
@@ -308,10 +308,10 @@
         <item>2</item>
     </string-array>
     <string-array name="selected_equalizer_entries">
-        <item>デフォルト</item>
+        <item>オフ</item>
         <item>内蔵</item>
         <item>外部</item>
-        <item>Parametric (AutoEq)</item>
+        <item>パラメトリック（AutoEq）</item>
     </string-array>
     <string-array name="selected_equalizer_values">
         <item>0</item>
@@ -354,9 +354,9 @@
         <item>13</item>
     </string-array>
     <string-array name="aa_starred_for_made_for_you_titles">
-        <item>アーティストにお気に入り登録</item>
-        <item>アルバムにお気に入り登録</item>
-        <item>トラックにお気に入り登録</item>
+        <item>お気に入りアーティスト</item>
+        <item>お気に入りアルバム</item>
+        <item>お気に入りトラック</item>
     </string-array>
     <string-array name="aa_starred_for_made_for_you_values" translatable="false">
         <item>0</item>

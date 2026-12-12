@@ -1,704 +1,1122 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_general">
-        <Preference
-            android:key="logout"
-            android:title="@string/settings_logout_title"/>
 
-        <Preference
-            android:key="scan_library"
-            android:title="@string/settings_scan_title" />
+    <!-- The main list: search, the account, five groups of pages and sign out. Each nested
+         PreferenceScreen is one page; SettingsContainerFragment shows one of them at a time. -->
+    <com.gesaracino.cithara.ui.settings.SearchBarPreference
+        android:icon="@drawable/ic_search"
+        android:key="settings_search_bar"
+        android:layout="@layout/preference_search_bar"
+        android:title="@string/settings_search_hint"
+        app:iconSpaceReserved="false" />
 
-        <ListPreference
-            android:layout_height="wrap_content"
-            app:defaultValue="default"
-            app:dialogTitle="@string/settings_music_library"
-            app:key="active_music_folder_id"
-            app:title="@string/settings_music_library" />
+    <com.gesaracino.cithara.ui.settings.AccountCardPreference
+        android:key="settings_account_card"
+        android:layout="@layout/preference_account_card"
+        app:iconSpaceReserved="false" />
 
-        <EditTextPreference
-            android:key="network_ping_timeout_base"
-            android:title="@string/settings_ping_timeout_title"
-            app:summary="@string/settings_ping_timeout_summary"
-            android:dialogTitle="@string/settings_ping_timeout_dialog"
-            android:inputType="number"
-            android:singleLine="true"
-            android:defaultValue="2" />
+    <PreferenceCategory
+        android:layout="@layout/preference_category_header"
+        app:iconSpaceReserved="false"
+        app:title="@string/settings_group_library">
 
-        <Preference
-            android:key="permissions"
-            android:title="@string/settings_permissions"/>
+        <PreferenceScreen
+            android:key="page_library"
+            android:icon="@drawable/ic_page_library"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_library_summary"
+            android:title="@string/settings_page_library_title"
+            app:iconSpaceReserved="false">
 
-        <Preference
-            android:key="backups"
-            android:title="@string/settings_backups"/>
-        
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+            <PreferenceCategory
+                app:title="@string/settings_section_music_library"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_ui">
-        <ListPreference
-            android:layout_height="match_parent"
-            app:defaultValue="default"
-            app:dialogTitle="@string/settings_language"
-            app:key="language"
-            app:title="@string/settings_language" />
+                <ListPreference
+                    android:layout_height="wrap_content"
+                    app:defaultValue="default"
+                    app:dialogTitle="@string/settings_music_library"
+                    app:key="active_music_folder_id"
+                    app:title="@string/settings_music_library" />
 
-        <Preference
-            android:key="theme"
-            android:title="@string/settings_theme"/>
+                <Preference
+                    android:key="scan_library"
+                    android:summary="@string/settings_scan_summary"
+                    android:title="@string/settings_scan_title" />
+            </PreferenceCategory>
 
-        <SwitchPreference
-            android:title="@string/settings_always_on_display"
-            android:defaultValue="false"
-            android:key="always_on_display" />
+            <PreferenceCategory
+                app:title="@string/settings_section_offline_favorites"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <ListPreference
-            app:defaultValue="2"
-            app:dialogTitle="@string/settings_tile_size"
-            app:entries="@array/tile_size_titles"
-            app:entryValues="@array/tile_size_divisor"
-            app:key="tile_size"
-            app:title="@string/settings_tile_size"
-            app:useSimpleSummaryProvider="true" />
+                <SwitchPreference
+                    android:title="@string/settings_sync_starred_tracks_for_offline_use_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_sync_starred_tracks_for_offline_use_summary"
+                    android:key="sync_starred_tracks_for_offline_use" />
 
-        <SwitchPreference
-            android:title="@string/settings_enable_drawer_on_landscape"
-            android:key="enable_drawer_on_portrait"
-            android:summary="@string/settings_enable_drawer_on_landscape_summary"/>
+                <SwitchPreference
+                    android:title="@string/settings_sync_starred_albums_for_offline_use_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_sync_starred_albums_for_offline_use_summary"
+                    android:key="sync_starred_albums_for_offline_use" />
 
-        <SwitchPreference
-            android:title="@string/settings_hide_bottom_navbar_on_portrait"
-            android:key="hide_bottom_navbar_on_portrait"
-            android:summary="@string/settings_hide_bottom_navbar_on_portrait_summary"/>
-        
-        <SwitchPreference
-            android:layout_height="match_parent"
-            android:defaultValue="true"
-            android:key="rounded_corner"
-            android:summary="@string/settings_rounded_corner_summary"
-            android:title="@string/settings_rounded_corner" />
+                <SwitchPreference
+                    android:title="@string/settings_sync_starred_artists_for_offline_use_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_sync_starred_artists_for_offline_use_summary"
+                    android:key="sync_starred_artists_for_offline_use" />
+            </PreferenceCategory>
 
-        <ListPreference
-            app:defaultValue="6"
-            app:dialogTitle="@string/settings_rounded_corner_size"
-            app:entries="@array/rounded_corner_size_titles"
-            app:entryValues="@array/rounded_corner_size_values"
-            app:key="rounded_corner_size"
-            app:title="@string/settings_rounded_corner_size"
-            app:useSimpleSummaryProvider="true" />
+            <PreferenceCategory
+                app:title="@string/settings_section_background_refresh"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:layout_height="wrap_content"
-            android:defaultValue="false"
-            android:key="audio_quality_per_item"
-            android:summary="@string/settings_audio_quality_summary"
-            android:title="@string/settings_audio_quality" />
+                <SwitchPreference
+                    android:title="@string/settings_library_background_refresh_title"
+                    android:defaultValue="true"
+                    android:summary="@string/settings_library_background_refresh_summary"
+                    android:key="library_background_refresh" />
 
-        <SwitchPreference
-            android:title="@string/settings_song_rating"
-            android:defaultValue="false"
-            android:summary="@string/settings_song_rating_summary"
-            android:key="song_rating_per_item" />
+                <SwitchPreference
+                    android:title="@string/settings_library_background_refresh_unmetered_only_title"
+                    android:defaultValue="false"
+                    android:dependency="library_background_refresh"
+                    android:summary="@string/settings_library_background_refresh_unmetered_only_summary"
+                    android:key="library_background_refresh_unmetered_only" />
+            </PreferenceCategory>
+        </PreferenceScreen>
 
-        <SwitchPreference
-            android:title="@string/settings_track_number"
-            android:defaultValue="false"
-            android:summary="@string/settings_track_number_summary"
-            android:key="track_number_visible" />
+        <PreferenceScreen
+            android:key="page_downloads"
+            android:icon="@drawable/ic_page_downloads"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_downloads_summary"
+            android:title="@string/settings_page_downloads_title"
+            app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:title="@string/settings_album_year"
-            android:defaultValue="false"
-            android:summary="@string/settings_album_year_summary"
-            android:key="album_year_visible" />
+            <PreferenceCategory
+                app:title="@string/settings_section_downloads"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:title="@string/settings_item_rating"
-            android:defaultValue="false"
-            android:summary="@string/settings_item_rating_summary"
-            android:key="rating_per_item" />
+                <SwitchPreference
+                    android:title="@string/settings_download_wifi_only_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_download_wifi_only_summary"
+                    android:key="download_wifi_only" />
 
-        <SwitchPreference
-            android:title="@string/settings_podcast"
-            android:defaultValue="true"
-            android:summary="@string/settings_podcast_summary"
-            android:key="podcast_section_visibility" />
+                <Preference
+                    android:key="download_storage"
+                    app:title="@string/settings_download_storage_title" />
 
-        <SwitchPreference
-            android:title="@string/settings_radio"
-            android:defaultValue="true"
-            android:summary="@string/settings_radio_summary"
-            android:key="radio_section_visibility" />
+                <Preference
+                    android:key="delete_download_storage"
+                    app:title="@string/settings_delete_download_storage_title"
+                    app:summary="@string/settings_delete_download_storage_summary"/>
+            </PreferenceCategory>
 
-        <SwitchPreference
-            android:title="@string/settings_auto_download_lyrics"
-            android:defaultValue="false"
-            android:summary="@string/settings_auto_download_lyrics_summary"
-            android:key="auto_download_lyrics" />
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_title_transcoding_download">
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_summary_download_quality" />
 
-        <SwitchPreference
-            android:title="@string/settings_music_directory"
-            android:defaultValue="true"
-            android:summary="@string/settings_music_directory_summary"
-            android:key="music_directory_section_visibility" />
+                <SwitchPreference
+                    android:title="@string/settings_audio_transcode_download_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_audio_transcode_download_summary"
+                    android:key="audio_transcode_download" />
 
-        <SwitchPreference
-            android:title="@string/settings_album_detail"
-            android:defaultValue="false"
-            android:summary="@string/settings_album_detail_summary"
-            android:key="album_detail" />
+                <SwitchPreference
+                    android:title="@string/settings_audio_transcode_download_priority_title"
+                    android:defaultValue="false"
+                    android:dependency="audio_transcode_download"
+                    android:summary="@string/settings_audio_transcode_download_priority_summary"
+                    android:key="audio_transcode_download_priority" />
 
-        <SwitchPreference
-            android:title="@string/settings_artist_sort_by_album_count"
-            android:defaultValue="false"
-            android:summary="@string/settings_artist_sort_by_album_count_summary"
-            android:key="artist_sort_by_album_count" />
+                <ListPreference
+                    app:defaultValue="raw"
+                    android:dependency="audio_transcode_download"
+                    app:dialogTitle="@string/settings_audio_transcode_format_download"
+                    app:entries="@array/audio_transcode_format_download_list_titles"
+                    app:entryValues="@array/audio_transcode_format_download_list_values"
+                    app:key="audio_transcode_format_download"
+                    app:title="@string/settings_audio_transcode_format_download"
+                    app:useSimpleSummaryProvider="true" />
 
-        <SwitchPreference
-            android:title="@string/search_sort_title"
-            android:defaultValue="false"
-            android:summary="@string/search_sort_summary"
-            android:key="sort_search_chronologically" />
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+                <ListPreference
+                    app:defaultValue="0"
+                    android:dependency="audio_transcode_download"
+                    app:dialogTitle="@string/settings_max_bitrate_download"
+                    app:entries="@array/max_bitrate_download_list_titles"
+                    app:entryValues="@array/max_bitrate_download_list_values"
+                    app:key="max_bitrate_download"
+                    app:title="@string/settings_max_bitrate_download"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+        </PreferenceScreen>
+    </PreferenceCategory>
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_sound">
+    <PreferenceCategory
+        android:layout="@layout/preference_category_header"
+        app:iconSpaceReserved="false"
+        app:title="@string/settings_group_listening">
 
-        <PreferenceCategory app:title="@string/settings_title_equalizer">
-            <ListPreference
-                android:key="selected_equalizer"
-                android:title="@string/settings_equalizer_select"
-                android:summary="None"
-                android:dialogTitle="@string/settings_equalizer_dialog_title"
-                android:entries="@array/selected_equalizer_entries"
-                android:entryValues="@array/selected_equalizer_values"
-                android:defaultValue="0" />
-            <Preference
-                android:layout_height="match_parent"
-                android:key="system_equalizer"
-                android:summary="@string/settings_system_equalizer_summary"
-                android:title="@string/settings_system_equalizer_title" />
+        <PreferenceScreen
+            android:key="page_playback"
+            android:icon="@drawable/ic_page_playback"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_playback_summary"
+            android:title="@string/settings_page_playback_title"
+            app:iconSpaceReserved="false">
 
-            <Preference
-                android:layout_height="match_parent"
-                android:key="builtin_equalizer"
-                android:summary="@string/settings_app_equalizer_summary"
-                android:title="@string/settings_app_equalizer" />
+            <PreferenceCategory
+                app:title="@string/settings_section_queue"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-            <Preference
-                android:layout_height="match_parent"
-                android:key="parametric_eq_import"
-                android:summary="@string/settings_parametric_eq_import_summary"
-                android:title="@string/settings_parametric_eq_import" />
-        </PreferenceCategory>
+                <SwitchPreference
+                    android:title="@string/settings_continuous_play_title"
+                    android:defaultValue="true"
+                    android:summary="@string/settings_continuous_play_summary"
+                    android:key="continuous_play" />
 
-        <PreferenceCategory app:title="@string/settings_title_replay_gain">
+                <SeekBarPreference
+                    android:defaultValue="30"
+                    android:key="number_tracks_keep_in_queue"
+                    android:dependency="continuous_play"
+                    android:title="@string/settings_played_tracks_keep_in_queue"
+                    android:summary="@string/settings_played_tracks_keep_in_queue_summary"
+                    android:max="100"
+                    app:min="20"
+                    app:showSeekBarValue="true"
+                    app:adjustable="true" />
+
+                <SwitchPreference
+                    android:title="@string/settings_fallback_to_random_tracks_title"
+                    android:defaultValue="false"
+                    android:dependency="continuous_play"
+                    android:summary="@string/settings_fallback_to_random_tracks_summary"
+                    android:key="fallback_to_random_tracks" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_extra_buttons"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_extra_buttons_intro" />
+
+                <ListPreference
+                    app:defaultValue="[heartID]"
+                    app:dialogTitle="@string/settings_extra_button_first"
+                    app:entries="@array/custom_commands_titles"
+                    app:entryValues="@array/custom_commands_values"
+                    app:key="custom_command_first_button"
+                    app:title="@string/settings_extra_button_first"
+                    app:useSimpleSummaryProvider="true" />
+
+                <ListPreference
+                    app:defaultValue="[repeatID]"
+                    app:dialogTitle="@string/settings_extra_button_second"
+                    app:entries="@array/custom_commands_titles"
+                    app:entryValues="@array/custom_commands_values"
+                    app:key="custom_command_second_button"
+                    app:title="@string/settings_extra_button_second"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_title_general"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <!-- Not a setting: it stores nothing and is not backed up. Its summary shows the
+                     state of the system's battery optimization for the app (BackgroundPlayback). -->
+                <Preference
+                    android:key="background_playback"
+                    android:persistent="false"
+                    android:summary="@string/settings_background_playback_summary_optimized"
+                    android:title="@string/settings_background_playback_title" />
+
+                <SeekBarPreference
+                    android:key="min_star_rating"
+                    app:defaultValue="0"
+                    app:min="0"
+                    android:max="4"
+                    app:seekBarIncrement="1"
+                    app:showSeekBarValue="true"
+                    app:summary="@string/settings_summary_min_star_rating_scope"
+                    app:title="@string/settings_title_skip_min_star_rating" />
+
+                <SwitchPreference
+                    android:title="@string/settings_keep_screen_on"
+                    android:summary="@string/settings_keep_screen_on_summary"
+                    android:defaultValue="false"
+                    android:key="always_on_display" />
+
+                <SwitchPreference
+                    android:title="@string/settings_allow_playlist_duplicates"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_allow_playlist_duplicates_summary"
+                    android:key="allow_playlist_duplicates" />
+
+                <SwitchPreference
+                    android:title="@string/settings_auto_download_lyrics"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_auto_download_lyrics_summary"
+                    android:key="auto_download_lyrics" />
+            </PreferenceCategory>
+        </PreferenceScreen>
+
+        <PreferenceScreen
+            android:key="page_sound"
+            android:icon="@drawable/ic_page_sound"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_sound_summary"
+            android:title="@string/settings_title_sound"
+            app:iconSpaceReserved="false">
+
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_title_equalizer">
+                <ListPreference
+                    android:key="selected_equalizer"
+                    android:title="@string/settings_equalizer_select"
+                    android:dialogTitle="@string/settings_equalizer_dialog_title"
+                    android:entries="@array/selected_equalizer_entries"
+                    android:entryValues="@array/selected_equalizer_values"
+                    android:defaultValue="0" />
+                <Preference
+                    android:layout_height="match_parent"
+                    android:key="system_equalizer"
+                    android:summary="@string/settings_system_equalizer_summary"
+                    android:title="@string/settings_system_equalizer_title" />
+
+                <Preference
+                    android:layout_height="match_parent"
+                    android:key="builtin_equalizer"
+                    android:summary="@string/settings_app_equalizer_summary"
+                    android:title="@string/settings_app_equalizer" />
+
+                <Preference
+                    android:layout_height="match_parent"
+                    android:key="parametric_eq_import"
+                    android:summary="@string/settings_parametric_eq_import_summary"
+                    android:title="@string/settings_parametric_eq_import" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_title_replay_gain">
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_summary_replay_gain" />
+
+                <ListPreference
+                    app:defaultValue="disabled"
+                    app:dialogTitle="@string/settings_replay_gain"
+                    app:entries="@array/replay_gain_titles"
+                    app:entryValues="@array/replay_gain_values"
+                    app:key="replay_gain_mode"
+                    app:title="@string/settings_replay_gain"
+                    app:useSimpleSummaryProvider="true" />
+
+                <SwitchPreference
+                    android:defaultValue="true"
+                    android:key="replay_gain_prevent_clipping"
+                    android:title="@string/settings_replay_gain_prevent_clipping_title"
+                    android:summary="@string/settings_replay_gain_prevent_clipping_summary" />
+
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_title_loudness">
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_summary_loudness" />
+
+                <SeekBarPreference
+                    android:defaultValue="0"
+                    android:key="loudness_preamp"
+                    android:title="@string/settings_loudness_preamp_title"
+                    android:summary="@string/settings_loudness_preamp_warning_summary"
+                    android:max="15"
+                    app:min="-15"
+                    app:showSeekBarValue="true"
+                    app:adjustable="true" />
+
+
+            </PreferenceCategory>
+        </PreferenceScreen>
+
+        <PreferenceScreen
+            android:key="page_streaming"
+            android:icon="@drawable/ic_page_streaming"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_streaming_summary"
+            android:title="@string/settings_page_streaming_title"
+            app:iconSpaceReserved="false">
+
+            <PreferenceCategory
+                app:title="@string/settings_section_quality"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_summary_streaming_quality" />
+
+                <SwitchPreference
+                    android:title="@string/settings_audio_transcode_priority_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_audio_transcode_priority_summary"
+                    android:key="audio_transcode_priority" />
+
+                <ListPreference
+                    app:defaultValue="raw"
+                    app:dialogTitle="@string/settings_audio_transcode_format_wifi"
+                    app:entries="@array/audio_transcode_format_wifi_list_titles"
+                    app:entryValues="@array/audio_transcode_format_wifi_list_values"
+                    app:key="audio_transcode_format_wifi"
+                    app:title="@string/settings_audio_transcode_format_wifi"
+                    app:useSimpleSummaryProvider="true" />
+
+                <ListPreference
+                    app:defaultValue="0"
+                    app:dialogTitle="@string/settings_max_bitrate_wifi"
+                    app:entries="@array/max_bitrate_wifi_list_titles"
+                    app:entryValues="@array/max_bitrate_wifi_list_values"
+                    app:key="max_bitrate_wifi"
+                    app:title="@string/settings_max_bitrate_wifi"
+                    app:useSimpleSummaryProvider="true" />
+
+                <ListPreference
+                    app:defaultValue="raw"
+                    app:dialogTitle="@string/settings_audio_transcode_format_mobile"
+                    app:entries="@array/audio_transcode_format_mobile_list_titles"
+                    app:entryValues="@array/audio_transcode_format_mobile_list_values"
+                    app:key="audio_transcode_format_mobile"
+                    app:title="@string/settings_audio_transcode_format_mobile"
+                    app:useSimpleSummaryProvider="true" />
+
+                <ListPreference
+                    app:defaultValue="0"
+                    app:dialogTitle="@string/settings_max_bitrate_mobile"
+                    app:entries="@array/max_bitrate_mobile_list_titles"
+                    app:entryValues="@array/max_bitrate_mobile_list_values"
+                    app:key="max_bitrate_mobile"
+                    app:title="@string/settings_max_bitrate_mobile"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_data_use"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreference
+                    android:title="@string/settings_wifi_only_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_wifi_only_summary"
+                    android:key="wifi_only" />
+
+                <SwitchPreference
+                    android:title="@string/settings_data_saving_mode_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_data_saving_mode_details"
+                    android:key="data_saving_mode" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_smoother_playback"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <ListPreference
+                    app:defaultValue="0"
+                    app:dialogTitle="@string/settings_precache_tracks"
+                    app:entries="@array/precache_tracks_titles"
+                    app:entryValues="@array/precache_tracks_values"
+                    app:key="precache_tracks_count"
+                    app:title="@string/settings_precache_tracks"
+                    app:summary="@string/settings_precache_tracks_summary" />
+
+                <SwitchPreference
+                    android:title="@string/settings_precache_wifi_only"
+                    android:defaultValue="true"
+                    android:summary="@string/settings_precache_wifi_only_summary"
+                    android:key="precache_wifi_only" />
+
+                <ListPreference
+                    app:defaultValue="60"
+                    app:dialogTitle="@string/settings_song_preload_buffer"
+                    app:entries="@array/song_preload_buffer_titles"
+                    app:entryValues="@array/song_preload_buffer_values"
+                    app:key="song_preload_buffer"
+                    app:title="@string/settings_song_preload_buffer"
+                    app:summary="@string/settings_song_preload_buffer_summary_hint" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_cache"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <!-- Always shown: without a microSD card its summary says Internal and why (STO-1). -->
+                <Preference
+                    android:key="streaming_cache_storage"
+                    app:title="@string/settings_streaming_cache_storage_title" />
+
+                <ListPreference
+                    app:defaultValue="256"
+                    app:dialogTitle="@string/settings_streaming_cache_size"
+                    app:entries="@array/streaming_cache_size_titles"
+                    app:entryValues="@array/streaming_cache_size_values"
+                    app:key="streaming_cache_size"
+                    app:title="@string/settings_streaming_cache_size" />
+
+                <ListPreference
+                    app:defaultValue="500"
+                    app:dialogTitle="@string/settings_covers_cache"
+                    app:entries="@array/pref_cache_size_titles"
+                    app:entryValues="@array/pref_cache_size_values"
+                    app:key="image_cache_size"
+                    app:summary="@string/settings_covers_cache_summary_hint"
+                    app:title="@string/settings_covers_cache" />
+
+                <!-- The defaults are the constants in Preferences.kt (a test keeps them equal). -->
+                <ListPreference
+                    app:defaultValue="300"
+                    app:dialogTitle="@string/settings_image_size_list"
+                    app:entries="@array/pref_image_size_titles"
+                    app:entryValues="@array/pref_image_size_values"
+                    app:key="image_size_list"
+                    app:title="@string/settings_image_size_list"
+                    app:useSimpleSummaryProvider="true" />
+
+                <ListPreference
+                    app:defaultValue="500"
+                    app:dialogTitle="@string/settings_image_size_page"
+                    app:entries="@array/pref_image_size_titles"
+                    app:entryValues="@array/pref_image_size_values"
+                    app:key="image_size_page"
+                    app:title="@string/settings_image_size_page"
+                    app:useSimpleSummaryProvider="true" />
+
+                <ListPreference
+                    app:defaultValue="500"
+                    app:dialogTitle="@string/settings_image_size_player"
+                    app:entries="@array/pref_image_size_titles"
+                    app:entryValues="@array/pref_image_size_values"
+                    app:key="image_size_player"
+                    app:title="@string/settings_image_size_player"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_connection"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <EditTextPreference
+                    android:key="network_ping_timeout_base"
+                    android:title="@string/settings_server_wait_title"
+                    app:summary="@string/settings_server_wait_summary"
+                    android:dialogTitle="@string/settings_server_wait_dialog"
+                    android:inputType="number"
+                    android:singleLine="true"
+                    android:defaultValue="2" />
+            </PreferenceCategory>
+        </PreferenceScreen>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:layout="@layout/preference_category_header"
+        app:iconSpaceReserved="false"
+        app:title="@string/settings_group_look">
+
+        <PreferenceScreen
+            android:key="page_appearance"
+            android:icon="@drawable/ic_page_appearance"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_appearance_summary"
+            android:title="@string/settings_page_appearance_title"
+            app:iconSpaceReserved="false">
+
+            <PreferenceCategory
+                app:title="@string/settings_section_language_theme"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <ListPreference
+                    android:layout_height="match_parent"
+                    app:defaultValue="default"
+                    app:dialogTitle="@string/settings_language"
+                    app:key="language"
+                    app:title="@string/settings_language" />
+
+                <Preference
+                    android:key="theme"
+                    android:title="@string/settings_theme"/>
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_tiles"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <ListPreference
+                    app:defaultValue="2"
+                    app:dialogTitle="@string/settings_tile_size"
+                    app:entries="@array/tile_size_titles"
+                    app:entryValues="@array/tile_size_divisor"
+                    app:key="tile_size"
+                    app:title="@string/settings_tile_size"
+                    app:useSimpleSummaryProvider="true" />
+
+                <SwitchPreference
+                    android:layout_height="match_parent"
+                    android:defaultValue="true"
+                    android:key="rounded_corner"
+                    android:summary="@string/settings_rounded_corner_covers_summary"
+                    android:title="@string/settings_rounded_corner" />
+
+                <ListPreference
+                    android:dependency="rounded_corner"
+                    app:defaultValue="6"
+                    app:dialogTitle="@string/settings_rounded_corner_size"
+                    app:entries="@array/rounded_corner_size_titles"
+                    app:entryValues="@array/rounded_corner_size_values"
+                    app:key="rounded_corner_size"
+                    app:title="@string/settings_rounded_corner_size"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_navigation"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreference
+                    android:title="@string/settings_side_menu_portrait"
+                    android:key="enable_drawer_on_portrait"
+                    android:summary="@string/settings_side_menu_portrait_summary"/>
+
+                <SwitchPreference
+                    android:title="@string/settings_hide_bottom_bar_portrait"
+                    android:key="hide_bottom_navbar_on_portrait"
+                    android:summary="@string/settings_hide_bottom_bar_portrait_summary"/>
+            </PreferenceCategory>
+        </PreferenceScreen>
+
+        <PreferenceScreen
+            android:key="page_home_lists"
+            android:icon="@drawable/ic_page_home_lists"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_home_lists_summary"
+            android:title="@string/settings_page_home_lists_title"
+            app:iconSpaceReserved="false">
+
+            <PreferenceCategory
+                app:title="@string/settings_section_item_details"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreference
+                    android:layout_height="wrap_content"
+                    android:defaultValue="false"
+                    android:key="audio_quality_per_item"
+                    android:summary="@string/settings_audio_quality_summary"
+                    android:title="@string/settings_audio_quality" />
+
+                <SwitchPreference
+                    android:title="@string/settings_song_rating"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_song_rating_summary"
+                    android:key="song_rating_per_item" />
+
+                <SwitchPreference
+                    android:title="@string/settings_track_number"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_track_number_summary"
+                    android:key="track_number_visible" />
+
+                <SwitchPreference
+                    android:title="@string/settings_album_year"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_album_year_summary"
+                    android:key="album_year_visible" />
+
+                <SwitchPreference
+                    android:title="@string/settings_item_rating"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_item_rating_summary"
+                    android:key="rating_per_item" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_sections_shown"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreference
+                    android:title="@string/settings_podcast"
+                    android:defaultValue="true"
+                    android:summary="@string/settings_podcast_section_summary"
+                    android:key="podcast_section_visibility" />
+
+                <SwitchPreference
+                    android:title="@string/settings_radio"
+                    android:defaultValue="true"
+                    android:summary="@string/settings_radio_section_summary"
+                    android:key="radio_section_visibility" />
+
+                <SwitchPreference
+                    android:title="@string/settings_music_directory"
+                    android:defaultValue="true"
+                    android:summary="@string/settings_music_directory_summary"
+                    android:key="music_directory_section_visibility" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_album_page"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreference
+                    android:title="@string/settings_album_detail"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_album_detail_summary"
+                    android:key="album_detail" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                app:title="@string/settings_section_sorting"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreference
+                    android:title="@string/settings_artist_sort_by_album_count"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_artist_sort_by_album_count_summary"
+                    android:key="artist_sort_by_album_count" />
+
+                <SwitchPreference
+                    android:title="@string/search_sort_title"
+                    android:defaultValue="false"
+                    android:summary="@string/search_sort_summary"
+                    android:key="sort_search_chronologically" />
+
+                <ListPreference
+                    app:defaultValue="ORDER_BY_NAME"
+                    app:dialogTitle="@string/settings_playlist_sort"
+                    app:entries="@array/playlist_sort_option_titles"
+                    app:entryValues="@array/playlist_sort_option_values"
+                    app:key="home_sort_playlists"
+                    app:title="@string/settings_playlist_sort"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+        </PreferenceScreen>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:layout="@layout/preference_category_header"
+        app:iconSpaceReserved="false"
+        app:title="@string/settings_group_connections">
+
+        <PreferenceScreen
+            android:key="page_android_auto"
+            android:icon="@drawable/ic_page_android_auto"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_android_auto_summary"
+            android:title="@string/settings_androidauto"
+            app:iconSpaceReserved="false">
+
             <Preference
                 app:selectable="false"
-                app:summary="@string/settings_summary_replay_gain" />
+                app:summary="@string/settings_androidauto_intro" />
 
-            <ListPreference
-                app:defaultValue="disabled"
-                app:dialogTitle="@string/settings_replay_gain"
-                app:entries="@array/replay_gain_titles"
-                app:entryValues="@array/replay_gain_values"
-                app:key="replay_gain_mode"
-                app:title="@string/settings_replay_gain"
-                app:useSimpleSummaryProvider="true" />
+            <PreferenceCategory
+                app:title="@string/settings_section_aa_tabs"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-            <SwitchPreference
-                android:defaultValue="true"
-                android:key="replay_gain_prevent_clipping"
-                android:title="@string/settings_replay_gain_prevent_clipping_title"
-                android:summary="@string/settings_replay_gain_prevent_clipping_summary" />
+                <ListPreference
+                    app:defaultValue="0"
+                    app:dialogTitle="@string/settings_androidauto_first_tab"
+                    app:entries="@array/aa_tab_titles"
+                    app:entryValues="@array/aa_tab_values"
+                    app:key="androidauto_first_tab"
+                    app:title="@string/settings_androidauto_first_tab"
+                    app:useSimpleSummaryProvider="true" />
 
-        </PreferenceCategory>
+                <ListPreference
+                    app:defaultValue="1"
+                    app:dialogTitle="@string/settings_androidauto_second_tab"
+                    app:entries="@array/aa_tab_titles"
+                    app:entryValues="@array/aa_tab_values"
+                    app:key="androidauto_second_tab"
+                    app:title="@string/settings_androidauto_second_tab"
+                    app:useSimpleSummaryProvider="true" />
 
-        <PreferenceCategory app:title="@string/settings_title_loudness">
-            <Preference
-                app:selectable="false"
-                app:summary="@string/settings_summary_loudness" />
+                <ListPreference
+                    app:defaultValue="2"
+                    app:dialogTitle="@string/settings_androidauto_third_tab"
+                    app:entries="@array/aa_tab_titles"
+                    app:entryValues="@array/aa_tab_values"
+                    app:key="androidauto_third_tab"
+                    app:title="@string/settings_androidauto_third_tab"
+                    app:useSimpleSummaryProvider="true" />
 
-            <SeekBarPreference
-                android:defaultValue="0"
-                android:key="loudness_preamp"
-                android:title="@string/settings_loudness_preamp_title"
-                android:summary="@string/settings_loudness_preamp_summary"
-                android:max="15"
-                app:min="-15"
-                app:showSeekBarValue="true"
-                app:adjustable="true" />
+                <ListPreference
+                    app:defaultValue="3"
+                    app:dialogTitle="@string/settings_androidauto_fourth_tab"
+                    app:entries="@array/aa_tab_titles"
+                    app:entryValues="@array/aa_tab_values"
+                    app:key="androidauto_fourth_tab"
+                    app:title="@string/settings_androidauto_fourth_tab"
+                    app:useSimpleSummaryProvider="true" />
 
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_androidauto_tabs_note" />
+            </PreferenceCategory>
 
-        </PreferenceCategory>
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+            <PreferenceCategory
+                app:title="@string/settings_section_aa_grid"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_players">
-        <SwitchPreference
-            android:title="@string/settings_continuous_play_title"
-            android:defaultValue="true"
-            android:summary="@string/settings_continuous_play_summary"
-            android:key="continuous_play" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_home_view"
+                    android:summary="@string/settings_androidauto_home_view_summary"
+                    android:defaultValue="false"
+                    android:key="androidauto_home_view" />
 
-        <SeekBarPreference
-            android:defaultValue="30"
-            android:key="number_tracks_keep_in_queue"
-            android:title="@string/settings_number_tracks_keep_in_queue"
-            android:summary="@string/settings_number_tracks_keep_in_queue_summary"
-            android:max="100"
-            app:min="20"
-            app:showSeekBarValue="true"
-            app:adjustable="true" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_album_view"
+                    android:summary="@string/settings_androidauto_album_view_summary"
+                    android:defaultValue="true"
+                    android:key="androidauto_album_view" />
 
-        <SwitchPreference
-            android:title="@string/settings_fallback_to_random_tracks_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_fallback_to_random_tracks_summary"
-            android:key="fallback_to_random_tracks" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_playlist_view"
+                    android:defaultValue="false"
+                    android:key="androidauto_playlist_view" />
 
-        <ListPreference
-            app:defaultValue="[heartID]"
-            app:dialogTitle="@string/settings_custom_command_first_button"
-            app:entries="@array/custom_commands_titles"
-            app:entryValues="@array/custom_commands_values"
-            app:key="custom_command_first_button"
-            app:title="@string/settings_custom_command_first_button"
-            app:useSimpleSummaryProvider="true" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_radio_view"
+                    android:defaultValue="false"
+                    android:key="androidauto_radio_view" />
 
-        <ListPreference
-            app:defaultValue="[repeatID]"
-            app:dialogTitle="@string/settings_custom_command_second_button"
-            app:entries="@array/custom_commands_titles"
-            app:entryValues="@array/custom_commands_values"
-            app:key="custom_command_second_button"
-            app:title="@string/settings_custom_command_second_button"
-            app:useSimpleSummaryProvider="true" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_podcast_view"
+                    android:defaultValue="false"
+                    android:key="androidauto_podcast_view" />
+            </PreferenceCategory>
 
-        <SeekBarPreference
-            android:key="min_star_rating"
-            app:defaultValue="0"
-            app:min="0"
-            android:max="4"
-            app:seekBarIncrement="1"
-            app:showSeekBarValue="true"
-            app:summary="@string/settings_summary_skip_min_star_rating"
-            app:title="@string/settings_title_skip_min_star_rating" />
+            <PreferenceCategory
+                app:title="@string/settings_section_aa_shuffle"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_shuffle_genre_songs"
+                    android:summary="@string/settings_androidauto_shuffle_genre_summary"
+                    android:defaultValue="false"
+                    android:key="androidauto_shuffle_genre_songs" />
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory
-        android:key="network_playback"
-        app:title="@string/settings_network_playback_title">
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_shuffle_starred_tracks"
+                    android:summary="@string/settings_androidauto_shuffle_list_summary"
+                    android:defaultValue="false"
+                    android:key="androidauto_shuffle_starred_tracks" />
 
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="upnp_enabled"
-            android:summary="@string/settings_upnp_summary"
-            android:title="@string/settings_upnp_title" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_shuffle_playlist_songs"
+                    android:summary="@string/settings_androidauto_shuffle_list_summary"
+                    android:defaultValue="false"
+                    android:key="androidauto_shuffle_playlists" />
 
-        <SwitchPreference
-            android:defaultValue="false"
-            android:key="lan_remote_enabled"
-            android:summary="@string/settings_lan_remote_summary"
-            android:title="@string/lan_title" />
+                <SwitchPreference
+                    android:title="@string/settings_androidauto_shuffle_downloaded_tracks"
+                    android:summary="@string/settings_androidauto_shuffle_list_summary"
+                    android:defaultValue="false"
+                    android:key="androidauto_shuffle_downloaded_tracks" />
+            </PreferenceCategory>
 
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+            <PreferenceCategory
+                app:title="@string/settings_section_aa_mixes"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory
-        android:key="lan_playback"
-        android:title="@string/lan_title"
-        android:icon="@drawable/ic_navigate_next" />
+                <ListPreference
+                    app:defaultValue="0"
+                    app:dialogTitle="@string/settings_androidauto_mix_starred"
+                    app:entries="@array/aa_starred_for_made_for_you_titles"
+                    app:entryValues="@array/aa_starred_for_made_for_you_values"
+                    app:key="androidauto_starred_for_made_for_you"
+                    app:title="@string/settings_androidauto_mix_starred"
+                    app:useSimpleSummaryProvider="true" />
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_playlist">
-        <SwitchPreference
-            android:title="@string/settings_allow_playlist_duplicates"
-            android:defaultValue="false"
-            android:summary="@string/settings_allow_playlist_duplicates_summary"
-            android:key="allow_playlist_duplicates" />
-        <ListPreference
-            app:defaultValue="ORDER_BY_NAME"
-            app:dialogTitle="@string/settings_playlist_sort"
-            app:entries="@array/playlist_sort_option_titles"
-            app:entryValues="@array/playlist_sort_option_values"
-            app:key="home_sort_playlists"
-            app:title="@string/settings_playlist_sort"
-            app:useSimpleSummaryProvider="true" />
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_androidauto_mix_note" />
+            </PreferenceCategory>
+        </PreferenceScreen>
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_data">
-        <ListPreference
-            app:defaultValue="256"
-            app:dialogTitle="@string/settings_streaming_cache_size"
-            app:entries="@array/streaming_cache_size_titles"
-            app:entryValues="@array/streaming_cache_size_values"
-            app:key="streaming_cache_size"
-            app:title="@string/settings_streaming_cache_size" />
+        <PreferenceScreen
+            android:key="page_devices"
+            android:icon="@drawable/ic_page_devices"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_devices_summary"
+            android:title="@string/settings_page_devices_title"
+            app:iconSpaceReserved="false">
 
-        <ListPreference
-            app:defaultValue="500"
-            app:dialogTitle="@string/settings_covers_cache"
-            app:entries="@array/pref_cache_size_titles"
-            app:entryValues="@array/pref_cache_size_values"
-            app:key="image_cache_size"
-            app:title="@string/settings_covers_cache"
-            app:useSimpleSummaryProvider="true" />
+            <PreferenceCategory
+                app:title="@string/settings_network_playback_title"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <ListPreference
-            app:defaultValue="-1"
-            app:dialogTitle="@string/settings_image_size"
-            app:entries="@array/pref_image_size_titles"
-            app:entryValues="@array/pref_image_size_values"
-            app:key="image_size"
-            app:title="@string/settings_image_size"
-            app:useSimpleSummaryProvider="true" />
+                <SwitchPreference
+                    android:defaultValue="false"
+                    android:key="upnp_enabled"
+                    android:summary="@string/settings_upnp_summary"
+                    android:title="@string/settings_upnp_title" />
 
-        <SwitchPreference
-            android:title="@string/settings_wifi_only_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_wifi_only_summary"
-            android:key="wifi_only" />
+                <SwitchPreference
+                    android:defaultValue="false"
+                    android:key="lan_remote_enabled"
+                    android:summary="@string/settings_lan_remote_summary"
+                    android:title="@string/lan_title" />
 
-        <SwitchPreference
-            android:title="@string/settings_download_wifi_only_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_download_wifi_only_summary"
-            android:key="download_wifi_only" />
+                <Preference
+                    android:icon="@drawable/ic_navigate_next"
+                    android:key="lan_playback"
+                    android:summary="@string/settings_lan_playback_summary"
+                    android:title="@string/settings_lan_playback_title" />
+            </PreferenceCategory>
+        </PreferenceScreen>
 
-        <SwitchPreference
-            android:title="@string/settings_data_saving_mode_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_data_saving_mode_summary"
-            android:key="data_saving_mode" />
+        <PreferenceScreen
+            android:key="page_scrobbling"
+            android:icon="@drawable/ic_page_scrobbling"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_scrobbling_summary"
+            android:title="@string/settings_page_scrobbling_title"
+            app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:title="@string/settings_sync_starred_tracks_for_offline_use_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_sync_starred_tracks_for_offline_use_summary"
-            android:key="sync_starred_tracks_for_offline_use" />
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_title_scrobble">
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_scrobble_intro" />
 
-        <SwitchPreference
-            android:title="@string/settings_sync_starred_albums_for_offline_use_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_sync_starred_albums_for_offline_use_summary"
-            android:key="sync_starred_albums_for_offline_use" />
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_scrobble_note" />
 
-        <SwitchPreference
-            android:title="@string/settings_sync_starred_artists_for_offline_use_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_sync_starred_artists_for_offline_use_summary"
-            android:key="sync_starred_artists_for_offline_use" />
+                <SwitchPreference
+                    android:title="@string/settings_scrobble_title"
+                    android:defaultValue="true"
+                    android:key="scrobbling" />
+            </PreferenceCategory>
 
-        <ListPreference
-            app:defaultValue="60"
-            app:dialogTitle="@string/settings_song_preload_buffer"
-            app:entries="@array/song_preload_buffer_titles"
-            app:entryValues="@array/song_preload_buffer_values"
-            app:key="song_preload_buffer"
-            app:title="@string/settings_song_preload_buffer"
-            app:summary="@string/settings_song_preload_buffer_summary" />
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_title_share">
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_share_intro" />
 
-        <ListPreference
-            app:defaultValue="0"
-            app:dialogTitle="@string/settings_precache_tracks"
-            app:entries="@array/precache_tracks_titles"
-            app:entryValues="@array/precache_tracks_values"
-            app:key="precache_tracks_count"
-            app:title="@string/settings_precache_tracks"
-            app:summary="@string/settings_precache_tracks_summary" />
+                <SwitchPreference
+                    android:title="@string/settings_share_title"
+                    android:defaultValue="false"
+                    android:key="share" />
+            </PreferenceCategory>
 
-        <SwitchPreference
-            android:title="@string/settings_precache_wifi_only"
-            android:defaultValue="true"
-            android:summary="@string/settings_precache_wifi_only_summary"
-            android:key="precache_wifi_only" />
+            <PreferenceCategory
+                app:title="@string/settings_title_syncing"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <Preference
-            android:key="streaming_cache_storage"
-            app:title="@string/settings_streaming_cache_storage_title" />
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_queue_sync_intro" />
 
-        <Preference
-            android:key="download_storage"
-            app:title="@string/settings_download_storage_title" />
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_queue_sync_load_note" />
 
-        <Preference
-            android:key="set_download_directory"
-            android:title="Set download folder"
-            android:summary="Choose a folder for downloaded music files"
-            android:icon="@drawable/ic_folder"
-            android:order="104"
-            app:isPreferenceVisible="false" />
+                <SwitchPreference
+                    android:title="@string/settings_queue_sync_title"
+                    android:defaultValue="false"
+                    android:summary="@string/settings_queue_sync_summary"
+                    android:key="queue_syncing" />
+            </PreferenceCategory>
+        </PreferenceScreen>
+    </PreferenceCategory>
 
-        <Preference
-            android:key="delete_download_storage"
-            app:title="@string/settings_delete_download_storage_title"
-            app:summary="@string/settings_delete_download_storage_summary"/>
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+    <PreferenceCategory
+        android:layout="@layout/preference_category_header"
+        app:iconSpaceReserved="false"
+        app:title="@string/settings_group_app">
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_transcoding">
-        <Preference
-            app:selectable="false"
-            app:summary="@string/settings_summary_transcoding" />
-
-        <SwitchPreference
-            android:title="@string/settings_audio_transcode_priority_title"
-            android:defaultValue="false"
-            android:summary="@string/settings_audio_transcode_priority_summary"
-            android:key="audio_transcode_priority" />
-
-        <ListPreference
-            app:defaultValue="raw"
-            app:dialogTitle="@string/settings_audio_transcode_format_wifi"
-            app:entries="@array/audio_transcode_format_wifi_list_titles"
-            app:entryValues="@array/audio_transcode_format_wifi_list_values"
-            app:key="audio_transcode_format_wifi"
-            app:title="@string/settings_audio_transcode_format_wifi"
-            app:useSimpleSummaryProvider="true" />
-
-        <ListPreference
-            app:defaultValue="0"
-            app:dialogTitle="@string/settings_max_bitrate_wifi"
-            app:entries="@array/max_bitrate_wifi_list_titles"
-            app:entryValues="@array/max_bitrate_wifi_list_values"
-            app:key="max_bitrate_wifi"
-            app:title="@string/settings_max_bitrate_wifi"
-            app:useSimpleSummaryProvider="true" />
-
-        <ListPreference
-            app:defaultValue="raw"
-            app:dialogTitle="@string/settings_audio_transcode_format_mobile"
-            app:entries="@array/audio_transcode_format_mobile_list_titles"
-            app:entryValues="@array/audio_transcode_format_mobile_list_values"
-            app:key="audio_transcode_format_mobile"
-            app:title="@string/settings_audio_transcode_format_mobile"
-            app:useSimpleSummaryProvider="true" />
-
-        <ListPreference
-            app:defaultValue="0"
-            app:dialogTitle="@string/settings_max_bitrate_mobile"
-            app:entries="@array/max_bitrate_mobile_list_titles"
-            app:entryValues="@array/max_bitrate_mobile_list_values"
-            app:key="max_bitrate_mobile"
-            app:title="@string/settings_max_bitrate_mobile"
-            app:useSimpleSummaryProvider="true" />
-
-        <PreferenceCategory app:title="@string/settings_title_transcoding_download">
-            <Preference
-                app:selectable="false"
-                app:summary="@string/settings_summary_transcoding_download" />
-
-            <SwitchPreference
-                android:title="@string/settings_audio_transcode_download_title"
-                android:defaultValue="false"
-                android:summary="@string/settings_audio_transcode_download_summary"
-                android:key="audio_transcode_download" />
-
-            <SwitchPreference
-                android:title="@string/settings_audio_transcode_download_priority_title"
-                android:defaultValue="false"
-                android:summary="@string/settings_audio_transcode_download_priority_summary"
-                android:key="audio_transcode_download_priority" />
-
-            <ListPreference
-                app:defaultValue="raw"
-                app:dialogTitle="@string/settings_audio_transcode_format_download"
-                app:entries="@array/audio_transcode_format_download_list_titles"
-                app:entryValues="@array/audio_transcode_format_download_list_values"
-                app:key="audio_transcode_format_download"
-                app:title="@string/settings_audio_transcode_format_download"
-                app:useSimpleSummaryProvider="true" />
-
-            <ListPreference
-                app:defaultValue="0"
-                app:dialogTitle="@string/settings_max_bitrate_download"
-                app:entries="@array/max_bitrate_download_list_titles"
-                app:entryValues="@array/max_bitrate_download_list_values"
-                app:key="max_bitrate_download"
-                app:title="@string/settings_max_bitrate_download"
-                app:useSimpleSummaryProvider="true" />
-        </PreferenceCategory>
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
-
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_title_misc">
-        <PreferenceCategory app:title="@string/settings_title_scrobble">
-            <Preference
-                app:selectable="false"
-                app:summary="@string/settings_summary_scrobble" />
+        <PreferenceScreen
+            android:key="page_backup"
+            android:icon="@drawable/ic_page_backup"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_backup_summary"
+            android:title="@string/settings_page_backup_title"
+            app:iconSpaceReserved="false">
 
             <Preference
-                app:selectable="false"
-                app:summary="@string/settings_sub_summary_scrobble" />
+                android:key="backups"
+                android:title="@string/settings_backups"/>
+        </PreferenceScreen>
 
-            <SwitchPreference
-                android:title="@string/settings_scrobble_title"
-                android:defaultValue="true"
-                android:key="scrobbling" />
-        </PreferenceCategory>
+        <PreferenceScreen
+            android:key="page_about"
+            android:icon="@drawable/ic_page_about"
+            android:layout="@layout/preference_page_row"
+            android:summary="@string/settings_page_about_summary"
+            android:title="@string/settings_page_about_title"
+            app:iconSpaceReserved="false">
 
-        <PreferenceCategory app:title="@string/settings_title_share">
-            <Preference
-                app:selectable="false"
-                app:summary="@string/settings_summary_share" />
+            <PreferenceCategory
+                app:title="@string/settings_about_title"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-            <SwitchPreference
-                android:title="@string/settings_share_title"
-                android:defaultValue="false"
-                android:key="share" />
-        </PreferenceCategory>
+                <Preference
+                    app:selectable="false"
+                    app:summary="@string/settings_about_summary" />
 
-        <PreferenceCategory app:title="@string/settings_title_syncing">
-            <Preference
-                app:selectable="false"
-                app:summary="@string/settings_summary_syncing" />
+                <Preference
+                    android:key="version"
+                    app:summary="@string/settings_version_summary"
+                    app:title="@string/settings_version_title" />
 
-            <SwitchPreference
-                android:title="@string/settings_queue_syncing_title"
-                android:defaultValue="false"
-                android:summary="@string/settings_queue_syncing_summary"
-                android:key="queue_syncing" />
-        </PreferenceCategory>
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+                <Preference
+                    android:key="about_license"
+                    app:summary="@string/settings_license_summary"
+                    app:title="@string/settings_license_title">
+                    <intent
+                        android:action="android.intent.action.VIEW"
+                        android:data="@string/settings_license_link" />
+                </Preference>
 
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory
-        android:key="settings_androidauto_category_key"
-        app:title="@string/settings_androidauto">
-        <Preference
-            app:selectable="false"
-            app:summary="@string/home_rearrangement_dialog_subtitle" />
+                <Preference
+                    android:key="about_source_code"
+                    app:summary="@string/settings_source_code_summary"
+                    app:title="@string/settings_source_code_title">
+                    <intent
+                        android:action="android.intent.action.VIEW"
+                        android:data="@string/settings_github_link" />
+                </Preference>
 
-        <ListPreference
-            app:defaultValue="0"
-            app:dialogTitle="@string/settings_androidauto_first_tab"
-            app:entries="@array/aa_tab_titles"
-            app:entryValues="@array/aa_tab_values"
-            app:key="androidauto_first_tab"
-            app:title="@string/settings_androidauto_first_tab"
-            app:useSimpleSummaryProvider="true" />
+                <Preference
+                    android:key="about_privacy_policy"
+                    app:summary="@string/settings_privacy_policy_summary"
+                    app:title="@string/settings_privacy_policy_title">
+                    <intent
+                        android:action="android.intent.action.VIEW"
+                        android:data="@string/settings_privacy_policy_link" />
+                </Preference>
 
-        <ListPreference
-            app:defaultValue="1"
-            app:dialogTitle="@string/settings_androidauto_second_tab"
-            app:entries="@array/aa_tab_titles"
-            app:entryValues="@array/aa_tab_values"
-            app:key="androidauto_second_tab"
-            app:title="@string/settings_androidauto_second_tab"
-            app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
 
-        <ListPreference
-            app:defaultValue="2"
-            app:dialogTitle="@string/settings_androidauto_third_tab"
-            app:entries="@array/aa_tab_titles"
-            app:entryValues="@array/aa_tab_values"
-            app:key="androidauto_third_tab"
-            app:title="@string/settings_androidauto_third_tab"
-            app:useSimpleSummaryProvider="true" />
+            <PreferenceCategory
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_section_credits_upstream">
 
-        <ListPreference
-            app:defaultValue="3"
-            app:dialogTitle="@string/settings_androidauto_fourth_tab"
-            app:entries="@array/aa_tab_titles"
-            app:entryValues="@array/aa_tab_values"
-            app:key="androidauto_fourth_tab"
-            app:title="@string/settings_androidauto_fourth_tab"
-            app:useSimpleSummaryProvider="true" />
+                <Preference
+                    android:key="about_upstream_tempus"
+                    app:summary="@string/settings_upstream_tempus_summary"
+                    app:title="@string/settings_upstream_tempus_title">
+                    <intent
+                        android:action="android.intent.action.VIEW"
+                        android:data="@string/settings_upstream_tempus_link" />
+                </Preference>
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_home_view"
-            android:defaultValue="false"
-            android:key="androidauto_home_view" />
+                <Preference
+                    android:key="about_upstream_tempo"
+                    app:summary="@string/settings_upstream_tempo_summary"
+                    app:title="@string/settings_upstream_tempo_title">
+                    <intent
+                        android:action="android.intent.action.VIEW"
+                        android:data="@string/settings_upstream_tempo_link" />
+                </Preference>
+            </PreferenceCategory>
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_album_view"
-            android:defaultValue="true"
-            android:key="androidauto_album_view" />
+            <PreferenceCategory
+                android:key="play_purchase_section"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false"
+                app:title="@string/settings_section_trial_purchase">
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_playlist_view"
-            android:defaultValue="false"
-            android:key="androidauto_playlist_view" />
+                <Preference
+                    android:key="play_purchase_status"
+                    app:selectable="false"
+                    app:summary="@string/settings_play_purchase_checking"
+                    app:title="@string/settings_play_purchase_status_title" />
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_radio_view"
-            android:defaultValue="false"
-            android:key="androidauto_radio_view" />
+                <Preference
+                    android:key="play_purchase_action"
+                    app:summary="@string/settings_play_purchase_action_summary"
+                    app:title="@string/settings_play_purchase_action_title" />
+            </PreferenceCategory>
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_podcast_view"
-            android:defaultValue="false"
-            android:key="androidauto_podcast_view" />
+            <!-- The server log (diagnostics/ServerLog), off unless turned on. Export and Clear show only while it is on. -->
+            <PreferenceCategory
+                android:key="server_log_section"
+                app:title="@string/settings_section_troubleshooting"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_shuffle_genre_songs"
-            android:defaultValue="false"
-            android:key="androidauto_shuffle_genre_songs" />
+                <SwitchPreference
+                    android:defaultValue="false"
+                    android:key="server_log_enabled"
+                    android:summaryOff="@string/settings_server_log_summary_off"
+                    android:summaryOn="@string/settings_server_log_summary_on"
+                    android:title="@string/settings_server_log_title" />
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_shuffle_starred_tracks"
-            android:defaultValue="false"
-            android:key="androidauto_shuffle_starred_tracks" />
+                <Preference
+                    android:key="server_log_export"
+                    android:title="@string/settings_server_log_export_title" />
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_shuffle_playlists"
-            android:defaultValue="false"
-            android:key="androidauto_shuffle_playlists" />
+                <Preference
+                    android:key="server_log_clear"
+                    android:summary="@string/settings_server_log_clear_summary"
+                    android:title="@string/settings_server_log_clear_title" />
+            </PreferenceCategory>
 
-        <SwitchPreference
-            android:title="@string/settings_androidauto_shuffle_downloaded_tracks"
-            android:defaultValue="false"
-            android:key="androidauto_shuffle_downloaded_tracks" />
+            <PreferenceCategory
+                app:title="@string/settings_section_permissions"
+                android:layout="@layout/preference_category_header"
+                app:iconSpaceReserved="false">
 
-        <ListPreference
-            app:defaultValue="0"
-            app:dialogTitle="@string/settings_androidauto_starred_for_made_for_you"
-            app:entries="@array/aa_starred_for_made_for_you_titles"
-            app:entryValues="@array/aa_starred_for_made_for_you_values"
-            app:key="androidauto_starred_for_made_for_you"
-            app:title="@string/settings_androidauto_starred_for_made_for_you"
-            app:useSimpleSummaryProvider="true" />
-	</com.eddyizm.tempus.util.ClickablePreferenceCategory>
-
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory
-        android:key="settings_github_update_category_key"
-        app:title="@string/settings_github_update">
-        <Preference
-            app:selectable="false"
-            app:summary="@string/settings_github_update_summary" />
-        <SwitchPreference
-            android:title="@string/settings_github_update_title"
-            android:defaultValue="true"
-            android:key="github_update_check" />
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
-
-    <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_about_title">
-        <Preference
-            app:selectable="false"
-            app:summary="@string/settings_about_summary" />
-
-        <Preference
-            android:key="version"
-            app:summary="@string/settings_version_summary"
-            app:title="@string/settings_version_title" />
-
-        <Preference
-            app:summary="@string/settings_github_summary"
-            app:title="@string/settings_github_title">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="@string/settings_github_link" />
-        </Preference>
-
-        <Preference
-            app:summary="@string/settings_support_summary"
-            app:title="@string/settings_support_title">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="@string/settings_support_discussion_link" />
-        </Preference>
-
-        <Preference
-            app:summary="@string/undraw_thanks"
-            app:title="@string/undraw_page">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="@string/undraw_url" />
-        </Preference>
-    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+                <Preference
+                    android:key="permissions"
+                    android:title="@string/settings_permissions"/>
+            </PreferenceCategory>
+        </PreferenceScreen>
+    </PreferenceCategory>
 </PreferenceScreen>

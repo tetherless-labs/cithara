@@ -1,0 +1,102 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getSong",
+    "scenario": "tags-1",
+    "recordedAt": "2026-11-26",
+    "expected": "Salt & Pepper: the tags of the dataset",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "tr-34"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "song": {
+          "album": "Sparks & Embers + Ashes #3 (100% Live)",
+          "albumId": "al-6",
+          "artist": "Dust & Echoes",
+          "artistId": "ar-9",
+          "bitDepth": 0,
+          "bitRate": 64,
+          "channelCount": 1,
+          "comment": "",
+          "contentType": "audio/mpeg",
+          "coverArt": "art-9",
+          "created": "2020-01-01T00:00:00.000Z",
+          "displayAlbumArtist": "Dust & Echoes",
+          "displayArtist": "Dust & Echoes",
+          "duration": 21,
+          "explicitStatus": "",
+          "genre": "Rock",
+          "id": "tr-34",
+          "isDir": false,
+          "mediaType": "song",
+          "musicBrainzId": "",
+          "path": "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/01 Salt & Pepper.mp3",
+          "playCount": 0,
+          "played": "",
+          "samplingRate": 44100,
+          "size": 176437,
+          "suffix": "mp3",
+          "title": "Salt & Pepper",
+          "track": 1,
+          "type": "music",
+          "year": 2008,
+          "replayGain": {
+            "trackGain": -6.1
+          },
+          "albumArtists": [
+            {
+              "id": "ar-9",
+              "name": "Dust & Echoes"
+            }
+          ],
+          "artists": [
+            {
+              "id": "ar-9",
+              "name": "Dust & Echoes"
+            }
+          ],
+          "contributors": [],
+          "genres": [
+            {
+              "name": "Rock"
+            },
+            {
+              "name": "R&B"
+            }
+          ],
+          "movements": [],
+          "works": [],
+          "groupings": [],
+          "moods": []
+        }
+      }
+    }
+  }
+}

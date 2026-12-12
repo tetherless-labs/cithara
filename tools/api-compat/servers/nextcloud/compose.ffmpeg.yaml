@@ -1,0 +1,36 @@
+# Transcoding variant of the Nextcloud Music test server (DOCKER-010): the
+# "nextcloud" service runs an image built from the pinned one plus ffmpeg
+# (servers/nextcloud/Dockerfile.ffmpeg), so Music 3.3.1 transcodes in "stream"
+# (docs/api/evidence/server-nextcloud-music.md section 12.3). Nothing else
+# changes: same ports, volumes, database and secrets.
+#
+# Selection: set NEXTCLOUD_VARIANT=ffmpeg, in the shell or in .env, and use the
+# scripts as usual; lib.sh then adds this file after servers/nextcloud/
+# compose.yaml when the target is nextcloud (or all). Use the same value for
+# up.sh, down.sh, reset.sh and logs.sh, and for init.sh:
+#   NEXTCLOUD_VARIANT=ffmpeg tools/api-compat/up.sh nextcloud
+#   NEXTCLOUD_VARIANT=ffmpeg tools/api-compat/servers/nextcloud/init.sh
+#   NEXTCLOUD_VARIANT=ffmpeg tools/api-compat/down.sh nextcloud
+# Unset (or empty), the default service runs. Any other value is refused.
+# Switching the variant needs no reset: data stays in ${DATA_ROOT}/nextcloud.
+# The first start builds the image (downloads the Debian package, a few
+# minutes); pull_policy "build" makes every start run the build, which is a
+# cache hit unless the Dockerfile or versions.env changed, and never asks a
+# registry for the local tag.
+#
+# Relative paths resolve from tools/api-compat/ (the folder of the first
+# Compose file), like in compose.yaml. The one-shot nextcloud-secrets service
+# keeps the plain image: it only needs sh, tr and head.
+services:
+  nextcloud:
+    build:
+      context: ./servers/nextcloud
+      dockerfile: Dockerfile.ffmpeg
+      # The Dockerfile's "FROM nextcloud-base": the pinned image of versions.env.
+      additional_contexts:
+        nextcloud-base: docker-image://${NEXTCLOUD_IMAGE}
+    # Local tag of the build; never pulled (it exists only on this machine).
+    image: cithara-test/nextcloud-ffmpeg:local
+    pull_policy: build
+    labels:
+      com.cithara.variant: ffmpeg

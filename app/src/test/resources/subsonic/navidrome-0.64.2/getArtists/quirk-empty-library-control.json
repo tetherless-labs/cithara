@@ -1,0 +1,295 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getArtists",
+    "scenario": "quirk-empty-library-control",
+    "recordedAt": "2026-11-26",
+    "expected": "getArtists without a filter answers ok with the artists",
+    "specRef": "Endpoints/getArtists.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtists",
+    "query": {
+      "u": "{{u}}",
+      "t": "{{t}}",
+      "s": "{{s}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "artists": {
+          "index": [
+            {
+              "name": "#",
+              "artist": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "северный ветер",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                },
+                {
+                  "id": "7sB1fyZcC5R6QcXfgnC10c",
+                  "name": "星屑ラジオ",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "星屑ラジオ",
+                  "roles": [
+                    "artist",
+                    "maincredit",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "D",
+              "artist": [
+                {
+                  "id": "35MCGPqaWuVJwVDisU5VE3",
+                  "name": "Dust & Echoes",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "dust & echoes",
+                  "roles": [
+                    "artist",
+                    "maincredit",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "K",
+              "artist": [
+                {
+                  "id": "1sTP0wMQXVm3p9OLfd2XDt",
+                  "name": "Kasper Holm",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "sortName": "kasper holm",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "L",
+              "artist": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "sortName": "lumen fields",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "M",
+              "artist": [
+                {
+                  "id": "51ahYANKOFCNFJXafqrtjK",
+                  "name": "Mira Okonkwo",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "mira okonkwo",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "N",
+              "artist": [
+                {
+                  "id": "48X7hvhnMXlLtm67CPmV6b",
+                  "name": "Nadia Velluto",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "nadia velluto",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "O",
+              "artist": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart",
+                  "albumCount": 3,
+                  "musicBrainzId": "",
+                  "sortName": "oriel hart",
+                  "roles": [
+                    "artist",
+                    "maincredit",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Q",
+              "artist": [
+                {
+                  "id": "11TW081JQ1b8nbteMtpyyq",
+                  "name": "The Quartz Ensemble",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "quartz ensemble",
+                  "roles": [
+                    "maincredit",
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "R",
+              "artist": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "sortName": "renee caillaux",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "T",
+              "artist": [
+                {
+                  "id": "1VLqiKvdE9Ia4Iicb8EpSj",
+                  "name": "Test Pattern Orchestra",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "sortName": "test pattern orchestra",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                },
+                {
+                  "id": "5gSJT4C1wixVeMyyDMJPod",
+                  "name": "Tick Tock Quartet",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "tick tock quartet",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                },
+                {
+                  "id": "21IpHFfrImHpLzckwnWfeV",
+                  "name": "Tomas Lindqvist",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "tomas lindqvist",
+                  "roles": [
+                    "maincredit",
+                    "albumartist",
+                    "artist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "V",
+              "artist": [
+                {
+                  "id": "63sqASlAfjbGMuLP4JhnZU",
+                  "name": "Various Artists",
+                  "albumCount": 2,
+                  "musicBrainzId": "89ad4ac3-39f7-470e-963a-56509c546377",
+                  "sortName": "various artists",
+                  "roles": [
+                    "maincredit",
+                    "albumartist"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "[Unknown]",
+              "artist": [
+                {
+                  "id": "6QiT23Pg8GAJHZop58uMKH",
+                  "name": "[Unknown Artist]",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "sortName": "[unknown artist]",
+                  "roles": [
+                    "albumartist",
+                    "artist",
+                    "maincredit"
+                  ]
+                }
+              ]
+            }
+          ],
+          "lastModified": 1795710682000,
+          "ignoredArticles": "The El La Los Las Le Les Os As O A"
+        }
+      }
+    }
+  }
+}

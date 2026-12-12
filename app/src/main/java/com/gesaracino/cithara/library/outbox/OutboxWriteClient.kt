@@ -1,0 +1,243 @@
+package com.gesaracino.cithara.library.outbox
+
+import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
+import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.core.network.NetworkGraph
+import com.gesaracino.cithara.core.network.ServerProblem
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
+import com.gesaracino.cithara.library.server.ActiveServer
+import com.gesaracino.cithara.subsonic.RetrofitClient
+import com.gesaracino.cithara.subsonic.Subsonic
+import com.gesaracino.cithara.subsonic.base.ApiResponse
+import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.RequestBody
+import okhttp3.OkHttpClient
+import retrofit2.Call
+import retrofit2.awaitResponse
+import retrofit2.Retrofit
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Headers
+import retrofit2.http.POST
+import retrofit2.http.Url
+import java.io.IOException
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.WeakHashMap
+
+/** Only protocol write commands may be dispatched through this API. */
+enum class WriteOperation(val path: String, val supportsFormPost: Boolean = false) {
+    STAR("star"), UNSTAR("unstar"), SET_RATING("setRating"), SCROBBLE("scrobble"),
+    CREATE_BOOKMARK("createBookmark"), DELETE_BOOKMARK("deleteBookmark"),
+    CREATE_PLAYLIST("createPlaylist", true), UPDATE_PLAYLIST("updatePlaylist", true), DELETE_PLAYLIST("deletePlaylist"),
+    SAVE_PLAY_QUEUE("savePlayQueue", true), UPDATE_SHARE("updateShare"), DELETE_SHARE("deleteShare"),
+    CREATE_INTERNET_RADIO_STATION("createInternetRadioStation"), UPDATE_INTERNET_RADIO_STATION("updateInternetRadioStation"),
+    DELETE_INTERNET_RADIO_STATION("deleteInternetRadioStation"), CREATE_PODCAST_CHANNEL("createPodcastChannel"),
+    DELETE_PODCAST_CHANNEL("deletePodcastChannel"), DELETE_PODCAST_EPISODE("deletePodcastEpisode"),
+    DOWNLOAD_PODCAST_EPISODE("downloadPodcastEpisode"), START_SCAN("startScan"),
+}
+
+/** Stable evidence only: never retain request URLs, credentials or exception messages. */
+sealed interface WriteResult {
+    val revision: String
+    val code: String
+    data class Confirmed(override val revision: String) : WriteResult { override val code = "OK" }
+    /** [notBefore] (epoch millis) overrides the processor's backoff, for a delay a feature chose. */
+    data class Retryable(override val revision: String, override val code: String, val notBefore: Long? = null) : WriteResult
+    data class AuthenticationRequired(override val revision: String, override val code: String) : WriteResult
+    data class Refused(override val revision: String, override val code: String) : WriteResult
+    data class Uncertain(override val revision: String, override val code: String) : WriteResult
+}
+
+/** A fresh write answer may identify the resource that the server created. */
+data class PreparedWriteAnswer(val result: WriteResult, val createdPlaylistId: String? = null)
+
+internal interface OutboxWriteService {
+    @Headers("Cache-Control: no-cache, no-store")
+    @GET
+    fun get(@Url url: String): Call<ApiResponse>
+
+    @Headers("Cache-Control: no-cache, no-store")
+    @POST
+    fun post(@Url url: String, @Body body: RequestBody): Call<ApiResponse>
+}
+
+/**
+ * A single network-only attempt, scoped to the captured server. It never retries or switches
+ * transport after dispatch. The caller owns persistence, revision fencing and reconciliation.
+ * Payload parameters cannot replace common authentication and protocol metadata.
+ */
+class OutboxWriteClient internal constructor(
+    private val clientForServer: suspend (String) -> Subsonic?,
+    private val formPostForServer: (String) -> Boolean,
+    private val retrofitForClient: (Subsonic) -> Retrofit,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+    /** Told the origin (`scheme://host`, nothing else) a write was redirected to, with the server it was for. */
+    private val onAddressRedirect: (serverId: String, origin: String) -> Unit = { _, _ -> },
+    /** Told the server a write was confirmed for: the address delivers writes, so a redirect problem is over. */
+    private val onWriteConfirmed: (serverId: String) -> Unit = {},
+) {
+    constructor(factory: LibraryRemoteDataSourceFactory) : this(
+        factory::clientForServer,
+        { ServerProfileStore().get(it).extensions["formPost"]?.contains(1) == true },
+        cachedRetrofit(),
+        DefaultDispatcherProvider,
+        { serverId, origin ->
+            // The problem belongs to the server in use; a write for another server says nothing about it.
+            if (serverId == ActiveServer.current()) {
+                NetworkGraph.serverReachability.recordServerProblem(ServerProblem.AddressRedirects(origin))
+            }
+        },
+        { serverId ->
+            if (serverId == ActiveServer.current()) NetworkGraph.serverReachability.clearAddressRedirects()
+        },
+    )
+
+    suspend fun send(serverId: String, revision: String, operation: WriteOperation, parameters: List<Pair<String, String>>): WriteResult {
+        require(serverId.isNotBlank() && revision.isNotBlank())
+        require(parameters.none { (name, _) -> name.lowercase() in RESERVED }) { "Reserved protocol parameter" }
+        val client = clientForServer(serverId) ?: return WriteResult.Retryable(revision, "SERVER_UNAVAILABLE")
+        return sendPrepared(serverId, revision, operation, parameters, client)
+    }
+
+    /** Capture the immutable server client while the caller holds its identity fence. */
+    suspend fun prepare(serverId: String): Subsonic? = clientForServer(serverId)
+
+    /** Send through a previously captured client without resolving a replaced server row. */
+    suspend fun sendPrepared(serverId: String, revision: String, operation: WriteOperation,
+        parameters: List<Pair<String, String>>, client: Subsonic): WriteResult =
+        sendPreparedAnswer(serverId, revision, operation, parameters, client).result
+
+    suspend fun sendPreparedAnswer(serverId: String, revision: String, operation: WriteOperation,
+        parameters: List<Pair<String, String>>, client: Subsonic): PreparedWriteAnswer {
+        require(serverId.isNotBlank() && revision.isNotBlank())
+        require(parameters.none { (name, _) -> name.lowercase() in RESERVED }) { "Reserved protocol parameter" }
+        return withContext(dispatchers.io) {
+            val retrofit = retrofitForClient(client)
+            val http = retrofit.callFactory() as OkHttpClient
+            // A lost response must not trigger OkHttp replay or a redirected second write.
+            val dispatched = AtomicBoolean(false)
+            val oneAttempt = http.newBuilder().retryOnConnectionFailure(false)
+                .followRedirects(false).followSslRedirects(false)
+                .addNetworkInterceptor { chain ->
+                    if (!dispatched.compareAndSet(false, true)) throw IOException("write replay blocked")
+                    chain.proceed(chain.request())
+                }.build()
+            val service = retrofit.newBuilder().client(oneAttempt).build().create(OutboxWriteService::class.java)
+            val url = client.url.toHttpUrl().newBuilder().addPathSegment(operation.path)
+            val params = client.params.toMutableMap()
+            val post = operation.supportsFormPost && formPostForServer(serverId)
+            if (post) {
+                client.newTokenPair()?.let { params["t"] = it.token; params["s"] = it.salt }
+            }
+            val all = params.entries.map { it.key to it.value } + parameters
+            val call = if (post) {
+                val body = FormBody.Builder().apply { all.forEach { (key, value) -> add(key, value) } }.build()
+                service.post(url.build().toString(), body)
+            } else {
+                all.forEach { (key, value) -> url.addQueryParameter(key, value) }
+                service.get(url.build().toString())
+            }
+            try {
+                val response = call.awaitResponse()
+                val raw = response.raw()
+                // A cache hit or revalidated cached body cannot acknowledge a write.
+                val result = if (raw.networkResponse == null || raw.cacheResponse != null) {
+                    WriteResult.Uncertain(revision, "NOT_NETWORK_FRESH")
+                } else {
+                    if (response.code() in 300..399) {
+                        redirectOrigin(raw.request.url, raw.header("Location"))?.let { onAddressRedirect(serverId, it) }
+                    }
+                    val outcome = ApiOutcomeClassifier().classify(response)
+                    classify(revision, outcome, hasEnvelope = outcome is ApiOutcome.Http && holdsSubsonicEnvelope(response.errorBody()))
+                }
+                if (result is WriteResult.Confirmed) onWriteConfirmed(serverId)
+                val id = if (result is WriteResult.Confirmed && operation == WriteOperation.CREATE_PLAYLIST)
+                    response.body()?.subsonicResponse?.playlist?.id?.takeIf { it.isNotBlank() } else null
+                PreparedWriteAnswer(result, id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val outcome = ApiOutcomeClassifier().classify(error)
+                // The network interceptor runs immediately before request bytes can be written.
+                // Before it runs, a connection failure cannot have applied this operation.
+                val result = if (outcome is ApiOutcome.Network && !dispatched.get()) {
+                    WriteResult.Retryable(revision, "NETWORK_BEFORE_DISPATCH")
+                } else {
+                    classify(revision, outcome)
+                }
+                PreparedWriteAnswer(result)
+            }
+        }
+    }
+
+    companion object {
+        private val RESERVED = setOf("u", "p", "t", "s", "v", "c", "f", "apikey")
+        private fun cachedRetrofit(): (Subsonic) -> Retrofit {
+            val clients = WeakHashMap<Subsonic, WeakReference<Retrofit>>()
+            return { client -> synchronized(clients) {
+                clients[client]?.get() ?: RetrofitClient(client).retrofit.also { clients[client] = WeakReference(it) }
+            } }
+        }
+
+        /**
+         * The scheme, host and non-default port a redirect points to, or null when the `Location` is missing
+         * or not a web address. Never the path, the query or the user info: they can hold credentials.
+         */
+        internal fun redirectOrigin(requestUrl: okhttp3.HttpUrl, location: String?): String? {
+            val target = location?.let { requestUrl.resolve(it) } ?: return null
+            val host = target.host.let { if (':' in it) "[$it]" else it }
+            val port = if (target.port == okhttp3.HttpUrl.defaultPort(target.scheme)) "" else ":${target.port}"
+            return "${target.scheme}://$host$port"
+        }
+
+        // The start of the error body, without consuming it, holds a Subsonic answer.
+        private fun holdsSubsonicEnvelope(body: okhttp3.ResponseBody?): Boolean {
+            if (body == null) return false
+            return try {
+                val source = body.source().peek()
+                source.request(2048)
+                source.readString(minOf(2048L, source.buffer.size), Charsets.UTF_8).contains("subsonic-response")
+            } catch (error: IOException) {
+                false
+            }
+        }
+
+        /**
+         * [hasEnvelope]: the error body is a Subsonic answer. A 502, 503 or 504 without one comes from a
+         * gateway in front of the server, which did not process the write: retryable. A redirect (3xx,
+         * which the client never follows) is not delivered either: retryable, with the address to fix.
+         */
+        internal fun classify(revision: String, outcome: ApiOutcome, hasEnvelope: Boolean = false): WriteResult = when (outcome) {
+            ApiOutcome.Ok -> WriteResult.Confirmed(revision)
+            ApiOutcome.CacheOnly -> WriteResult.Retryable(revision, "OFFLINE")
+            is ApiOutcome.Network -> WriteResult.Uncertain(revision, "NETWORK")
+            ApiOutcome.Malformed -> WriteResult.Uncertain(revision, "MALFORMED")
+            ApiOutcome.WrongCredentials -> WriteResult.AuthenticationRequired(revision, "SUBSONIC_40")
+            is ApiOutcome.MethodRefused -> WriteResult.AuthenticationRequired(revision, "SUBSONIC_${outcome.code}")
+            is ApiOutcome.AuthConflict -> WriteResult.AuthenticationRequired(revision, "SUBSONIC_${outcome.code}")
+            is ApiOutcome.Http -> when (outcome.status) {
+                401, 403 -> WriteResult.AuthenticationRequired(revision, "HTTP_${outcome.status}")
+                408 -> WriteResult.Uncertain(revision, "HTTP_408")
+                429 -> WriteResult.Retryable(revision, "HTTP_429")
+                in 300..399 -> WriteResult.Retryable(revision, "REDIRECT")
+                502, 503, 504 -> if (hasEnvelope) WriteResult.Uncertain(revision, "HTTP_${outcome.status}")
+                    else WriteResult.Retryable(revision, "HTTP_${outcome.status}")
+                in 500..599 -> WriteResult.Uncertain(revision, "HTTP_${outcome.status}")
+                else -> WriteResult.Refused(revision, "HTTP_${outcome.status}")
+            }
+            ApiOutcome.NotFound -> WriteResult.Refused(revision, "SUBSONIC_70")
+            ApiOutcome.NotAuthorized -> WriteResult.Refused(revision, "SUBSONIC_50")
+            ApiOutcome.MissingParameter -> WriteResult.Refused(revision, "SUBSONIC_10")
+            is ApiOutcome.VersionMismatch -> WriteResult.Refused(revision, "SUBSONIC_${outcome.code}")
+            ApiOutcome.NotSupported -> WriteResult.Refused(revision, "NOT_SUPPORTED")
+            is ApiOutcome.ServerError -> WriteResult.Uncertain(revision, "SUBSONIC_${outcome.code}")
+        }
+    }
+}

@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getNewestPodcasts",
+    "scenario": "with-episodes",
+    "recordedAt": "2026-11-26",
+    "expected": "up to 20 episodes, newest first, with the new channel's episodes",
+    "specRef": "Endpoints/getNewestPodcasts.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getNewestPodcasts",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "count": "20"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "newestPodcasts": {
+          "episode": [
+            {
+              "bitrate": 64,
+              "channelId": "pod-2",
+              "contentType": "audio/mpeg",
+              "description": "A lamplighter finds that the streets of Harbour Lane are not where the map says they are.",
+              "duration": 240,
+              "id": "podep-4",
+              "isDir": "false",
+              "publishDate": "2025-11-03T09:00:00.000Z",
+              "size": 1920358,
+              "status": "new",
+              "suffix": "mp3",
+              "title": "The Lamplighter's Map",
+              "year": "2025"
+            },
+            {
+              "bitrate": 64,
+              "channelId": "pod-2",
+              "contentType": "audio/mpeg",
+              "description": "The baker's door bell rings by itself every morning at four, and nobody is at the door.",
+              "duration": 240,
+              "id": "podep-5",
+              "isDir": "false",
+              "publishDate": "2025-11-10T09:00:00.000Z",
+              "size": 1920566,
+              "status": "new",
+              "suffix": "mp3",
+              "title": "A Bell for the Baker",
+              "year": "2025"
+            },
+            {
+              "bitrate": 64,
+              "channelId": "pod-2",
+              "contentType": "audio/mpeg",
+              "description": "The harbour master counts gulls for a living, and this week the count does not add up.",
+              "duration": 240,
+              "id": "podep-6",
+              "isDir": "false",
+              "publishDate": "2025-11-17T09:00:00.000Z",
+              "size": 1920149,
+              "status": "new",
+              "suffix": "mp3",
+              "title": "Seven Gulls and a Ledger",
+              "year": "2025"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

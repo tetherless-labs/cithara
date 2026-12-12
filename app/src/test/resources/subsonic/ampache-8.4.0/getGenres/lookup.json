@@ -1,0 +1,107 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getGenres",
+    "scenario": "lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "a read that finds a dataset item by its name",
+    "specRef": "Endpoints/getGenres.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getGenres",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "genres": {
+          "genre": [
+            {
+              "songCount": 600,
+              "albumCount": 600,
+              "value": "Test Tone"
+            },
+            {
+              "songCount": 18,
+              "albumCount": 18,
+              "value": "Rock"
+            },
+            {
+              "songCount": 10,
+              "albumCount": 10,
+              "value": "Electronic"
+            },
+            {
+              "songCount": 10,
+              "albumCount": 10,
+              "value": "Pop"
+            },
+            {
+              "songCount": 9,
+              "albumCount": 9,
+              "value": "Folk"
+            },
+            {
+              "songCount": 7,
+              "albumCount": 7,
+              "value": "Jazz"
+            },
+            {
+              "songCount": 6,
+              "albumCount": 6,
+              "value": "Classical"
+            },
+            {
+              "songCount": 4,
+              "albumCount": 4,
+              "value": "Soul"
+            },
+            {
+              "songCount": 1,
+              "albumCount": 1,
+              "value": "Folk Rock"
+            },
+            {
+              "songCount": 1,
+              "albumCount": 1,
+              "value": "Ambient"
+            },
+            {
+              "songCount": 1,
+              "albumCount": 1,
+              "value": "R&B"
+            },
+            {
+              "songCount": 1,
+              "albumCount": 1,
+              "value": "World"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

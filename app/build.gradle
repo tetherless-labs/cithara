@@ -4,19 +4,30 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+def playUnlockProductId = providers.gradleProperty("CITHARA_PLAY_UNLOCK_PRODUCT_ID")
+        .orElse("cithara_unlock")
+
 android {
-    namespace = 'com.eddyizm.tempus'
+    namespace = 'com.gesaracino.cithara'
     //noinspection GradleDependency
     compileSdk = 37
     buildToolsVersion = '36.1.0'
+
+    bundle {
+        // Settings > Language switches the language inside the app, so a language that is not a system
+        // language must still have its strings: Play must not split the bundle by language.
+        language {
+            enableSplit = false
+        }
+    }
 
     defaultConfig {
         minSdkVersion 24
         //noinspection OldTargetApi
         targetSdk = 37
 
-        versionCode 53
-        versionName '4.32.1-dev'
+        versionCode 54
+        versionName '4.33.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
 
         javaCompileOptions {
@@ -31,6 +42,12 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        // Robolectric needs the merged resources and assets (database schemas) on the JVM
+        unitTests.includeAndroidResources = true
+        // The suite loads several Robolectric Android runtimes (sdk 30, 33, 34); the default worker heap ran out
+        unitTests.all {
+            maxHeapSize = "3g"
+        }
     }
 
     splits {
@@ -52,19 +69,20 @@ android {
     flavorDimensions += "default"
 
     productFlavors {
-        tempus {
+        full {
             dimension = "default"
-            applicationId = 'com.eddyizm.tempus'
+            applicationId = 'com.gesaracino.cithara'
         }
 
-        degoogled {
+        libre {
             dimension = "default"
-            applicationId = "com.eddyizm.degoogled.tempus"
+            applicationId = "com.gesaracino.cithara.libre"
         }
 
         play {
             dimension = "default"
-            applicationId = "com.eddyizm.play.tempus"
+            applicationId = "com.gesaracino.cithara.play"
+            buildConfigField "String", "PLAY_UNLOCK_PRODUCT_ID", "\"${playUnlockProductId.get()}\""
         }
     }
 
@@ -94,10 +112,24 @@ android {
     }
 
     sourceSets {
+        debug {
+            // Robolectric reads the schemas from the debug variant's merged assets; release builds never carry them
+            assets.srcDirs += files("$projectDir/schemas")
+        }
+        androidTest {
+            assets.srcDirs += files("$projectDir/schemas")
+            // Tests that run on the JVM (Robolectric) and on a device; kotlin.srcDirs is required with AGP built-in Kotlin
+            java.srcDirs += ['src/sharedTest/java']
+            kotlin.srcDirs += ['src/sharedTest/java']
+        }
+        test {
+            java.srcDirs += ['src/sharedTest/java']
+            kotlin.srcDirs += ['src/sharedTest/java']
+        }
         play {
-            java.srcDirs += ['src/tempus/java']
-            kotlin.srcDirs += ['src/tempus/java']
-            res.srcDirs += ['src/tempus/res']
+            java.srcDirs += ['src/full/java']
+            kotlin.srcDirs += ['src/full/java']
+            res.srcDirs += ['src/full/res']
         }
     }
 }
@@ -112,12 +144,17 @@ dependencies {
     implementation libs.androidx.constraintlayout
     implementation libs.androidx.coordinatorlayout
     implementation libs.androidx.lifecycle.livedata.ktx
+    implementation libs.androidx.lifecycle.process
     implementation libs.androidx.lifecycle.viewmodel.ktx
     implementation libs.androidx.preference.ktx
     implementation libs.androidx.navigation.fragment.ktx
     implementation libs.androidx.navigation.ui.ktx
     implementation libs.androidx.recyclerview
     implementation libs.androidx.room.runtime
+    implementation libs.androidx.work.runtime.ktx
+    implementation libs.kotlinx.coroutines.android
+    // Aligns the app with room-testing 2.8.5; without it migration tests crash at runtime
+    implementation libs.kotlinx.serialization.core
     implementation libs.androidx.splashscreen
     implementation libs.androidx.appcompat
     implementation libs.androidx.swiperefreshlayout
@@ -150,11 +187,12 @@ dependencies {
     implementation libs.media3.ui
     implementation libs.media3.exoplayer.hls
     implementation libs.media3.datasource.okhttp
-    tempusImplementation libs.media3.cast
+    fullImplementation libs.media3.cast
     playImplementation libs.media3.cast
+    playImplementation libs.google.play.billing
 
-    // Route picker. Pulled in transitively by the Cast SDK for the tempus flavor
-    // already; declared here at the same version so the degoogled flavor has it too.
+    // Route picker. Pulled in transitively by the Cast SDK for the full flavor
+    // already; declared here at the same version so the libre flavor has it too.
     implementation libs.mediarouter
 
     // Room Compiler
@@ -181,13 +219,67 @@ dependencies {
     testImplementation 'org.mockito:mockito-core:5.12.0'
     testImplementation 'org.mockito.kotlin:mockito-kotlin:5.4.0'
     testImplementation 'androidx.arch.core:core-testing:2.2.0'
+    testImplementation libs.kotlinx.coroutines.test
+    testImplementation libs.robolectric
+    testImplementation libs.okhttp.mockwebserver
+    testImplementation libs.androidx.test.ext.junit
+    testImplementation libs.androidx.room.testing
+    testImplementation libs.androidx.work.testing
 
     androidTestImplementation libs.androidx.test.ext.junit
     androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.test.uiautomator
+    androidTestImplementation libs.androidx.room.testing
+    androidTestImplementation libs.androidx.work.testing
+    androidTestImplementation libs.kotlinx.coroutines.test
+    androidTestImplementation 'androidx.arch.core:core-testing:2.2.0'  // needed by P1-T4
 }
 
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+// Real-server integration tests (package com.gesaracino.cithara.servertest).
+//
+// Without -PserverIt every unit-test task (all flavours and build types, so also ./gradlew check)
+// skips that package. With -PserverIt=<server> a unit-test task runs only that package, against
+// the server started by tools/api-compat, and is never up to date or taken from the build cache.
+//
+//   ./gradlew testFullDebugUnitTest -PserverIt=navidrome
+//   options: -PserverBaseUrl=http://host:port   (default http://127.0.0.1:<port of the server>)
+//            -PserverSecrets=/path/to/file.env  (default tools/api-compat/.secrets/<server>.env)
+//            -PserverRecord=true                (tests may then write recordings)
+//
+// The tests read the system properties cithara.serverIt.server, .baseUrl, .secretsFile and
+// .record. Reports: app/build/reports/server-integration/<server>/ and
+// app/build/test-results/server-integration/<server>/ (run one variant at a time: they share them).
+def serverTestPackage = 'com.gesaracino.cithara.servertest'
+def serverPorts = [navidrome: 4601, gonic: 4602, lms: 4603, ampache: 4604, nextcloud: 4605]
+def serverIt = findProperty('serverIt')?.toString()?.trim()
+if (findProperty('serverIt') != null && !serverPorts.containsKey(serverIt)) {
+    throw new GradleException("-PserverIt='${findProperty('serverIt')}' is not a known server; use one of ${serverPorts.keySet().join(', ')}")
+}
+
+// afterEvaluate: the Android plugin sets the report folders of its test tasks when it creates them
+afterEvaluate {
+    tasks.withType(Test).configureEach { testTask ->
+        if (serverIt == null) {
+            testTask.filter.excludeTestsMatching "${serverTestPackage}.*"
+            return
+        }
+        testTask.filter.includeTestsMatching "${serverTestPackage}.*"
+        testTask.systemProperty 'cithara.serverIt.server', serverIt
+        testTask.systemProperty 'cithara.serverIt.baseUrl',
+                findProperty('serverBaseUrl')?.toString() ?: "http://127.0.0.1:${serverPorts[serverIt]}".toString()
+        testTask.systemProperty 'cithara.serverIt.secretsFile',
+                findProperty('serverSecrets')?.toString() ?: rootProject.file("tools/api-compat/.secrets/${serverIt}.env").path
+        testTask.systemProperty 'cithara.serverIt.record', findProperty('serverRecord')?.toString() == 'true' ? 'true' : 'false'
+        // A run against a live server must always execute
+        testTask.outputs.upToDateWhen { false }
+        testTask.outputs.cacheIf { false }
+        testTask.reports.html.outputLocation = layout.buildDirectory.dir("reports/server-integration/${serverIt}")
+        testTask.reports.junitXml.outputLocation = layout.buildDirectory.dir("test-results/server-integration/${serverIt}")
     }
 }

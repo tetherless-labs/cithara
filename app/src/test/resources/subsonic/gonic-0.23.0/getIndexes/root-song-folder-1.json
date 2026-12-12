@@ -1,0 +1,223 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getIndexes",
+    "scenario": "root-song-folder-1",
+    "recordedAt": "2026-11-26",
+    "expected": "getIndexes with the song in the library root under child",
+    "specRef": "Endpoints/getIndexes.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getIndexes",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "musicFolderId": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "indexes": {
+          "lastModified": 0,
+          "ignoredArticles": "",
+          "index": [
+            {
+              "name": "c",
+              "artist": [
+                {
+                  "id": "al-2",
+                  "name": "Compilations",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "d",
+              "artist": [
+                {
+                  "id": "al-5",
+                  "name": "Dust & Echoes",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "l",
+              "artist": [
+                {
+                  "id": "al-7",
+                  "name": "Lumen Fields",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "m",
+              "artist": [
+                {
+                  "id": "al-10",
+                  "name": "Mira Okonkwo and Tomas Lindqvist",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "o",
+              "artist": [
+                {
+                  "id": "al-12",
+                  "name": "Oriel Hart",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "p",
+              "artist": [
+                {
+                  "id": "al-15",
+                  "name": "Playlists",
+                  "albumCount": 0,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "r",
+              "artist": [
+                {
+                  "id": "al-16",
+                  "name": "Renée Caillaux",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "t",
+              "artist": [
+                {
+                  "id": "al-18",
+                  "name": "Test Pattern Orchestra",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                },
+                {
+                  "id": "al-20",
+                  "name": "The Quartz Ensemble",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                },
+                {
+                  "id": "al-24",
+                  "name": "Tick Tock Quartet",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "u",
+              "artist": [
+                {
+                  "id": "al-26",
+                  "name": "Untagged",
+                  "albumCount": 2,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "v",
+              "artist": [
+                {
+                  "id": "al-29",
+                  "name": "Various Artists",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "s",
+              "artist": [
+                {
+                  "id": "al-31",
+                  "name": "Северный Ветер",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            },
+            {
+              "name": "x",
+              "artist": [
+                {
+                  "id": "al-33",
+                  "name": "星屑ラジオ",
+                  "albumCount": 1,
+                  "musicBrainzId": "",
+                  "disambiguation": "",
+                  "roles": []
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

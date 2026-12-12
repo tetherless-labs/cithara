@@ -1,0 +1,73 @@
+# Reverse proxy and TLS variants (DOCKER-012). Started with
+# `tools/api-compat/up.sh proxy`; see proxy/README.md. The network, project
+# name and DATA_ROOT come from compose.base.yaml and lib.sh. Relative paths
+# resolve from tools/api-compat/.
+#
+# Image: nginx 1.30.8 (stable), pinned by tag and digest as in
+# DOCKER_TEST_ENVIRONMENT_DESIGN.md section 4. It is written here and not in
+# a versions.env because the folder holds only these four files.
+services:
+  # One-shot: creates the test CA and the server certificate on first start
+  # (nothing when they exist) into the git-ignored .secrets/proxy/. It uses
+  # the openssl of the nginx image, so the host needs no openssl at all.
+  proxy-cert:
+    image: nginx:1.30.8@sha256:54d32270ba0c72499b8ffb13e5a013ff82f64d4410d3b63b4583c5fa500b6f04
+    entrypoint: ["bash", "/make-cert.sh"]
+    restart: "no"
+    environment:
+      CERT_DIR: /certs
+      ADVERTISED_HOST: ${ADVERTISED_HOST:-localhost}
+    volumes:
+      - ./proxy/make-cert.sh:/make-cert.sh:ro
+      - ./.secrets/proxy:/certs
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: proxy
+
+  proxy:
+    image: nginx:1.30.8@sha256:54d32270ba0c72499b8ffb13e5a013ff82f64d4410d3b63b4583c5fa500b6f04
+    depends_on:
+      proxy-cert:
+        condition: service_completed_successfully
+    environment:
+      # The image renders /etc/nginx/templates/*.template into conf.d with
+      # envsubst; only these PROXY_* values are substituted.
+      NGINX_ENVSUBST_FILTER: ^PROXY_
+      # Where each server's service listens, as <service name>:<container
+      # port> on the subsonic-test network. The server tasks (DOCKER-004 to
+      # DOCKER-010) name their services like this; override here if one
+      # does not.
+      PROXY_UPSTREAM_NAVIDROME: ${PROXY_UPSTREAM_NAVIDROME:-navidrome:4533}
+      PROXY_UPSTREAM_GONIC: ${PROXY_UPSTREAM_GONIC:-gonic:80}
+      PROXY_UPSTREAM_LMS: ${PROXY_UPSTREAM_LMS:-lms:5082}
+      PROXY_UPSTREAM_AMPACHE: ${PROXY_UPSTREAM_AMPACHE:-ampache:80}
+      PROXY_UPSTREAM_NEXTCLOUD: ${PROXY_UPSTREAM_NEXTCLOUD:-nextcloud:80}
+    ports:
+      # HTTP, one port per server, same order as the servers' own ports.
+      - "${BIND_ADDRESS}:${PROXY_HTTP_PORT_NAVIDROME}:4611"
+      - "${BIND_ADDRESS}:${PROXY_HTTP_PORT_GONIC}:4612"
+      - "${BIND_ADDRESS}:${PROXY_HTTP_PORT_LMS}:4613"
+      - "${BIND_ADDRESS}:${PROXY_HTTP_PORT_AMPACHE}:4614"
+      - "${BIND_ADDRESS}:${PROXY_HTTP_PORT_NEXTCLOUD}:4615"
+      # HTTPS, certificate signed by the test CA.
+      - "${BIND_ADDRESS}:${PROXY_TLS_PORT_NAVIDROME}:4621"
+      - "${BIND_ADDRESS}:${PROXY_TLS_PORT_GONIC}:4622"
+      - "${BIND_ADDRESS}:${PROXY_TLS_PORT_LMS}:4623"
+      - "${BIND_ADDRESS}:${PROXY_TLS_PORT_AMPACHE}:4624"
+      - "${BIND_ADDRESS}:${PROXY_TLS_PORT_NEXTCLOUD}:4625"
+    volumes:
+      - ./proxy/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+      - ./.secrets/proxy:/etc/nginx/certs:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    labels:
+      com.cithara.api-compat: "true"
+      com.cithara.server: proxy

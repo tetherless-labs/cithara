@@ -1,0 +1,275 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getPlaylist",
+    "scenario": "twice-told",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset's Twice Told: four entries, the first song again at position 2",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "pl-17"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "pl-17",
+          "name": "it-i024-e7a7cf00 Twice Told",
+          "owner": "{{u}}",
+          "public": true,
+          "songCount": 4,
+          "duration": 97,
+          "created": "2026-11-26T07:50:36+00:00",
+          "changed": "2026-11-26T07:50:36+00:00",
+          "readonly": true,
+          "validUntil": "2026-11-26T07:55:36+00:00",
+          "entry": [
+            {
+              "id": "so-12",
+              "parent": "al-3",
+              "title": "Salt on the Rail",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 27,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1978,
+              "genre": "Rock,Folk Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "size": 335767,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -6.9,
+                "albumGain": -8.1,
+                "trackPeak": 0.91,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-26",
+              "parent": "al-7",
+              "title": "Beach Radio",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-7",
+              "album": "Summer Tape",
+              "artistId": "ar-8",
+              "artist": "Fenwick Lane",
+              "coverArt": "al-7",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 1983,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 163641,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Various Artists/Summer Tape/01 Fenwick Lane - Beach Radio.mp3",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Fenwick Lane",
+              "displayAlbumArtist": "Various Artists",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-12",
+              "parent": "al-3",
+              "title": "Salt on the Rail",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-3",
+              "album": "Harbour Lights",
+              "artistId": "ar-2",
+              "artist": "Lumen Fields",
+              "coverArt": "al-3",
+              "duration": 27,
+              "bitRate": 97,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 2,
+              "year": 1978,
+              "genre": "Rock,Folk Rock",
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "size": 335767,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",
+              "artists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-2",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "displayAlbumArtist": "Lumen Fields",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -6.9,
+                "albumGain": -8.1,
+                "trackPeak": 0.91,
+                "albumPeak": 0.99
+              }
+            },
+            {
+              "id": "so-1",
+              "parent": "al-1",
+              "title": "Thaw",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-1",
+              "album": "Orchard Suite",
+              "artistId": "ar-1",
+              "artist": "The Quartz Ensemble",
+              "coverArt": "al-1",
+              "duration": 24,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:36Z",
+              "track": 1,
+              "year": 1965,
+              "genre": "Classical",
+              "genres": [
+                {
+                  "name": "Classical"
+                }
+              ],
+              "size": 46530,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/01 Thaw.ogg",
+              "artists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-1",
+                  "name": "The Quartz Ensemble"
+                }
+              ],
+              "displayArtist": "The Quartz Ensemble",
+              "displayAlbumArtist": "The Quartz Ensemble",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {
+                "trackGain": -5.2,
+                "albumGain": -5.9,
+                "trackPeak": 0.81,
+                "albumPeak": 0.88
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getMusicDirectory",
+    "scenario": "artist-folder",
+    "recordedAt": "2026-11-26",
+    "expected": "the directory of an artist: its albums as child directories",
+    "specRef": "Endpoints/getMusicDirectory.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getMusicDirectory",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-7"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "directory": {
+          "id": "al-7",
+          "parent": "al-1",
+          "name": "Lumen Fields",
+          "child": [
+            {
+              "id": "al-8",
+              "artist": "",
+              "artists": [],
+              "displayArtist": "",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "coverArt": "tr-13",
+              "created": "2020-01-01T00:00:00Z",
+              "genres": [],
+              "isDir": true,
+              "isVideo": false,
+              "parent": "al-7",
+              "title": "Harbour Lights",
+              "mediaType": "album",
+              "year": 1978,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "al-9",
+              "artist": "",
+              "artists": [],
+              "displayArtist": "",
+              "albumArtists": [],
+              "displayAlbumArtist": "",
+              "contributors": [],
+              "displayComposer": "",
+              "coverArt": "al-9",
+              "created": "2020-01-01T00:00:00Z",
+              "genres": [],
+              "isDir": true,
+              "isVideo": false,
+              "parent": "al-7",
+              "title": "Words Without Music",
+              "mediaType": "album",
+              "year": 2014,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

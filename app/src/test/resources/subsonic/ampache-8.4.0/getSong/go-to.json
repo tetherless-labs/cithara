@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getSong",
+    "scenario": "go-to",
+    "recordedAt": "2026-11-26",
+    "expected": "a song with albumId and artistId",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "so-14"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "so-14",
+          "parent": "al-3",
+          "title": "Slack Water",
+          "isDir": false,
+          "isVideo": false,
+          "type": "music",
+          "albumId": "al-3",
+          "album": "Harbour Lights",
+          "artistId": "ar-2",
+          "artist": "Lumen Fields",
+          "coverArt": "al-3",
+          "duration": 40,
+          "bitRate": 95,
+          "playCount": 0,
+          "created": "2026-11-26T07:49:37Z",
+          "track": 2,
+          "year": 1978,
+          "genre": "Rock",
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "size": 490385,
+          "discNumber": 2,
+          "suffix": "flac",
+          "contentType": "audio/flac",
+          "path": "/media/Lumen Fields/Harbour Lights/2-02 Slack Water.flac",
+          "artists": [
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields"
+            }
+          ],
+          "albumArtists": [
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "displayAlbumArtist": "Lumen Fields",
+          "musicBrainzId": "",
+          "mediaType": "song",
+          "samplingRate": 44100,
+          "channelCount": 1,
+          "replayGain": {
+            "trackGain": -9.1,
+            "albumGain": -8.1,
+            "trackPeak": 0.84,
+            "albumPeak": 0.99
+          }
+        }
+      }
+    }
+  }
+}

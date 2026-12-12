@@ -1,0 +1,130 @@
+# Reverse proxy of the API compatibility test environment (DOCKER-012).
+#
+# The nginx image renders this file with envsubst into /etc/nginx/conf.d/
+# at container start. Only PROXY_* variables are substituted
+# (NGINX_ENVSUBST_FILTER in compose.yaml), so nginx's own $variables are
+# left alone. The file is included inside the http block.
+#
+# One server block per server. Each answers on a plain HTTP port and on an
+# HTTPS port (test CA, see make-cert.sh). The ports are the container side;
+# compose.yaml publishes them on the host ports of .env.
+#
+# Request limits are the nginx defaults on purpose, to reproduce a real
+# default proxy: client_header_buffer_size 1k, large_client_header_buffers
+# 4 8k (a request line over 8 KB answers 414), client_max_body_size 1m.
+# Do not tune them here.
+
+# Docker's embedded DNS. A server that is not running has no DNS entry:
+# nginx resolves the name per request (the proxy_pass target is a variable)
+# and answers 502 instead of failing to start with "host not found in
+# upstream", which is what a fixed name would do while DOCKER-004 to
+# DOCKER-010 services are down. valid=5s: a server that starts later is
+# found within seconds.
+resolver 127.0.0.11 valid=5s ipv6=off;
+
+# Query strings carry credentials (u, p, t, s, apiKey): keep them out of
+# the saved logs. $uri has no query string, unlike $request.
+# The image's nginx.conf sets a http-level access_log with the "main"
+# format (it has the full request line), and a second http-level
+# access_log would add to it, not replace it. So each server block below
+# sets its own access_log, which replaces the inherited one.
+log_format cithara '$remote_addr [$time_local] $request_method $uri '
+                   '$server_protocol $status $body_bytes_sent';
+
+# Error messages about upstreams quote the whole request line, query
+# included, so only critical errors are logged. The status in the access
+# log tells a 502 from a 504.
+error_log /dev/stderr crit;
+
+# Test CA signed certificate. The files exist before nginx starts: the
+# proxy-cert service of compose.yaml runs make-cert.sh first.
+ssl_certificate     /etc/nginx/certs/server.crt;
+ssl_certificate_key /etc/nginx/certs/server.key;
+
+# Forwarding, shared by every location below.
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $http_host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Host $http_host;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+# Streaming and downloads: pass the bytes through as they come, never
+# spool a response to disk or hold it until complete (Range requests and
+# seeking work unchanged). Long timeouts: a transcoded stream or a long
+# scan request may stay silent for minutes.
+proxy_buffering off;
+proxy_read_timeout 3600s;
+proxy_send_timeout 3600s;
+
+# Navidrome: container port 4533.
+server {
+    listen 4611;
+    listen 4621 ssl;
+    server_name _;
+    access_log /dev/stdout cithara;
+    set $upstream ${PROXY_UPSTREAM_NAVIDROME};
+    location / {
+        proxy_pass http://$upstream;
+    }
+}
+
+# Gonic: container port 80.
+server {
+    listen 4612;
+    listen 4622 ssl;
+    server_name _;
+    access_log /dev/stdout cithara;
+    set $upstream ${PROXY_UPSTREAM_GONIC};
+    location / {
+        proxy_pass http://$upstream;
+    }
+}
+
+# LMS: container port 5082.
+server {
+    listen 4613;
+    listen 4623 ssl;
+    server_name _;
+    access_log /dev/stdout cithara;
+    # LMS (http-headers backend) trusts X-Forwarded-User for its web UI: never pass a client's copy (FU-16).
+    # A proxy_set_header at this level replaces the http-level list, so the shared headers are repeated unchanged.
+    proxy_set_header X-Forwarded-User "";
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    set $upstream ${PROXY_UPSTREAM_LMS};
+    location / {
+        proxy_pass http://$upstream;
+    }
+}
+
+# Ampache: container port 80.
+server {
+    listen 4614;
+    listen 4624 ssl;
+    server_name _;
+    access_log /dev/stdout cithara;
+    set $upstream ${PROXY_UPSTREAM_AMPACHE};
+    location / {
+        proxy_pass http://$upstream;
+    }
+}
+
+# Nextcloud with the Music app: container port 80. Nextcloud needs
+# TRUSTED_PROXIES and OVERWRITEPROTOCOL=https on its side for the HTTPS
+# port (DOCKER-009).
+server {
+    listen 4615;
+    listen 4625 ssl;
+    server_name _;
+    access_log /dev/stdout cithara;
+    set $upstream ${PROXY_UPSTREAM_NEXTCLOUD};
+    location / {
+        proxy_pass http://$upstream;
+    }
+}

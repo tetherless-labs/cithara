@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getCoverArt",
+    "scenario": "size-300",
+    "recordedAt": "2026-11-26",
+    "expected": "an image whose longest edge is at most 300",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "size": "300",
+      "id": "al-5aTsuiQZbL2PkQniFI4g06_d87db992a6db6b6e"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Etag": "\"d87db992a6db6b6e.300.false.q75\"",
+      "Last-Modified": "Thu, 26 Nov 2026 16:30:50 GMT",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Type": "image/png"
+    },
+    "binary": {
+      "firstBytesHex": "89504e470d0a1a0a0000000d494844520000012c0000012c0802000000f61f19220000192349444154789cecd3211100300c04c14ea79a1b10f341d1f0640f9d",
+      "sha256": "b5c9ff887c22bb0e5f57643d868f03ecee51a40ed09aa48d34fbdfa782bc7f8d",
+      "length": 6492
+    }
+  }
+}

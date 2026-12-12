@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getCoverArt",
+    "scenario": "unknown-id",
+    "recordedAt": "2026-11-26",
+    "expected": "an error the guard refuses, never an image",
+    "specRef": "Endpoints/getCoverArt.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getCoverArt",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "size": "160",
+      "id": "it-i023-9bc182a0"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "Content-Type": ""
+    }
+  }
+}

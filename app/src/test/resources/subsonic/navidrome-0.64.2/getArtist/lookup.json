@@ -1,0 +1,151 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getArtist",
+    "scenario": "lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "a read that finds a dataset item by its name",
+    "specRef": "Endpoints/getArtist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getArtist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "1pIgpYl4dbMNqez91Khlhb"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "artist": {
+          "id": "1pIgpYl4dbMNqez91Khlhb",
+          "name": "Lumen Fields",
+          "albumCount": 2,
+          "musicBrainzId": "",
+          "sortName": "lumen fields",
+          "roles": [
+            "albumartist",
+            "artist",
+            "maincredit"
+          ],
+          "album": [
+            {
+              "id": "5LAeGLsyZOkDOtQaYsMxAa",
+              "name": "Harbour Lights",
+              "artist": "Lumen Fields",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "coverArt": "al-5LAeGLsyZOkDOtQaYsMxAa_b2c70e5664f14a30",
+              "songCount": 6,
+              "duration": 194,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 1978,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                },
+                {
+                  "name": "Folk Rock"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "harbour lights",
+              "discTitles": [
+                {
+                  "disc": 1,
+                  "title": "Daybreak",
+                  "coverArt": "dc-5LAeGLsyZOkDOtQaYsMxAa:1"
+                },
+                {
+                  "disc": 2,
+                  "title": "Nightfall",
+                  "coverArt": "dc-5LAeGLsyZOkDOtQaYsMxAa:2"
+                }
+              ],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "explicitStatus": "",
+              "version": ""
+            },
+            {
+              "id": "72MXbZcrSNrVmiPJ7DP60J",
+              "name": "Words Without Music",
+              "artist": "Lumen Fields",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+              "songCount": 5,
+              "duration": 110,
+              "created": "2020-01-01T00:00:00Z",
+              "year": 2014,
+              "genre": "Rock",
+              "userRating": 0,
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "musicBrainzId": "",
+              "isCompilation": false,
+              "sortName": "words without music",
+              "discTitles": [],
+              "originalReleaseDate": {},
+              "releaseDate": {},
+              "releaseTypes": [],
+              "recordLabels": [],
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "explicitStatus": "",
+              "version": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

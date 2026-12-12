@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "ping",
+    "scenario": "quirk-apikey-with-user",
+    "recordedAt": "2026-11-26",
+    "expected": "error 10: u with apiKey and no p",
+    "specRef": "Endpoints/ping.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping",
+    "query": {
+      "u": "{{u}}",
+      "apiKey": "{{apiKey}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "failed",
+        "type": "lms",
+        "version": "1.16.1",
+        "error": {
+          "code": 10,
+          "message": "Required parameter 'p' is missing."
+        }
+      }
+    }
+  }
+}

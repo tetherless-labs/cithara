@@ -1,0 +1,125 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getAlbum",
+    "scenario": "compilation",
+    "recordedAt": "2026-11-26",
+    "expected": "Summer Tape: a compilation with its own artist on each song",
+    "specRef": "Endpoints/getAlbum.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getAlbum",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "al-7"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "album": {
+          "id": "al-7",
+          "name": "Summer Tape",
+          "version": "",
+          "coverArt": "al-7",
+          "songCount": 1,
+          "created": "2026-11-26T07:49:38+00:00",
+          "duration": 19,
+          "playCount": 0,
+          "artistId": "ar-6",
+          "artist": "Various Artists",
+          "year": 1983,
+          "genre": "Pop",
+          "genres": [
+            {
+              "name": "Pop"
+            }
+          ],
+          "artists": [
+            {
+              "id": "ar-6",
+              "name": "Various Artists"
+            }
+          ],
+          "displayArtist": "Various Artists",
+          "musicBrainzId": "",
+          "releaseDate": {
+            "year": 1983
+          },
+          "song": [
+            {
+              "id": "so-26",
+              "parent": "al-7",
+              "title": "Beach Radio",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-7",
+              "album": "Summer Tape",
+              "artistId": "ar-8",
+              "artist": "Fenwick Lane",
+              "coverArt": "al-7",
+              "duration": 19,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 1983,
+              "genre": "Pop",
+              "genres": [
+                {
+                  "name": "Pop"
+                }
+              ],
+              "size": 163641,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Various Artists/Summer Tape/01 Fenwick Lane - Beach Radio.mp3",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Fenwick Lane"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-6",
+                  "name": "Various Artists"
+                }
+              ],
+              "displayArtist": "Fenwick Lane",
+              "displayAlbumArtist": "Various Artists",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

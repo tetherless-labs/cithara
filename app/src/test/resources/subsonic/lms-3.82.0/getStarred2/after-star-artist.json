@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getStarred2",
+    "scenario": "after-star-artist",
+    "recordedAt": "2026-11-26",
+    "expected": "getStarred2 lists the starred artist with its starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getStarred2",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "starred2": {
+          "artist": [
+            {
+              "albumCount": 1,
+              "id": "ar-14",
+              "mediaType": "artist",
+              "musicBrainzId": "",
+              "name": "Tick Tock Quartet",
+              "sortName": "",
+              "starred": "2026-11-26T07:48:10.000Z",
+              "roles": [
+                "artist",
+                "albumartist"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

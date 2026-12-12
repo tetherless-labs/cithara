@@ -1,0 +1,55 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getTranscodeDecision",
+    "scenario": "ext008-mp3-nolimit-mp3",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | client: plays only mp3; asks for mp3 | limit: none | source: mp3 file of the dataset",
+    "specRef": "Extensions/transcoding.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/getTranscodeDecision",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-86",
+      "mediaType": "song"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "ok",
+        "type": "lms",
+        "version": "1.16.1",
+        "transcodeDecision": {
+          "canDirectPlay": true,
+          "canTranscode": false,
+          "sourceStream": {
+            "audioBitrate": 64000,
+            "audioChannels": 1,
+            "audioSamplerate": 44100,
+            "codec": "MP3",
+            "container": "MPEG",
+            "protocol": "http"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "getTranscodeDecision",
+    "scenario": "ext008-malformed-body",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | request: POST with the body '{\"name\":\"Cithara\",' (JSON cut off), mediaType song | how the server refuses a body that is not JSON",
+    "specRef": "Endpoints/getTranscodeDecision.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/rest/getTranscodeDecision",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-6",
+      "mediaType": "song"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "openSubsonic": true,
+        "serverVersion": "v3.82.0",
+        "status": "failed",
+        "type": "lms",
+        "version": "1.16.1",
+        "error": {
+          "code": 0,
+          "message": "Parameter 'ClientInfo': Error parsing json: \"{\"name\":\"Cithara\",\""
+        }
+      }
+    }
+  }
+}

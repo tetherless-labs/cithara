@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "podcast-episode",
+    "recordedAt": "2026-11-26",
+    "expected": "the audio of the downloaded episode",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "podep-1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/mpeg",
+      "Accept-Ranges": "bytes"
+    },
+    "binary": {
+      "firstBytesHex": "49443304000000000023545353450000000f0000034c61766635392e32372e3130300000000000000000000000fffb50c0000000000000000000000000000000",
+      "sha256": "230fb53968704bcdfbd8a0e81254d04a7826953786eae4fe9c9c69dc90b8cf59",
+      "length": 1920358
+    }
+  }
+}

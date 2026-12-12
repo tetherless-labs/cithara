@@ -1,0 +1,98 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "getSong",
+    "scenario": "replay-gain",
+    "recordedAt": "2026-11-26",
+    "expected": "replayGain with the gains and peaks of the file",
+    "specRef": "Endpoints/getSong.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getSong",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "so-13"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "song": {
+          "id": "so-13",
+          "parent": "al-3",
+          "title": "Foghorn Overture",
+          "isDir": false,
+          "isVideo": false,
+          "type": "music",
+          "albumId": "al-3",
+          "album": "Harbour Lights",
+          "artistId": "ar-2",
+          "artist": "Lumen Fields",
+          "coverArt": "al-3",
+          "duration": 30,
+          "bitRate": 96,
+          "playCount": 0,
+          "created": "2026-11-26T07:49:37Z",
+          "track": 1,
+          "year": 1978,
+          "genre": "Rock",
+          "genres": [
+            {
+              "name": "Rock"
+            }
+          ],
+          "size": 370766,
+          "discNumber": 1,
+          "suffix": "flac",
+          "contentType": "audio/flac",
+          "path": "/media/Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",
+          "artists": [
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields"
+            }
+          ],
+          "albumArtists": [
+            {
+              "id": "ar-2",
+              "name": "Lumen Fields"
+            }
+          ],
+          "displayArtist": "Lumen Fields",
+          "displayAlbumArtist": "Lumen Fields",
+          "musicBrainzId": "",
+          "mediaType": "song",
+          "samplingRate": 44100,
+          "channelCount": 1,
+          "replayGain": {
+            "trackGain": -7.4,
+            "albumGain": -8.1,
+            "trackPeak": 0.95,
+            "albumPeak": 0.99
+          }
+        }
+      }
+    }
+  }
+}

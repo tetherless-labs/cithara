@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getTranscodeStream",
+    "scenario": "ext008-all-limit48-flac",
+    "recordedAt": "2026-11-27",
+    "expected": "measured, not asserted | the stream named by the decision all-limit48-flac | plain request | verdict: transcode: ogg-opus, no length (chunked), Accept-Ranges -, matches the decision (opus)",
+    "specRef": "Endpoints/getTranscodeStream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getTranscodeStream",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "mediaId": "tr-13",
+      "mediaType": "song",
+      "transcodeParams": "eyJtaWQiOiJ0ci0xMyIsImMiOiJvcHVzIiwic3IiOjQ4MDAwfQ"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "audio/ogg",
+      "Transfer-Encoding": "chunked"
+    },
+    "binary": {
+      "firstBytesHex": "4f67675300020000000000000000fef5dc8200000000774e95c001134f7075734865616401013801",
+      "sha256": "5c71ec1c71788e0434f0b116a9ceb884a7cc68adbc5f9636b348136f4f36dcca",
+      "length": 244620
+    }
+  }
+}

@@ -1,0 +1,391 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "gonic",
+    "serverVersion": "0.23.0",
+    "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
+    "operation": "getRandomSongs",
+    "scenario": "genre-page",
+    "recordedAt": "2026-11-26",
+    "expected": "getRandomSongs with genre Jazz, years 0 to 3000: only Jazz songs",
+    "specRef": "Endpoints/getRandomSongs.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getRandomSongs",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "size": "500",
+      "fromYear": "0",
+      "toYear": "3000",
+      "genre": "Jazz"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Access-Control-Allow-Headers": "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "gonic",
+        "serverVersion": "0.23.0",
+        "openSubsonic": true,
+        "randomSongs": {
+          "song": [
+            {
+              "id": "tr-26",
+              "album": "Two Windows",
+              "albumId": "al-11",
+              "artist": "Tomas Lindqvist",
+              "artistId": "ar-9",
+              "artists": [
+                {
+                  "id": "ar-9",
+                  "name": "Tomas Lindqvist"
+                }
+              ],
+              "displayArtist": "Tomas Lindqvist",
+              "albumArtists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayAlbumArtist": "Mira Okonkwo",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 65,
+              "contentType": "audio/mp4",
+              "coverArt": "tr-26",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 29,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-11",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/03 His Side of the Glass.m4a",
+              "size": 245329,
+              "suffix": "m4a",
+              "title": "His Side of the Glass",
+              "track": 3,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2003,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-24",
+              "album": "Two Windows",
+              "albumId": "al-11",
+              "artist": "Mira Okonkwo",
+              "artistId": "ar-8",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo",
+              "albumArtists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayAlbumArtist": "Mira Okonkwo",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 65,
+              "contentType": "audio/mp4",
+              "coverArt": "tr-24",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 27,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-11",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/01 Open Shutters.m4a",
+              "size": 229253,
+              "suffix": "m4a",
+              "title": "Open Shutters",
+              "track": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2003,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-34",
+              "album": "Café Nocturne",
+              "albumId": "al-17",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-5",
+              "artists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 49,
+              "contentType": "audio/ogg",
+              "coverArt": "al-17",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 25,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-17",
+              "path": "Renée Caillaux/Café Nocturne/01 Été à Montréal.opus",
+              "size": 154772,
+              "suffix": "opus",
+              "title": "Été à Montréal",
+              "track": 1,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2012,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-27",
+              "album": "Two Windows",
+              "albumId": "al-11",
+              "artist": "Mira Okonkwo",
+              "artistId": "ar-8",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo",
+              "albumArtists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayAlbumArtist": "Mira Okonkwo",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 65,
+              "contentType": "audio/mp4",
+              "coverArt": "tr-27",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 25,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-11",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/04 Curtains Drawn.m4a",
+              "size": 212426,
+              "suffix": "m4a",
+              "title": "Curtains Drawn",
+              "track": 4,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2003,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-25",
+              "album": "Two Windows",
+              "albumId": "al-11",
+              "artist": "Mira Okonkwo",
+              "artistId": "ar-8",
+              "artists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayArtist": "Mira Okonkwo",
+              "albumArtists": [
+                {
+                  "id": "ar-8",
+                  "name": "Mira Okonkwo"
+                }
+              ],
+              "displayAlbumArtist": "Mira Okonkwo",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 65,
+              "contentType": "audio/mp4",
+              "coverArt": "tr-25",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 30,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-11",
+              "path": "Mira Okonkwo and Tomas Lindqvist/Two Windows/02 Her Side of the Glass.m4a",
+              "size": 253749,
+              "suffix": "m4a",
+              "title": "Her Side of the Glass",
+              "track": 2,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2003,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-35",
+              "album": "Café Nocturne",
+              "albumId": "al-17",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-5",
+              "artists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 49,
+              "contentType": "audio/ogg",
+              "coverArt": "al-17",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 27,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-17",
+              "path": "Renée Caillaux/Café Nocturne/02 Señorita del Mañana.opus",
+              "size": 167055,
+              "suffix": "opus",
+              "title": "Señorita del Mañana",
+              "track": 2,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2012,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            },
+            {
+              "id": "tr-37",
+              "album": "Café Nocturne",
+              "albumId": "al-17",
+              "artist": "Renée Caillaux",
+              "artistId": "ar-5",
+              "artists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "ar-5",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "bitRate": 49,
+              "contentType": "audio/ogg",
+              "coverArt": "al-17",
+              "created": "2020-01-01T00:00:00Z",
+              "duration": 24,
+              "genre": "Jazz",
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "isDir": false,
+              "isVideo": false,
+              "parent": "al-17",
+              "path": "Renée Caillaux/Café Nocturne/04 Ångström Waltz.opus",
+              "size": 148637,
+              "suffix": "opus",
+              "title": "Ångström Waltz",
+              "track": 4,
+              "discNumber": 1,
+              "type": "music",
+              "mediaType": "song",
+              "year": 2012,
+              "musicBrainzId": "",
+              "isrc": [],
+              "played": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "stream",
+    "scenario": "quirk-raw-mp3-64",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file whatever the format and bitrate asked for",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "64",
+      "format": "mp3",
+      "id": "so-36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "ETag": "36",
+      "X-Content-Duration": "10",
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": "inline; filename=\"Test Pattern Orchestra - Sine in FLAC.flac\"",
+      "Content-Type": "audio/flac"
+    },
+    "binary": {
+      "firstBytesHex": "664c6143000000221200120000038a0005020ac440f00006baa8e272caeafcd803111a0fb87242470b1b040000b50600000066666d7065670700000012000000",
+      "sha256": "83c23cddf0e77f8ecc1af1dd6d0425dbddeb4236e46d0445d46705e78c4cca33",
+      "length": 121014
+    }
+  }
+}

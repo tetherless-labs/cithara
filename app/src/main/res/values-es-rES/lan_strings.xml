@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_name_updated">Nombre guardado. Desactiva y vuelve a activar el receptor para actualizarlo en la red.</string>
+    <string name="lan_allow_pairing">Permitir emparejamiento</string>
+    <string name="lan_search_steps">Activa «Permitir el control desde la red local» en el teléfono receptor y después busca. Las redes de invitados pueden impedir la detección.</string>
+    <string name="lan_response_failed">Se abrió la conexión, pero faltó la respuesta de emparejamiento o fue rechazada. Activa «Permitir emparejamiento» en el receptor e inténtalo de nuevo.</string>
+    <string name="lan_receiver_note">Reproduce música en este teléfono. Los controladores emparejados pueden gestionar su reproducción. No se restaura al reiniciar la app ni al reiniciar el teléfono, así que vuelve a activarlo. Cuando este teléfono cambia de servidor, rechaza los comandos hasta que lo desactives y lo vuelvas a activar.</string>
+</resources>

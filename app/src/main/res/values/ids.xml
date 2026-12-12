@@ -1,3 +1,8 @@
 <resources>
     <item name="tag_link_original_color" type="id" />
+    <item name="settings_row_shape" type="id" />
+    <!-- SectionViews: whether a section message is currently drawn as the placeholder box. -->
+    <item name="section_notice_placeholder" type="id" />
+    <!-- PlayerControllerFragment: the song the artist line was last built for. -->
+    <item name="player_artist_album_line" type="id" />
 </resources>

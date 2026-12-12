@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "deletePodcastEpisode",
+    "scenario": "quirk-podcast-501",
+    "recordedAt": "2026-11-26",
+    "expected": "deletePodcastEpisode is not implemented: HTTP 501, a plain-text body",
+    "specRef": "Endpoints/deletePodcastEpisode.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/deletePodcastEpisode",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "it-i031-no-episode"
+    }
+  },
+  "response": {
+    "status": 501,
+    "headers": {
+      "Cache-Control": "no-cache",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "This endpoint is not implemented, but may be in future releases"
+  }
+}

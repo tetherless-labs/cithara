@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "ping",
+    "scenario": "quirk-address-host-root",
+    "recordedAt": "2026-11-26",
+    "expected": "the bare host: /rest/ping is the host's HTML page, not a Subsonic answer",
+    "specRef": "Endpoints/ping.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/ping",
+    "query": {
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "f": "json",
+      "p": "{{p}}"
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';script-src 'nonce-M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=';script-src-elem 'strict-dynamic' 'nonce-M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=';style-src 'self' 'unsafe-inline';img-src 'self' data: blob: https://host.invalid 'self' data:;connect-src 'self';media-src 'self';frame-src 'self';frame-ancestors 'self';form-action 'self'",
+      "X-Request-Id": "8lf5KGRgXOnBiMHAv14S",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'self';camera 'none';fullscreen 'self';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "text/html; charset=UTF-8"
+    },
+    "body": "<!DOCTYPE html>\n<html class=\"ng-csp\" data-placeholder-focus=\"false\" lang=\"en\" data-locale=\"en\" translate=\"no\" >\n\t<head\n data-requesttoken=\"\">\n\t\t<meta charset=\"utf-8\">\n\t\t<title>\n\t\t\tNextcloud\t\t</title>\n\t\t<meta name=\"csp-nonce\" nonce=\"M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=\">\n\t\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, minimum-scale=1.0\">\n\t\t\t\t<meta name=\"apple-itunes-app\" content=\"app-id=1125420102\">\n\t\t\t\t<meta name=\"theme-color\" content=\"#00679e\">\n\t\t<link rel=\"icon\" href=\"/apps/theming/favicon?v=253ba459\">\n\t\t<link rel=\"apple-touch-icon\" href=\"/apps/theming/icon?v=253ba459\">\n\t\t<link rel=\"mask-icon\" sizes=\"any\" href=\"/core/img/favicon-mask.svg\" color=\"#00679e\">\n\t\t<link rel=\"manifest\" href=\"/core/img/manifest.json\" crossorigin=\"use-credentials\">\n\t\t<link rel=\"stylesheet\" href=\"/core/css/server.css?v=b91444ec-0\">\n<link rel=\"stylesheet\" href=\"/apps/theming/css/default.css?v=c279ec7a-0\">\n<link rel=\"stylesheet\" href=\"/core/css/guest.css?v=b91444ec-0\">\n\t\t<script nonce=\"M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=\" type=\"importmap\">\n{\"imports\":{\"/dist/theming-theming.mjs\":\"/dist/theming-theming.mjs?v=b91444ec-0\"}}\n</script>\n<script nonce=\"M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=\" defer src=\"/dist/core-common.js?v=b91444ec-0\"></script>\n<script nonce=\"M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=\" defer src=\"/dist/core-main.js?v=b91444ec-0\"></script>\n<script nonce=\"M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=\" type=\"module\" src=\"/dist/theming-theming.mjs?v=b91444ec-0\"></script>\n<script nonce=\"M4RTOP0SrjxXdLgnnZuoF6HSiCwhOEqNuw+HqSrF+JQ=\" defer src=\"/dist/files_sharing-main.js?v=b91444ec-0\"></script>\n\t\t<link rel=\"stylesheet\" media=\"\" href=\"/apps/theming/theme/default.css?plain=1&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"(prefers-color-scheme: light)\" href=\"/apps/theming/theme/light.css?plain=1&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"(prefers-color-scheme: dark)\" href=\"/apps/theming/theme/dark.css?plain=1&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"(prefers-contrast: more)\" href=\"/apps/theming/theme/light-highcontrast.css?plain=1&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"(prefers-color-scheme: dark) and (prefers-contrast: more)\" href=\"/apps/theming/theme/dark-highcontrast.css?plain=1&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"\" href=\"/apps/theming/theme/light.css?plain=0&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"\" href=\"/apps/theming/theme/dark.css?plain=0&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"\" href=\"/apps/theming/theme/light-highcontrast.css?plain=0&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"\" href=\"/apps/theming/theme/dark-highcontrast.css?plain=0&amp;v=253ba459\" class=\"theme\"/><link rel=\"stylesheet\" media=\"\" href=\"/apps/theming/theme/opendyslexic.css?plain=0&amp;v=253ba459\" class=\"theme\"/><meta name=\"color-scheme\" content=\"light dark\"/>\t</head>\n\t<body id=\"body-login\"  data-themes=\"\">\n\t\t<noscript>\n\t<div id=\"nojavascript\">\n\t\t<div>\n\t\t\tThis application requires JavaScript for correct operation. Please <a href=\"https://host.invalid/\" target=\"_blank\" rel=\"noreferrer noopener\">enable JavaScript</a> and reload the page.\t\t</div>\n\t</div>\n</noscript>\n\t\t<div id=\"initial-state-container\" style=\"display: none;\">\n\t\t\t<input type=\"hidden\" id=\"initial-state-core-versionHash\" value=\"ImI5MTQ0NGVjIg==\">\n\t\t\t<input type=\"hidden\" id=\"initial-state-music-default_volume\" value=\"NTA=\">\n\t\t\t<input type=\"hidden\" id=\"initial-state-theming-data\" value=\"eyJuYW1lIjoiTmV4dGNsb3VkIiwic2xvZ2FuIjoiYSBzYWZlIGhvbWUgZm9yIGFsbCB5b3VyIGRhdGEiLCJ1cmwiOiJodHRwczpcL1wvbmV4dGNsb3VkLmNvbSIsImltcHJpbnRVcmwiOiIiLCJwcml2YWN5VXJsIjoiIiwicHJpbWFyeUNvbG9yIjoiIzAwNjc5ZSIsImJhY2tncm91bmRDb2xvciI6IiMwMDY3OWUiLCJkZWZhdWx0UHJpbWFyeUNvbG9yIjoiIzAwNjc5ZSIsImRlZmF1bHRCYWNrZ3JvdW5kQ29sb3IiOiIjMDA2NzllIiwiaW52ZXJ0ZWQiOmZhbHNlLCJjYWNoZUJ1c3RlciI6IjI1M2JhNDU5IiwiZW5hYmxlZFRoZW1lcyI6W119\">\n\t\t\t<input type=\"hidden\" id=\"initial-state-comments-maxAutoCompleteResults\" value=\"MTA=\">\n\t</div>\n\t\t<div class=\"wrapper\">\n\t\t\t<div class=\"v-align\">\n\t\t\t\t\t\t\t\t\t<header>\n\t\t\t\t\t\t<div id=\"header\" class=\"header-guest\">\n\t\t\t\t\t\t\t<div class=\"logo\"></div>\n\t\t\t\t\t\t</div>\n\t\t\t\t\t</header>\n\t\t\t\t\t\t\t\t<div class=\"guest-content\">\n\t\t\t\t\t<h1 class=\"hidden-visually\">\n\t\t\t\t\t\tNextcloud\t\t\t\t\t</h1>\n\t\t\t\t\t\t<div class=\"body-login-container update\">\n\t\t<div class=\"icon-big icon-search\"></div>\n\t\t<h2>Page not found</h2>\n\t\t<p class=\"infogroup\">The page could not be found on the server or you may not be allowed to view it.</p>\n\t\t<p><a class=\"button primary\" href=\"/\">\n\t\t\tBack to Nextcloud\t\t</a></p>\n\t</div>\n\t\t\t\t</div>\n\t\t\t</div>\n\t\t</div>\n\t\t\t\t<footer class=\"guest-box \">\n\t\t\t<p class=\"info\">\n\t\t\t\t<a href=\"https://host.invalid\" target=\"_blank\" rel=\"noreferrer noopener\" class=\"entity-name\">Nextcloud</a> – a safe home for all your data\t\t\t</p>\n\t\t</footer>\n\t</body>\n</html>\n"
+  }
+}

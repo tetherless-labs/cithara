@@ -1,0 +1,882 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getPlaylist",
+    "scenario": "smart",
+    "recordedAt": "2026-11-26",
+    "expected": "the smart playlist's songs are the result of its rule",
+    "specRef": "Endpoints/getPlaylist.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPlaylist",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "id": "7nxSdu7BxT9vTWkn4RT3bz"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "playlist": {
+          "id": "7nxSdu7BxT9vTWkn4RT3bz",
+          "name": "Recent Releases",
+          "comment": "Generated from the match rule of pl-smart-recent in spec.yaml",
+          "songCount": 14,
+          "duration": 1049,
+          "owner": "{{secret}}",
+          "created": "2026-11-26T16:30:48.097320845Z",
+          "changed": "2026-11-26T16:31:13.208245384Z",
+          "readonly": true,
+          "validUntil": "2026-11-26T16:31:18.208245384Z",
+          "entry": [
+            {
+              "id": "0hFC7BYWXTAKPNi6Bl0a1q",
+              "parent": "0ex9pPKoD6zQt7RYvYnhXC",
+              "isDir": false,
+              "title": "Short Way Home",
+              "album": "Long Road Home",
+              "artist": "Oriel Hart",
+              "track": 2,
+              "year": 2010,
+              "genre": "Folk",
+              "size": 240268,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 29,
+              "bitRate": 64,
+              "path": "Oriel Hart/Long Road Home/02 - Short Way Home.mp3",
+              "created": "2026-11-26T16:30:47.163401428Z",
+              "albumId": "0ex9pPKoD6zQt7RYvYnhXC",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "short way home",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "albumArtists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayAlbumArtist": "Oriel Hart",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "4AvzdbtvbHYFxu6YKOZ1s5",
+              "parent": "0ex9pPKoD6zQt7RYvYnhXC",
+              "isDir": false,
+              "title": "Long Road Home",
+              "album": "Long Road Home",
+              "artist": "Oriel Hart",
+              "track": 1,
+              "year": 2010,
+              "genre": "Folk",
+              "size": 5760255,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 719,
+              "bitRate": 64,
+              "path": "Oriel Hart/Long Road Home/01 - Long Road Home.mp3",
+              "created": "2026-11-26T16:30:47.164483803Z",
+              "albumId": "0ex9pPKoD6zQt7RYvYnhXC",
+              "artistId": "1jHumXTBEu1WCSvdTrQw8V",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "long road home",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayArtist": "Oriel Hart",
+              "albumArtists": [
+                {
+                  "id": "1jHumXTBEu1WCSvdTrQw8V",
+                  "name": "Oriel Hart"
+                }
+              ],
+              "displayAlbumArtist": "Oriel Hart",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "12WUSqmD2ZHTpXnMzFE4O4",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Été à Montréal",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 1,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 154772,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 25,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-01 - Été à Montréal.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.178327095Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "ete a montreal",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "1MOEHSwVB6mPORrkYwNCc0",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Señorita del Mañana",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 2,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 167055,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 27,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-02 - Señorita del Mañana.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.178797345Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "senorita del manana",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                },
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5Nvs5bEdWk4MY8DQfR3j1H",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Smørrebrød Blues",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 3,
+              "year": 2012,
+              "genre": "Soul",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 179304,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 29,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-03 - Smørrebrød Blues.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.179130011Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "smorrebrod blues",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Soul"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "2nlsoanIAnN0M9iiQ8iRRd",
+              "parent": "4TiwLdfcqSH6p3jT9z7zuG",
+              "isDir": false,
+              "title": "Ångström Waltz",
+              "album": "Café Nocturne",
+              "artist": "Renée Caillaux",
+              "track": 4,
+              "year": 2012,
+              "genre": "Jazz",
+              "coverArt": "dc-4TiwLdfcqSH6p3jT9z7zuG:1",
+              "size": 148637,
+              "contentType": "audio/ogg",
+              "suffix": "opus",
+              "duration": 24,
+              "bitRate": 49,
+              "path": "Renée Caillaux/Café Nocturne/01-04 - Ångström Waltz.opus",
+              "discNumber": 1,
+              "created": "2026-11-26T16:30:47.179477345Z",
+              "albumId": "4TiwLdfcqSH6p3jT9z7zuG",
+              "artistId": "3c0rFlhuvIuF7fZV68AWJG",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "angstrom waltz",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Jazz"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 48000,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayArtist": "Renée Caillaux",
+              "albumArtists": [
+                {
+                  "id": "3c0rFlhuvIuF7fZV68AWJG",
+                  "name": "Renée Caillaux"
+                }
+              ],
+              "displayAlbumArtist": "Renée Caillaux",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "4hbLzhptzaYtVVSNiX0IcZ",
+              "parent": "72MXbZcrSNrVmiPJ7DP60J",
+              "isDir": false,
+              "title": "Embedded Verse",
+              "album": "Words Without Music",
+              "artist": "Lumen Fields",
+              "track": 1,
+              "year": 2014,
+              "genre": "Rock",
+              "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+              "size": 176461,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 22,
+              "bitRate": 64,
+              "path": "Lumen Fields/Words Without Music/01 - Embedded Verse.mp3",
+              "created": "2026-11-26T16:30:47.142457178Z",
+              "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "embedded verse",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "4sp7toRyO1ohakZK44YJnT",
+              "parent": "72MXbZcrSNrVmiPJ7DP60J",
+              "isDir": false,
+              "title": "Timed Chorus",
+              "album": "Words Without Music",
+              "artist": "Lumen Fields",
+              "track": 2,
+              "year": 2014,
+              "genre": "Rock",
+              "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+              "size": 306037,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 25,
+              "bitRate": 98,
+              "path": "Lumen Fields/Words Without Music/02 - Timed Chorus.flac",
+              "created": "2026-11-26T16:30:47.143599595Z",
+              "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "timed chorus",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "2LwI16HTFBf72i3cHf1yKk",
+              "parent": "72MXbZcrSNrVmiPJ7DP60J",
+              "isDir": false,
+              "title": "Plain Page",
+              "album": "Words Without Music",
+              "artist": "Lumen Fields",
+              "track": 3,
+              "year": 2014,
+              "genre": "Rock",
+              "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+              "size": 160234,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 19,
+              "bitRate": 64,
+              "path": "Lumen Fields/Words Without Music/03 - Plain Page.mp3",
+              "created": "2026-11-26T16:30:47.145188011Z",
+              "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "plain page",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "5xX4jxc6OUF1y0HjnkRDuJ",
+              "parent": "72MXbZcrSNrVmiPJ7DP60J",
+              "isDir": false,
+              "title": "Both Ways",
+              "album": "Words Without Music",
+              "artist": "Lumen Fields",
+              "track": 4,
+              "year": 2014,
+              "genre": "Rock",
+              "coverArt": "mf-5xX4jxc6OUF1y0HjnkRDuJ",
+              "size": 293855,
+              "contentType": "audio/flac",
+              "suffix": "flac",
+              "duration": 24,
+              "bitRate": 97,
+              "path": "Lumen Fields/Words Without Music/04 - Both Ways.flac",
+              "created": "2026-11-26T16:30:47.145595845Z",
+              "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "both ways",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 16,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "1yPYIOcv20T4ZRoGCMN9Oq",
+              "parent": "72MXbZcrSNrVmiPJ7DP60J",
+              "isDir": false,
+              "title": "Silent Page",
+              "album": "Words Without Music",
+              "artist": "Lumen Fields",
+              "track": 5,
+              "year": 2014,
+              "genre": "Rock",
+              "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+              "size": 160235,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 19,
+              "bitRate": 64,
+              "path": "Lumen Fields/Words Without Music/05 - Silent Page.mp3",
+              "created": "2026-11-26T16:30:47.146124595Z",
+              "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+              "artistId": "1pIgpYl4dbMNqez91Khlhb",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "silent page",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Rock"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayArtist": "Lumen Fields",
+              "albumArtists": [
+                {
+                  "id": "1pIgpYl4dbMNqez91Khlhb",
+                  "name": "Lumen Fields"
+                }
+              ],
+              "displayAlbumArtist": "Lumen Fields",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "29coVTASPzQIWxllp1KlAe",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Первый снег",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 1,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 48938,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 26,
+              "bitRate": 14,
+              "path": "Северный Ветер/Тихие Огни/01 - Первый снег.ogg",
+              "created": "2026-11-26T16:30:47.294139386Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "первый снег",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                },
+                {
+                  "name": "World"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "6IV7eZ8ivSKhgTBf5cBGF5",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Огни над рекой",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 2,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 49305,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 28,
+              "bitRate": 13,
+              "path": "Северный Ветер/Тихие Огни/02 - Огни над рекой.ogg",
+              "created": "2026-11-26T16:30:47.30412872Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "огни над рекой",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            },
+            {
+              "id": "0kY7RJgZm1TzB6DADzIhKg",
+              "parent": "4PDb4pszONRaDhCkMub0mb",
+              "isDir": false,
+              "title": "Ночной поезд",
+              "album": "Тихие Огни",
+              "artist": "Северный Ветер",
+              "track": 3,
+              "year": 2017,
+              "genre": "Folk",
+              "size": 54078,
+              "contentType": "audio/ogg",
+              "suffix": "ogg",
+              "duration": 30,
+              "bitRate": 13,
+              "path": "Северный Ветер/Тихие Огни/03 - Ночной поезд.ogg",
+              "created": "2026-11-26T16:30:47.306019178Z",
+              "albumId": "4PDb4pszONRaDhCkMub0mb",
+              "artistId": "25m6WwuY3LQgkPR2CDsOJB",
+              "type": "music",
+              "bpm": 0,
+              "comment": "",
+              "sortName": "ночной поезд",
+              "mediaType": "song",
+              "musicBrainzId": "",
+              "isrc": [],
+              "genres": [
+                {
+                  "name": "Folk"
+                }
+              ],
+              "replayGain": {},
+              "channelCount": 1,
+              "samplingRate": 44100,
+              "bitDepth": 0,
+              "moods": [],
+              "artists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayArtist": "Северный Ветер",
+              "albumArtists": [
+                {
+                  "id": "25m6WwuY3LQgkPR2CDsOJB",
+                  "name": "Северный Ветер"
+                }
+              ],
+              "displayAlbumArtist": "Северный Ветер",
+              "contributors": [],
+              "displayComposer": "",
+              "explicitStatus": "",
+              "groupings": [],
+              "works": [],
+              "movements": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getPodcasts",
+    "scenario": "unsupported-podcast",
+    "recordedAt": "2026-11-27",
+    "expected": "the server's own way of saying it does not have the operation",
+    "specRef": "Endpoints/getPodcasts.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getPodcasts",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "includeEpisodes": "false"
+    }
+  },
+  "response": {
+    "status": 501,
+    "headers": {
+      "Cache-Control": "no-cache",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "This endpoint is not implemented, but may be in future releases"
+  }
+}

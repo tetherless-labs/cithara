@@ -1,0 +1,382 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "ampache",
+    "serverVersion": "8.4.0",
+    "imageDigest": "sha256:6ed90523c4f3aab0f94e9beee4cb20995ab76540ca114c3e5283ae7a8f5d308b",
+    "operation": "search3",
+    "scenario": "quirk-song-lookup",
+    "recordedAt": "2026-11-26",
+    "expected": "the dataset song by its title",
+    "specRef": "Endpoints/search3.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/search3",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json",
+      "query": "Sine in MP3",
+      "songCount": "20",
+      "songOffset": "0",
+      "albumCount": "0",
+      "albumOffset": "0",
+      "artistCount": "0",
+      "artistOffset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.69 (Debian)",
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "ampache",
+        "serverVersion": "8.4.0",
+        "openSubsonic": true,
+        "searchResult3": {
+          "song": [
+            {
+              "id": "so-36",
+              "parent": "al-10",
+              "title": "Sine in FLAC",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 94,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 1,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 121014,
+              "discNumber": 1,
+              "suffix": "flac",
+              "contentType": "audio/flac",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/01 Sine in FLAC.flac",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-41",
+              "parent": "al-10",
+              "title": "Sine in MP3",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 9,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 2,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 80426,
+              "discNumber": 1,
+              "suffix": "mp3",
+              "contentType": "audio/mpeg",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-37",
+              "parent": "al-10",
+              "title": "Sine in Ogg Vorbis",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 14,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 3,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 19653,
+              "discNumber": 1,
+              "suffix": "ogg",
+              "contentType": "application/ogg",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/03 Sine in Ogg Vorbis.ogg",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-42",
+              "parent": "al-10",
+              "title": "Sine in Opus",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 48,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:39Z",
+              "track": 4,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 62772,
+              "discNumber": 1,
+              "suffix": "opus",
+              "contentType": "audio/ogg; codecs=opus",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/04 Sine in Opus.opus",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 48000,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-40",
+              "parent": "al-10",
+              "title": "Sine in AAC",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 5,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 83404,
+              "discNumber": 1,
+              "suffix": "m4a",
+              "contentType": "audio/mp4",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/05 Sine in AAC.m4a",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 2,
+              "replayGain": {}
+            },
+            {
+              "id": "so-38",
+              "parent": "al-11",
+              "title": "Sine in WAV",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-11",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 689,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "size": 882176,
+              "discNumber": 1,
+              "suffix": "wav",
+              "contentType": "audio/wav",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/06 Sine in WAV.wav",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            },
+            {
+              "id": "so-39",
+              "parent": "al-10",
+              "title": "Sine in WMA",
+              "isDir": false,
+              "isVideo": false,
+              "type": "music",
+              "albumId": "al-10",
+              "album": "Format Sampler",
+              "artistId": "ar-11",
+              "artist": "Test Pattern Orchestra",
+              "duration": 10,
+              "bitRate": 62,
+              "playCount": 0,
+              "created": "2026-11-26T07:49:38Z",
+              "track": 7,
+              "year": 2025,
+              "genre": "Electronic",
+              "genres": [
+                {
+                  "name": "Electronic"
+                }
+              ],
+              "size": 87340,
+              "discNumber": 1,
+              "suffix": "wma",
+              "contentType": "audio/x-ms-wma",
+              "path": "/media/Test Pattern Orchestra/Format Sampler/07 Sine in WMA.wma",
+              "artists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "albumArtists": [
+                {
+                  "id": "ar-11",
+                  "name": "Test Pattern Orchestra"
+                }
+              ],
+              "displayArtist": "Test Pattern Orchestra",
+              "displayAlbumArtist": "Test Pattern Orchestra",
+              "musicBrainzId": "",
+              "mediaType": "song",
+              "samplingRate": 44100,
+              "channelCount": 1,
+              "replayGain": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

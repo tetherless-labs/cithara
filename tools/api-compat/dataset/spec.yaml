@@ -1,0 +1,515 @@
+# Cithara API compatibility test dataset: specification (DOCKER-002).
+#
+# One logical library, generated as audio files by DOCKER-003 (dataset/generate.*),
+# mounted or copied into every server under test (Navidrome, Gonic, LMS, Ampache,
+# Nextcloud Music). Nothing here is copyrighted: every name, title and lyric is
+# invented, audio is a generated sine tone, artwork is a generated image.
+#
+# Reader's guide (details in README.md):
+#   - Ids are stable and never reused: ar-* artists, al-* albums, t-* tracks,
+#     gf-* generated folders, pl-* playlists, art-* artwork, ly-* lyrics.
+#     Tests refer to dataset content by these ids, never by position or count.
+#   - Paths are relative to the library root (the folder the servers scan),
+#     use "/" and are NFC-normalised UTF-8. "." is the library root itself.
+#   - A null or empty field means "the tag is not written to the file".
+#   - What the servers make of this dataset is in expected.yaml, not here.
+#   - Validate with:  ruby tools/api-compat/dataset/check-spec.rb
+
+dataset:
+  version: 1
+  name: "cithara-api-compat"
+  # Counts below are informative; expected.yaml "counts" is the checked copy.
+  summary: "63 hand-specified tracks + 1 generated folder of 600 one-second tracks"
+
+# ---------------------------------------------------------------------------
+# Rules for the generator (DOCKER-003). Kept short on purpose: DOCKER-003 owns
+# the encoder options; this block only fixes what the tests depend on.
+# ---------------------------------------------------------------------------
+generation:
+  audio:
+    kind: "sine"
+    sample_rate_hz: 44100
+    channels: 1
+    # Frequency of a hand-specified track: 220 + 7 * ordinal Hz, ordinal being the
+    # 0-based position of the track in the "tracks" list below. A track may set
+    # tone_hz to override it. Generated-folder tracks use their own rule.
+    tone_rule_hz: "220 + 7 * ordinal"
+    duration_from: "duration_s"
+  tags:
+    # Tag name -> field of the track entry. Multi-valued fields (artists,
+    # album_artists, genres) are written as repeated tag values where the
+    # container allows it (Vorbis comments, ID3v2.4, MP4 atoms).
+    title: "title"
+    artist: "artists"
+    albumartist: "album_artists"
+    album: "album title (album record)"
+    compilation: "compilation (1 or absent)"
+    discnumber: "disc"
+    discsubtitle: "album record discs[].subtitle"
+    tracknumber: "track"
+    date: "year"
+    genre: "genres"
+    replaygain: "replay_gain (REPLAYGAIN_* names, or TXXX frames in ID3)"
+    lyrics: "lyrics sources containing embedded (USLT / LYRICS / lyr)"
+  files:
+    unicode_normalisation: "NFC"
+    # Written next to the audio file with the same base name:
+    lrc_sidecar: "<base>.lrc  (timed lines of the lyrics entry)"
+    txt_sidecar: "<base>.txt  (plain lines of the lyrics entry)"
+    # Written into every directory that holds tracks of the album:
+    folder_cover: "<file of the art entry> (always cover.jpg in this dataset)"
+    # Playlist files, written at their "file" path when delivery contains "file" or "nsp":
+    playlist_files: "m3u8 (UTF-8, paths relative to the library root); smart playlists rendered from match as Navidrome .nsp"
+  # A track with title: null gets no title tag and the file name given in "path"
+  # (the name states it has no title tag). Quotes are never written into file
+  # names, only into tags.
+
+# ---------------------------------------------------------------------------
+# Formats. "phone_playable: false" is the container the phone is expected not
+# to decode (DOCKER_TEST_ENVIRONMENT_DESIGN section 10); confirm on the phone.
+# ---------------------------------------------------------------------------
+formats:
+  flac: {extension: "flac", container: "FLAC", codec: "flac", phone_playable: true}
+  mp3:  {extension: "mp3",  container: "MPEG audio", codec: "mp3", phone_playable: true}
+  ogg:  {extension: "ogg",  container: "Ogg", codec: "vorbis", phone_playable: true}
+  opus: {extension: "opus", container: "Ogg", codec: "opus", phone_playable: true}
+  m4a:  {extension: "m4a",  container: "MP4", codec: "aac", phone_playable: true}
+  wav:  {extension: "wav",  container: "RIFF WAVE", codec: "pcm_s16le", phone_playable: true, note: "WAV carries few tags (RIFF INFO); servers may show file-name fallbacks"}
+  wma:  {extension: "wma",  container: "ASF", codec: "wmav2", phone_playable: false, note: "the one container the phone cannot play: unsupported-format and transcoding cases"}
+
+# ---------------------------------------------------------------------------
+# Artwork (generated images: a flat colour derived from the id plus the label).
+# kind "embedded" goes into the audio file's tags; kind "folder" is a file
+# written next to the tracks (album folder_cover).
+# ---------------------------------------------------------------------------
+artwork:
+  - {id: art-orchard-folder,  kind: folder,   file: "cover.jpg", image_format: jpeg, size_px: 500, label: "Orchard Suite"}
+  - {id: art-harbour,         kind: embedded, image_format: jpeg, size_px: 600, label: "Harbour Lights"}
+  - {id: art-summer,          kind: embedded, image_format: png,  size_px: 400, label: "Summer Tape"}
+  - {id: art-duo,             kind: embedded, image_format: jpeg, size_px: 500, label: "Two Windows"}
+  - {id: art-reserved-folder, kind: folder,   file: "cover.jpg", image_format: jpeg, size_px: 500, label: "Sparks and Embers"}
+  - {id: art-accents-folder,  kind: folder,   file: "cover.jpg", image_format: jpeg, size_px: 500, label: "Cafe Nocturne"}
+  - {id: art-hoshi,           kind: embedded, image_format: jpeg, size_px: 600, label: "Map of Dawn"}
+  - {id: art-lyrics-folder,   kind: folder,   file: "cover.jpg", image_format: jpeg, size_px: 500, label: "Words Without Music"}
+  - {id: art-lyrics-track,    kind: embedded, image_format: jpeg, size_px: 300, label: "Both Ways"}
+
+# ---------------------------------------------------------------------------
+# Lyrics (invented). "plain" lines go to embedded tags and .txt files; "timed"
+# lines go to .lrc files. ly-both has different wording in "plain" and "timed"
+# so a test can tell which source a server returned.
+# ---------------------------------------------------------------------------
+lyrics:
+  - id: ly-embedded
+    language: "eng"
+    plain:
+      - "The kettle sings to an empty room"
+      - "Nobody asked it to"
+      - "Steam writes a name on the window"
+      - "And the window forgets it too"
+  - id: ly-timed
+    language: "eng"
+    timed:
+      - {at_s: 0.0,  text: "Count the lamps along the quay"}
+      - {at_s: 5.5,  text: "One for each year we waited"}
+      - {at_s: 11.0, text: "The water keeps the time for us"}
+      - {at_s: 16.5, text: "Even when we leave it unmeasured"}
+  - id: ly-plain
+    language: "eng"
+    plain:
+      - "A page with no tune"
+      - "Read it slowly"
+      - "Nobody is counting the beats"
+  - id: ly-both
+    language: "eng"
+    plain:
+      - "Embedded copy: the door opens inward"
+      - "Embedded copy: and the light comes in sideways"
+    timed:
+      - {at_s: 0.0,  text: "Sidecar copy: the door opens inward"}
+      - {at_s: 6.0,  text: "Sidecar copy: and the light comes in sideways"}
+      - {at_s: 12.0, text: "Sidecar copy: nobody leaves the room"}
+
+# ---------------------------------------------------------------------------
+# Artists. Names with reserved characters, accents, Cyrillic and Japanese are
+# deliberate. ar-various exists only as an album-artist value.
+# ---------------------------------------------------------------------------
+artists:
+  - {id: ar-lumen,    name: "Lumen Fields"}
+  - {id: ar-oriel,    name: "Oriel Hart"}
+  - {id: ar-quartz,   name: "The Quartz Ensemble", sort_name: "Quartz Ensemble, The", note: "leading article: ignoredArticles handling differs per server"}
+  - {id: ar-various,  name: "Various Artists", note: "album-artist value of the tagged compilation; never a track artist"}
+  - {id: ar-mira,     name: "Mira Okonkwo"}
+  - {id: ar-tomas,    name: "Tomas Lindqvist"}
+  - {id: ar-dust,     name: "Dust & Echoes", note: "ampersand in the artist name"}
+  - {id: ar-renee,    name: "Renée Caillaux", note: "accents"}
+  - {id: ar-sever,    name: "Северный Ветер", note: "Cyrillic"}
+  - {id: ar-hoshi,    name: "星屑ラジオ", note: "Japanese"}
+  - {id: ar-pattern,  name: "Test Pattern Orchestra"}
+  - {id: ar-tick,     name: "Tick Tock Quartet"}
+  - {id: ar-fenwick,  name: "Fenwick Lane", note: "track artist only: never an album artist"}
+  - {id: ar-nadia,    name: "Nadia Velluto", note: "track artist only: never an album artist"}
+  - {id: ar-kasper,   name: "Kasper Holm", note: "track artist only: never an album artist"}
+
+# ---------------------------------------------------------------------------
+# Albums. Album-level fields (album_artists, compilation, folder, discs,
+# folder_cover) are repeated by every track of the album and must agree
+# (check-spec.rb). folder is the album directory; a disc with a "folder" keeps
+# its tracks in that sub-directory of it.
+# ---------------------------------------------------------------------------
+albums:
+  - id: al-orchard
+    title: "Orchard Suite"
+    album_artists: [ar-quartz]
+    compilation: false
+    folder: "The Quartz Ensemble/Orchard Suite"
+    discs:
+      - {number: 1, subtitle: "Spring", folder: "Disc 1 - Spring"}
+      - {number: 2, subtitle: "Autumn", folder: "Disc 2 - Autumn"}
+    folder_cover: art-orchard-folder
+    note: "multi-disc album B: discs in sub-directories (Gonic files each directory as its own album); oldest year of the dataset"
+  - id: al-harbour
+    title: "Harbour Lights"
+    album_artists: [ar-lumen]
+    compilation: false
+    folder: "Lumen Fields/Harbour Lights"
+    discs:
+      - {number: 1, subtitle: "Daybreak"}
+      - {number: 2, subtitle: "Nightfall"}
+    folder_cover: null
+    note: "multi-disc album A: both discs in one directory, embedded cover on every track, replay gain with album values"
+  - id: al-comp-va
+    title: "Summer Tape"
+    album_artists: [ar-various]
+    compilation: true
+    folder: "Various Artists/Summer Tape"
+    folder_cover: null
+    note: "compilation WITH an album-artist tag 'Various Artists'; embedded PNG cover"
+  - id: al-comp-noaa
+    title: "Midnight Mixtape"
+    album_artists: []
+    compilation: true
+    folder: "Compilations/Midnight Mixtape"
+    folder_cover: null
+    note: "compilation WITHOUT an album-artist tag; compilation flag set; three different track artists"
+  - id: al-comp-bare
+    title: "Rainy Day Sampler"
+    album_artists: []
+    compilation: false
+    folder: "Compilations/Rainy Day Sampler"
+    folder_cover: null
+    note: "tracks by different artists, no album-artist tag and no compilation flag: the case servers group differently"
+  - id: al-duo
+    title: "Two Windows"
+    album_artists: [ar-mira, ar-tomas]
+    compilation: false
+    folder: "Mira Okonkwo and Tomas Lindqvist/Two Windows"
+    folder_cover: null
+    note: "album by two artists: the album-artist tag has two values"
+  - id: al-reserved
+    title: "Sparks & Embers + Ashes #3 (100% Live)"
+    album_artists: [ar-dust]
+    compilation: false
+    folder: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)"
+    folder_cover: art-reserved-folder
+    note: "& + # % in album name, track titles and paths; double quote and apostrophe in titles"
+  - id: al-accents
+    title: "Café Nocturne"
+    album_artists: [ar-renee]
+    compilation: false
+    folder: "Renée Caillaux/Café Nocturne"
+    folder_cover: art-accents-folder
+    note: "accents; the only single-disc album whose tracks carry an explicit disc number 1"
+  - id: al-cyrillic
+    title: "Тихие Огни"
+    album_artists: [ar-sever]
+    compilation: false
+    folder: "Северный Ветер/Тихие Огни"
+    folder_cover: null
+  - id: al-japanese
+    title: "夜明けの地図"
+    album_artists: [ar-hoshi]
+    compilation: false
+    folder: "星屑ラジオ/夜明けの地図"
+    folder_cover: null
+    note: "embedded cover on every track (JPEG), no folder cover"
+  - id: al-formats
+    title: "Format Sampler"
+    album_artists: [ar-pattern]
+    compilation: false
+    folder: "Test Pattern Orchestra/Format Sampler"
+    folder_cover: null
+    note: "one 10-second track per format, including the container the phone cannot play"
+  - id: al-lyrics
+    title: "Words Without Music"
+    album_artists: [ar-lumen]
+    compilation: false
+    folder: "Lumen Fields/Words Without Music"
+    folder_cover: art-lyrics-folder
+    note: "lyrics from every source; track 4 has its own embedded cover next to the folder cover"
+  - id: al-long
+    title: "Long Road Home"
+    album_artists: [ar-oriel]
+    compilation: false
+    folder: "Oriel Hart/Long Road Home"
+    folder_cover: null
+    note: "holds the 12-minute track"
+  - id: al-single
+    title: "Lone Single"
+    album_artists: [ar-oriel]
+    compilation: false
+    folder: "."
+    folder_cover: null
+    note: "its only track sits in the library root"
+  - id: al-loose
+    title: "Loose Ends"
+    album_artists: [ar-oriel]
+    compilation: false
+    folder: "Oriel Hart/Loose Ends"
+    folder_cover: null
+    note: "one complete track and three tracks each missing one tag: title, year, genre"
+  - id: al-noartist
+    title: "Orphans"
+    album_artists: []
+    compilation: false
+    folder: "Untagged/No Artist"
+    folder_cover: null
+    note: "its only track has neither an artist nor an album-artist tag"
+  - id: al-shorts
+    title: "Short Cuts"
+    album_artists: [ar-tick]
+    compilation: false
+    folder: "Tick Tock Quartet/Short Cuts"
+    folder_cover: null
+    note: "600 one-second tracks, described by the generated folder gf-shorts"
+
+# ---------------------------------------------------------------------------
+# Tracks (hand-specified). Required fields: id, path, album (album id or null),
+# title (null = no title tag), artists, album_artists, compilation, disc, track,
+# year (null = no year tag), genres ([] = no genre tag), format, duration_s.
+# Optional: embedded_cover (art id), lyrics ({ref, sources}), replay_gain, tone_hz, note.
+# ---------------------------------------------------------------------------
+tracks:
+  # --- al-orchard: Ogg Vorbis, 2 discs in sub-directories, folder cover, replay gain on 2 tracks
+  - {id: t-orchard-1-01, path: "The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/01 Thaw.ogg",                    album: al-orchard, title: "Thaw",                    artists: [ar-quartz], album_artists: [ar-quartz], compilation: false, disc: 1, track: 1, year: 1965, genres: ["Classical"],           format: ogg, duration_s: 24, replay_gain: {track_gain_db: -5.2, track_peak: 0.81, album_gain_db: -5.9, album_peak: 0.88}}
+  - {id: t-orchard-1-02, path: "The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/02 First Blossom.ogg",            album: al-orchard, title: "First Blossom",           artists: [ar-quartz], album_artists: [ar-quartz], compilation: false, disc: 1, track: 2, year: 1965, genres: ["Classical"],           format: ogg, duration_s: 31, replay_gain: {track_gain_db: -4.8, track_peak: 0.77}, note: "track gain only: a partial replay-gain set"}
+  - {id: t-orchard-1-03, path: "The Quartz Ensemble/Orchard Suite/Disc 1 - Spring/03 Rain Over Pruned Boughs.ogg",   album: al-orchard, title: "Rain Over Pruned Boughs", artists: [ar-quartz], album_artists: [ar-quartz], compilation: false, disc: 1, track: 3, year: 1965, genres: ["Classical"],           format: ogg, duration_s: 28}
+  - {id: t-orchard-2-01, path: "The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/01 Windfall.ogg",                album: al-orchard, title: "Windfall",                artists: [ar-quartz], album_artists: [ar-quartz], compilation: false, disc: 2, track: 1, year: 1965, genres: ["Classical"],           format: ogg, duration_s: 26}
+  - {id: t-orchard-2-02, path: "The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/02 Harvest Table.ogg",           album: al-orchard, title: "Harvest Table",           artists: [ar-quartz], album_artists: [ar-quartz], compilation: false, disc: 2, track: 2, year: 1965, genres: ["Classical", "Folk"],   format: ogg, duration_s: 33, note: "two genres on one track"}
+  - {id: t-orchard-2-03, path: "The Quartz Ensemble/Orchard Suite/Disc 2 - Autumn/03 Last Leaves.ogg",             album: al-orchard, title: "Last Leaves",             artists: [ar-quartz], album_artists: [ar-quartz], compilation: false, disc: 2, track: 3, year: 1965, genres: ["Classical"],           format: ogg, duration_s: 29}
+
+  # --- al-harbour: FLAC, 2 discs in one directory, embedded cover, full replay gain
+  - {id: t-harbour-1-01, path: "Lumen Fields/Harbour Lights/1-01 Foghorn Overture.flac",     album: al-harbour, title: "Foghorn Overture",     artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: 1, track: 1, year: 1978, genres: ["Rock"],               format: flac, duration_s: 30, embedded_cover: art-harbour, replay_gain: {track_gain_db: -7.4, track_peak: 0.95, album_gain_db: -8.1, album_peak: 0.99}}
+  - {id: t-harbour-1-02, path: "Lumen Fields/Harbour Lights/1-02 Salt on the Rail.flac",     album: al-harbour, title: "Salt on the Rail",     artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: 1, track: 2, year: 1978, genres: ["Rock", "Folk Rock"],  format: flac, duration_s: 27, embedded_cover: art-harbour, replay_gain: {track_gain_db: -6.9, track_peak: 0.91, album_gain_db: -8.1, album_peak: 0.99}, note: "two genres on one track"}
+  - {id: t-harbour-1-03, path: "Lumen Fields/Harbour Lights/1-03 Gulls Over Pier Nine.flac", album: al-harbour, title: "Gulls Over Pier Nine", artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: 1, track: 3, year: 1978, genres: ["Rock"],               format: flac, duration_s: 35, embedded_cover: art-harbour, replay_gain: {track_gain_db: -8.3, track_peak: 0.97, album_gain_db: -8.1, album_peak: 0.99}}
+  - {id: t-harbour-2-01, path: "Lumen Fields/Harbour Lights/2-01 Lanterns on the Quay.flac", album: al-harbour, title: "Lanterns on the Quay", artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: 2, track: 1, year: 1978, genres: ["Rock"],               format: flac, duration_s: 29, embedded_cover: art-harbour, replay_gain: {track_gain_db: -7.0, track_peak: 0.89, album_gain_db: -8.1, album_peak: 0.99}}
+  - {id: t-harbour-2-02, path: "Lumen Fields/Harbour Lights/2-02 Slack Water.flac",          album: al-harbour, title: "Slack Water",          artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: 2, track: 2, year: 1978, genres: ["Rock"],               format: flac, duration_s: 40, embedded_cover: art-harbour, replay_gain: {track_gain_db: -9.1, track_peak: 0.84, album_gain_db: -8.1, album_peak: 0.99}}
+  - {id: t-harbour-2-03, path: "Lumen Fields/Harbour Lights/2-03 Harbour Lights.flac",       album: al-harbour, title: "Harbour Lights",       artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: 2, track: 3, year: 1978, genres: ["Rock"],               format: flac, duration_s: 33, embedded_cover: art-harbour, replay_gain: {track_gain_db: -7.7, track_peak: 0.93, album_gain_db: -8.1, album_peak: 0.99}, note: "title equals the album title"}
+
+  # --- al-comp-va: compilation with album artist 'Various Artists'; each track has its own artist; embedded PNG cover
+  - {id: t-summer-01, path: "Various Artists/Summer Tape/01 Fenwick Lane - Beach Radio.mp3",     album: al-comp-va, title: "Beach Radio",     artists: [ar-fenwick], album_artists: [ar-various], compilation: true, disc: null, track: 1, year: 1983, genres: ["Pop"],         format: mp3, duration_s: 20, embedded_cover: art-summer, note: "the only track of the album with another year"}
+  - {id: t-summer-02, path: "Various Artists/Summer Tape/02 Nadia Velluto - Sunburn Sunday.mp3", album: al-comp-va, title: "Sunburn Sunday",  artists: [ar-nadia],   album_artists: [ar-various], compilation: true, disc: null, track: 2, year: 1984, genres: ["Pop"],         format: mp3, duration_s: 22, embedded_cover: art-summer}
+  - {id: t-summer-03, path: "Various Artists/Summer Tape/03 Lumen Fields - Ferry to Nowhere.mp3", album: al-comp-va, title: "Ferry to Nowhere", artists: [ar-lumen],   album_artists: [ar-various], compilation: true, disc: null, track: 3, year: 1984, genres: ["Pop", "Rock"], format: mp3, duration_s: 25, embedded_cover: art-summer, note: "an artist who also has albums of their own appears on a compilation"}
+  - {id: t-summer-04, path: "Various Artists/Summer Tape/04 Oriel Hart - Lemonade Static.mp3",   album: al-comp-va, title: "Lemonade Static", artists: [ar-oriel],   album_artists: [ar-various], compilation: true, disc: null, track: 4, year: 1984, genres: ["Pop"],         format: mp3, duration_s: 21, embedded_cover: art-summer}
+
+  # --- al-comp-noaa: compilation flag set, no album-artist tag
+  - {id: t-midnight-01, path: "Compilations/Midnight Mixtape/01 Neon Parking Lot.m4a", album: al-comp-noaa, title: "Neon Parking Lot", artists: [ar-fenwick], album_artists: [], compilation: true, disc: null, track: 1, year: 1991, genres: ["Electronic"], format: m4a, duration_s: 23}
+  - {id: t-midnight-02, path: "Compilations/Midnight Mixtape/02 Closing Shift.m4a",     album: al-comp-noaa, title: "Closing Shift",     artists: [ar-kasper],  album_artists: [], compilation: true, disc: null, track: 2, year: 1991, genres: ["Soul"],       format: m4a, duration_s: 26}
+  - {id: t-midnight-03, path: "Compilations/Midnight Mixtape/03 Taxi Rank Blues.m4a",   album: al-comp-noaa, title: "Taxi Rank Blues",   artists: [ar-oriel],   album_artists: [], compilation: true, disc: null, track: 3, year: 1991, genres: ["Soul"],       format: m4a, duration_s: 28}
+
+  # --- al-comp-bare: no album-artist tag, no compilation flag, different track artists
+  - {id: t-rainy-01, path: "Compilations/Rainy Day Sampler/01 Umbrella Math.mp3",       album: al-comp-bare, title: "Umbrella Math",       artists: [ar-nadia],  album_artists: [], compilation: false, disc: null, track: 1, year: 1999, genres: ["Pop"], format: mp3, duration_s: 21}
+  - {id: t-rainy-02, path: "Compilations/Rainy Day Sampler/02 Puddle Jumping Jack.mp3", album: al-comp-bare, title: "Puddle Jumping Jack", artists: [ar-kasper], album_artists: [], compilation: false, disc: null, track: 2, year: 1999, genres: ["Pop"], format: mp3, duration_s: 24}
+  - {id: t-rainy-03, path: "Compilations/Rainy Day Sampler/03 Gouttes de Pluie.mp3",    album: al-comp-bare, title: "Gouttes de Pluie",    artists: [ar-renee],  album_artists: [], compilation: false, disc: null, track: 3, year: 1999, genres: ["Pop"], format: mp3, duration_s: 22}
+
+  # --- al-duo: two album artists (multi-valued tag), embedded cover, M4A
+  - {id: t-duo-01, path: "Mira Okonkwo and Tomas Lindqvist/Two Windows/01 Open Shutters.m4a",        album: al-duo, title: "Open Shutters",        artists: [ar-mira, ar-tomas], album_artists: [ar-mira, ar-tomas], compilation: false, disc: null, track: 1, year: 2003, genres: ["Jazz"], format: m4a, duration_s: 27, embedded_cover: art-duo}
+  - {id: t-duo-02, path: "Mira Okonkwo and Tomas Lindqvist/Two Windows/02 Her Side of the Glass.m4a", album: al-duo, title: "Her Side of the Glass", artists: [ar-mira],            album_artists: [ar-mira, ar-tomas], compilation: false, disc: null, track: 2, year: 2003, genres: ["Jazz"], format: m4a, duration_s: 30, embedded_cover: art-duo}
+  - {id: t-duo-03, path: "Mira Okonkwo and Tomas Lindqvist/Two Windows/03 His Side of the Glass.m4a", album: al-duo, title: "His Side of the Glass", artists: [ar-tomas],           album_artists: [ar-mira, ar-tomas], compilation: false, disc: null, track: 3, year: 2003, genres: ["Jazz"], format: m4a, duration_s: 29, embedded_cover: art-duo}
+  - {id: t-duo-04, path: "Mira Okonkwo and Tomas Lindqvist/Two Windows/04 Curtains Drawn.m4a",       album: al-duo, title: "Curtains Drawn",       artists: [ar-mira, ar-tomas], album_artists: [ar-mira, ar-tomas], compilation: false, disc: null, track: 4, year: 2003, genres: ["Jazz"], format: m4a, duration_s: 25, embedded_cover: art-duo}
+
+  # --- al-reserved: & + # % in names and paths; quotes in titles (never in file names); folder cover
+  - {id: t-reserved-01, path: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/01 Salt & Pepper.mp3",      album: al-reserved, title: "Salt & Pepper",          artists: [ar-dust], album_artists: [ar-dust], compilation: false, disc: null, track: 1, year: 2008, genres: ["Rock", "R&B"], format: mp3,  duration_s: 22, replay_gain: {track_gain_db: -6.1, track_peak: 0.90}, note: "ampersand in title and in one genre"}
+  - {id: t-reserved-02, path: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/02 Two + Two = Five.mp3",    album: al-reserved, title: "Two + Two = Five",       artists: [ar-dust], album_artists: [ar-dust], compilation: false, disc: null, track: 2, year: 2008, genres: ["Rock"],         format: mp3,  duration_s: 24, replay_gain: {track_gain_db: -5.5, track_peak: 0.86}, note: "plus sign"}
+  - {id: t-reserved-03, path: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/03 Track #9 (Reprise).flac", album: al-reserved, title: "Track #9 (Reprise)",     artists: [ar-dust], album_artists: [ar-dust], compilation: false, disc: null, track: 3, year: 2008, genres: ["Rock"],         format: flac, duration_s: 26, note: "hash sign"}
+  - {id: t-reserved-04, path: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/04 100% Sure.flac",         album: al-reserved, title: "100% Sure",              artists: [ar-dust], album_artists: [ar-dust], compilation: false, disc: null, track: 4, year: 2008, genres: ["Rock"],         format: flac, duration_s: 23, note: "percent sign: looks like an escape sequence once URL-encoded wrongly"}
+  - {id: t-reserved-05, path: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/05 She Said Maybe.mp3",     album: al-reserved, title: "She Said \"Maybe\"",     artists: [ar-dust], album_artists: [ar-dust], compilation: false, disc: null, track: 5, year: 2008, genres: ["Rock"],         format: mp3,  duration_s: 21, note: "double quotes in the title; the file name has none"}
+  - {id: t-reserved-06, path: "Dust & Echoes/Sparks & Embers + Ashes #3 (100% Live)/06 Rain's Own Answer.mp3",  album: al-reserved, title: "Rain's Own Answer",      artists: [ar-dust], album_artists: [ar-dust], compilation: false, disc: null, track: 6, year: 2008, genres: ["Rock"],         format: mp3,  duration_s: 25, note: "apostrophe"}
+
+  # --- al-accents: Opus, accents, explicit disc number 1 on a single-disc album, folder cover
+  - {id: t-accents-01, path: "Renée Caillaux/Café Nocturne/01 Été à Montréal.opus",     album: al-accents, title: "Été à Montréal",     artists: [ar-renee], album_artists: [ar-renee], compilation: false, disc: 1, track: 1, year: 2012, genres: ["Jazz"],         format: opus, duration_s: 25}
+  - {id: t-accents-02, path: "Renée Caillaux/Café Nocturne/02 Señorita del Mañana.opus", album: al-accents, title: "Señorita del Mañana", artists: [ar-renee], album_artists: [ar-renee], compilation: false, disc: 1, track: 2, year: 2012, genres: ["Jazz", "Soul"], format: opus, duration_s: 27}
+  - {id: t-accents-03, path: "Renée Caillaux/Café Nocturne/03 Smørrebrød Blues.opus",   album: al-accents, title: "Smørrebrød Blues",   artists: [ar-renee], album_artists: [ar-renee], compilation: false, disc: 1, track: 3, year: 2012, genres: ["Soul"],         format: opus, duration_s: 29}
+  - {id: t-accents-04, path: "Renée Caillaux/Café Nocturne/04 Ångström Waltz.opus",     album: al-accents, title: "Ångström Waltz",     artists: [ar-renee], album_artists: [ar-renee], compilation: false, disc: 1, track: 4, year: 2012, genres: ["Jazz"],         format: opus, duration_s: 24, note: "starts with a letter that sorts away from A in some collations"}
+
+  # --- al-cyrillic: Ogg Vorbis
+  - {id: t-cyrillic-01, path: "Северный Ветер/Тихие Огни/01 Первый снег.ogg",   album: al-cyrillic, title: "Первый снег",   artists: [ar-sever], album_artists: [ar-sever], compilation: false, disc: null, track: 1, year: 2017, genres: ["Folk", "World"], format: ogg, duration_s: 26}
+  - {id: t-cyrillic-02, path: "Северный Ветер/Тихие Огни/02 Огни над рекой.ogg", album: al-cyrillic, title: "Огни над рекой", artists: [ar-sever], album_artists: [ar-sever], compilation: false, disc: null, track: 2, year: 2017, genres: ["Folk"],          format: ogg, duration_s: 28}
+  - {id: t-cyrillic-03, path: "Северный Ветер/Тихие Огни/03 Ночной поезд.ogg",  album: al-cyrillic, title: "Ночной поезд",  artists: [ar-sever], album_artists: [ar-sever], compilation: false, disc: null, track: 3, year: 2017, genres: ["Folk"],          format: ogg, duration_s: 30}
+
+  # --- al-japanese: FLAC
+  - {id: t-japanese-01, path: "星屑ラジオ/夜明けの地図/01 始発電車.flac",   album: al-japanese, title: "始発電車",   artists: [ar-hoshi], album_artists: [ar-hoshi], compilation: false, disc: null, track: 1, year: 2021, genres: ["Electronic"],            format: flac, duration_s: 27, embedded_cover: art-hoshi}
+  - {id: t-japanese-02, path: "星屑ラジオ/夜明けの地図/02 路地裏の猫.flac", album: al-japanese, title: "路地裏の猫", artists: [ar-hoshi], album_artists: [ar-hoshi], compilation: false, disc: null, track: 2, year: 2021, genres: ["Electronic"],            format: flac, duration_s: 31, embedded_cover: art-hoshi}
+  - {id: t-japanese-03, path: "星屑ラジオ/夜明けの地図/03 夜明けの地図.flac", album: al-japanese, title: "夜明けの地図", artists: [ar-hoshi], album_artists: [ar-hoshi], compilation: false, disc: null, track: 3, year: 2021, genres: ["Electronic", "Ambient"], format: flac, duration_s: 34, embedded_cover: art-hoshi, note: "title equals the album title"}
+
+  # --- al-formats: one track per format, 10 s each
+  - {id: t-formats-01, path: "Test Pattern Orchestra/Format Sampler/01 Sine in FLAC.flac",        album: al-formats, title: "Sine in FLAC",        artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 1, year: 2025, genres: ["Electronic"], format: flac, duration_s: 10}
+  - {id: t-formats-02, path: "Test Pattern Orchestra/Format Sampler/02 Sine in MP3.mp3",          album: al-formats, title: "Sine in MP3",         artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 2, year: 2025, genres: ["Electronic"], format: mp3,  duration_s: 10}
+  - {id: t-formats-03, path: "Test Pattern Orchestra/Format Sampler/03 Sine in Ogg Vorbis.ogg",   album: al-formats, title: "Sine in Ogg Vorbis",  artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 3, year: 2025, genres: ["Electronic"], format: ogg,  duration_s: 10}
+  - {id: t-formats-04, path: "Test Pattern Orchestra/Format Sampler/04 Sine in Opus.opus",        album: al-formats, title: "Sine in Opus",        artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 4, year: 2025, genres: ["Electronic"], format: opus, duration_s: 10}
+  - {id: t-formats-05, path: "Test Pattern Orchestra/Format Sampler/05 Sine in AAC.m4a",          album: al-formats, title: "Sine in AAC",         artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 5, year: 2025, genres: ["Electronic"], format: m4a,  duration_s: 10}
+  - {id: t-formats-06, path: "Test Pattern Orchestra/Format Sampler/06 Sine in WAV.wav",          album: al-formats, title: "Sine in WAV",         artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 6, year: 2025, genres: ["Electronic"], format: wav,  duration_s: 10}
+  - {id: t-formats-07, path: "Test Pattern Orchestra/Format Sampler/07 Sine in WMA.wma",          album: al-formats, title: "Sine in WMA",         artists: [ar-pattern], album_artists: [ar-pattern], compilation: false, disc: null, track: 7, year: 2025, genres: ["Electronic"], format: wma,  duration_s: 10, note: "the container the phone cannot play"}
+
+  # --- al-lyrics: every lyrics source; folder cover plus one track with its own embedded cover
+  - {id: t-lyrics-01, path: "Lumen Fields/Words Without Music/01 Embedded Verse.mp3", album: al-lyrics, title: "Embedded Verse", artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: null, track: 1, year: 2014, genres: ["Rock"], format: mp3,  duration_s: 22, lyrics: {ref: ly-embedded, sources: [embedded]}}
+  - {id: t-lyrics-02, path: "Lumen Fields/Words Without Music/02 Timed Chorus.flac",  album: al-lyrics, title: "Timed Chorus",   artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: null, track: 2, year: 2014, genres: ["Rock"], format: flac, duration_s: 25, lyrics: {ref: ly-timed, sources: [lrc]}, note: "synced lyrics only in a .lrc file"}
+  - {id: t-lyrics-03, path: "Lumen Fields/Words Without Music/03 Plain Page.mp3",     album: al-lyrics, title: "Plain Page",     artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: null, track: 3, year: 2014, genres: ["Rock"], format: mp3,  duration_s: 20, lyrics: {ref: ly-plain, sources: [txt]}, note: "plain lyrics only in a .txt file"}
+  - {id: t-lyrics-04, path: "Lumen Fields/Words Without Music/04 Both Ways.flac",      album: al-lyrics, title: "Both Ways",      artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: null, track: 4, year: 2014, genres: ["Rock"], format: flac, duration_s: 24, lyrics: {ref: ly-both, sources: [embedded, lrc]}, embedded_cover: art-lyrics-track, note: "embedded lyrics and a .lrc file that differ in wording; own embedded cover as well as the folder cover"}
+  - {id: t-lyrics-05, path: "Lumen Fields/Words Without Music/05 Silent Page.mp3",    album: al-lyrics, title: "Silent Page",    artists: [ar-lumen], album_artists: [ar-lumen], compilation: false, disc: null, track: 5, year: 2014, genres: ["Rock"], format: mp3,  duration_s: 20, note: "no lyrics at all: the control"}
+
+  # --- al-long: the 12-minute track
+  - {id: t-long-01, path: "Oriel Hart/Long Road Home/01 Long Road Home.mp3", album: al-long, title: "Long Road Home", artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 1, year: 2010, genres: ["Folk"], format: mp3, duration_s: 720, note: "12 minutes: seeking, bookmarks, source of the podcast feed episodes"}
+  - {id: t-long-02, path: "Oriel Hart/Long Road Home/02 Short Way Home.mp3", album: al-long, title: "Short Way Home", artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 2, year: 2010, genres: ["Folk"], format: mp3, duration_s: 30}
+
+  # --- al-single: a song at the library root
+  - {id: t-single-01, path: "Lone Single.mp3", album: al-single, title: "Lone Single", artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 1, year: 1996, genres: ["Pop"], format: mp3, duration_s: 20, note: "directly in the library root: no folder of its own"}
+
+  # --- al-loose: missing title, year and genre, each on its own track
+  - {id: t-loose-01, path: "Oriel Hart/Loose Ends/01 Complete Track.mp3",     album: al-loose, title: "Complete Track", artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 1, year: 2006, genres: ["Folk"], format: mp3, duration_s: 21, note: "the control: every tag present"}
+  - {id: t-loose-02, path: "Oriel Hart/Loose Ends/02 - no title tag.mp3",     album: al-loose, title: null,             artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 2, year: 2006, genres: ["Folk"], format: mp3, duration_s: 22, note: "no title tag: servers fall back to the file name or a placeholder"}
+  - {id: t-loose-03, path: "Oriel Hart/Loose Ends/03 No Year Track.mp3",      album: al-loose, title: "No Year Track",  artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 3, year: null, genres: ["Folk"], format: mp3, duration_s: 23, note: "no year tag: decade pages and Flashback"}
+  - {id: t-loose-04, path: "Oriel Hart/Loose Ends/04 No Genre Track.mp3",     album: al-loose, title: "No Genre Track", artists: [ar-oriel], album_artists: [ar-oriel], compilation: false, disc: null, track: 4, year: 2006, genres: [],       format: mp3, duration_s: 24, note: "no genre tag: the empty-genre bucket"}
+
+  # --- Untagged: no artist, no album
+  - {id: t-noartist-01, path: "Untagged/No Artist/01 Nobodys Song.mp3", album: al-noartist, title: "Nobody's Song", artists: [], album_artists: [], compilation: false, disc: null, track: 1, year: 1988, genres: ["Pop"], format: mp3, duration_s: 20, note: "no artist and no album-artist tag; the apostrophe is not in the file name"}
+  - {id: t-noalbum-01,  path: "Untagged/No Album/01 Albumless.mp3",     album: null,        title: "Albumless",     artists: [ar-kasper], album_artists: [], compilation: false, disc: null, track: 1, year: 2001, genres: ["Pop"], format: mp3, duration_s: 20, note: "no album tag at all"}
+
+# ---------------------------------------------------------------------------
+# Generated folder: 600 very short tracks, described by a rule, not listed.
+# Expansion for track n = track_from .. track_from + count - 1:
+#   id    = id_pattern, path = folder + "/" + path_pattern, title = title_pattern,
+#   tone  = tone_hz_base + n Hz, every other field copied from this entry.
+# {track:03d} is a zero-padded three-digit number: 001 .. 600.
+# ---------------------------------------------------------------------------
+generated_folders:
+  - id: gf-shorts
+    album: al-shorts
+    count: 600
+    track_from: 1
+    folder: "Tick Tock Quartet/Short Cuts"
+    id_pattern: "t-short-{track:03d}"
+    path_pattern: "{track:03d} Tick {track:03d}.mp3"
+    title_pattern: "Tick {track:03d}"
+    artists: [ar-tick]
+    album_artists: [ar-tick]
+    compilation: false
+    disc: null
+    year: 2020
+    genres: ["Test Tone"]
+    format: mp3
+    duration_s: 1
+    tone_hz_base: 300
+    note: "paging past 500 (album, genre and library lists); the 600-song playlist; the genre 'Test Tone' holds exactly these tracks"
+
+# ---------------------------------------------------------------------------
+# Playlists. owner is the test account that owns the playlist once it exists on
+# a server (accounts: DOCKER_TEST_ENVIRONMENT_DESIGN section 11).
+# delivery: how it reaches a server
+#   api  - created by the test through the API (createPlaylist, updatePlaylist)
+#   file - written as an m3u8 file at "file" for the server's playlist import
+#   nsp  - Navidrome smart playlist file, rendered from "match"
+# entries: track ids in order (duplicates are intentional where noted), or
+#   {generated_folder: gf-id} for every track of that folder, in track order.
+# Playlist names are unique: Ampache's createPlaylist returns the existing list
+# of the same name (see expected.yaml, am-playlists-name).
+# ---------------------------------------------------------------------------
+playlists:
+  - id: pl-road-trip
+    name: "Road Trip Mix"
+    owner: "cithara-user"
+    public: false
+    delivery: [api]
+    entries: [t-harbour-1-01, t-summer-03, t-formats-02, t-cyrillic-01, t-japanese-03]
+    note: "a few formats and scripts in one list"
+  - id: pl-twice-told
+    name: "Twice Told"
+    owner: "cithara-user"
+    public: false
+    delivery: [file, api]
+    file: "Playlists/Twice Told.m3u8"
+    entries: [t-harbour-1-02, t-summer-01, t-harbour-1-02, t-orchard-1-01]
+    note: "duplicate entry: t-harbour-1-02 at positions 0 and 2 (0-based); 4 entries, 3 distinct tracks"
+  - id: pl-special-name
+    name: "Mix & Match #1 + 100% \"Live\" é"
+    owner: "cithara-user"
+    public: false
+    delivery: [api]
+    entries: [t-reserved-01, t-reserved-02, t-reserved-03, t-reserved-04, t-reserved-05, t-reserved-06]
+    note: "reserved characters, quotes and an accent in the playlist name (create, rename and read back)"
+  - id: pl-six-hundred
+    name: "Six Hundred"
+    owner: "cithara-user"
+    public: false
+    delivery: [api]
+    entries: {generated_folder: gf-shorts}
+    note: "600 entries created through the API in one request: request-line length through the proxy (F-07)"
+  - id: pl-smart-recent
+    name: "Recent Releases"
+    owner: "cithara-user"
+    public: false
+    delivery: [nsp]
+    file: "Playlists/Recent Releases.nsp"
+    kind: smart
+    match: {field: year, op: in_range, value: [2010, 2019]}
+    note: "Navidrome smart playlist, read-only through the API; the rule picks the 2010s tracks (14 tracks, none of the generated folder)"
+  - id: pl-empty
+    name: "Empty Shelf"
+    owner: "cithara-user"
+    public: false
+    delivery: [api]
+    entries: []
+    note: "zero entries: create, then add and remove"
+
+# ---------------------------------------------------------------------------
+# Coverage map: every case of the test plan's dataset table (and of the task's
+# list) -> the spec ids that cover it. check-spec.rb holds the list of required
+# cases with the plan's wording and verifies both this map and the data.
+# ---------------------------------------------------------------------------
+cases:
+  tracks-about-60: [al-orchard, al-harbour, al-comp-va, al-comp-noaa, al-comp-bare, al-duo, al-reserved, al-accents, al-cyrillic, al-japanese, al-formats, al-lyrics, al-long, al-single, al-loose, al-noartist]
+  two-genres-on-one-track: [t-orchard-2-02, t-harbour-1-02, t-summer-03, t-reserved-01, t-accents-02, t-cyrillic-01, t-japanese-03]
+  years-1965-to-2025: [t-orchard-1-01, t-formats-01]
+  track-without-year: [t-loose-03]
+  multi-disc-albums-with-disc-subtitles: [al-harbour, al-orchard]
+  compilation-with-album-artist: [al-comp-va]
+  compilation-without-album-artist: [al-comp-noaa, al-comp-bare]
+  album-by-two-artists: [al-duo]
+  missing-title: [t-loose-02]
+  missing-artist: [t-noartist-01]
+  missing-album: [t-noalbum-01]
+  missing-genre: [t-loose-04]
+  names-ampersand-plus-hash-percent: [ar-dust, al-reserved, t-reserved-01, t-reserved-02, t-reserved-03, t-reserved-04, pl-special-name]
+  names-quotes: [t-reserved-05, t-reserved-06, pl-special-name]
+  names-accents: [ar-renee, al-accents, t-accents-01, t-accents-02, t-accents-03, t-accents-04]
+  names-cyrillic: [ar-sever, al-cyrillic, t-cyrillic-01, t-cyrillic-02, t-cyrillic-03]
+  names-japanese: [ar-hoshi, al-japanese, t-japanese-01, t-japanese-02, t-japanese-03]
+  format-flac: [t-formats-01]
+  format-mp3: [t-formats-02]
+  format-ogg-vorbis: [t-formats-03]
+  format-opus: [t-formats-04]
+  format-m4a-aac: [t-formats-05]
+  format-wav: [t-formats-06]
+  format-unplayable-container: [t-formats-07]
+  cover-embedded: [al-harbour, al-comp-va, al-duo, al-japanese, t-lyrics-04]
+  cover-folder-cover-jpg: [al-orchard, al-reserved, al-accents, al-lyrics]
+  cover-none: [al-comp-noaa, al-comp-bare, al-cyrillic, al-formats, al-long]
+  lyrics-embedded: [t-lyrics-01, t-lyrics-04]
+  lyrics-lrc-with-timings: [t-lyrics-02, t-lyrics-04]
+  lyrics-txt: [t-lyrics-03]
+  replay-gain-tags: [t-harbour-1-01, t-orchard-1-01, t-orchard-1-02, t-reserved-01]
+  track-12-minutes: [t-long-01]
+  song-at-library-root: [t-single-01]
+  folder-of-600-one-second-tracks: [gf-shorts]
+  playlist-with-duplicate-entry: [pl-twice-told]
+  playlist-navidrome-smart-nsp: [pl-smart-recent]
+  playlist-600-songs: [pl-six-hundred]

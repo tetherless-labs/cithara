@@ -1,0 +1,88 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "nextcloud-music",
+    "serverVersion": "3.3.1",
+    "imageDigest": "sha256:82f16a4729bf5246782960824d9a5a1d48d9aa0ad36beae2f42d3ad7c6843646",
+    "operation": "getStarred2",
+    "scenario": "after-star-song",
+    "recordedAt": "2026-11-26",
+    "expected": "getStarred2 lists the starred song with its starred date",
+    "specRef": "Endpoints/getStarred2.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/index.php/apps/music/subsonic/rest/getStarred2",
+    "query": {
+      "p": "{{p}}",
+      "c": "Cithara",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Server": "Apache/2.4.71 (Debian)",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Permitted-Cross-Domain-Policies": "none",
+      "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "X-Powered-By": "PHP/8.5.13",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Content-Security-Policy": "default-src 'none';base-uri 'none';manifest-src 'self';frame-ancestors 'none'",
+      "X-Request-Id": "45reAQQYeLmji4kbRruB",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Feature-Policy": "autoplay 'none';camera 'none';fullscreen 'none';geolocation 'none';microphone 'none';payment 'none'",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "subsonic-response": {
+        "starred2": {
+          "artist": [],
+          "album": [],
+          "song": [
+            {
+              "id": "track-655",
+              "parent": "album-17",
+              "discNumber": 1,
+              "title": "Tick 377",
+              "artist": "Tick Tock Quartet",
+              "isDir": false,
+              "album": "Short Cuts",
+              "year": 2020,
+              "size": 8312,
+              "contentType": "audio/mpeg",
+              "suffix": "mp3",
+              "duration": 1,
+              "bitRate": 66,
+              "samplingRate": 44100,
+              "path": "/Tick Tock Quartet/Short Cuts/377 Tick 377.mp3",
+              "isVideo": false,
+              "albumId": "album-17",
+              "artistId": "artist-16",
+              "type": "music",
+              "mediaType": "song",
+              "created": "2026-11-26T07:55:24.000Z",
+              "track": 377,
+              "starred": "2026-11-26T07:55:46.000Z",
+              "genre": "Test Tone",
+              "contributors": [],
+              "playCount": 0,
+              "played": "",
+              "sortName": "Tick 377"
+            }
+          ]
+        },
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "nextcloud music",
+        "serverVersion": "3.3.1",
+        "openSubsonic": true
+      }
+    }
+  }
+}

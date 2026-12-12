@@ -1,14 +1,11 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogContent">
 
     <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="4dp"
+        style="@style/DialogMessage"
         android:text="@string/starred_sync_dialog_summary" />
+
+    <TextView
+        style="@style/DialogNote"
+        android:text="@string/starred_sync_dialog_buttons" />
 </LinearLayout>

@@ -2,7 +2,8 @@
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:foreground="?attr/selectableItemBackground">
 
     <ImageView
         android:id="@+id/podcast_channel_catalogue_cover_image_view"
@@ -18,11 +19,30 @@
         style="@style/LabelMedium"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="marquee"
+        android:ellipsize="end"
         android:paddingTop="8dp"
-        android:singleLine="true"
-        app:layout_constraintEnd_toEndOf="parent"
+        android:maxLines="1"
+        app:layout_constraintEnd_toStartOf="@+id/podcast_channel_card_more_button"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/podcast_channel_catalogue_cover_image_view" />
+
+    <!-- The title's height is under 48dp, so the button is centered on it and overflows a little. -->
+    <FrameLayout
+        android:id="@+id/podcast_channel_card_more_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/content_description_more_options"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        app:layout_constraintBottom_toBottomOf="@+id/podcast_channel_title_label"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/podcast_channel_title_label">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_gravity="center"
+            android:background="@drawable/ic_more_vert"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "direct-wav",
+    "recordedAt": "2026-11-26",
+    "expected": "the original file, an audio content type",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "id": "tr-38"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/wav",
+      "Accept-Ranges": "bytes"
+    },
+    "binary": {
+      "firstBytesHex": "52494646f8750d0057415645666d7420100000000100010044ac000088580100020010004c4953547c000000494e464f49415254170000005465737420506174",
+      "sha256": "a07c90d86063f0f8f6e5d39ee7777be989b25a21ada81798af6cff13b1f9d4e4",
+      "length": 882176
+    }
+  }
+}

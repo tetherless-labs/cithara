@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "lms",
+    "serverVersion": "3.82.0",
+    "imageDigest": "sha256:f05b37d6297e1dcbd1270bf1e17e5c35e6553b0406f3dd2afcadfc3751237d5e",
+    "operation": "stream",
+    "scenario": "offered-opus-128",
+    "recordedAt": "2026-11-26",
+    "expected": "the format asked for, or the original for raw",
+    "specRef": "Endpoints/stream.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/stream",
+    "query": {
+      "u": "{{u}}",
+      "s": "{{s}}",
+      "t": "{{t}}",
+      "v": "1.16.1",
+      "c": "Cithara",
+      "maxBitRate": "128",
+      "format": "opus",
+      "id": "tr-36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "audio/ogg; codecs=\"opus\""
+    },
+    "binary": {
+      "firstBytesHex": "4f676753000200000000000000004f384d3e00000000082cfb7001134f707573486561640101380180bb00000000004f676753000000000000000000004f384d",
+      "sha256": "9b10bf5df485a9f8b62f2af6f5365a98cc8abb7a83f95672eb0c229cea29a6b7",
+      "length": 183698
+    }
+  }
+}

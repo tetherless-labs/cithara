@@ -1,0 +1,123 @@
+{
+  "formatVersion": 1,
+  "metadata": {
+    "server": "navidrome",
+    "serverVersion": "0.64.2",
+    "imageDigest": "sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52",
+    "operation": "getShares",
+    "scenario": "after-update",
+    "recordedAt": "2026-11-26",
+    "expected": "the shares of the account: id, url, description, expires, entry",
+    "specRef": "Endpoints/getShares.md",
+    "source": "recorded"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/rest/getShares",
+    "query": {
+      "s": "{{s}}",
+      "c": "Cithara",
+      "t": "{{t}}",
+      "u": "{{u}}",
+      "v": "1.16.1",
+      "f": "json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Permissions-Policy": "autoplay=(), camera=(), microphone=(), usb=()",
+      "Referrer-Policy": "same-origin",
+      "Set-Cookie": "{{Set-Cookie}}",
+      "Vary": [
+        "Origin",
+        "Accept-Encoding"
+      ],
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "subsonic-response": {
+        "status": "ok",
+        "version": "1.16.1",
+        "type": "navidrome",
+        "serverVersion": "0.64.2 (10114574)",
+        "openSubsonic": true,
+        "shares": {
+          "share": [
+            {
+              "entry": [
+                {
+                  "id": "1yPYIOcv20T4ZRoGCMN9Oq",
+                  "parent": "72MXbZcrSNrVmiPJ7DP60J",
+                  "isDir": false,
+                  "title": "Silent Page",
+                  "album": "Words Without Music",
+                  "artist": "Lumen Fields",
+                  "track": 5,
+                  "year": 2014,
+                  "genre": "Rock",
+                  "coverArt": "al-72MXbZcrSNrVmiPJ7DP60J_cfb81d677c75d803",
+                  "size": 160235,
+                  "contentType": "audio/mpeg",
+                  "suffix": "mp3",
+                  "duration": 19,
+                  "bitRate": 64,
+                  "path": "Lumen Fields/Words Without Music/05 - Silent Page.mp3",
+                  "created": "2026-11-26T16:30:47.146124595Z",
+                  "albumId": "72MXbZcrSNrVmiPJ7DP60J",
+                  "artistId": "1pIgpYl4dbMNqez91Khlhb",
+                  "type": "music",
+                  "bpm": 0,
+                  "comment": "",
+                  "sortName": "silent page",
+                  "mediaType": "song",
+                  "musicBrainzId": "",
+                  "isrc": [],
+                  "genres": [
+                    {
+                      "name": "Rock"
+                    }
+                  ],
+                  "replayGain": {},
+                  "channelCount": 1,
+                  "samplingRate": 44100,
+                  "bitDepth": 0,
+                  "moods": [],
+                  "artists": [
+                    {
+                      "id": "1pIgpYl4dbMNqez91Khlhb",
+                      "name": "Lumen Fields"
+                    }
+                  ],
+                  "displayArtist": "Lumen Fields",
+                  "albumArtists": [
+                    {
+                      "id": "1pIgpYl4dbMNqez91Khlhb",
+                      "name": "Lumen Fields"
+                    }
+                  ],
+                  "displayAlbumArtist": "Lumen Fields",
+                  "contributors": [],
+                  "displayComposer": "",
+                  "explicitStatus": "",
+                  "groupings": [],
+                  "works": [],
+                  "movements": []
+                }
+              ],
+              "id": "SZ46uJElTF",
+              "url": "http://host.invalid/share/SZ46uJElTF",
+              "description": "it-i026-1e724c3068-b",
+              "username": "{{u}}",
+              "created": "2026-11-26T16:31:19.743242971Z",
+              "expires": "2026-12-26T00:00:00Z",
+              "visitCount": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colours of the bar on the Flashback and Genre cards (light theme; the dark ones are in values-night).
+     See ui/section/CardColors.kt for how a card picks one. -->
+<resources>
+    <!-- Flashback: one step per decade back from this one. Cool and light now, warmer and darker
+         further back (sepia), so the order reads at a glance, through lightness too. -->
+    <color name="flashback_age_0">#3A78C2</color>
+    <color name="flashback_age_1">#2A8277</color>
+    <color name="flashback_age_2">#557F33</color>
+    <color name="flashback_age_3">#8A7320</color>
+    <color name="flashback_age_4">#A3611F</color>
+    <color name="flashback_age_5">#8C4B26</color>
+    <color name="flashback_age_6">#6A3B22</color>
+
+    <!-- Genres: eight distinct colours; a genre always gets the same one, from its name. -->
+    <color name="genre_color_0">#2F5DA8</color>
+    <color name="genre_color_1">#B3261E</color>
+    <color name="genre_color_2">#3B6A2A</color>
+    <color name="genre_color_3">#6750A4</color>
+    <color name="genre_color_4">#9A4600</color>
+    <color name="genre_color_5">#006A60</color>
+    <color name="genre_color_6">#984061</color>
+    <color name="genre_color_7">#7A5900</color>
+
+    <array name="flashback_age_colors">
+        <item>@color/flashback_age_0</item>
+        <item>@color/flashback_age_1</item>
+        <item>@color/flashback_age_2</item>
+        <item>@color/flashback_age_3</item>
+        <item>@color/flashback_age_4</item>
+        <item>@color/flashback_age_5</item>
+        <item>@color/flashback_age_6</item>
+    </array>
+
+    <array name="genre_colors">
+        <item>@color/genre_color_0</item>
+        <item>@color/genre_color_1</item>
+        <item>@color/genre_color_2</item>
+        <item>@color/genre_color_3</item>
+        <item>@color/genre_color_4</item>
+        <item>@color/genre_color_5</item>
+        <item>@color/genre_color_6</item>
+        <item>@color/genre_color_7</item>
+    </array>
+</resources>

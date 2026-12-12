@@ -136,15 +136,20 @@ See [AGENTS.md](AGENTS.md) for the full toolchain, flavour, test, database-migra
 
 ## Contributing
 
-Issues, focused pull requests, and testing reports are welcome. Before opening a pull request:
+Issues are welcome: bug reports, feature requests, and testing reports. Open them at [github.com/tetherless-labs/cithara/issues](https://github.com/tetherless-labs/cithara/issues).
 
-1. Describe the user-visible problem and the intended behaviour.
-2. Add or update tests when the change can be verified automatically.
-3. Run the relevant unit tests and lint task for the affected flavour.
-4. Include before-and-after screenshots for UI changes.
-5. Update the documentation when behaviour or setup changes.
+Changes to the code are made by the maintainer. Pull requests from outside the project are not accepted.
 
-Please never include real server credentials, private addresses, or personal library data in issues, logs, fixtures, or tests.
+A good issue includes:
+
+1. The user-visible problem and the behaviour you expected.
+2. The Cithara version and edition (Full, Libre, or Play).
+3. Your device model and Android version.
+4. The steps to reproduce the problem.
+
+Please never include real server credentials, private addresses, or personal library data in issues, logs, or screenshots.
+
+To report a security problem, follow [SECURITY.md](SECURITY.md). Do not open a public issue for it.
 
 ## License and source obligations
 
@@ -154,8 +159,12 @@ The licence text, source history, and existing copyright notices are intentional
 
 Copyright belongs to the respective contributors recorded in the source files and repository history.
 
+Third-party components, such as FFmpeg, the Inter font and the libraries Cithara uses, keep their own licences. They are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Credits & Upstream
 
 **Cithara** is a fork of **[Tempus](https://github.com/eddyizm/tempus)** by **@eddyizm**, which in turn is a fork of **[Tempo](https://github.com/CappielloAntonio/tempo)** by **@CappielloAntonio**.
 
 All projects in this lineage are distributed under the **GNU General Public License v3.0 (GPL-3.0)**. Many thanks to @CappielloAntonio and to @eddyizm for their foundational work.
+
+Cithara's version numbers continue from the Tempus version it was forked from. 4.33.0 is Cithara's first release, and it does not correspond to the Tempus release with the same number.

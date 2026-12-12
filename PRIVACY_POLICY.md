@@ -1,6 +1,6 @@
 # Privacy Policy for Cithara
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-12
 
 Cithara is an open-source Android client for music servers. This policy describes the data handled by the app itself. Your Android distributor, device vendor, music-server operator, and any optional service you choose may have separate policies.
 
@@ -77,3 +77,5 @@ Data sent to a music server, a playback device, Radio Browser, Google Play, or a
 - Privacy contact: [open a public issue](https://github.com/tetherless-labs/cithara/issues/new)
 
 Questions, deletion guidance, or corrections can be requested through the issue tracker. It is public, so never include credentials, private server addresses, purchase identifiers, or personal library data.
+
+Security problems must be reported privately as described in [SECURITY.md](https://github.com/tetherless-labs/cithara/blob/main/SECURITY.md), not through a public issue.

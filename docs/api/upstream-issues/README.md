@@ -1,6 +1,10 @@
 # Draft upstream bug reports (not filed)
 
-Six reports for the server projects, written from behaviour seen on running servers on 2026-11-26 and 2026-11-27 (LIB-004, wave 7 of the API remediation plan). Each file is ready to paste into the project's issue form: the first line is the title, the rest is the body. Credentials appear only as placeholders. Filing them, and under which account, is the user's decision.
+Six draft bug reports for the server projects. They are based on behaviour observed on running servers on 2026-11-26 and 2026-11-27. They have not been filed yet.
+
+Each file is ready to paste into the project's issue form: the first line is the title, the rest is the body. Credentials appear only as placeholders.
+
+Some evidence documents that the reports cite are internal and are not published in this repository.
 
 | # | Project | Title | File |
 |---|---|---|---|

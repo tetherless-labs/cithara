@@ -2,7 +2,9 @@
 
 Real Navidrome, Gonic, LMS, Ampache and Nextcloud Music servers in Docker, with one generated music library, so that Cithara's API client and app can be tested against the real servers from the JVM, the emulator and a phone. Everything here is test-only: invented music, throw-away accounts, no real address or credential.
 
-Design and reasons: [docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md](../../docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md). This README is the procedure; per-folder details are in the READMEs it links, and are not repeated.
+This README is the procedure. Per-folder details are in the READMEs it links, and are not repeated.
+
+Note: scripts and comments in this folder sometimes cite internal design and evidence documents (`docs/api/plans/…`, `docs/api/evidence/…`). These are not part of the public repository. This README and the scripts themselves are the reference.
 
 | Folder or file | What it is | More |
 |---|---|---|
@@ -353,7 +355,7 @@ After filtering, `collect.sh` searches the whole target folder again for those v
 
 ## Updating a server version
 
-A version update is a change to one `versions.env`, reviewed like code ([DOCKER_TEST_ENVIRONMENT_DESIGN.md](../../docs/api/plans/DOCKER_TEST_ENVIRONMENT_DESIGN.md) section 12, fixtures in [API_TEST_COVERAGE_PLAN.md](../../docs/api/plans/API_TEST_COVERAGE_PLAN.md) section 11).
+A version update is a change to one `versions.env`, reviewed like code.
 
 1. Find the new tag and the digest of its multi-arch index (for example `docker buildx imagetools inspect <image>:<tag>`; this asks the registry).
 2. Edit `servers/<server>/versions.env`: tag and digest together (Nextcloud: its image, the database image, and the Music version, URL and SHA-256 together). LMS: the schema guard in `init.sh` aborts when `db_version` is not the known one; re-read the two tables it fills first. Ampache: re-check the installer variables and `bin/cli` commands.

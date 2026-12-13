@@ -22,15 +22,15 @@ import com.gesaracino.cithara.e2e.screens.SearchRobot
 import com.gesaracino.cithara.e2e.screens.FirewallOutage
 import com.gesaracino.cithara.e2e.screens.Ui
 import com.gesaracino.cithara.e2e.screens.emptyStreamingCache
-import com.gesaracino.cithara.e2e.screens.errorCardReason
-import com.gesaracino.cithara.e2e.screens.isErrorCardShown
+import com.gesaracino.cithara.e2e.screens.isPopupRetryShown
+import com.gesaracino.cithara.e2e.screens.isPopupShown
 import com.gesaracino.cithara.e2e.screens.openSongMenu
 import com.gesaracino.cithara.e2e.screens.startSongs
 import com.gesaracino.cithara.e2e.screens.submit
 import com.gesaracino.cithara.e2e.screens.tapMenuEntry
-import com.gesaracino.cithara.e2e.screens.tapRetry
+import com.gesaracino.cithara.e2e.screens.tapPopupRetry
 import com.gesaracino.cithara.e2e.screens.terminalNotificationTitle
-import com.gesaracino.cithara.e2e.screens.waitForErrorCard
+import com.gesaracino.cithara.e2e.screens.waitForPopup
 import com.gesaracino.cithara.e2e.support.E2eRule
 import com.gesaracino.cithara.e2e.support.E2eSkipCategory
 import com.gesaracino.cithara.e2e.support.PlaybackProbe
@@ -39,8 +39,10 @@ import com.gesaracino.cithara.e2e.support.OfflineSuite
 import com.gesaracino.cithara.e2e.support.StateReset
 import com.gesaracino.cithara.e2e.support.reportE2e
 import com.gesaracino.cithara.subsonic.models.AlbumID3
+import com.gesaracino.cithara.service.PlaybackFailureNotices
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.ui.activity.MainActivity
+import com.gesaracino.cithara.ui.feedback.PlaybackFailureText
 import com.gesaracino.cithara.util.DownloadUtil
 import com.gesaracino.cithara.util.PlaybackFailureReason
 import com.gesaracino.cithara.util.PlaybackRecoveryPolicy
@@ -59,31 +61,37 @@ import org.junit.runner.RunWith
  * E2E-018: the end-to-end suite for network interruption and recovery, areas PLAY and DL of the feature
  * inventory. The real app, driven through UI Automator on the emulator, against the live test server of the run,
  * with real playback through Media3 checked by the [PlaybackProbe]. The server is made unreachable from inside the
- * emulator by a firewall rule ([FirewallOutage], put in through `su`), for a few seconds, for the whole retry budget of
- * the player (3 minutes), and during a download.
+ * emulator by a firewall rule ([FirewallOutage], put in through `su`), for a few seconds, for longer than the player's
+ * reconnect budget, when a song starts, and during a download.
  *
  * | Test | Feature |
  * |---|---|
- * | [playbackResumesByItselfAfterATenSecondBlock] | FEAT-PLAY-32 (automatic recovery, short interruption) |
+ * | [playbackResumesByItselfAfterABlockShorterThanTheBudget] | FEAT-PLAY-32 (automatic recovery, short interruption, no popup) |
  * | [playbackKeepsBufferingWhileTheServerStallsAndGoesOnWithoutAnError] | FEAT-PLAY-31 (buffering), FEAT-PLAY-32 |
- * | [playbackGivesUpAfterTheRetryBudgetStaysPausedAndRetryPlaysAgain] | FEAT-PLAY-32 (gives up after the budget, pauses), FEAT-PLAY-31 (card, Retry) |
- * | [theErrorCardOffersSkipAndRetryWhenTheServerIsDown] | FEAT-PLAY-31 (reason, Retry, Skip, the mini player's error line) |
+ * | [playbackGivesUpAfterTheReconnectBudgetStaysPausedAndPlayPlaysAgain] | FEAT-PLAY-32 (gives up after the budget, pauses, no attempt when the network returns), FEAT-PLAY-31 (popup) |
+ * | [retryOnThePopupPlaysAgainFromThePlaceAskedFor] | FEAT-PLAY-31 (popup with Retry, Retry plays again) |
+ * | [thePopupShowsOverTheMiniPlayerAndNextStillMoves] | FEAT-PLAY-31 (popup over the collapsed player, no error line, Next) |
+ * | [aSongStartedWhileTheServerIsDownFailsWithinTheConnectBudget] | FEAT-PLAY-31, FEAT-PLAY-32 (connect budget) |
  * | [aDownloadRidesOutAShortBlockAndPlaysOffline] | FEAT-DL-01 (a download that meets a blocked server resumes), FEAT-DL-15 |
  * | [aDownloadFailsAfterALongBlockAndWorksAgainWhenTheServerIsBack] | FEAT-DL-01, FEAT-DL-16 (failure notice), FU-42 |
  * | [aDownloadCutInTheMiddleResumesFromWhatItHas] | FEAT-DL-01 (ranges for resume) |
  *
- * **What the app does** (`PlaybackRecoveryPolicy`, `PlaybackRecovery`): a recoverable error re-prepares the player after
- * 0, 5, 15 and 30 s (at most [PlaybackRecoveryPolicy.MAX_RETRIES] retries), none later than
- * [PlaybackRecoveryPolicy.BUDGET_MS] after the first error; then it pauses the player and prepares nothing more until the
- * user does (Retry). A download is the download manager's: Media3 retries a failing transfer, with a pause of 0, 1, 2, 3
+ * **What the app does** (`PlaybackRecoveryPolicy`, `PlaybackRecovery`): a wait opens when playback is wanted and the player is
+ * buffering or idle with a recoverable error. Its budget is [PlaybackRecoveryPolicy.CONNECT_BUDGET_MS] (8 s) for a song that
+ * never played since it became current, [PlaybackRecoveryPolicy.RECONNECT_BUDGET_MS] (12 s) for one that did, counted from the
+ * latest of the wait's start and the last data received. Inside the wait, a recoverable error re-prepares the player after
+ * 0, 1, 2, 4 and 4 s (at most [PlaybackRecoveryPolicy.MAX_RETRIES] retries). At the deadline the service pauses and stops the
+ * player (queue and position kept), publishes the failure (the popup "You're offline. Couldn't play this song." with Retry,
+ * about 5 s on screen) and prepares nothing more until the user does (Retry or Play), even when the network is back. No song is
+ * skipped to another. A download is the download manager's: Media3 retries a failing transfer, with a pause of 0, 1, 2, 3
  * and 4 s, five times in a row without any progress, then the download fails; progress resets the count (FU-42: the same
- * budget is spent on a refused download). The 3 minute block of the playback test is the policy's own limit plus its
- * longest pause, so the test waits for the policy and not for a guess.
+ * budget is spent on a refused download).
  *
  * **How the interruption is felt.** A firewall rule alone does not cut a stream that is being read (its data is already
  * in the socket's buffer), so a playback test seeks past what the player has buffered: the new request meets the block.
  * Every case removes its rule in a `finally` and again in [tearDown]; a device that does not allow `su` skips the case
- * (`needs configuration`).
+ * (`needs configuration`). The popup is waited for from the moment the give-up is seen (it lasts about 5 s); Retry is tapped
+ * as soon as the rule is out.
  *
  * **State.** Every test provisions the account of the run (no sign-in screen), and [tearDown] puts the app back (screens
  * closed, playback stopped, the firewall rule taken out, downloads deleted, state reset, sign-in removed). The tests create
@@ -140,7 +148,7 @@ class E2E018Test {
     // ---- FEAT-PLAY-32: recovery
 
     @Test
-    fun playbackResumesByItselfAfterATenSecondBlock() {
+    fun playbackResumesByItselfAfterABlockShorterThanTheBudget() {
         val outage = outageOrSkip(OutageKind.RESET)
         startSignedIn()
         val song = songNamed(TRACK_LONG)
@@ -152,7 +160,8 @@ class E2E018Test {
         val errors = watchErrors(probe)
 
         // A stream that is being read is not cut by the rule alone (its data is in the socket's buffer), so the block comes
-        // with a seek past the buffer: the new request meets it.
+        // with a seek past the buffer: the new request meets it. The block is half the reconnect budget: the player is still
+        // inside its wait when the server is back.
         try {
             outage.begin()
             probe.seekTo(FAR_MS)
@@ -174,7 +183,8 @@ class E2E018Test {
         probe.assertNoError()
         assertTrue("the block was not felt: the player never reported an error (${errors.count})", errors.count >= 1)
         step("recovered ${recoveredAfter} ms after the block ended, at ${back.positionMs} ms, after ${errors.count} errors at ${errors.timesMs()} ms; events: ${probe.events()}")
-        assertFalse("the error card is still up after the player recovered", player.isErrorCardShown())
+        assertNull("a failure was published although the player recovered by itself", PlaybackFailureNotices.currentValue())
+        assertFalse("a popup is up although the player recovered by itself", player.isPopupShown())
         player.waitForPlaying()
     }
 
@@ -221,11 +231,12 @@ class E2E018Test {
         probe.assertAdvancing()
         probe.assertNoError()
         step("recovered after the stall with ${errors.count} errors at ${errors.timesMs()} ms; events: ${probe.events()}")
-        assertFalse("the error card is still up after the player recovered", player.isErrorCardShown())
+        assertNull("a failure was published although the player recovered", PlaybackFailureNotices.currentValue())
+        assertFalse("a popup is up although the player recovered", player.isPopupShown())
     }
 
     @Test
-    fun playbackGivesUpAfterTheRetryBudgetStaysPausedAndRetryPlaysAgain() {
+    fun playbackGivesUpAfterTheReconnectBudgetStaysPausedAndPlayPlaysAgain() {
         val outage = outageOrSkip(OutageKind.RESET)
         startSignedIn()
         val song = songNamed(TRACK_LONG)
@@ -236,53 +247,53 @@ class E2E018Test {
         probe.assertAdvancing()
         val errors = watchErrors(probe)
 
-        // The block lasts the policy's whole budget and its longest pause: 150 s + 30 s, 3 minutes.
-        val blockMs = PlaybackRecoveryPolicy.BUDGET_MS + PlaybackRecoveryPolicy.RETRY_DELAYS_MS.max()
-        val pausesMs = PlaybackRecoveryPolicy.RETRY_DELAYS_MS.sum()
-        val begin = SystemClock.elapsedRealtime()
-        var gaveUpAfter = 0L
         var errorsAtGiveUp = 0
         try {
             outage.begin()
+            val begin = SystemClock.elapsedRealtime()
             probe.seekTo(FAR_MS)
-            val first = probe.waitForError(30_000)
-            assertEquals("the reason of the failure is not the unreachable server", PlaybackFailureReason.SERVER_STOPPED, first.reason)
 
-            // The player retries after 0, 5, 15 and 30 s and then pauses itself: no retry would start past the budget.
-            val gaveUp = probe.waitFor("the player to give up", blockMs, failOnError = false) { !it.playWhenReady && it.error != null }
-            gaveUpAfter = SystemClock.elapsedRealtime() - begin
+            // The wait is 12 s from the seek (the song played before, so it is the reconnect budget; no data arrives meanwhile);
+            // then the player is paused and stopped: the queue and the place stay.
+            val gaveUp = probe.waitFor("the player to give up", BUDGET_MS + GIVE_UP_TOLERANCE_MS, failOnError = false) { !it.playWhenReady }
+            val gaveUpAfter = SystemClock.elapsedRealtime() - begin
             errorsAtGiveUp = errors.count
-            step("gave up after $gaveUpAfter ms with $errorsAtGiveUp errors at ${errors.timesMs()} ms: ${gaveUp.describe()}")
-            assertTrue(
-                "the player gave up after $gaveUpAfter ms, before the pauses of its policy ($pausesMs ms) could have passed",
-                gaveUpAfter >= pausesMs - GIVE_UP_TOLERANCE_MS,
+            // The player's own clock (the probe's): from the seek event to playWhenReady turning false.
+            val seekAt = probe.lastEventAt("seekTo")
+            val gaveUpAt = seekAt?.let { probe.firstEventAfter("playWhenReady false", it) }
+            val playerClock = if (seekAt != null && gaveUpAt != null) "${gaveUpAt - seekAt} ms" else "not seen"
+            step(
+                "gave up after $gaveUpAfter ms with $errorsAtGiveUp errors at ${errors.timesMs()} ms: ${gaveUp.describe()}; " +
+                    "player clock: seek at ${seekAt ?: "not seen"} ms, playWhenReady false at ${gaveUpAt ?: "not seen"} ms, " +
+                    "seek to give-up $playerClock",
             )
             assertTrue(
-                "the player gave up after $gaveUpAfter ms, past the policy's budget (${PlaybackRecoveryPolicy.BUDGET_MS} ms)",
-                gaveUpAfter <= PlaybackRecoveryPolicy.BUDGET_MS + GIVE_UP_TOLERANCE_MS,
+                "the player gave up after $gaveUpAfter ms, before the budget ($BUDGET_MS ms)",
+                gaveUpAfter >= BUDGET_MS - EARLY_TOLERANCE_MS,
             )
-            assertTrue("the player retried $errorsAtGiveUp times only", errorsAtGiveUp >= 2)
+            assertTrue(
+                "the player gave up after $gaveUpAfter ms, past the budget ($BUDGET_MS ms) and the margin",
+                gaveUpAfter <= BUDGET_MS + GIVE_UP_TOLERANCE_MS,
+            )
             assertTrue(
                 "the player failed $errorsAtGiveUp times, more than the first error and ${PlaybackRecoveryPolicy.MAX_RETRIES} retries",
                 errorsAtGiveUp <= 1 + PlaybackRecoveryPolicy.MAX_RETRIES,
             )
 
-            // It stays paused, and tries nothing more, for the rest of the 3 minutes.
-            while (SystemClock.elapsedRealtime() - begin < blockMs) {
+            // What the user sees: the popup, in the words of a server that cannot be reached, with Retry.
+            assertEquals("the popup says another thing", expectedOfflineText(), player.waitForPopup())
+            assertTrue("the popup has no Retry", player.isPopupRetryShown())
+            assertEquals("the failure is not the unreachable server", PlaybackFailureReason.SERVER_STOPPED, PlaybackFailureNotices.currentValue()?.reason)
+
+            // It stays paused, and tries nothing more, while the block goes on.
+            val until = SystemClock.elapsedRealtime() + HOLD_BLOCKED_MS
+            while (SystemClock.elapsedRealtime() < until) {
                 val now = probe.snapshot()
                 assertFalse("the player plays while the server is blocked: ${now.describe()}", now.isPlaying)
                 assertFalse("the player was told to play again by itself after it gave up: ${now.describe()}", now.playWhenReady)
                 assertEquals("the player tried again after it gave up", errorsAtGiveUp, errors.count)
-                Thread.sleep(1_000)
+                Thread.sleep(500)
             }
-            step("held paused until ${SystemClock.elapsedRealtime() - begin} ms, ${errors.count} errors in all")
-
-            // What the user sees: the card, in the words of a server that stopped answering, with Retry; with one song in the
-            // queue there is nothing to skip to.
-            val reason = player.waitForErrorCard()
-            assertEquals("the card says another thing", Ui.string(R.string.player_error_server_stopped), reason)
-            assertTrue("the card has no Retry", Ui.isShown(Ui.id("player_error_retry")))
-            assertFalse("the card offers Skip with no next song", Ui.isShown(Ui.id("player_error_skip")))
         } finally {
             outage.end()
         }
@@ -291,23 +302,54 @@ class E2E018Test {
 
         // The server is back and nothing happens by itself: the player gave up for good until the user acts.
         probe.assertHeld(AFTER_GIVE_UP_MS)
+        assertFalse("the player was told to play again by itself after the server came back", probe.snapshot().playWhenReady)
         assertEquals("the player tried again by itself after the server came back", errorsAtGiveUp, errors.count)
-        assertTrue("the card went by itself", player.isErrorCardShown())
 
-        // Retry plays again from the place that was asked for.
-        player.tapRetry()
+        // Play (the popup is gone by now) plays again from the place that was asked for.
+        player.resume()
+        probe.waitFor("the player to play after Play", 45_000, failOnError = false) {
+            it.state == Player.STATE_READY && it.isPlaying && it.error == null && it.positionMs >= FAR_MS - 5_000
+        }
+        probe.assertAdvancing()
+        step("Play played again at ${probe.snapshot().positionMs} ms")
+    }
+
+    // ---- FEAT-PLAY-31: the failure popup
+
+    @Test
+    fun retryOnThePopupPlaysAgainFromThePlaceAskedFor() {
+        val outage = outageOrSkip(OutageKind.RESET)
+        startSignedIn()
+        val song = songNamed(TRACK_LONG)
+        val probe = connectProbe()
+        startSongs(probe, listOf(song))
+        val player = PlayerRobot().waitForMiniPlayer().waitForTitle(song.title!!).waitForPlaying()
+        probe.waitForPlaying(song.id)
+        probe.assertAdvancing()
+
+        try {
+            outage.begin()
+            probe.seekTo(FAR_MS)
+            probe.waitFor("the player to give up", BUDGET_MS + GIVE_UP_TOLERANCE_MS, failOnError = false) { !it.playWhenReady }
+            assertEquals("the popup says another thing", expectedOfflineText(), player.waitForPopup())
+            assertTrue("the popup has no Retry", player.isPopupRetryShown())
+        } finally {
+            // At once: the bar lasts about 5 s and Retry needs the server back.
+            outage.end()
+        }
+        assertFalse("the firewall rule is still in", outage.isActive())
+
+        player.tapPopupRetry()
         probe.waitFor("the player to play after Retry", 45_000, failOnError = false) {
             it.state == Player.STATE_READY && it.isPlaying && it.error == null && it.positionMs >= FAR_MS - 5_000
         }
         probe.assertAdvancing()
-        Ui.until("the card to go", Ui.ACTION_TIMEOUT_MS) { !player.isErrorCardShown() }
+        Ui.until("the popup to go", Ui.ACTION_TIMEOUT_MS) { !player.isPopupShown() }
         step("Retry played again at ${probe.snapshot().positionMs} ms")
     }
 
-    // ---- FEAT-PLAY-31: the error card
-
     @Test
-    fun theErrorCardOffersSkipAndRetryWhenTheServerIsDown() {
+    fun thePopupShowsOverTheMiniPlayerAndNextStillMoves() {
         val outage = outageOrSkip(OutageKind.RESET)
         startSignedIn()
         val songs = songsOf(ALBUM_LONG)
@@ -318,40 +360,75 @@ class E2E018Test {
         val player = PlayerRobot().waitForMiniPlayer().waitForTitle(long.title!!).waitForPlaying()
         probe.waitForPlaying(long.id)
         probe.assertAdvancing()
+        val artistBefore = player.artist()
 
         try {
             outage.begin()
             probe.seekTo(FAR_MS)
-            // The card is stable once the player gave up: while it retries the error is cleared for a moment each time.
-            val gaveUp = probe.waitFor("the player to give up", PlaybackRecoveryPolicy.BUDGET_MS + GIVE_UP_TOLERANCE_MS, failOnError = false) {
-                !it.playWhenReady && it.error != null
-            }
-            assertEquals("the reason is not the unreachable server", PlaybackFailureReason.SERVER_STOPPED, gaveUp.error!!.reason)
-
-            val reason = player.waitForErrorCard()
-            assertEquals("the card says another thing", Ui.string(R.string.player_error_server_stopped), reason)
-            assertTrue("the card has no Retry", Ui.isShown(Ui.id("player_error_retry")))
-            assertTrue("the card offers no Skip although a next song exists", Ui.isShown(Ui.id("player_error_skip")))
-            assertEquals("the card's reason changed", reason, player.errorCardReason())
-
-            // The mini player says so too, in its artist line.
-            player.collapse()
-            Ui.until("the mini player to say the song failed", Ui.ACTION_TIMEOUT_MS) { player.artist() == Ui.string(R.string.player_error_mini) }
-            step("card and mini player showed the failure")
+            probe.waitFor("the player to give up", BUDGET_MS + GIVE_UP_TOLERANCE_MS, failOnError = false) { !it.playWhenReady }
+            // The popup shows while the mini player is what is on screen; the mini player has no error line of its own.
+            assertEquals("the popup says another thing", expectedOfflineText(), player.waitForPopup())
+            assertTrue("the player is not the mini player", player.isMiniPlayerShown() && !player.isExpanded())
+            assertEquals("the mini player's artist line changed", artistBefore, player.artist())
+            assertEquals("the mini player shows another song", long.title, player.title())
+            step("the popup showed over the mini player")
         } finally {
             outage.end()
         }
         assertFalse("the firewall rule is still in", outage.isActive())
 
-        // Skip plays the next song of the queue, and the card goes.
-        player.expand()
-        Ui.tap("Skip on the error card", Ui.id("player_error_skip"))
-        probe.waitFor("the next song to play after Skip", 45_000, failOnError = false) {
+        // Next moves to the next song of the queue (nothing else is skipped or replaced), which plays once asked to.
+        player.next()
+        probe.waitFor("the next song to become current", 45_000, failOnError = false) { it.mediaId == next.id }
+        player.waitForTitle(next.title!!)
+        player.resume()
+        probe.waitFor("the next song to play", 45_000, failOnError = false) {
             it.mediaId == next.id && it.state == Player.STATE_READY && it.isPlaying && it.error == null
         }
         probe.assertAdvancing()
-        Ui.until("the card to go", Ui.ACTION_TIMEOUT_MS) { !player.isErrorCardShown() }
-        step("Skip played the next song")
+        step("Next moved to the next song")
+    }
+
+    @Test
+    fun aSongStartedWhileTheServerIsDownFailsWithinTheConnectBudget() {
+        val outage = outageOrSkip(OutageKind.RESET)
+        startSignedIn()
+        val song = songNamed(TRACK_LONG)
+        // Precondition: nothing of the song is on the phone, so there is nothing to play without the server.
+        removeSongFromThePhone(song)
+        val probe = connectProbe()
+        val player = PlayerRobot()
+
+        try {
+            outage.begin()
+            val begin = SystemClock.elapsedRealtime()
+            val probeBegin = probe.nowMs()
+            startSongs(probe, listOf(song))
+            val text = player.waitForPopup(CONNECT_BUDGET_MS + GIVE_UP_TOLERANCE_MS)
+            val failedAfter = SystemClock.elapsedRealtime() - begin
+            // The player's own clock (the probe's): from playWhenReady turning true (playback really asked for, after the app
+            // mapped the queue) to it turning false (the give-up). Null when the probe saw no such change.
+            val askedAt = probe.firstEventAfter("playWhenReady true", probeBegin)
+            val gaveUpAt = askedAt?.let { probe.firstEventAfter("playWhenReady false", it) }
+            val playerClock = if (askedAt != null && gaveUpAt != null) "${gaveUpAt - askedAt} ms" else "not seen"
+            step(
+                "the popup came $failedAfter ms after the start (connect budget $CONNECT_BUDGET_MS ms); player clock: " +
+                    "playWhenReady true at ${askedAt ?: "not seen"} ms, false at ${gaveUpAt ?: "not seen"} ms, " +
+                    "play to give-up $playerClock",
+            )
+            assertTrue(
+                "the song failed after $failedAfter ms, past the connect budget ($CONNECT_BUDGET_MS ms) and the margin",
+                failedAfter <= CONNECT_BUDGET_MS + GIVE_UP_TOLERANCE_MS,
+            )
+            assertEquals("the popup says another thing", expectedOfflineText(), text)
+            assertTrue("the popup has no Retry", player.isPopupRetryShown())
+            val now = probe.snapshot()
+            assertFalse("the player is still set to play after the failure: ${now.describe()}", now.playWhenReady)
+            assertFalse("the player plays although the server is down: ${now.describe()}", now.isPlaying)
+        } finally {
+            outage.end()
+        }
+        assertFalse("the firewall rule is still in", outage.isActive())
     }
 
     // ---- FEAT-DL-01: downloads
@@ -424,7 +501,7 @@ class E2E018Test {
         step("failed ${failedAfter} ms after the tap: ${DownloadProbe.describe(song.id)}")
         assertTrue(
             "the download failed after $failedAfter ms: the retries of the download manager were not spent (its pauses add up to ${DOWNLOAD_PAUSES_MS} ms)",
-            failedAfter >= DOWNLOAD_PAUSES_MS - GIVE_UP_TOLERANCE_MS,
+            failedAfter >= DOWNLOAD_PAUSES_MS - DOWNLOAD_TOLERANCE_MS,
         )
         // OUX-3.10: the failed download keeps its row ("Couldn't download · will retry", download_state 0); it never counts as
         // downloaded while the server is away.
@@ -617,6 +694,10 @@ class E2E018Test {
         return found?.firstOrNull { it.title == title } ?: throw AssertionError("the dataset song \"$title\" is not found on the server")
     }
 
+    /** The popup's text for an unreachable server ("You're offline. Couldn't play this song."), built as the app builds it. */
+    private fun expectedOfflineText(): String =
+        PlaybackFailureText.text(instrumentation.targetContext, PlaybackFailureReason.SERVER_STOPPED, null)
+
     private fun step(text: String) = reportE2e("e018", "$server $text (sdk ${android.os.Build.VERSION.SDK_INT})")
 
     private companion object {
@@ -626,8 +707,20 @@ class E2E018Test {
         /** A place in the 12-minute song that is far beyond what the player has buffered. */
         const val FAR_MS = 480_000L
 
-        /** The short block of the playback test. */
-        const val SHORT_BLOCK_MS = 10_000L
+        /** The reconnect budget: how long the player waits for data it had before it gives up. */
+        const val BUDGET_MS = PlaybackRecoveryPolicy.RECONNECT_BUDGET_MS
+
+        /** The connect budget: the same for a song that never played. */
+        const val CONNECT_BUDGET_MS = PlaybackRecoveryPolicy.CONNECT_BUDGET_MS
+
+        /** The short block of the recovery test: half the reconnect budget, so the player is still inside its wait. */
+        const val SHORT_BLOCK_MS = BUDGET_MS / 2
+
+        /** How long the block goes on after the player gave up, to see that it tries nothing. */
+        const val HOLD_BLOCKED_MS = 4_000L
+
+        /** The give-up is not earlier than the budget less this (the test's clock starts a little before the player's). */
+        const val EARLY_TOLERANCE_MS = 2_000L
 
         /** After a block the next retry of the player is at most the longest pause of the policy away; this adds the time to play. */
         val RECOVERY_LIMIT_MS = PlaybackRecoveryPolicy.RETRY_DELAYS_MS.max() + 30_000L
@@ -639,7 +732,10 @@ class E2E018Test {
         const val AFTER_GIVE_UP_MS = 15_000L
 
         /** The clock of a retry is the device's, the checks the test's: a margin for both. */
-        const val GIVE_UP_TOLERANCE_MS = 15_000L
+        const val GIVE_UP_TOLERANCE_MS = 8_000L
+
+        /** The same margin for the download manager's pauses. */
+        const val DOWNLOAD_TOLERANCE_MS = 15_000L
 
         /** Media3's download manager: no progress, five retries after pauses of 0, 1, 2, 3 and 4 s. */
         const val DOWNLOAD_PAUSES_MS = 10_000L

@@ -21,11 +21,8 @@ import androidx.media3.session.MediaBrowser;
 import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionResult;
 
-import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.database.dao.QueueDao;
-import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
-import com.gesaracino.cithara.util.OfflinePlayability;
 import com.gesaracino.cithara.lan.LanRemoteSession;
 import com.gesaracino.cithara.interfaces.MediaIndexCallback;
 import com.gesaracino.cithara.library.LibraryGraph;
@@ -330,10 +327,8 @@ public class MediaManager {
                         // Only the player calls go back to main.
                         backgroundExecutor.execute(() -> {
                             final List<MediaItem> items = MappingUtil.mapMediaItems(media);
-                            // Offline, the queue keeps every song but starts where music can play (OUX-3.03).
-                            // It reads Room and the caches, so it runs here and not on the main thread.
-                            final int effectiveIndex = offlineStartIndex(media, startIndex);
-                            final long effectivePositionMs = effectiveIndex == startIndex ? startPositionMs : 0L;
+                            final int effectiveIndex = startIndex;
+                            final long effectivePositionMs = startPositionMs;
 
                             new Handler(Looper.getMainLooper()).post(() -> {
                                 if (LanRemoteSession.isActive()) return;
@@ -365,27 +360,6 @@ public class MediaManager {
                     Log.e(TAG, "Error in startQueue: " + e.getMessage(), e);
                 }
             }, MoreExecutors.directExecutor());
-        }
-    }
-
-    /**
-     * The index a queue starts at: the chosen one online, and offline the first that can play (see
-     * {@link QueueStartIndex}). Blocking (Room, Media3's index, the cache): call it off the main thread. Any failure of
-     * the lookup keeps the chosen index.
-     */
-    @OptIn(markerClass = UnstableApi.class)
-    private static int offlineStartIndex(List<Child> media, int startIndex) {
-        try {
-            if (media.isEmpty() || !OfflineNotice.isOffline()) return startIndex;
-            String serverId = ActiveServer.current();
-            if (serverId == null) return startIndex;
-            Set<String> playable = OfflinePlayability.create(App.getContext()).playableOffline(serverId, media);
-            List<String> ids = new ArrayList<>(media.size());
-            for (Child song : media) ids.add(song.getId());
-            return QueueStartIndex.choose(true, startIndex, ids, playable);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "offlineStartIndex: lookup failed, keeping the chosen index: " + e.getClass().getSimpleName());
-            return startIndex;
         }
     }
 

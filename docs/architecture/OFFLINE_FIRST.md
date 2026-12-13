@@ -123,7 +123,9 @@ There is no dependency-injection framework. `LibraryGraph` and `NetworkGraph` ar
 | Media | `DownloadGate`, `DownloadRequirements` | Hold, pause or release downloads from the connection status. | `M/util/` |
 | | `DownloaderManager`, `DownloadRetryWork`, `FolderDownloadWorker`, `DownloadArtwork` | Download rows and the Media3 index, bounded retry, copies to a chosen folder, covers. | `M/service/`, `M/util/` |
 | | `DynamicMediaSourceFactory` | Picks each item's source: download, streaming cache or network. | `M/util/` |
-| | `OfflineAutoAdvance`, `PlaybackRecovery`, `QueueRemapPlan` | Offline skip or pause, bounded recovery, re-addressing stored songs. | `M/service/` |
+| | `PlaybackRecovery`, `PlaybackRecoveryPolicy`, `ServerAnswerMeter` | Bounded wait for the server and bounded retries; the policy holds the budgets, the meter reports when the server last answered. | `M/service/`, `M/util/` |
+| | `StoredCopyFallback`, `QueueRemapPlan` | Play a stored copy kept under another address; start decision when the app is known offline; re-address stored songs. | `M/service/` |
+| | `PlaybackFailureNotices`, `PlaybackFailurePopup` | Publish a failed song; show the message bar with Retry. | `M/service/`, `M/ui/feedback/` |
 | | `CarBrowseFallback`, `CarSavedLibrary` | Android Auto browsing offline. | `F/service/`, `F/repository/` |
 
 ## 4. Local data
@@ -282,6 +284,7 @@ flowchart LR
 | --- | --- | --- |
 | "Try again" in the problem sheet. It is not shown when there is no network. | Probe, `USER` | Shows "Checking…", then "Still no answer". If the app is online afterwards, it delivers pending changes (`deliverNow`). |
 | Pull to refresh while the server is `UNREACHABLE` | Probe, `USER`, shared by concurrent pulls | The pull waits at most 1.5 s for it ([§6.3](#63-refresh-triggers)). |
+| Play in the player, and Retry on the playback message, while the server is `UNREACHABLE` and the device connected | Probe, `USER`, shared with pulls through `ManualRefresh` | The play waits at most 1.5 s for it. The play request is then sent once: online, the song is Connecting; still offline, it fails at once ([§8.1](#81-playback)). |
 | Sign-in | A ping with a token. Over HTTPS, a second ping with the password when the server refuses tokens. Over plain HTTP, the password is sent only after the user consents. | An accepted sign-in clears the sign-in flag. |
 | Server list and server form: on opening (only servers not yet checked, or edited), a pull on the list, "Test connection" | A ping through a client built for that server. Nothing is saved, and nothing is sent without a network or a saved password. | The server's status in the list |
 
@@ -620,11 +623,30 @@ A song plays offline from:
 
 A partially cached stream does not count.
 
+**Bounded wait.** A **wait** is open while the user wants sound and none is coming. It ends in sound, or in a failure when the server stays **silent** past its budget. Silent means no playback data transfer started or delivered bytes (`ServerAnswerMeter`, a Media3 `BandwidthMeter` wrapper). Every answer moves the deadline, so a slow stream that keeps delivering never fails.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Requested: play requested
+    Requested --> Playing: song has a local copy
+    Requested --> Failed: known offline, no copy
+    Requested --> Connecting: otherwise
+    Connecting --> Playing: server answers, ready
+    Connecting --> Failed: silent for 8 s
+    Playing --> Reconnecting: interruption
+    Reconnecting --> Playing: recovered
+    Reconnecting --> Playing: copy stored under another address
+    Reconnecting --> Failed: silent for 12 s
+    Failed --> Requested: Play or Retry
+```
+
 | Situation | Behaviour | Code |
 | --- | --- | --- |
-| Start a list offline | Starts at the chosen song if it can play, else the next playable one, else the first. Unplayable rows are dimmed but tappable. | `QueueStartIndex`, `MediaManager` |
-| A song fails, no usable network | Skips, in the player's own order (shuffle and repeat), to the next song stored on the phone. When none is left, it pauses once with the offline notice. | `OfflineAutoAdvance` |
-| A song fails, network up but server away | Bounded recovery: 4 attempts, at 0, 5, 15 and 30 s, within 150 s. A network change re-prepares. Then it pauses. | `PlaybackRecovery` |
+| Play requested (a tap on a song or list, Play, Retry, next, previous, the queue moving on) | A local copy plays. If the app is known offline (`OfflineMode`) and the song has no copy, it pauses at once and fails. The person's own Play and Retry check the server first when it is marked unreachable ([§5.4](#54-pings), `PlayRequest`); automatic play requests (the queue moving on, a car or headset) fail at once when the app is known offline. Otherwise the song is **Connecting**: the server may stay silent 8 s (`CONNECT_BUDGET_MS`). | `StoredCopyFallback.startOutcome`, `BaseMediaService.onWaitOpened` |
+| Playing, then an interruption | **Reconnecting**: the server may stay silent 12 s (`RECONNECT_BUDGET_MS`). Recovered: it plays. A copy of the song stored on the phone under another address: that copy plays (tried once). Otherwise it fails. | `PlaybackRecoveryPolicy`, `BaseMediaService.onConnectivityGiveUp` |
+| Retries inside a wait | After a recoverable error: waits of 0, 1, 2, 4 and 4 s, at most 5 per **episode**. A stream that played a few seconds and drops within 60 s (`HELD_MS`) keeps the count. A network change prepares a failed player at once, only while a wait is open. | `PlaybackRecovery` |
+| Failure | `pause()` and `stop()`; queue and position are kept. Nothing is prepared again until the user's Play or Retry, even when the network returns. Songs are never skipped. | `BaseMediaService.onConnectivityGiveUp` |
+| Where a failure is shown | The service publishes it (`PlaybackFailureNotices`); `MainActivity` shows the app's message bar for about 5 s, with Retry: "You're offline. Couldn't play this song." for a connectivity failure, else "Couldn't play this song." and the reason. The notification and Android Auto say "Playback stopped: this song isn't available offline." for a connectivity failure. The screens keep only the loading ring (`PlaybackStatusTracker`). | `PlaybackFailurePopup`, `PlaybackFailureText` |
 | A download completes, the app goes offline, or the network is lost | Queued stream items of stored songs are re-addressed to the stored copy (500 ms debounce). | `QueueRemapPlan`, `BaseMediaService` |
 | Cast, UPnP, LAN receiver | None of the above (G-14) | — |
 
@@ -667,7 +689,7 @@ Downloads are listed by the Downloads screen from Room, with a "Waiting" group f
 | Evidence-based failure detection | Resilience | One slow endpoint must not turn the app offline | Connect-phase failure = evidence; mid-exchange failure → one confirming probe | Stability on slow links | `FailureCause`, `ServerReachabilityInterceptor` |
 | Circuit breaker, event-driven variant | Resilience | Stop hammering a server that is away | Open = `UNREACHABLE`: synchronizers and outboxes skip, network-only reads come from the HTTP cache. Half-open only on the pings of [§5.4](#54-pings), never on a timer. Closed on any answer. Some requests ignore it (G-01). | No polling (P4); battery | `OfflineMode`, `ServerReachability` |
 | Single-flight | Resilience | Duplicate concurrent requests | `SyncCoordinator` per sync key; `probeNow` per profile; the shared pull probe; `KEEP` work | One request serves all waiting callers | `M/library/sync/SyncCoordinator.kt` |
-| Exponential backoff with attempt cap | Resilience | Retry transient failures without endless traffic | Outbox 30 s → 15 min with 8 wake-up attempts; likes 8 or 3; `download-retry` 6 runs; playback recovery 4 attempts | Bounded retries instead of polling | `OutboxProcessor.backoffMillis` |
+| Exponential backoff with attempt cap | Resilience | Retry transient failures without endless traffic | Outbox 30 s → 15 min with 8 wake-up attempts; likes 8 or 3; `download-retry` 6 runs; playback recovery 5 retries (0, 1, 2, 4, 4 s) inside an 8 s or 12 s silence budget | Bounded retries instead of polling | `OutboxProcessor.backoffMillis` |
 | Fencing token | Resilience | Late answers overwriting newer state | Server epoch for purges; revision per change | Correctness across purges and re-edits | `ServerChangeCounter`, `OutboxStore` |
 | Idempotency-aware retry | Resilience | Repeating a write may duplicate it | Retry only for operations safe to repeat; one delayed play retry with its original time | Prefer an unresolved row to a silent duplicate | `PendingChangeRules`, `PlayReportOutbox` |
 | Observer with a monotonic counter | Design | A boolean "online" loses short offline periods | Screens watch the reconnect count, not the offline flag | Every reconnect is seen exactly once | `ReconnectCounter`, `ReconnectGate` |
@@ -729,7 +751,7 @@ Downloads are listed by the Downloads screen from Room, with a "Waiting" group f
 
 | Feature | Status | Offline behaviour | Rationale or note |
 | --- | --- | --- | --- |
-| Phone playback | Partial | Stored and fully cached songs play; skip, pause and recovery rules ([§8.1](#81-playback)) | Audio must be on the phone |
+| Phone playback | Partial | Stored and fully cached songs play. A song with no copy fails at once; a silent server fails it after 8 or 12 s, with a Retry message ([§8.1](#81-playback)) | Audio must be on the phone |
 | Downloads (app storage) | Full | Gated, bounded retry, credential refresh ([§8.2](#82-downloads)) | AGENTS.md, "Playback, downloads, and background work" |
 | Downloads to a chosen folder | Partial | Files play | G-15 |
 | Streaming cache, queue pre-cache | Partial | Whole cached songs play. The pre-cache ignores offline mode. | G-05 |
@@ -966,7 +988,7 @@ sequenceDiagram
     RS-->>UI: offline mode, chip, saved data stays, no Couldn't update
 ```
 
-**Playback at the same moment:** if the network is still up, `PlaybackRecovery` retries the song four times within 150 s, then pauses. With no network at all, `OfflineAutoAdvance` skips to the next stored song.
+**Playback at the same moment:** a song that has no copy on the phone and is requested while the app is offline pauses at once. A playing song whose server goes silent is reconnected for up to 12 s, then pauses (`PlaybackRecovery`). Either way the message bar says "You're offline. Couldn't play this song." with Retry, and the queue is not skipped ([§8.1](#81-playback)).
 
 ### S6. Reconnect and deliver pending changes
 

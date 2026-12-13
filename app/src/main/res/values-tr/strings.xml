@@ -1380,23 +1380,14 @@
     <string name="player_control_play">Çal</string>
     <string name="player_control_pause">Duraklat</string>
     <string name="player_buffering_description">Yükleniyor, duraklatmak için dokunun</string>
-    <string name="player_error_title">Bu şarkı çalınamadı.</string>
-    <string name="player_error_no_connection">Bağlantı yok.</string>
-    <string name="player_error_server_stopped">Sunucu yanıt vermeyi bıraktı.</string>
+    <string name="player_error_offline">Çevrimdışısınız. Bu şarkı çalınamadı.</string>
+    <string name="player_error_with_reason">Bu şarkı çalınamadı. %1$s</string>
     <string name="player_error_access_refused">Sunucu erişimi reddetti.</string>
     <string name="player_error_not_on_server">Şarkı artık sunucuda değil.</string>
     <string name="player_error_unsupported_format">Bu dosyanın formatı desteklenmiyor.</string>
     <string name="player_error_other">Bir şeyler ters gitti.</string>
-    <string name="player_error_skip">Atla</string>
     <string name="player_error_retry">Yeniden dene</string>
-    <string name="player_still_trying">Sunucuya ulaşmak için hâlâ deneniyor…</string>
-    <plurals name="playback_skipped_offline">
-        <item quantity="one">Çevrimdışı kullanılamayan bir şarkı atlandı.</item>
-        <item quantity="other">Çevrimdışı kullanılamayan %d şarkı atlandı.</item>
-    </plurals>
-    <string name="playback_stopped_offline">Çalma durdu: sıradaki şarkılar çevrimdışı kullanılamıyor.</string>
     <string name="playback_stopped_offline_this_song">Çalma durdu: bu şarkı çevrimdışı kullanılamıyor.</string>
-    <string name="player_error_mini">Çalınamadı · Ayrıntılar için dokunun</string>
     <string name="content_description_sort">Sırala</string>
     <string name="content_description_filter">Filtre</string>
     <string name="content_description_back">Geri</string>

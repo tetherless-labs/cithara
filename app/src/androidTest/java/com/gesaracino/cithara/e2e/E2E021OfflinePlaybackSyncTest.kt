@@ -46,6 +46,8 @@ import com.gesaracino.cithara.e2e.screens.shownStars
 import com.gesaracino.cithara.e2e.screens.startSongs
 import com.gesaracino.cithara.e2e.screens.submit
 import com.gesaracino.cithara.e2e.screens.tapScrolled
+import com.gesaracino.cithara.e2e.screens.isPopupRetryShown
+import com.gesaracino.cithara.e2e.screens.waitForPopup
 import com.gesaracino.cithara.e2e.support.E2eRule
 import com.gesaracino.cithara.e2e.support.E2eSkipCategory
 import com.gesaracino.cithara.e2e.support.OpenFinding
@@ -56,6 +58,9 @@ import com.gesaracino.cithara.e2e.support.StateReset
 import com.gesaracino.cithara.e2e.support.reportE2e
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.ui.activity.MainActivity
+import com.gesaracino.cithara.ui.feedback.PlaybackFailureText
+import com.gesaracino.cithara.util.PlaybackFailureReason
+import com.gesaracino.cithara.util.PlaybackRecoveryPolicy
 import com.gesaracino.cithara.util.FavoriteRegistry
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -74,13 +79,13 @@ import org.junit.runner.RunWith
  *
  * | Test | Plan item, findings |
  * |---|---|
- * | [aMixedQueueSkipsTheSongThatIsNotOnThePhoneWithinTwoSeconds] | mixed queue offline: auto-advance and its notice (TST-05; OUX-3.04) |
+ * | [aMixedQueueStartedOnASongThatIsNotOnThePhoneStopsAtOnceAndSkipsNothing] | mixed queue offline: no other song plays, the player pauses at once with the popup and the notification line (TST-05; OUX-3.04) |
  * | [aQueueOfRemoteSongsPausesWithTheReasonAndTriesNothingWithoutANetwork] | remote-only queue: reason, no retry, no packet (TST-05) |
  * | [aSongDownloadedAfterItWasQueuedPlaysOffline] | re-map of a queued song that was downloaded later (OUX-3.02) |
  * | [changesMadeOfflineReachTheServerAfterTheReconnectWithoutARestart] | a rating, a playlist edit and the play queue delivered with no restart (TST-10) |
  * | [anArtistPageComesBackWithItsPendingChangesAfterTheAppLosesItsMemory] | restart offline on an artist page (TST-11; see the deviation below) |
  * | [tenServerToggles2sApartSettleAndSendABoundedNumberOfRequests] | flapping, and the CON-20 check (TST-13) |
- * | [aDownloadedSongPlaysToItsEndBeforeARemoteOne] | the PLB-12 check |
+ * | [aDownloadedSongPlaysToItsEndBeforeARemoteOne] | the PLB-12 check, then the pause on the remote song (no skip) |
  * | [theRetryWaitShowsOneStateInTheAppTheNotificationAndTheSession] | the PLB-11 check |
  *
  * **The three checks (acceptance criterion 3).** Each is a case that asserts the behaviour the finding calls expected, so a
@@ -194,12 +199,14 @@ class E2E021OfflinePlaybackSyncTest {
     // ==== Mixed and remote-only queues offline ==================================================================
 
     /**
-     * [D1, R1, D2] offline (airplane mode), D1 and D2 downloaded, R1 not on the phone: D1 plays, and at its end the player goes to
-     * D2. R1 is either never current or current for at most two seconds, D2 plays, and the media notification carries the skip
-     * notice. The streaming cache is emptied first so that R1 is truly remote.
+     * [D1, R1, D2] offline (airplane mode), D1 and D2 downloaded, R1 not on the phone, started on R1: no other song plays (the
+     * queue is not moved to D1 or D2), the player pauses at once (well under the connect budget: the app knows it is offline and
+     * R1 has no copy), the popup says "You're offline. Couldn't play this song." with Retry, and the media notification carries
+     * the line "Playback stopped: this song isn't available offline." The streaming cache is emptied first so that R1 is truly
+     * remote. (The case that passed over the song and moved to the next one is gone: no song is skipped any more.)
      */
     @Test
-    fun aMixedQueueSkipsTheSongThatIsNotOnThePhoneWithinTwoSeconds() {
+    fun aMixedQueueStartedOnASongThatIsNotOnThePhoneStopsAtOnceAndSkipsNothing() {
         val songs = threeSongs()
         val (d1, r1, d2) = songs
         startApp()
@@ -207,29 +214,28 @@ class E2E021OfflinePlaybackSyncTest {
         emptyStreamingCache()
         goOfflineByAirplane()
         val player = connectProbe()
-        val watch = watchQueue(player)
-        startSongs(player, listOf(d1, r1, d2))
-        player.waitForPlaying(d1.id, START_MS)
-        val duration = player.snapshot().durationMs
-        assertTrue("the downloaded song has no duration", duration > TAIL_MS)
-        player.seekTo(duration - TAIL_MS)
-        player.waitFor("the second downloaded song to play after the one that is not on the phone", TAIL_MS + SKIP_BUDGET_MS + 15_000, failOnError = false) {
-            it.mediaId == d2.id && it.isPlaying
+        val begin = SystemClock.elapsedRealtime()
+        startSongs(player, listOf(d1, r1, d2), index = 1)
+        val text = PlayerRobot().waitForPopup(PlaybackRecoveryPolicy.CONNECT_BUDGET_MS)
+        val stoppedAfter = SystemClock.elapsedRealtime() - begin
+        assertEquals("the popup says another thing", offlineText(), text)
+        assertTrue("the popup has no Retry", PlayerRobot().isPopupRetryShown())
+        val stopped = Ui.string(R.string.playback_stopped_offline_this_song)
+        MediaNotice.await(stopped, Ui.ACTION_TIMEOUT_MS)
+        Ui.until("the player to be paused", Ui.ACTION_TIMEOUT_MS) { !player.snapshot().playWhenReady }
+        // Nothing else plays: the current song stays R1 and the player stays paused, for as long as the old skip could have taken.
+        val deadline = SystemClock.elapsedRealtime() + NO_SKIP_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val now = player.snapshot()
+            assertEquals("another song became the current one: ${now.describe()}", r1.id, now.mediaId)
+            assertFalse("the player plays or is set to play: ${now.describe()}", now.isPlaying || now.playWhenReady)
+            Thread.sleep(500)
         }
-        val arrivedAtR1 = watch.arrivalsAt(1)
-        val arrivedAtD2 = watch.arrivalsAt(2)
-        assertTrue("the queue never moved to the second downloaded song; moves: ${watch.describe()}", arrivedAtD2.isNotEmpty())
-        if (arrivedAtR1.isNotEmpty()) {
-            val onR1 = arrivedAtD2.first() - arrivedAtR1.first()
-            assertTrue("the song that is not on the phone was the current one for $onR1 ms (more than $SKIP_BUDGET_MS); moves: ${watch.describe()}", onR1 <= SKIP_BUDGET_MS)
-        }
-        val notice = instrumentation.targetContext.resources.getQuantityString(R.plurals.playback_skipped_offline, 1, 1)
-        MediaNotice.await(notice, Ui.ACTION_TIMEOUT_MS)
-        step("mixed queue: R1 current ${arrivedAtR1.firstOrNull()?.let { "from $it ms" } ?: "never"}, D2 from ${arrivedAtD2.first()} ms; moves: ${watch.describe()}")
+        step("mixed queue started on R1: popup $stoppedAfter ms after the start, paused on R1, no other song played")
     }
 
     /**
-     * [R1, R2] offline with no network: playback pauses once with "Playback stopped: the next songs aren't available offline.",
+     * [R1, R2] offline with no network: playback pauses at once on R1 with the popup and "Playback stopped: this song isn't available offline.",
      * the player stays paused for 25 s (the old retry came at about 18 s), and the count-only firewall rule on the server's port
      * sees no connection attempt.
      *
@@ -253,7 +259,8 @@ class E2E021OfflinePlaybackSyncTest {
         val player = connectProbe()
         val before = counter.connections()
         startSongs(player, listOf(r1, r2))
-        val stopped = Ui.string(R.string.playback_stopped_offline)
+        val stopped = Ui.string(R.string.playback_stopped_offline_this_song)
+        assertEquals("the popup says another thing", offlineText(), PlayerRobot().waitForPopup(STOP_NOTICE_MS))
         MediaNotice.await(stopped, STOP_NOTICE_MS)
         Ui.until("the player to be paused", Ui.ACTION_TIMEOUT_MS) { !player.snapshot().playWhenReady }
         val deadline = SystemClock.elapsedRealtime() + QUIET_MS
@@ -498,7 +505,8 @@ class E2E021OfflinePlaybackSyncTest {
 
     /**
      * PLB-12: [D, R] offline, D downloaded, R not on the phone. D is moved to [TAIL_MS] before its end and must be left within
-     * [END_SLACK_MS] of its end (not cut short by the failure of the next item), and the stop reason is shown.
+     * [END_SLACK_MS] of its end (not cut short by the failure of the next item); then R becomes current and the player
+     * pauses on it with "Playback stopped: this song isn't available offline." (no song is skipped).
      */
     @Test
     fun aDownloadedSongPlaysToItsEndBeforeARemoteOne() {
@@ -514,7 +522,7 @@ class E2E021OfflinePlaybackSyncTest {
         val duration = player.snapshot().durationMs
         assertTrue("the downloaded song has no duration", duration > TAIL_MS)
         player.seekTo(duration - TAIL_MS)
-        val stopped = Ui.string(R.string.playback_stopped_offline)
+        val stopped = Ui.string(R.string.playback_stopped_offline_this_song)
         var furthest = 0L
         val deadline = SystemClock.elapsedRealtime() + TAIL_MS + 20_000
         while (!MediaNotice.isShown(stopped) && SystemClock.elapsedRealtime() < deadline) {
@@ -527,12 +535,17 @@ class E2E021OfflinePlaybackSyncTest {
         val gap = duration - reached
         reportE2e("e021", "$server PLB-12: duration $duration ms, left at ${left ?: "never"}, furthest sampled $furthest, gap $gap ms; moves: ${watch.describe()}")
         assertTrue("PLB-12 confirmed: the downloaded song was left $gap ms before its end (more than $END_SLACK_MS ms); moves: ${watch.describe()}", gap <= END_SLACK_MS)
+        // Then the pause on the remote song, with its line: nothing is skipped to another song.
         MediaNotice.await(stopped, Ui.ACTION_TIMEOUT_MS)
+        Ui.until("the player to be paused on the remote song", Ui.ACTION_TIMEOUT_MS) {
+            val now = player.snapshot()
+            now.mediaId == r.id && !now.playWhenReady
+        }
     }
 
     /**
      * PLB-11: the server's port is refused (F2) and a song that is not cached is played, so the player fails and waits to retry
-     * (0, 5, 15, 30 s). For 22 s, once a second, the mini player's button, the media notification's button and the media
+     * (pauses of 0, 1, 2, 4 and 4 s, until the connect budget of 8 s is spent and it pauses). For 22 s, once a second, the mini player's button, the media notification's button and the media
      * session's state are read. They must agree: the app shows "Pause" exactly when the session says PLAYING or BUFFERING, and the
      * notification shows "Pause" in the same samples. A disagreement that lasts two samples in a row is the finding. The case
      * also fails, with its own message, when no session state could be read at all or when the player was never in its retry wait
@@ -584,6 +597,10 @@ class E2E021OfflinePlaybackSyncTest {
     }
 
     // ==== helpers: the app ======================================================================================
+
+    /** The popup's text for a song that cannot play offline (a connectivity reason), built as the app builds it. */
+    private fun offlineText(): String =
+        PlaybackFailureText.text(instrumentation.targetContext, PlaybackFailureReason.NO_CONNECTION, null)
 
     private fun startApp() {
         signInWithRetry()
@@ -735,8 +752,8 @@ class E2E021OfflinePlaybackSyncTest {
         const val START_MS = 30_000L
         const val TAIL_MS = 4_000L
 
-        /** The plan's budget for skipping a song that cannot play offline. */
-        const val SKIP_BUDGET_MS = 2_000L
+        /** How long the player is watched after it stopped on a song that is not on the phone, to see that no other song plays. */
+        const val NO_SKIP_MS = 6_000L
 
         /** How far from its end a downloaded song may be left (the position's own resolution and the session's report). */
         const val END_SLACK_MS = 1_500L

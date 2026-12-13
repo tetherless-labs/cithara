@@ -71,7 +71,8 @@ class PlayerQueueBridge @JvmOverloads constructor(
     // dialog it opens, downloads, the saved queue…) goes into the sheet's own snackbar host.
     private val feedbackOverlay = ActionFeedback.OverlayHost { text, actionLabel, action ->
         val label = if (actionLabel != 0) fragment.context?.getString(actionLabel) else null
-        queueNotice = QueueNotice(text, label, action?.let { run -> { run.run() } })
+        val long = actionLabel != 0 && ActionFeedback.durationFor(actionLabel) == ActionFeedback.UNDO_DURATION_MS
+        queueNotice = QueueNotice(text, label, action?.let { run -> { run.run() } }, long)
     }
 
     private var backCallback: OnBackPressedCallback? = null

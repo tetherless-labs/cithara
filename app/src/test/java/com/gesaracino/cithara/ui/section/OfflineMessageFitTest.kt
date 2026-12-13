@@ -318,16 +318,17 @@ class OfflineMessageFitTest {
     @Test @Config(qualifiers = "it-w360dp-h640dp")
     fun theItalianServerNotAnsweringYetMessageFitsTheMessageBarWithALargerFont() = serverNotAnsweringYetFits(1.15f, 360)
 
-    // "Playback stopped: this song isn't available offline." (COR-45). Not a message bar: it is the media notification's
-    // content text (one line, shortened by the system, as the sentence it sits beside) and the session's error text.
-    // So the bar measure below is a conservative stand-in (two lines at 360 dp), and the sentence is also kept no longer
-    // than the older "next songs" one, which the notification has always shown in the same place.
+    // "Playback stopped: this song isn't available offline." (COR-45) is the media notification's content text (one line,
+    // shortened by the system) and the session's error text. The popup of a song that did not play is a message bar:
+    // "You're offline. Couldn't play this song." and "Couldn't play this song." with each reason's sentence. The bar
+    // measure here is a conservative stand-in (no action beside the text, two lines at 360 dp).
     private fun playbackStoppedFits(fontScale: Float, widthDp: Int) {
         val context = context(fontScale)
         val thisSong = context.getString(R.string.playback_stopped_offline_this_song)
-        val nextSongs = context.getString(R.string.playback_stopped_offline)
-        messagesFit(context, fontScale, widthDp, listOf(thisSong, nextSongs))
-        assertTrue("\"$thisSong\" is no longer than \"$nextSongs\"", thisSong.length <= nextSongs.length)
+        val popups = com.gesaracino.cithara.util.PlaybackFailureReason.entries.map {
+            com.gesaracino.cithara.ui.feedback.PlaybackFailureText.text(context, it, if (it == com.gesaracino.cithara.util.PlaybackFailureReason.SERVER_ERROR) 60 else null)
+        }
+        messagesFit(context, fontScale, widthDp, listOf(thisSong) + popups)
     }
 
     @Test @Config(qualifiers = "w360dp-h640dp")

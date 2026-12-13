@@ -302,8 +302,8 @@ fun PlayerQueueSheet(
         currentOnNoticeShown(shown)
         snackbarHostState.currentSnackbarData?.dismiss()
         snackbarScope.launch {
-            // An Undo keeps the app-wide Undo duration, as announceRemoval does.
-            val isUndo = shown.actionLabel?.toString() == resources.getString(ActionFeedback.UNDO_LABEL)
+            // A message whose action is long-lived (Undo, Retry) keeps the app-wide Undo duration, as announceRemoval does.
+            val isUndo = shown.long
             val result = snackbarHostState.showForMillis(
                 shown.text.toString(), shown.actionLabel?.toString(), barDuration(isUndo, shown.actionLabel != null)
             )

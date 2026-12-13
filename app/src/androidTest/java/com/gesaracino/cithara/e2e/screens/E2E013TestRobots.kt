@@ -35,7 +35,7 @@ import com.gesaracino.cithara.util.StreamingCacheKeyFactory
  * - [StreamParameters]: what the item that plays asks the server for (format, bitrate, time offset);
  * - [Transport] and [activeTransport]: which of the two sets of settings (Wi-Fi or mobile) the device uses now;
  * - the settings keys of the area, and [writePreferences];
- * - the error card of the player: [PlayerRobot.errorCardReason], [PlayerRobot.waitForErrorCard], [PlayerRobot.tapRetry];
+ * - the failure popup (the app's snackbar): [PlayerRobot.popupText], [PlayerRobot.waitForPopup], [PlayerRobot.isPopupShown], [PlayerRobot.tapPopupRetry];
  * - the streaming cache: [streamingCache], [cacheKeyOf], [cachedBytes], [isFullyCached];
  * - [startSongs], [clearQueue], [restartPlaybackService]: playback started without screens, and the service
  *   brought back to a clean start (the preload buffer is read when the player is created);
@@ -184,36 +184,35 @@ internal fun writePreferences(vararg values: Pair<String, Any>) {
     editor.commit()
 }
 
-// ---- The error card
+// ---- The failure popup
 
 /**
- * The reason the error card of the expanded player shows (`player_error_reason`), or null when the card
- * is not on screen.
+ * The text of the popup that tells a song did not play (the app's snackbar, `snackbar_text`), or null when no bar is on
+ * screen. The bar lasts about 5 s (`ActionFeedback.UNDO_DURATION_MS`): wait for it from just before the moment the
+ * failure is expected, never long after.
  */
-internal fun PlayerRobot.errorCardReason(): String? {
-    val title = Ui.device.findObject(Ui.id("player_error_title")) ?: return null
-    if (title.visibleBounds.isEmpty) return null
-    return Ui.device.findObject(Ui.id("player_error_reason"))?.text
-}
+internal fun PlayerRobot.popupText(): String? =
+    runCatching { Ui.device.findObject(Ui.id("snackbar_text"))?.text }.getOrNull()
 
-/** Opens the expanded player and waits for its error card; returns the reason it shows. */
-internal fun PlayerRobot.waitForErrorCard(timeoutMs: Long = Ui.SCREEN_TIMEOUT_MS): String {
-    expand()
-    Ui.await("the error card of the player", Ui.id("player_error_title"), timeoutMs)
-    var reason = ""
-    Ui.until("the card to say why", Ui.ACTION_TIMEOUT_MS) {
-        reason = errorCardReason().orEmpty()
-        reason.isNotBlank()
+/** Waits for the failure popup and returns its text. */
+internal fun PlayerRobot.waitForPopup(timeoutMs: Long = Ui.SCREEN_TIMEOUT_MS): String {
+    var text = ""
+    Ui.until("the failure popup", timeoutMs) {
+        text = popupText().orEmpty()
+        text.isNotBlank()
     }
-    return reason
+    return text
 }
 
-/** True when the error card is on screen. */
-internal fun PlayerRobot.isErrorCardShown(): Boolean = errorCardReason() != null
+/** True when a popup bar is on screen. */
+internal fun PlayerRobot.isPopupShown(): Boolean = popupText() != null
 
-/** Taps Retry on the error card. */
-internal fun PlayerRobot.tapRetry(): PlayerRobot {
-    Ui.tap("Retry on the error card", Ui.id("player_error_retry"))
+/** True when the popup's Retry button is on screen. */
+internal fun PlayerRobot.isPopupRetryShown(): Boolean = Ui.isShown(Ui.id("snackbar_action"))
+
+/** Taps Retry on the popup. */
+internal fun PlayerRobot.tapPopupRetry(): PlayerRobot {
+    Ui.tap("Retry on the popup", Ui.id("snackbar_action"))
     return this
 }
 

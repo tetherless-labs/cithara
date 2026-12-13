@@ -77,11 +77,9 @@ public class PlayerBottomSheetFragment extends Fragment {
     private boolean started = false;
     private boolean localPlaying = false;
 
-    // The loading ring around the header's play button, and the error line that replaces the artist.
+    // The loading ring around the header's play button.
     private PlaybackStatusTracker playbackStatusTracker;
     private LoadingDescription headerLoadingDescription;
-    private android.content.res.ColorStateList headerArtistColors;
-    private boolean headerFailed;
     private SavedQueueOffer savedQueueOffer;
     private com.gesaracino.cithara.ui.queue.QueueConflictPrompt queueConflictPrompt;
     private boolean conflictOnlyPlayerEntry;
@@ -173,39 +171,14 @@ public class PlayerBottomSheetFragment extends Fragment {
 
     private void initPlaybackStatus() {
         headerLoadingDescription = new LoadingDescription(bind.playerHeaderLayout.playerHeaderButton);
-        headerArtistColors = bind.playerHeaderLayout.playerHeaderMediaArtistLabel.getTextColors();
-        headerFailed = false;
-        playbackStatusTracker = new PlaybackStatusTracker(PlaybackStatusTracker::isDeviceOnline, this::renderPlaybackStatus);
+        playbackStatusTracker = new PlaybackStatusTracker(this::renderPlaybackStatus);
     }
 
-    /** The ring around the play button while the song loads; the error line when it failed. */
+    /** The ring around the play button while the song loads. */
     private void renderPlaybackStatus(PlaybackStatus status) {
         if (bind == null) return;
         PlaybackRing.show(bind.playerHeaderLayout.playerHeaderBufferingRing, status.getBuffering());
         headerLoadingDescription.set(status.getBuffering() ? getString(R.string.player_buffering_description) : null);
-
-        boolean wasFailed = headerFailed;
-        headerFailed = status.getFailure() != null;
-        applyHeaderFailure();
-        if (wasFailed && !headerFailed && mediaBrowserListenableFuture != null && mediaBrowserListenableFuture.isDone()) {
-            // Back to the artist line.
-            try {
-                setMetadata(mediaBrowserListenableFuture.get().getMediaMetadata(), true);
-            } catch (Exception ignored) {
-            }
-        }
-    }
-
-    // While the song failed, the artist line says so in the error colour, and a tap opens the full player.
-    private void applyHeaderFailure() {
-        android.widget.TextView artist = bind.playerHeaderLayout.playerHeaderMediaArtistLabel;
-        if (headerFailed) {
-            artist.setText(R.string.player_error_mini);
-            artist.setVisibility(View.VISIBLE);
-            artist.setTextColor(com.google.android.material.color.MaterialColors.getColor(artist, com.google.android.material.R.attr.colorError));
-        } else {
-            artist.setTextColor(headerArtistColors);
-        }
     }
 
     private void customizeBottomSheetAction() {
@@ -445,8 +418,6 @@ public class PlayerBottomSheetFragment extends Fragment {
                         .into(bind.playerHeaderLayout.playerHeaderMediaCoverImage);
             }
         }
-        // A new line of metadata must not wipe the error line.
-        if (headerFailed) applyHeaderFailure();
     }
 
 

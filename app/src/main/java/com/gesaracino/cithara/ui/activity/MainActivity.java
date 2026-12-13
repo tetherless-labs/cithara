@@ -167,6 +167,8 @@ public class MainActivity extends BaseActivity implements ActionFeedback.Overlay
         showRatingFailures();
         // A refused rating and a conflicting play queue are said once, wherever the person is (OUX-3.09).
         attentionMessages = com.gesaracino.cithara.ui.feedback.AttentionPrompts.attach(this);
+        // A song that did not play is told once, with Retry (the service publishes the notice).
+        com.gesaracino.cithara.ui.feedback.PlaybackFailurePopup.attach(this);
         initConnectionNotices(view);
         com.gesaracino.cithara.ui.feedback.PlaybackSyncNoticeViewModel playbackNotice =
                 new ViewModelProvider(this).get(com.gesaracino.cithara.ui.feedback.PlaybackSyncNoticeViewModel.class);

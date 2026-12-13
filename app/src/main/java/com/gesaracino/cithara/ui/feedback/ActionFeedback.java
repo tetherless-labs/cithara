@@ -65,6 +65,14 @@ public final class ActionFeedback {
         OverlayHost getFeedbackOverlay();
     }
 
+    /** A message on screen that can be taken away before its time. */
+    public interface Handle {
+        /** Takes the message away; nothing when it is gone already. Main thread. */
+        void dismiss();
+    }
+
+    private static final Handle NO_HANDLE = () -> { };
+
     private ActionFeedback() {
     }
 
@@ -79,9 +87,10 @@ public final class ActionFeedback {
     @StringRes
     public static final int OPEN_OFFLINE_LABEL = R.string.open_offline_action;
 
-    /** The duration of a snackbar whose action is {@code actionLabel} (0 for none): 5 s for Undo and Open offline, long for the rest. */
+    /** The duration of a snackbar whose action is {@code actionLabel} (0 for none): 5 s for Undo, Open offline and Retry (playback failure), long for the rest. */
     public static int durationFor(@StringRes int actionLabel) {
-        return actionLabel == UNDO_LABEL || actionLabel == OPEN_OFFLINE_LABEL ? UNDO_DURATION_MS : Snackbar.LENGTH_LONG;
+        return actionLabel == UNDO_LABEL || actionLabel == OPEN_OFFLINE_LABEL || actionLabel == R.string.player_error_retry
+                ? UNDO_DURATION_MS : Snackbar.LENGTH_LONG;
     }
 
     /** A snackbar for {@code text} whose action, if any, is {@code actionLabel}, with the duration that fits it. */
@@ -340,6 +349,18 @@ public final class ActionFeedback {
         dispatch(activity, text, actionLabel, action, null);
     }
 
+    /**
+     * As {@link #show(Activity, CharSequence, int, Runnable)}, and returns a handle that takes the message
+     * away: for a message that stops being true while it is on screen. Main thread. The handle of a message
+     * on the Up next sheet's bar or of a toast does nothing: they go by themselves.
+     */
+    @NonNull
+    public static Handle showWithHandle(@Nullable Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
+                                        @Nullable Runnable action) {
+        if (activity == null) return NO_HANDLE;
+        return showOnMain(activity, text, actionLabel, action, null);
+    }
+
     private static void dispatch(@Nullable Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
                                  @Nullable Runnable action, @Nullable UndoBarWatcher watcher) {
         if (activity == null) return;
@@ -382,14 +403,14 @@ public final class ActionFeedback {
     }
 
     @OptIn(markerClass = UnstableApi.class)
-    private static void showOnMain(@NonNull Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
+    private static Handle showOnMain(@NonNull Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
                                    @Nullable Runnable action, @Nullable UndoBarWatcher watcher) {
         // A sheet over the whole screen shows the message itself (OverlayHost).
         if (activity instanceof OverlayOwner) {
             OverlayHost overlay = ((OverlayOwner) activity).getFeedbackOverlay();
             if (overlay != null) {
                 overlay.show(text, action != null ? actionLabel : 0, action);
-                return;
+                return NO_HANDLE;
             }
         }
         if (canShowSnackbar(activity)) {
@@ -414,9 +435,10 @@ public final class ActionFeedback {
                 });
             }
             snackbar.show();
-            return;
+            return snackbar::dismiss;
         }
         Toast.makeText(activity.getApplicationContext(), text, Toast.LENGTH_SHORT).show();
+        return NO_HANDLE;
     }
 
     @OptIn(markerClass = UnstableApi.class)

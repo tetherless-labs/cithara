@@ -9,4 +9,6 @@ class QueueNotice(
     val text: CharSequence,
     val actionLabel: CharSequence? = null,
     val action: (() -> Unit)? = null,
+    /** The bar stays as long as an Undo ([ActionFeedback.UNDO_DURATION_MS]) and not the short duration. */
+    val long: Boolean = false,
 )

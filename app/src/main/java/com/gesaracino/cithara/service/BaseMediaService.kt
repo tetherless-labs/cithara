@@ -470,8 +470,6 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     restorePlayerFromQueue(player)
                     return@post
                 }
-                // Nobody has asked to play yet: an error before that is not shown to the user (OUX-3.04).
-                RestoredQueueGuard.onRestored()
                 player.setMediaItems(mediaItems, lastIndex, lastPosition)
                 player.prepare()
                 updateWidget(player)
@@ -491,122 +489,195 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         widgetUpdateHandler,
         { !serviceDestroyed && !stoppedSinceError },
         hasNetwork = { runCatching { NetworkGraph.offlineMode.isDeviceConnected() }.getOrDefault(true) },
+        lastAnswerAt = { answerMeter?.lastAnswerAt },
+        onGiveUp = { onConnectivityGiveUp(it) },
+        onWaitOpened = { player, connecting -> onWaitOpened(player, connecting) },
     )
 
-    /** Songs skipped offline since something last played: bounds one pass over the queue (OUX-3.04). */
-    private var offlineSkips = 0
+    /** When playback data last came from the network: the recovery's proof that the server answers. */
+    private var answerMeter: ServerAnswerMeter? = null
+
+    // --- The current song's own copy on the phone, and the failures the person is told about ---
+    //
+    // The phone's player moves through a bounded state machine (PlaybackRecovery): Connecting (8 s), Reconnecting
+    // (12 s), then paused with a notice. The song is never replaced by another one. What the service adds:
+    // - an error that can be mended: the song's copy on the phone is played first, otherwise the recovery retries;
+    // - a start known to be offline: the song plays from the phone, loads if it needs nothing from the server, or
+    //   fails at once;
+    // - a give-up: the song's copy on the phone plays (local fallback), otherwise the failure is reported.
+
+    /** What the lookups off the main thread found about the current item. */
+    private class CurrentLookup(val playable: Boolean, val remap: List<RemapProposal>, val mapped: Map<Int, MediaItem>) {
+        val hasProposal: Boolean get() = remap.isNotEmpty()
+    }
+
+    /** Media ids of the current items already played from their copy on the phone in this episode (one try each). */
+    private val storedCopyTried = HashSet<String>()
+
+    private fun isMediaType(item: MediaItem, vararg types: String): Boolean =
+        item.mediaMetadata.extras?.getString("type", "") in types
 
     /**
-     * Offline, a song that cannot play without the server is passed over: the player moves to the next song that plays
-     * from the phone, or pauses when none is left (OUX-3.04). Returns true when it took the error (the answer comes
-     * after the lookups, off the main thread); false leaves the error to [recovery].
+     * Whether [item] plays with no server, and the proposal that gives it the address of its copy on the phone.
+     * Blocking (Room, Media3's index, the cache): off the main thread. Radio stations and podcast episodes have
+     * neither.
      */
-    private fun tryOfflineAutoAdvance(player: Player, error: PlaybackException): Boolean {
-        if (player !== exoplayer || !player.playWhenReady || player.mediaItemCount == 0) return false
-        if (!PlaybackFailure.isRecoverable(error) || !NetworkGraph.offlineMode.current()) return false
-        val serverId = ActiveServer.current() ?: return false
-        val currentIndex = player.currentMediaItemIndex
-        val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+    private fun lookupCurrent(serverId: String?, item: MediaItem, index: Int, withPlayable: Boolean): CurrentLookup {
+        val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+        val isRadio = isMediaType(item, Constants.MEDIA_TYPE_RADIO) || item.mediaId.startsWith("ir-")
+        val isPodcast = isMediaType(item, Constants.MEDIA_TYPE_PODCAST, "podcastepisode")
+        if (isRadio) return CurrentLookup(false, emptyList(), emptyMap())
+        if (uri != null && (uri.scheme == "file" || uri.scheme == "content")) return CurrentLookup(true, emptyList(), emptyMap())
+        if (isPodcast || serverId == null) return CurrentLookup(false, emptyList(), emptyMap())
+        val mapped = HashMap<Int, MediaItem>()
+        val remap = storedProposals(serverId, listOf(Pair(index, item)), mapped)
+            .filter { it.newUri != null && it.newUri != it.oldUri }
+        val playable = withPlayable && (remap.isNotEmpty() ||
+            MappingUtil.mapToChild(item)?.let { OfflinePlayability.create(this).playableOffline(serverId, listOf(it)).isNotEmpty() } == true)
+        return CurrentLookup(playable, remap, mapped)
+    }
+
+    /**
+     * Looks the current item of [player] up off the main thread and calls [then] on the main thread with the result
+     * (null when the lookup failed). [then] must check that the item is still the current one.
+     */
+    private fun lookupCurrentItem(player: Player, withPlayable: Boolean, then: (CurrentLookup?) -> Unit) {
+        val item = player.currentMediaItem ?: return
+        val index = player.currentMediaItemIndex
+        val serverId = ActiveServer.current()
+        if (serviceDestroyed) return
         remapExecutor.execute {
             val lookup = try {
-                offlineLookup(serverId, items, currentIndex)
+                lookupCurrent(serverId, item, index, withPlayable)
             } catch (e: RuntimeException) {
-                Log.e(TAG, "offline auto-advance lookup failed", e)
+                Log.e(TAG, "current item lookup failed", e)
                 null
             }
-            widgetUpdateHandler.post { finishOfflineAutoAdvance(player, error, items, currentIndex, lookup) }
+            widgetUpdateHandler.post { if (!serviceDestroyed) then(lookup) }
         }
+    }
+
+    private fun isStillCurrent(player: Player, item: MediaItem, index: Int): Boolean =
+        player.currentMediaItemIndex == index && player.currentMediaItem?.mediaId == item.mediaId
+
+    /**
+     * Plays the current song from its copy on the phone: the item gets the address of the copy and the player is
+     * prepared with it. The one place where the service prepares a player to play a stored copy. [stopFirst] stops the
+     * player first (a re-map replaces the current item only when it is idle or failed), [play] also asks for sound.
+     * Returns false, having changed nothing, when the item is no longer the one the lookup was made for.
+     */
+    private fun playStoredCopy(player: Player, lookup: CurrentLookup, stopFirst: Boolean, play: Boolean): Boolean {
+        val proposal = lookup.remap.firstOrNull() ?: return false
+        val current = player.currentMediaItem ?: return false
+        if (player.currentMediaItemIndex != proposal.index || current.mediaId != proposal.mediaId ||
+            current.requestMetadata.mediaUri?.toString() != proposal.oldUri
+        ) return false
+        storedCopyTried.add(current.mediaId)
+        if (stopFirst) player.stop()
+        applyStoredRemap(player, lookup.remap, lookup.mapped)
+        Log.i(TAG, "The current song is on the phone, playing its copy")
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        if (play) player.play()
         return true
     }
 
-    /** What the lookups off the main thread found: the playable flags, and the current item's stored re-map if any. */
-    private class OfflineLookup(val flags: List<Boolean>, val remap: List<RemapProposal>, val mapped: Map<Int, MediaItem>)
+    private fun deviceOnline(): Boolean = runCatching { NetworkGraph.offlineMode.isDeviceConnected() }.getOrDefault(true)
 
-    /** Media ids of the current items already re-mapped to their copy on the phone in this episode (one try each). */
-    private val offlineRemapped = HashSet<String>()
-
-    private fun offlineLookup(serverId: String, items: List<MediaItem>, currentIndex: Int): OfflineLookup {
-        val flags = playableFlags(serverId, items)
-        val mapped = HashMap<Int, MediaItem>()
-        // The current song is on the phone but queued with its stream address: it fails offline although it is there.
-        val remap = if (flags[currentIndex]) {
-            storedProposals(serverId, listOf(Pair(currentIndex, items[currentIndex])), mapped)
-                .filter { it.newUri != null && it.newUri != it.oldUri }
-        } else emptyList()
-        return OfflineLookup(flags, remap, mapped)
-    }
-
-    /** For each queue position, whether the song plays with no server. */
-    private fun playableFlags(serverId: String, items: List<MediaItem>): List<Boolean> {
-        val children = HashMap<Int, Child>()
-        val direct = HashSet<Int>()
-        for (i in items.indices) {
-            val item = items[i]
-            val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
-            val type = item.mediaMetadata.extras?.getString("type", "")
-            val isRadio = type == Constants.MEDIA_TYPE_RADIO || item.mediaId.startsWith("ir-")
-            if (isRadio) continue
-            if (uri != null && (uri.scheme == "file" || uri.scheme == "content")) {
-                direct.add(i)
-                continue
-            }
-            MappingUtil.mapToChild(item)?.let { children[i] = it }
-        }
-        val playableIds = OfflinePlayability.create(this).playableOffline(serverId, children.values.toList())
-        return items.indices.map { i -> i in direct || children[i]?.id in playableIds }
-    }
-
-    private fun finishOfflineAutoAdvance(player: Player, error: PlaybackException, items: List<MediaItem>, currentIndex: Int, lookup: OfflineLookup?) {
-        if (serviceDestroyed || player !== mediaLibrarySession.player) return
-        if (player.playerError == null) return // the user or a re-map already moved on
-        val unchanged = player.mediaItemCount == items.size && player.currentMediaItemIndex == currentIndex &&
-            player.getMediaItemAt(currentIndex).mediaId == items[currentIndex].mediaId
-        if (lookup == null || !unchanged) {
+    /** The phone's player failed while the person wants sound. Errors with no play request are not reported. */
+    private fun onPhonePlayerError(player: Player, error: PlaybackException) {
+        if (!player.playWhenReady) {
+            // A restored queue nobody played: no report, no retry.
             recovery.onPlayerError(player, error)
             return
         }
-        val mediaId = items[currentIndex].mediaId
-        if (OfflineAutoAdvance.shouldRemapCurrent(lookup.remap.isNotEmpty(), mediaId in offlineRemapped)) {
-            // The song is on the phone under another address: play that copy, once (P3-A-01).
-            offlineRemapped.add(mediaId)
-            applyStoredRemap(player, lookup.remap, lookup.mapped)
-            val newUri = lookup.remap.first().newUri
-            if (player.getMediaItemAt(currentIndex).requestMetadata.mediaUri?.toString() == newUri) {
-                Log.i(TAG, "Offline: the current song is on the phone, playing its copy")
-                if (player.playerError != null && player.playbackState == Player.STATE_IDLE) player.prepare()
-                return
-            }
+        if (!PlaybackFailure.isRecoverable(error)) {
+            recovery.onPlayerError(player, error)
+            player.pause()
+            reportFailure(player.currentMediaItem?.mediaId, error)
+            return
         }
-        val timeline = player.currentTimeline
-        val decision = OfflineAutoAdvance.decide(
-            NetworkGraph.offlineMode.current(), currentIndex, lookup.flags, offlineSkips,
-        ) { i -> timeline.getNextWindowIndex(i, player.repeatMode, player.shuffleModeEnabled) }
-        when (OfflineAutoAdvance.actionFor(decision, NetworkGraph.offlineMode.currentStatus())) {
-            OfflineAutoAdvance.Action.RECOVER -> {
-                // With a network and a silent server (or nothing to say about the error) the bounded retries decide.
-                if (decision == OfflineAutoAdvance.Decision.GiveUp) offlineSkips = 0
-                recovery.onPlayerError(player, error)
+        val item = player.currentMediaItem
+        if (item == null || item.mediaId in storedCopyTried) {
+            recovery.onPlayerError(player, error)
+            return
+        }
+        val index = player.currentMediaItemIndex
+        lookupCurrentItem(player, withPlayable = false) { lookup ->
+            // The user or a re-map already moved on: nothing to mend.
+            if (player.playerError == null) return@lookupCurrentItem
+            val unchanged = isStillCurrent(player, item, index)
+            if (unchanged && lookup != null && StoredCopyFallback.shouldPlayStoredCopy(lookup.hasProposal, item.mediaId in storedCopyTried) &&
+                playStoredCopy(player, lookup, stopFirst = false, play = false)
+            ) return@lookupCurrentItem
+            recovery.onPlayerError(player, error)
+        }
+    }
+
+    private fun reportFailure(mediaId: String?, error: PlaybackException) {
+        PlaybackFailureNotices.report(
+            mediaId, PlaybackFailure.reasonOf(error, deviceOnline()), PlaybackFailure.subsonicCodeOf(error),
+        )
+    }
+
+    /**
+     * The server did not answer in time. The player stops (it keeps the queue, the position and the error, and
+     * releases its loader); then the song's own copy on the phone plays when there is one, otherwise the failure is
+     * reported and nothing is retried until the person plays again.
+     */
+    private fun onConnectivityGiveUp(player: Player) {
+        player.pause()
+        player.stop()
+        val item = player.currentMediaItem
+        if (item == null || player !== exoplayer) return
+        if (item.mediaId in storedCopyTried) {
+            reportConnectivityFailure(item.mediaId)
+            return
+        }
+        val index = player.currentMediaItemIndex
+        lookupCurrentItem(player, withPlayable = false) { lookup ->
+            // The person may have pressed Play meanwhile: then nothing is ours to do.
+            if (!isStillCurrent(player, item, index) || player.playbackState != Player.STATE_IDLE || player.playWhenReady) {
+                return@lookupCurrentItem
             }
-            OfflineAutoAdvance.Action.SKIP -> {
-                decision as OfflineAutoAdvance.Decision.SkipTo
-                Log.i(TAG, "Offline: skipping ${decision.skipped} song(s) not on the phone, to ${decision.index}")
-                offlineSkips += decision.skipped
-                player.seekTo(decision.index, 0L)
-                player.prepare()
-                showSkipNotice(resources.getQuantityString(R.plurals.playback_skipped_offline, decision.skipped, decision.skipped))
+            if (lookup != null && playStoredCopy(player, lookup, stopFirst = false, play = true)) return@lookupCurrentItem
+            reportConnectivityFailure(item.mediaId)
+        }
+    }
+
+    private fun reportConnectivityFailure(mediaId: String) {
+        val reason = if (deviceOnline()) PlaybackFailureReason.SERVER_STOPPED else PlaybackFailureReason.NO_CONNECTION
+        PlaybackFailureNotices.report(mediaId, reason, null)
+        showStopNotice(getString(R.string.playback_stopped_offline_this_song))
+    }
+
+    /**
+     * A wait for the first connection of a song opened. When the app already knows it is offline there is nothing
+     * to wait for: the song plays from the phone, loads when it needs nothing from the server, or fails now.
+     */
+    private fun onWaitOpened(player: Player, connecting: Boolean) {
+        if (!connecting || player !== exoplayer || !NetworkGraph.offlineMode.current()) return
+        val item = player.currentMediaItem ?: return
+        val index = player.currentMediaItemIndex
+        lookupCurrentItem(player, withPlayable = true) { lookup ->
+            if (lookup == null) return@lookupCurrentItem // the deadline decides
+            if (!isStillCurrent(player, item, index) || !player.playWhenReady || player.playbackState == Player.STATE_READY) {
+                return@lookupCurrentItem
             }
-            OfflineAutoAdvance.Action.PAUSE_WITH_NOTICE -> {
-                Log.i(TAG, "Offline: no song left that plays from the phone")
-                offlineSkips = 0
-                player.pause()
-                showStopNotice(getString(OfflineAutoAdvance.stopNoticeFor(player.repeatMode == Player.REPEAT_MODE_ONE)))
+            when (StoredCopyFallback.startOutcome(true, lookup.playable, lookup.hasProposal, item.mediaId in storedCopyTried)) {
+                StoredCopyFallback.StartOutcome.PLAY_STORED_COPY ->
+                    playStoredCopy(player, lookup, stopFirst = true, play = false)
+                StoredCopyFallback.StartOutcome.LET_IT_LOAD -> Unit
+                StoredCopyFallback.StartOutcome.GIVE_UP -> {
+                    // Tried: the give-up does not look for a copy again.
+                    storedCopyTried.add(item.mediaId)
+                    recovery.giveUpNow(player)
+                }
             }
         }
     }
 
     /** The offline notice the media notification shows in place of the artist (OUX-3.04, COR-26). */
     private val offlineNotice = PlaybackNotice()
-    private val skipNoticeExpiry = Runnable { if (offlineNotice.onSkipExpired()) triggerNotificationUpdate() }
 
     /** One line for the notification and the cars (a session error carries it to every controller). */
     private fun sendPlaybackNotice(message: String) {
@@ -615,23 +686,13 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         }.onFailure { Log.w(TAG, "sendError failed: $it") }
     }
 
-    /** Songs were skipped: the notification says so for the song played after the skip, for about 10 s. */
-    private fun showSkipNotice(message: String) {
-        sendPlaybackNotice(message)
-        widgetUpdateHandler.removeCallbacks(skipNoticeExpiry)
-        offlineNotice.showSkip(message)
-        widgetUpdateHandler.postDelayed(skipNoticeExpiry, PlaybackNotice.SKIP_NOTICE_MS)
-        runCatching { triggerNotificationUpdate() }
-    }
-
     /**
-     * Nothing left to play offline: the notification says so until playback is asked for again or the media item
+     * The song failed and nothing is retried: the notification says so until playback is asked for again or the media item
      * changes ([clearStopNotice]). The session is left without a custom error state, which would block every
      * controller's player commands.
      */
     private fun showStopNotice(message: String) {
         sendPlaybackNotice(message)
-        widgetUpdateHandler.removeCallbacks(skipNoticeExpiry)
         offlineNotice.showStop(message)
         runCatching { triggerNotificationUpdate() }
     }
@@ -666,24 +727,33 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 // in an endless prepare loop.
                 Log.w(TAG, "onPlayerError: ${error.errorCodeName}", error)
 
-                // The screens use the same rule to tell a failure the recovery may fix from one
-                // they must show (PlaybackErrorGate).
-                // Offline, a song that cannot play is passed over; otherwise the bounded retry (OUX-3.04).
-                if (tryOfflineAutoAdvance(player, error)) return
-                if (player === exoplayer) recovery.onPlayerError(player, error)
+                // The phone's player goes through the bounded recovery (it publishes the failure
+                // notice when it gives up); Cast and UPnP have no retry.
+                if (player === exoplayer) {
+                    onPhonePlayerError(player, error)
+                } else if (player.playWhenReady) {
+                    // Cast and UPnP: no retry, the person is told at once.
+                    reportFailure(player.currentMediaItem?.mediaId, error)
+                }
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (playWhenReady) {
-                    RestoredQueueGuard.onPlayRequested()
                     clearStopNotice(playRequested = true)
+                    PlaybackFailureNotices.clear()
                 }
-                if (player === exoplayer) recovery.onPlayWhenReadyChanged(playWhenReady)
+                if (player === exoplayer) recovery.onPlayWhenReadyChanged(player)
+            }
+
+            override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+                if (player === exoplayer) recovery.onPlaybackSuppressionReasonChanged(player)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 Log.d(TAG, "onMediaItemTransition" + player.currentMediaItemIndex)
                 clearStopNotice(playRequested = false)
+                // Another song: the old song's failure is not news. The same song replaced in place keeps its notice.
+                if (mediaItem?.mediaId != PlaybackFailureNotices.currentValue()?.mediaId) PlaybackFailureNotices.clear()
                 if (player === exoplayer) {
                     applySkipSilence()
                     applyPlaybackSpeed()
@@ -901,8 +971,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 Log.d(TAG, "onIsPlayingChanged " + player.currentMediaItemIndex + " isPlaying=" + isPlaying)
                 if (isPlaying) {
                     hasPlayedSinceRestore = true
-                    offlineSkips = 0
-                    offlineRemapped.clear()
+                    storedCopyTried.clear()
+                    PlaybackFailureNotices.clear()
                     finishedMediaId = null
                 }
                 if (!isPlaying) {
@@ -1307,7 +1377,6 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         queueSaves.flush()
         QueuePreloader.cancel()
         serviceDestroyed = true
-        widgetUpdateHandler.removeCallbacks(skipNoticeExpiry)
         recovery.release()
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
@@ -1351,7 +1420,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     }
 
     private fun initializeExoPlayer() {
+        val meter = ServerAnswerMeter.create(this)
+        answerMeter = meter
         exoplayer = ExoPlayer.Builder(this)
+            .setBandwidthMeter(meter)
             .setRenderersFactory(getRenderersFactory())
             .setMediaSourceFactory(getMediaSourceFactory())
             .setAudioAttributes(AudioAttributes.DEFAULT, true)

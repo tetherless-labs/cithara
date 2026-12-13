@@ -169,10 +169,6 @@ public class PlayerControllerFragment extends Fragment {
             if (PlayPauseRule.changedBy(events)) renderPlayPause();
         }
     };
-    private View playerErrorCard;
-    private TextView playerErrorReason;
-    private TextView playerStillTrying;
-    private MaterialButton playerErrorSkip;
     private PlaybackStatusTracker playbackStatusTracker;
 
     private MainActivity activity;
@@ -328,25 +324,7 @@ public class PlayerControllerFragment extends Fragment {
         playPauseButton.setOnClickListener(v -> PlayPauseRule.onTap(playPausePlayer));
         playButtonLoadingDescription = new LoadingDescription(playPauseButton);
         renderPlayPause();
-        playerErrorCard = bind.getRoot().findViewById(R.id.player_error_card);
-        playerErrorReason = bind.getRoot().findViewById(R.id.player_error_reason);
-        playerStillTrying = bind.getRoot().findViewById(R.id.player_still_trying);
-        playerErrorSkip = bind.getRoot().findViewById(R.id.player_error_skip);
-        // Retry prepares the player again and plays from where it stopped; Skip plays the next song.
-        bind.getRoot().findViewById(R.id.player_error_retry).setOnClickListener(v -> {
-            MediaBrowser browser = getBrowser();
-            if (browser == null) return;
-            browser.prepare();
-            browser.play();
-        });
-        playerErrorSkip.setOnClickListener(v -> {
-            MediaBrowser browser = getBrowser();
-            if (browser == null) return;
-            browser.seekToNextMediaItem();
-            browser.prepare();
-            browser.play();
-        });
-        playbackStatusTracker = new PlaybackStatusTracker(PlaybackStatusTracker::isDeviceOnline, this::renderPlaybackStatus);
+        playbackStatusTracker = new PlaybackStatusTracker(this::renderPlaybackStatus);
     }
 
     /** Puts the controls on [player] (null: none) and makes the play/pause button follow it. */
@@ -375,24 +353,11 @@ public class PlayerControllerFragment extends Fragment {
         playPauseButton.setAlpha(enabled ? 1f : 0.3f);
     }
 
-    /** The ring around the play button while the song loads, and the card when it failed. */
+    /** The ring around the play button while the song loads. */
     private void renderPlaybackStatus(PlaybackStatus status) {
         if (bind == null) return;
         PlaybackRing.show(bufferingRing, status.getBuffering());
         playButtonLoadingDescription.set(status.getBuffering() ? getString(R.string.player_buffering_description) : null);
-
-        // After about 10 s of loading: "Still trying to reach the server…" (not under the error card).
-        playerStillTrying.setVisibility(status.getStillTrying() && status.getFailure() == null ? View.VISIBLE : View.GONE);
-
-        boolean failed = status.getFailure() != null;
-        if (failed) {
-            playerErrorReason.setText(status.failureText(requireContext()));
-            MediaBrowser browser = getBrowser();
-            playerErrorSkip.setVisibility(browser != null && browser.hasNextMediaItem() ? View.VISIBLE : View.GONE);
-        }
-        playerErrorCard.setVisibility(failed ? View.VISIBLE : View.GONE);
-        // The cover steps back while the card is up.
-        playerMediaCoverViewPager.setAlpha(failed ? 0.55f : 1f);
     }
 
     /**

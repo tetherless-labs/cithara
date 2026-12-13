@@ -14,7 +14,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
 import com.gesaracino.cithara.service.MediaService
-import com.gesaracino.cithara.ui.playback.PlaybackStatusTracker
+import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.util.PlaybackFailure
 import com.gesaracino.cithara.util.PlaybackFailureReason
 import com.google.common.util.concurrent.ListenableFuture
@@ -54,7 +54,7 @@ data class PlayerFailure(
          * Reads [error] as the status tracker of the player screen does. [deviceOnline] decides
          * "no connection" against "the server stopped responding".
          */
-        fun of(error: PlaybackException, deviceOnline: Boolean = PlaybackStatusTracker.isDeviceOnline()): PlayerFailure {
+        fun of(error: PlaybackException, deviceOnline: Boolean = NetworkGraph.offlineMode.isDeviceConnected()): PlayerFailure {
             val subsonic = PlaybackFailure.subsonicCodeOf(error.message, error.cause?.message)
             val http = PlaybackFailure.httpStatusOf(error.message, error.cause?.message)
             return PlayerFailure(
@@ -279,6 +279,9 @@ internal class PlaybackProbe(private val instrumentation: Instrumentation) : Pla
     private val context: Context = instrumentation.targetContext
     private val started = SystemClock.elapsedRealtime()
     private val log = ConcurrentLinkedQueue<String>()
+
+    /** Every event with its time on the probe's clock, never trimmed: what [firstEventAfter] and [lastEventAt] read. */
+    private val timedEvents = ConcurrentLinkedQueue<Pair<Long, String>>()
     private lateinit var browser: MediaBrowser
     private var closed = false
 
@@ -510,8 +513,22 @@ internal class PlaybackProbe(private val instrumentation: Instrumentation) : Pla
     fun events(): String = log.toList().takeLast(MAX_EVENTS).joinToString("; ")
 
     fun note(event: String) {
-        log += "${SystemClock.elapsedRealtime() - started}ms $event"
+        val at = SystemClock.elapsedRealtime() - started
+        log += "${at}ms $event"
+        timedEvents += at to event
     }
+
+    /** The probe's clock now: the unit of the times in [events], [firstEventAfter] and [lastEventAt]. */
+    fun nowMs(): Long = SystemClock.elapsedRealtime() - started
+
+    /** When the first event that starts with [prefix] happened at or after [afterMs] on the probe's clock, or null. */
+    fun firstEventAfter(prefix: String, afterMs: Long = 0): Long? =
+        timedEvents.firstOrNull { it.first >= afterMs && it.second.startsWith(prefix) }?.first
+
+    /** When the last event that starts with [prefix] happened, on the probe's clock, or null. */
+    fun lastEventAt(prefix: String): Long? = timedEvents.lastOrNull { it.second.startsWith(prefix) }?.first
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = note("playWhenReady $playWhenReady")
 
     override fun onPlaybackStateChanged(playbackState: Int) = note("state ${PlayerSnapshot.stateName(playbackState)}")
 

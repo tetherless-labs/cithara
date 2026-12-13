@@ -1439,27 +1439,16 @@
     <string name="player_control_pause">Pause</string>
     <!-- The play button while the song is loading -->
     <string name="player_buffering_description">Loading, tap to pause</string>
-    <!-- The card under the title when a song fails to play, with its reasons -->
-    <string name="player_error_title">Couldn\'t play this song.</string>
-    <string name="player_error_no_connection">No connection.</string>
-    <string name="player_error_server_stopped">The server stopped responding.</string>
+    <!-- The popup when a song fails to play: offline, or the title followed by the reason -->
+    <string name="player_error_offline">You\'re offline. Couldn\'t play this song.</string>
+    <string name="player_error_with_reason">Couldn\'t play this song. %1$s</string>
     <string name="player_error_access_refused">The server refused access.</string>
     <string name="player_error_not_on_server">The song isn\'t on the server any more.</string>
     <string name="player_error_unsupported_format">This file\'s format isn\'t supported.</string>
     <string name="player_error_other">Something went wrong.</string>
-    <string name="player_error_skip">Skip</string>
     <string name="player_error_retry">Retry</string>
-    <!-- The line under the title when a song has been loading for a while with the server unanswered -->
-    <string name="player_still_trying">Still trying to reach the server…</string>
-    <!-- The notification and car message when offline playback passes over songs that are not on the phone, or stops -->
-    <plurals name="playback_skipped_offline">
-        <item quantity="one">Skipped a song that isn\'t available offline.</item>
-        <item quantity="other">Skipped %d songs that aren\'t available offline.</item>
-    </plurals>
-    <string name="playback_stopped_offline">Playback stopped: the next songs aren\'t available offline.</string>
+    <!-- The notification and car message when a song stops because the server could not be reached, or the app is offline and the song is not on the phone -->
     <string name="playback_stopped_offline_this_song">Playback stopped: this song isn\'t available offline.</string>
-    <!-- The mini player's second line when a song fails to play -->
-    <string name="player_error_mini">Couldn\'t play · Tap for details</string>
     <string name="content_description_sort">Sort</string>
     <string name="content_description_filter">Filter</string>
     <string name="content_description_back">Back</string>

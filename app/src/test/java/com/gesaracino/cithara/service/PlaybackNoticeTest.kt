@@ -24,26 +24,11 @@ class PlaybackNoticeTest {
     }
 
     @Test
-    fun skip_isShownWithItsCount_andEndsOnlyWhenItsTimeRunsOut() {
-        val notice = PlaybackNotice()
-        notice.showSkip("Skipped 2 songs that aren't available offline.")
-        assertEquals(PlaybackNotice.Kind.SKIP, notice.kind)
-        assertEquals("Skipped 2 songs that aren't available offline.", notice.contentText("Artist"))
-        // The skip's own seek is a transition, and playing goes on: neither ends it.
-        assertFalse(notice.onItemTransition())
-        assertFalse(notice.onPlayRequested())
-        assertEquals("Skipped 2 songs that aren't available offline.", notice.contentText("Artist"))
-        assertTrue(notice.onSkipExpired())
-        assertEquals("Artist", notice.contentText("Artist"))
-    }
-
-    @Test
     fun stop_endsOnPlayRequested() {
         val notice = PlaybackNotice()
         notice.showStop("Playback stopped")
         assertEquals(PlaybackNotice.Kind.STOP, notice.kind)
         assertEquals("Playback stopped", notice.contentText("Artist"))
-        assertFalse(notice.onSkipExpired())
         assertTrue(notice.onPlayRequested())
         assertNull(notice.kind)
         assertEquals("Artist", notice.contentText("Artist"))
@@ -59,14 +44,12 @@ class PlaybackNoticeTest {
     }
 
     @Test
-    fun aStopReplacesASkip_andASkipTimerCannotClearIt() {
+    fun clear_withdrawsTheNoticeOnce() {
         val notice = PlaybackNotice()
-        notice.showSkip("Skipped a song")
         notice.showStop("Playback stopped")
-        assertFalse(notice.onSkipExpired())
-        assertEquals("Playback stopped", notice.contentText("Artist"))
         assertTrue(notice.clear())
         assertFalse(notice.clear())
+        assertEquals("Artist", notice.contentText("Artist"))
     }
 
     @Test

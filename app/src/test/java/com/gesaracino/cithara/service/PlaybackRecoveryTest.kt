@@ -6,6 +6,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -17,9 +20,10 @@ import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 
 /**
- * The service's recovery after a network error (#682, BAT-01): when the player is prepared again,
- * when it stops trying and pauses, and what cancels a retry that is waiting. The player is a mock
- * whose prepare() only counts, so a retry that was not cancelled shows as one more prepare.
+ * The service's recovery while the user waits for sound (#682, BAT-01): when the player is prepared
+ * again, when it gives up (paused and stopped), and what closes a wait or cancels a retry. The player
+ * is a mock whose prepare() only counts, so a retry that was not cancelled shows as one more prepare;
+ * the state it reports is driven by the test, together with the clock and the looper.
  */
 @RunWith(AndroidJUnit4::class)
 class PlaybackRecoveryTest {
@@ -29,18 +33,24 @@ class PlaybackRecoveryTest {
     private val player = mock<Player>()
     private var state = Player.STATE_IDLE
     private var playWhenReady = true
+    private var suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
     private var error: PlaybackException? = null
     private var allowed = true
     private var now = 1_000_000L
     private var mediaId = "song-a"
+    private var lastAnswer: Long? = null
 
     private val looper = shadowOf(Looper.getMainLooper())
     private var networkUp = true
-    private val recovery = PlaybackRecovery(Handler(Looper.getMainLooper()), { allowed }, { now }, hasNetwork = { networkUp })
+    private val recovery = PlaybackRecovery(
+        Handler(Looper.getMainLooper()), { allowed }, { now },
+        hasNetwork = { networkUp }, lastAnswerAt = { lastAnswer },
+    )
 
     init {
         whenever(player.playbackState).thenAnswer { state }
         whenever(player.playWhenReady).thenAnswer { playWhenReady }
+        whenever(player.playbackSuppressionReason).thenAnswer { suppression }
         whenever(player.playerError).thenAnswer { error }
         whenever(player.currentMediaItem).thenAnswer { MediaItem.Builder().setMediaId(mediaId).build() }
     }
@@ -49,7 +59,7 @@ class PlaybackRecoveryTest {
     private fun advance(ms: Long) {
         var left = ms
         while (left > 0) {
-            val step = minOf(left, 1_000L)
+            val step = minOf(left, 500L)
             now += step
             looper.idleFor(Duration.ofMillis(step))
             left -= step
@@ -65,37 +75,151 @@ class PlaybackRecoveryTest {
     }
 
     private fun buffering() {
+        error = null
         state = Player.STATE_BUFFERING
         recovery.onPlaybackStateChanged(player, state)
     }
 
+    private fun ready() {
+        state = Player.STATE_READY
+        recovery.onPlaybackStateChanged(player, state)
+    }
+
+    /** The user presses Play on an idle player: it prepares, which is not our own prepare. */
+    private fun userPlay() {
+        playWhenReady = true
+        recovery.onPlayWhenReadyChanged(player)
+        buffering()
+    }
+
+    private fun pause() {
+        playWhenReady = false
+        recovery.onPlayWhenReadyChanged(player)
+    }
+
     private fun prepares(count: Int) = verify(player, times(count)).prepare()
 
-    /** The first error, its immediate retry, and the retry loading. */
-    private fun failAndRetry() {
-        fail()
-        looper.idle()
-        buffering()
+    private fun gaveUp() {
+        verify(player).pause()
+        verify(player).stop()
     }
 
-    /** A server that refuses: each attempt fails 3 s after it starts, then the next one waits. */
-    private fun retryCycle(waitMs: Long) {
-        advance(3_000)
-        fail()
-        advance(waitMs)
-        buffering()
+    private fun hasNotGivenUp() {
+        verify(player, never()).pause()
+        verify(player, never()).stop()
     }
 
-    /** The four retries (at 0, 8, 26 and 59 s) and the error at 62 s that gives up. */
-    private fun useUpTheRetries() {
-        failAndRetry()
-        retryCycle(5_000)
-        retryCycle(15_000)
-        retryCycle(30_000)
-        advance(3_000)
-        fail()
-        advance(0)
+    // ─── The deadline ───────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun aConnectionThatNeverAnswersFailsAfterEightSeconds() {
+        buffering()
+        advance(7_999)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+        assertTrue(recovery.givenUpForConnectivity)
+        prepares(0)
     }
+
+    @Test
+    fun anItemThatPlayedGetsTwelveSecondsToReconnect() {
+        buffering()
+        ready()
+        advance(5_000)
+        buffering()
+        advance(11_999)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+    }
+
+    @Test
+    fun anAnswerInsideTheWindowMovesTheDeadline() {
+        buffering()
+        advance(5_000)
+        lastAnswer = now
+        advance(7_999) // 12.999 s after the start, 7.999 s after the answer
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+    }
+
+    @Test
+    fun aSlowStreamThatKeepsDeliveringIsNeverFailed() {
+        buffering()
+        repeat(40) {
+            advance(5_000)
+            lastAnswer = now
+        }
+        hasNotGivenUp()
+        advance(8_000)
+        gaveUp()
+    }
+
+    @Test
+    fun readyEndsTheWait() {
+        buffering()
+        advance(3_000)
+        ready()
+        advance(120_000)
+        hasNotGivenUp()
+    }
+
+    @Test
+    fun aPausedPlayerNeverGivesUp() {
+        playWhenReady = false
+        buffering()
+        advance(60_000)
+        hasNotGivenUp()
+    }
+
+    @Test
+    fun pausingClosesTheWaitWithoutGivingUp() {
+        buffering()
+        advance(5_000)
+        pause()
+        advance(60_000)
+        hasNotGivenUp()
+        prepares(0)
+    }
+
+    @Test
+    fun aSuppressedPlaybackIsNotAWait() {
+        suppression = Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+        buffering()
+        advance(60_000)
+        hasNotGivenUp()
+
+        // The focus comes back while it is still buffering: the wait opens then.
+        suppression = Player.PLAYBACK_SUPPRESSION_REASON_NONE
+        recovery.onPlaybackSuppressionReasonChanged(player)
+        advance(7_999)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+    }
+
+    @Test
+    fun aSuppressionDuringAWaitClosesIt() {
+        buffering()
+        advance(3_000)
+        suppression = Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+        recovery.onPlaybackSuppressionReasonChanged(player)
+        advance(60_000)
+        hasNotGivenUp()
+    }
+
+    @Test
+    fun aStoppedPlayerWithNoErrorIsNotAWait() {
+        state = Player.STATE_IDLE
+        recovery.onPlaybackStateChanged(player, Player.STATE_IDLE)
+        advance(60_000)
+        hasNotGivenUp()
+        prepares(0)
+    }
+
+    // ─── Retries ────────────────────────────────────────────────────────────────────────────────
 
     @Test
     fun theFirstRetryIsPostedNotRunInsideTheErrorCallback() {
@@ -106,240 +230,137 @@ class PlaybackRecoveryTest {
     }
 
     @Test
-    fun theSecondRetryWaitsFiveSeconds() {
-        failAndRetry()
-        advance(3_000)
+    fun theSecondRetryWaitsOneSecond() {
         fail()
-        advance(4_999)
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        advance(999)
         prepares(1)
         advance(1)
         prepares(2)
     }
 
     @Test
-    fun givingUpPausesThePlayerAndPreparesNoMore() {
-        failAndRetry()
-        retryCycle(5_000)
-        retryCycle(15_000)
-        retryCycle(30_000)
-        prepares(4)
-        verify(player, never()).pause()
-
-        advance(3_000)
+    fun aRefusingServerIsRetriedWithinTheDeadlineThenFailed() {
+        // Each attempt fails after one second: retries at 0, 2 (after 1 s) and 5 s (after 2 s).
         fail()
-        prepares(4)
-        advance(0)
-        verify(player).pause()
-        advance(600_000)
-        prepares(4)
+        looper.idle()
+        buffering()
+        advance(1_000)
+        fail()
+        advance(1_000)
+        buffering()
+        advance(1_000)
+        fail()
+        advance(2_000)
+        buffering()
+        prepares(3)
+        advance(1_000)
+        hasNotGivenUp()
+        fail() // at 6 s: the next retry would start at 10 s, after the deadline
+        advance(1_999)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+        prepares(3)
     }
 
     @Test
-    fun afterGivingUpTheNextPlayStartsAFreshEpisode() {
-        useUpTheRetries()
-        prepares(4)
-
-        // The user presses Play: the player leaves idle, not by our prepare.
-        buffering()
+    fun givingUpCancelsTheRetryThatWasWaiting() {
         fail()
         looper.idle()
+        buffering()
+        advance(7_500)
+        fail() // the retry waits one second, until 8.5 s
+        advance(500)
+        gaveUp()
+        advance(60_000)
+        prepares(1)
+    }
+
+    @Test
+    fun onceTheRetriesAreSpentThePlayerWaitsForTheDeadline() {
+        // A song that played: twelve seconds of silence allowed; the server answers each attempt.
+        buffering()
+        ready()
+        advance(1_000)
+        buffering()
+        repeat(5) {
+            lastAnswer = now
+            fail()
+            advance(4_000)
+            buffering()
+        }
+        prepares(5)
+        // The sixth failure schedules nothing; the wait ends twelve seconds after the last answer.
+        lastAnswer = now
+        fail()
+        advance(11_999)
+        prepares(5)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
         prepares(5)
     }
 
     @Test
-    fun aRetryThatComesDueAfterTheDeviceSleptGivesUpInsteadOfPreparing() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        // The phone sleeps through the wait: the clock moves, the timer fires late.
-        now += 300_000
-        looper.idleFor(Duration.ofMillis(5_000))
-        prepares(1)
-        verify(player).pause()
-    }
-
-    @Test
-    fun aNetworkChangeDuringAWaitRetriesAtOnce() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        recovery.onNetworkChanged(player)
-        prepares(2)
-        // The wait that was pending is gone.
-        advance(60_000)
-        prepares(2)
-    }
-
-    @Test
-    fun aNetworkChangeAfterGivingUpDoesNothing() {
-        useUpTheRetries()
-        verify(player).pause()
-
-        recovery.onNetworkChanged(player)
-        advance(0)
-        prepares(4)
-    }
-
-    @Test
-    fun aNetworkChangeShortlyAfterTheErrorRetriesAPausedPlayer() {
-        playWhenReady = false
+    fun aStreamThatPlaysAFewSecondsAndDropsKeepsItsRetryCount() {
         fail()
         looper.idle()
         buffering()
-        advance(3_000)
-        fail()
-        prepares(1)
-
-        recovery.onNetworkChanged(player)
-        prepares(2)
-    }
-
-    @Test
-    fun aNetworkChangeLongAfterTheErrorDoesNothing() {
-        playWhenReady = false
-        fail()
-        looper.idle()
-        buffering()
-        advance(3_000)
-        fail()
-        advance(PlaybackRecovery.RESTART_AFTER_ERROR_WINDOW_MS)
-
-        recovery.onNetworkChanged(player)
-        prepares(1)
-    }
-
-    @Test
-    fun aNetworkChangeWithNothingFailedDoesNothing() {
-        state = Player.STATE_READY
-        recovery.onNetworkChanged(player)
-        prepares(0)
-    }
-
-    @Test
-    fun aUserRetryDuringAWaitCancelsOursAndStartsAFreshEpisode() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        // The user presses Play or Retry: the player leaves idle, not by our prepare.
-        buffering()
-        advance(60_000)
-        prepares(1)
-
-        // The next failure is the first of a fresh episode: retried at once, not after five seconds.
-        fail()
-        looper.idle()
-        prepares(2)
-    }
-
-    @Test
-    fun ourOwnPrepareDoesNotEndTheEpisode() {
-        failAndRetry()
-        advance(3_000)
-        fail()
+        ready()
         advance(5_000)
-        buffering()
-        prepares(2)
-        advance(3_000)
-        // Still the same episode: the third retry waits fifteen seconds.
+        // It drops again within HELD_MS: the same episode, the second retry waits one second.
         fail()
-        advance(14_999)
+        advance(999)
+        prepares(1)
+        advance(1)
+        prepares(2)
+        buffering()
+        ready()
+        advance(5_000)
+        fail()
+        advance(1_999)
         prepares(2)
         advance(1)
         prepares(3)
     }
 
     @Test
-    fun skippingDuringAWaitPreparesTheNextSongAtOnce() {
-        failAndRetry()
-        advance(3_000)
+    fun aStreamThatPlayedForAMinuteStartsAFreshEpisode() {
         fail()
-        // The skip moves to the next song; the idle player is not prepared by it.
-        error = null
-        mediaId = "song-b"
-        recovery.onMediaItemTransition(player, mediaId)
-        prepares(1)
         looper.idle()
-        prepares(2)
-        advance(60_000)
-        prepares(2)
-    }
-
-    @Test
-    fun replacingTheCurrentSongInPlaceKeepsTheBudgetAndTheWait() {
-        // A radio title or the Android Auto start index replaces the current item with the same id.
-        failAndRetry()
-        retryCycle(5_000)
-        retryCycle(15_000)
-        advance(3_000)
-        fail()
-
-        recovery.onMediaItemTransition(player, mediaId)
-        looper.idle()
-        prepares(3)
-        // The wait that was pending still ends on time.
-        advance(30_000)
-        prepares(4)
         buffering()
-
-        // And the budget was not renewed: the next error is the fifth, so it gives up.
-        advance(3_000)
+        advance(500)
         fail()
-        advance(0)
-        verify(player).pause()
-        prepares(4)
-    }
-
-    @Test
-    fun aHeartDuringAWaitDoesNotRetryAtOnce() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-
-        recovery.onMediaItemTransition(player, mediaId)
-        advance(4_999)
-        prepares(1)
-        advance(1)
-        prepares(2)
-    }
-
-    @Test
-    fun aClearedQueueDuringAWaitDropsTheRetryAndPreparesNothing() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        recovery.onMediaItemTransition(player, null)
-        advance(60_000)
-        prepares(1)
-    }
-
-    @Test
-    fun skippingAfterGivingUpChangesNothing() {
-        useUpTheRetries()
-
-        mediaId = "song-b"
-        recovery.onMediaItemTransition(player, mediaId)
-        advance(60_000)
-        prepares(4)
-    }
-
-    @Test
-    fun skippingWhileNothingWaitsPreparesNothing() {
-        state = Player.STATE_IDLE
-        mediaId = "song-b"
-        recovery.onMediaItemTransition(player, mediaId)
         advance(1_000)
-        prepares(0)
+        buffering()
+        prepares(2)
+        ready()
+        advance(60_000)
+        fail()
+        looper.idle() // the first retry of a fresh episode is not delayed
+        prepares(3)
     }
 
     @Test
-    fun pausingDuringAWaitDropsTheRetry() {
-        failAndRetry()
-        advance(3_000)
-        fail()
+    fun aPausedPlayerThatFailsIsNotRetriedAtAll() {
         playWhenReady = false
-        recovery.onPlayWhenReadyChanged(false)
+        fail()
         advance(60_000)
-        prepares(1)
+        prepares(0)
+        hasNotGivenUp()
+    }
+
+    @Test
+    fun aNonRecoverableErrorIsNotRetriedNorGivenUp() {
+        buffering()
+        fail(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND)
+        advance(60_000)
+        prepares(0)
+        hasNotGivenUp()
     }
 
     @Test
@@ -352,91 +373,14 @@ class PlaybackRecoveryTest {
 
     @Test
     fun aPlayerStoppedDuringAWaitIsNotPreparedWhenItComesDue() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        allowed = false
-        advance(60_000)
-        prepares(1)
-    }
-
-    @Test
-    fun aNonRecoverableErrorIsNotRetried() {
-        fail(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND)
-        advance(60_000)
-        prepares(0)
-    }
-
-    @Test
-    fun aReleasedRecoveryRunsNoRetry() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        recovery.release()
-        advance(60_000)
-        prepares(1)
-
-        fail()
-        advance(60_000)
-        prepares(1)
-    }
-
-    @Test
-    fun aResetDropsTheWaitingRetry() {
-        failAndRetry()
-        advance(3_000)
-        fail()
-        recovery.reset()
-        advance(60_000)
-        prepares(1)
-    }
-
-    // ─── No network, gateway errors (OUX-3.04) ──────────────────────────────────────────────────
-
-    @Test
-    fun withNoNetworkNoRetryIsScheduled() {
-        networkUp = false
-        fail()
-        advance(160_000)
-        prepares(0)
-    }
-
-    @Test
-    fun theNetworkChangeHookRetriesAnErrorThatWaitedForTheNetwork() {
-        networkUp = false
-        fail()
-        // The network is away for longer than the usual window of a young error, then comes back.
-        advance(120_000)
-        prepares(0)
-        networkUp = true
-        recovery.onNetworkChanged(player)
-        prepares(1)
-    }
-
-    @Test
-    fun theWaitForANetworkDoesNotSpendTheBudget() {
-        networkUp = false
-        repeat(6) {
-            fail()
-            advance(1_000)
-        }
-        networkUp = true
         fail()
         looper.idle()
-        prepares(1) // the first retry of a fresh budget
-    }
-
-    @Test
-    fun aRetryThatWaitedAndFoundTheNetworkGoneDoesNotPrepare() {
-        failAndRetry()
-        advance(3_000)
-        fail() // the second retry waits 5 s
-        networkUp = false
-        advance(5_000)
+        buffering()
+        advance(500)
+        fail()
+        allowed = false
+        advance(1_000)
         prepares(1)
-        networkUp = true
-        recovery.onNetworkChanged(player)
-        prepares(2)
     }
 
     @Test
@@ -456,5 +400,373 @@ class PlaybackRecoveryTest {
         recovery.onPlayerError(player, error!!)
         advance(60_000)
         prepares(0)
+    }
+
+    // ─── After giving up ────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun afterGivingUpNothingPreparesThePlayer() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(7_500)
+        fail()
+        advance(500)
+        gaveUp()
+        recovery.onNetworkChanged(player)
+        advance(600_000)
+        prepares(1)
+    }
+
+    @Test
+    fun theNetworkComingBackAfterGivingUpDoesNotResumePlayback() {
+        networkUp = false
+        buffering()
+        advance(8_000)
+        gaveUp()
+        networkUp = true
+        recovery.onNetworkChanged(player)
+        advance(60_000)
+        prepares(0)
+    }
+
+    @Test
+    fun skippingAfterGivingUpChangesNothing() {
+        buffering()
+        advance(8_000)
+        gaveUp()
+        state = Player.STATE_IDLE
+        recovery.onPlaybackStateChanged(player, Player.STATE_IDLE)
+        pause()
+        mediaId = "song-b"
+        recovery.onMediaItemTransition(player, mediaId)
+        advance(60_000)
+        prepares(0)
+    }
+
+    @Test
+    fun theUsersPlayAfterGivingUpIsAFreshStartWithTheConnectBudget() {
+        buffering()
+        advance(8_000)
+        verify(player).stop()
+        state = Player.STATE_IDLE
+        recovery.onPlaybackStateChanged(player, Player.STATE_IDLE)
+        pause()
+
+        userPlay()
+        advance(7_999)
+        verify(player, times(1)).pause()
+        advance(1)
+        verify(player, times(2)).pause()
+    }
+
+    @Test
+    fun theUsersPlayAfterGivingUpStartsAFreshEpisode() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        advance(1_000)
+        buffering()
+        prepares(2)
+        advance(7_000)
+        gaveUp()
+        pause()
+        error = PlaybackException(null, null, networkDown)
+        state = Player.STATE_IDLE
+        recovery.onPlaybackStateChanged(player, state)
+
+        userPlay()
+        fail()
+        looper.idle() // the first retry of a fresh episode, not the third
+        prepares(3)
+    }
+
+    // ─── The network and the user ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun aNetworkChangeDuringAWaitRetriesAtOnce() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        recovery.onNetworkChanged(player)
+        prepares(2)
+        // The retry that was pending is gone.
+        advance(1_000)
+        prepares(2)
+    }
+
+    @Test
+    fun aNetworkChangeOutsideAWaitDoesNothing() {
+        playWhenReady = false
+        fail()
+        recovery.onNetworkChanged(player)
+        prepares(0)
+    }
+
+    @Test
+    fun aNetworkChangeWithNothingFailedDoesNothing() {
+        state = Player.STATE_READY
+        recovery.onNetworkChanged(player)
+        prepares(0)
+    }
+
+    @Test
+    fun withNoNetworkNoRetryIsScheduledAndTheWaitEndsAtItsDeadline() {
+        networkUp = false
+        fail()
+        advance(7_999)
+        prepares(0)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+        prepares(0)
+    }
+
+    @Test
+    fun theNetworkChangeHookRetriesAnErrorThatWaitedForTheNetwork() {
+        networkUp = false
+        fail()
+        advance(5_000)
+        prepares(0)
+        networkUp = true
+        recovery.onNetworkChanged(player)
+        prepares(1)
+    }
+
+    @Test
+    fun aRetryThatWaitedAndFoundTheNetworkGoneDoesNotPrepare() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail() // the second retry waits 1 s
+        networkUp = false
+        advance(1_000)
+        prepares(1)
+        networkUp = true
+        recovery.onNetworkChanged(player)
+        prepares(2)
+    }
+
+    @Test
+    fun aUserRetryDuringAWaitCancelsOursAndStartsAFreshEpisode() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        // The user presses Play or Retry: the player leaves idle, not by our prepare.
+        buffering()
+        advance(900)
+        prepares(1)
+
+        // The next failure is the first of a fresh episode: retried at once, not after a second.
+        fail()
+        looper.idle()
+        prepares(2)
+    }
+
+    @Test
+    fun ourOwnPrepareDoesNotEndTheEpisode() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        advance(1_000)
+        buffering()
+        prepares(2)
+        advance(500)
+        // Still the same episode: the third retry waits two seconds.
+        fail()
+        advance(1_999)
+        prepares(2)
+        advance(1)
+        prepares(3)
+    }
+
+    // ─── Another song ───────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun skippingDuringAWaitPreparesTheNextSongAtOnceWithAFreshBudget() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        // The skip moves to the next song; the idle player is not prepared by it.
+        error = null
+        mediaId = "song-b"
+        recovery.onMediaItemTransition(player, mediaId)
+        prepares(1)
+        looper.idle()
+        prepares(2)
+        buffering()
+        // The connect budget starts again at the skip: the old deadline passes quietly.
+        advance(7_999)
+        hasNotGivenUp()
+        advance(1)
+        gaveUp()
+    }
+
+    @Test
+    fun replacingTheCurrentSongInPlaceKeepsTheBudgetAndTheWait() {
+        // A radio title or the Android Auto start index replaces the current item with the same id.
+        buffering()
+        advance(6_000)
+        recovery.onMediaItemTransition(player, mediaId)
+        advance(2_000)
+        gaveUp()
+        prepares(0)
+    }
+
+    @Test
+    fun aHeartDuringAWaitDoesNotRetryAtOnce() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        recovery.onMediaItemTransition(player, mediaId)
+        advance(999)
+        prepares(1)
+        advance(1)
+        prepares(2)
+    }
+
+    @Test
+    fun aClearedQueueDuringAWaitDropsTheRetryAndPreparesNothing() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        error = null
+        recovery.onMediaItemTransition(player, null)
+        advance(60_000)
+        prepares(1)
+    }
+
+    @Test
+    fun skippingWhileNothingWaitsPreparesNothing() {
+        state = Player.STATE_IDLE
+        mediaId = "song-b"
+        recovery.onMediaItemTransition(player, mediaId)
+        advance(10_000)
+        prepares(0)
+        hasNotGivenUp()
+    }
+
+    // ─── Release and reset ──────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun aReleasedRecoveryRunsNothing() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        recovery.release()
+        advance(60_000)
+        prepares(1)
+        hasNotGivenUp()
+
+        fail()
+        advance(60_000)
+        prepares(1)
+    }
+
+    @Test
+    fun aResetDropsTheRetryAndTheWatchdog() {
+        fail()
+        looper.idle()
+        buffering()
+        advance(500)
+        fail()
+        recovery.reset()
+        advance(60_000)
+        prepares(1)
+        hasNotGivenUp()
+    }
+
+    // ─── The service's hooks: wait opened, give up now, the watchdog after READY ────────────────
+
+    private val opened = mutableListOf<Boolean>()
+    private var givenUpCalls = 0
+
+    private fun hooked() = PlaybackRecovery(
+        Handler(Looper.getMainLooper()), { allowed }, { now },
+        hasNetwork = { networkUp }, lastAnswerAt = { lastAnswer },
+        onGiveUp = { givenUpCalls++ },
+        onWaitOpened = { _, connecting -> opened.add(connecting) },
+    )
+
+    @Test
+    fun aWaitOpenedForAFirstConnectionSaysConnecting_oneAfterReadySaysReconnecting() {
+        val r = hooked()
+        state = Player.STATE_BUFFERING
+        r.onPlaybackStateChanged(player, state)
+        assertEquals(listOf(true), opened)
+        // Another event inside the same wait does not open it again.
+        r.onPlayWhenReadyChanged(player)
+        assertEquals(listOf(true), opened)
+
+        state = Player.STATE_READY
+        r.onPlaybackStateChanged(player, state)
+        state = Player.STATE_BUFFERING
+        r.onPlaybackStateChanged(player, state)
+        assertEquals(listOf(true, false), opened)
+    }
+
+    @Test
+    fun noWaitOpens_noCallback() {
+        val r = hooked()
+        playWhenReady = false
+        state = Player.STATE_BUFFERING
+        r.onPlaybackStateChanged(player, state)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun giveUpNow_givesUpLikeTheWatchdog() {
+        val r = hooked()
+        state = Player.STATE_BUFFERING
+        r.onPlaybackStateChanged(player, state)
+        r.giveUpNow(player)
+        assertEquals(1, givenUpCalls)
+        assertTrue(r.givenUpForConnectivity)
+        // The watchdog was cancelled: it does not give up a second time at the deadline.
+        advance(60_000)
+        assertEquals(1, givenUpCalls)
+        // A second call is ignored.
+        r.giveUpNow(player)
+        assertEquals(1, givenUpCalls)
+        prepares(0)
+    }
+
+    @Test
+    fun giveUpNow_isIgnoredAfterRelease() {
+        val r = hooked()
+        r.release()
+        r.giveUpNow(player)
+        assertEquals(0, givenUpCalls)
+        assertFalse(r.givenUpForConnectivity)
+    }
+
+    @Test
+    fun readyCancelsTheWatchdog() {
+        val r = hooked()
+        state = Player.STATE_BUFFERING
+        r.onPlaybackStateChanged(player, state)
+        state = Player.STATE_READY
+        r.onPlaybackStateChanged(player, state)
+        // No watchdog is left posted.
+        assertEquals(Duration.ZERO, looper.nextScheduledTaskTime)
+        advance(60_000)
+        assertEquals(0, givenUpCalls)
     }
 }

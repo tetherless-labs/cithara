@@ -162,7 +162,7 @@ object QueuePreloader {
             Log.d(TAG, "Pre-cache aborted for ${MediaLogLabel.of(uri)}: ${MediaLogLabel.failure(exception)}")
             // When connectivity was just lost, keep whatever got cached: it is a
             // valid prefix written in one continuous run, and it is exactly what
-            // an imminent offline skip needs to keep playing. The player's own
+            // a song that has to play on after the connection is lost needs to keep playing. The player's own
             // close() policy (and the start-clean removal above) cleans it up
             // later. While still online, apply the usual unknown-length cleanup
             // so playback never resumes into a mismatched fresh transcode.

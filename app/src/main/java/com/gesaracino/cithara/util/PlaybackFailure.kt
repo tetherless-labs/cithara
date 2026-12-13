@@ -20,22 +20,12 @@ enum class PlaybackFailureReason {
 }
 
 /**
- * The rules behind the player's buffering ring and error card, with no Android in them so they can
- * be tested. The service's recovery (#682) and the screens share [isRecoverable].
+ * The rules behind the player's buffering ring and failure notices, with no Android in them so they
+ * can be tested. The service's recovery (#682) and the screens share [isRecoverable].
  */
 object PlaybackFailure {
     /** Buffering shorter than this shows nothing, so a quick seek does not flicker the ring. */
     const val BUFFERING_DELAY_MS = 500L
-
-    /**
-     * How long, from its first recoverable error, the service may take to mend a stream with its
-     * automatic re-prepare before the player says it failed. The card comes sooner when the device
-     * has no network or when that re-prepare fails.
-     */
-    const val RECOVERY_WINDOW_MS = 3_000L
-
-    /** A song that has been buffering this long gets the line "Still trying to reach the server…" next to the ring. */
-    const val STILL_TRYING_MS = 10_000L
 
     /**
      * Errors the service tries to mend by preparing the player again: a network that went away or
@@ -115,6 +105,18 @@ object PlaybackFailure {
             text?.let { subsonicError.find(it)?.groupValues?.get(1)?.toIntOrNull() }
         }
 
+    /** The code of the Subsonic error named in the exception's texts, or null. */
+    @JvmStatic
+    fun subsonicCodeOf(error: PlaybackException): Int? = subsonicCodeOf(error.message, error.cause?.message)
+
+    /**
+     * [reasonOf] for an exception, as the screens and the service read it: its code, the HTTP status and the Subsonic
+     * code named in its texts, and whether the device has a network.
+     */
+    @JvmStatic
+    fun reasonOf(error: PlaybackException, deviceOnline: Boolean): PlaybackFailureReason =
+        reasonOf(error.errorCode, httpStatusOf(error), deviceOnline, subsonicCodeOf(error))
+
     /**
      * What to tell the user. A Subsonic error the server sent in place of the audio
      * ([subsonicCode]) comes first: 70 is a song that is gone, 50 a refused access, 40 to 44 a sign-in
@@ -153,43 +155,5 @@ object PlaybackFailure {
             PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> PlaybackFailureReason.UNSUPPORTED_FORMAT
             else -> PlaybackFailureReason.OTHER
         }
-    }
-}
-
-/**
- * Decides when an error reaches the user. Any error the service cannot mend is shown at once. So is
- * a recoverable one when the device has no network or the server is already known to be unreachable
- * (the automatic retry cannot succeed) and one that fails a second time in a row (the retry failed). The first recoverable error with a network
- * is left to the service's retry: it is shown only if it is still there once
- * [PlaybackFailure.RECOVERY_WINDOW_MS] has passed. [reset] when playback is back (ready, playing)
- * or the song changes.
- */
-class PlaybackErrorGate {
-    enum class Verdict {
-        /** Show the error card now. */
-        SHOW_NOW,
-
-        /** Wait [PlaybackFailure.RECOVERY_WINDOW_MS] and show it only if the error is still there. */
-        CHECK_LATER,
-    }
-
-    private var recoverableFailures = 0
-
-    /** Whether a first recoverable failure is waiting for the service's retry. */
-    val waitingForRetry: Boolean
-        get() = recoverableFailures == 1
-
-    /**
-     * [httpStatus] is the error's HTTP status when it has one; [appOffline] is the app's offline state
-     * (no network, or the server already marked unreachable).
-     */
-    fun onError(errorCode: Int, deviceOnline: Boolean = true, httpStatus: Int? = null, appOffline: Boolean = false): Verdict {
-        if (!PlaybackFailure.isRecoverable(errorCode, httpStatus)) return Verdict.SHOW_NOW
-        recoverableFailures++
-        return if (!deviceOnline || appOffline || recoverableFailures >= 2) Verdict.SHOW_NOW else Verdict.CHECK_LATER
-    }
-
-    fun reset() {
-        recoverableFailures = 0
     }
 }

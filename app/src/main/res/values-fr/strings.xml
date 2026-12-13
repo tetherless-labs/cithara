@@ -1432,24 +1432,14 @@
     <string name="player_control_play">Lire</string>
     <string name="player_control_pause">Pause</string>
     <string name="player_buffering_description">Chargement, touchez pour mettre en pause</string>
-    <string name="player_error_title">Impossible de lire ce titre.</string>
-    <string name="player_error_no_connection">Aucune connexion.</string>
-    <string name="player_error_server_stopped">Le serveur ne répond plus.</string>
+    <string name="player_error_offline">Vous êtes hors ligne. Impossible de lire ce titre.</string>
+    <string name="player_error_with_reason">Impossible de lire ce titre. %1$s</string>
     <string name="player_error_access_refused">Le serveur a refusé l’accès.</string>
     <string name="player_error_not_on_server">Le titre n’est plus sur le serveur.</string>
     <string name="player_error_unsupported_format">Le format de ce fichier n’est pas pris en charge.</string>
     <string name="player_error_other">Une erreur s’est produite.</string>
-    <string name="player_error_skip">Passer</string>
     <string name="player_error_retry">Réessayer</string>
-    <string name="player_still_trying">Tentative de connexion au serveur en cours…</string>
-    <plurals name="playback_skipped_offline">
-        <item quantity="one">%d titre indisponible hors ligne a été ignoré.</item>
-        <item quantity="many">%d de titres indisponibles hors ligne ont été ignorés.</item>
-        <item quantity="other">%d titres indisponibles hors ligne ont été ignorés.</item>
-    </plurals>
-    <string name="playback_stopped_offline">Lecture arrêtée : les titres suivants ne sont pas disponibles hors ligne.</string>
     <string name="playback_stopped_offline_this_song">Lecture arrêtée : ce titre n’est pas disponible hors ligne.</string>
-    <string name="player_error_mini">Lecture impossible · Touchez pour les détails</string>
     <string name="content_description_sort">Trier</string>
     <string name="content_description_filter">Filtrer</string>
     <string name="content_description_back">Retour</string>

@@ -149,6 +149,29 @@ class ActionFeedbackTest {
     }
 
     @Test
+    fun theRetryOfAFailedSongStaysAsLongAsUndo() {
+        assertEquals(ActionFeedback.UNDO_DURATION_MS, ActionFeedback.durationFor(R.string.player_error_retry))
+        assertEquals(ActionFeedback.UNDO_DURATION_MS, ActionFeedback.make(host(), "Couldn't play this song.", R.string.player_error_retry).duration)
+        // The other Retry (a failed load of a screen) keeps the long duration.
+        assertEquals(Snackbar.LENGTH_LONG, ActionFeedback.durationFor(R.string.action_feedback_retry))
+    }
+
+    @Test
+    fun aMessageWithAHandleCanBeDismissedWithoutHarmWhereNothingCanBeTakenAway() {
+        // A toast and the Up next sheet's bar go by themselves: the handle does nothing.
+        ActionFeedback.showWithHandle(activity(), "Couldn't play this song.", R.string.player_error_retry) { }.dismiss()
+        assertEquals("Couldn't play this song.", ShadowToast.getTextOfLatestToast())
+
+        val overlay = overlayActivity()
+        val shown = mutableListOf<Shown>()
+        overlay.overlay = ActionFeedback.OverlayHost { text, label, action -> shown += Shown(text, label, action) }
+        ActionFeedback.showWithHandle(overlay, "Couldn't play this song.", R.string.player_error_retry) { }.dismiss()
+        assertEquals(R.string.player_error_retry, shown.single().actionLabel)
+
+        ActionFeedback.showWithHandle(null, "x", 0, null).dismiss()
+    }
+
+    @Test
     fun otherSnackbarsKeepTheirDuration() {
         assertEquals(Snackbar.LENGTH_LONG, ActionFeedback.durationFor(0))
         assertEquals(Snackbar.LENGTH_LONG, ActionFeedback.durationFor(R.string.action_feedback_retry))

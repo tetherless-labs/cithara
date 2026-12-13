@@ -85,11 +85,12 @@ object PlayPauseRule {
 
     /**
      * A tap on the button: it does what its icon shows, so Pause pauses and Play plays (preparing a
-     * stopped or failed player first, and starting an ended queue again).
+     * stopped or failed player first, and starting an ended queue again). Play first checks the server
+     * when it is marked unreachable ([PlayRequest]), so a server that came back is not treated as offline.
      */
     @JvmStatic
     fun onTap(player: Player?) {
         if (player == null) return
-        if (showsPause(player)) Util.handlePauseButtonAction(player) else Util.handlePlayButtonAction(player)
+        if (showsPause(player)) Util.handlePauseButtonAction(player) else PlayRequest.request(player)
     }
 }

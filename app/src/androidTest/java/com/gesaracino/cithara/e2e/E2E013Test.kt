@@ -28,7 +28,8 @@ import com.gesaracino.cithara.e2e.screens.describeSongInCache
 import com.gesaracino.cithara.e2e.screens.emptyStreamingCache
 import com.gesaracino.cithara.e2e.screens.formatChipText
 import com.gesaracino.cithara.e2e.screens.isActiveNetworkMetered
-import com.gesaracino.cithara.e2e.screens.isErrorCardShown
+import com.gesaracino.cithara.e2e.screens.isPopupRetryShown
+import com.gesaracino.cithara.e2e.screens.isPopupShown
 import com.gesaracino.cithara.e2e.screens.isPlaybackServiceRunning
 import com.gesaracino.cithara.e2e.screens.itemWithRefusedCredentials
 import com.gesaracino.cithara.e2e.screens.startItem
@@ -43,8 +44,8 @@ import com.gesaracino.cithara.e2e.screens.startSongs
 import com.gesaracino.cithara.e2e.screens.streamParametersFor
 import com.gesaracino.cithara.e2e.screens.streamingCache
 import com.gesaracino.cithara.e2e.screens.streamParametersOf
-import com.gesaracino.cithara.e2e.screens.tapRetry
-import com.gesaracino.cithara.e2e.screens.waitForErrorCard
+import com.gesaracino.cithara.e2e.screens.tapPopupRetry
+import com.gesaracino.cithara.e2e.screens.waitForPopup
 import com.gesaracino.cithara.e2e.screens.writePreferences
 import com.gesaracino.cithara.e2e.support.E2eLedger
 import com.gesaracino.cithara.e2e.support.E2eRule
@@ -63,9 +64,11 @@ import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.ui.activity.MainActivity
+import com.gesaracino.cithara.ui.feedback.PlaybackFailureText
 import com.gesaracino.cithara.util.MusicUtil
 import com.gesaracino.cithara.util.Preferences
 import com.gesaracino.cithara.util.PlaybackFailureReason
+import com.gesaracino.cithara.util.PlaybackRecoveryPolicy
 import java.util.UUID
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
@@ -101,7 +104,7 @@ import org.junit.runner.RunWith
  * | [reconnectsAStreamAfterAShortInterruption], [offersRetryAfterALongerInterruption] | FEAT-MEDIA-15 (retry after an interruption) |
  * | [playsEveryContainerThePlayerCanDemux], [showsFormatNotSupportedForTheWmaFile] | FEAT-MEDIA-16 |
  * | [carriesTheCredentialsInTheMediaAddress] | FEAT-MEDIA-17 |
- * | [tellsThatASongIsNotOnTheServer], [tellsThatTheServerRefusedTheStream] | the error card (MEDIA-003): unknown id, refused stream |
+ * | [tellsThatASongIsNotOnTheServer], [tellsThatTheServerRefusedTheStream] | the failure popup (MEDIA-003): unknown id, refused stream |
  *
  * Not automated here: FEAT-MEDIA-05 (a Wi-Fi to mobile switch with songs queued: needs the radio to change,
  * the manual sheet TC-MEDIA-05-M), -08 (no server call, a unit test), -11 and -13 (loudness is heard, the
@@ -148,6 +151,7 @@ class E2E013Test {
     val testName = TestName()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val targetContext get() = instrumentation.targetContext
     private val config get() = e2e.config
     private val server get() = config.server.name
 
@@ -882,7 +886,7 @@ class E2E013Test {
         probe.assertAdvancing()
         probe.assertNoError()
         step("recovered after a ${INTERRUPTION_MS} ms interruption at ${back.positionMs} ms; events: ${probe.events()}")
-        assertFalse("the error card is still up after the player recovered", PlayerRobot().isErrorCardShown())
+        assertFalse("a failure popup came up although the player recovered by itself", PlayerRobot().isPopupShown())
     }
 
     @Test
@@ -899,23 +903,26 @@ class E2E013Test {
         try {
             blocker.block()
             probe.seekTo(FAR_MS)
-            // The player gives up after its retries: the error and the card, in the words of an unreachable server.
-            val failure = probe.waitForError(timeoutMs = 90_000)
+            // The player gives up when the reconnect budget is spent (12 s after the seek, plus the margin of the clocks): the
+            // error, and the popup, in the words of an unreachable server, with Retry. The bar lasts 5 s: it is waited for from
+            // the moment of the error and the rule is taken out at once, so Retry finds the server back.
+            val failure = probe.waitForError(timeoutMs = GIVE_UP_LIMIT_MS)
             step("interrupted: ${failure.describe()}")
-            assertEquals("the reason of the card is not the unreachable server", PlaybackFailureReason.SERVER_STOPPED, failure.reason)
-            val card = player.waitForErrorCard()
-            assertEquals("the card says another thing", Ui.string(R.string.player_error_server_stopped), card)
+            assertEquals("the reason of the popup is not the unreachable server", PlaybackFailureReason.SERVER_STOPPED, failure.reason)
+            val text = player.waitForPopup(GIVE_UP_LIMIT_MS)
+            assertEquals("the popup says another thing", PlaybackFailureText.text(targetContext, failure.reason, failure.subsonicCode), text)
+            assertTrue("the popup has no Retry", player.isPopupRetryShown())
         } finally {
             blocker.unblock()
         }
         assertFalse("the firewall rule is still in", blocker.isBlocking())
         step("server accepted connections ${blocker.recoveredAfterMs} ms after the rule was taken out")
 
-        // The server is back: Retry plays again, at the place that was asked for.
-        player.tapRetry()
+        // The server is back: Retry plays again, at the place that was asked for. (Within the 5 s of the bar.)
+        player.tapPopupRetry()
         probe.waitFor("the player to play after Retry", 45_000, failOnError = false) { it.state == Player.STATE_READY && it.isPlaying && it.error == null }
         probe.assertAdvancing()
-        Ui.until("the card to go", Ui.ACTION_TIMEOUT_MS) { !player.isErrorCardShown() }
+        Ui.until("the popup to go", Ui.ACTION_TIMEOUT_MS) { !player.isPopupShown() }
         step("Retry played again at ${probe.snapshot().positionMs} ms")
     }
 
@@ -952,8 +959,12 @@ class E2E013Test {
         assertNull("the WMA file was played: ${direct.label}", direct.label)
         assertEquals("the reason is not the format", PlaybackFailureReason.UNSUPPORTED_FORMAT, direct.failure!!.reason)
         val player = showMiniPlayer()
-        assertEquals("the card does not say the format is not supported", Ui.string(R.string.player_error_unsupported_format), player.waitForErrorCard())
-        player.collapse()
+        assertEquals(
+            "the popup does not say the format is not supported",
+            PlaybackFailureText.text(targetContext, PlaybackFailureReason.UNSUPPORTED_FORMAT, null),
+            player.waitForPopup(),
+        )
+        assertFalse("the player is still set to play after the failure", probe.snapshot().playWhenReady)
         step("raw WMA: ${direct.failure.describe()}")
 
         // A transcode (the server converts it) or the server's own choice makes it playable where the server has a transcoder.
@@ -1028,10 +1039,10 @@ class E2E013Test {
         val expected = expectedForAnUnknownSong()
         assertEquals("the reason of the failure", expected.reason, failure.reason)
         val player = showMiniPlayer()
-        assertEquals("the mini player does not say it could not play", Ui.string(R.string.player_error_mini), player.artist())
-        assertEquals("the card tells another thing", expected.text, player.waitForErrorCard())
-        // It is not a crash: Skip is not offered for a queue of one, Retry is, and the app is still in front.
-        assertTrue("the card offers no Retry", Ui.isShown(Ui.id("player_error_retry")))
+        assertEquals("the popup tells another thing", expected.text, player.waitForPopup())
+        // It is not a crash: the player is paused, the popup offers Retry, and the app is still in front.
+        assertTrue("the popup has no Retry", player.isPopupRetryShown())
+        assertFalse("the player is still set to play after the failure", probe.snapshot().playWhenReady)
         assertEquals(Ui.packageName, Ui.device.currentPackageName)
     }
 
@@ -1048,7 +1059,8 @@ class E2E013Test {
         val expected = expectedForARefusedStream()
         assertEquals("the reason of the failure", expected.reason, failure.reason)
         val player = showMiniPlayer()
-        assertEquals("the card tells another thing", expected.text, player.waitForErrorCard())
+        assertEquals("the popup tells another thing", expected.text, player.waitForPopup())
+        assertFalse("the player is still set to play after the failure", probe.snapshot().playWhenReady)
     }
 
     // ---- helpers: what each server is known to do (measured by this suite and INTEG023Suite)
@@ -1118,21 +1130,23 @@ class E2E013Test {
     /** True when the server converts a WMA file to the format asked (it has a transcoder that reads WMA). */
     private fun expectsAWmaTranscode(): Boolean = server == "navidrome" || server == "lms"
 
-    /** What the player says about a failure: the reason it classes it under and the sentence of the error card. */
-    private class Reason(val reason: PlaybackFailureReason, val text: String)
+    /** What the player says about a failure: the reason it classes it under and the text of the popup built from it. */
+    private inner class Reason(val reason: PlaybackFailureReason, subsonicCode: Int? = null) {
+        val text: String = PlaybackFailureText.text(targetContext, reason, subsonicCode)
+    }
 
     private fun expectedForAnUnknownSong(): Reason = when (server) {
         // Gonic answers a song it does not have with the generic Subsonic error 0 (HTTP 200): the app has no sentence for it, only the number.
-        "gonic" -> Reason(PlaybackFailureReason.SERVER_ERROR, Ui.string(R.string.playback_server_error_code, 0))
+        "gonic" -> Reason(PlaybackFailureReason.SERVER_ERROR, 0)
         // Ampache answers it with something that is neither audio nor a Subsonic error (no code): "Something went wrong."
-        "ampache" -> Reason(PlaybackFailureReason.OTHER, Ui.string(R.string.player_error_other))
-        else -> Reason(PlaybackFailureReason.NOT_ON_SERVER, Ui.string(R.string.player_error_not_on_server))
+        "ampache" -> Reason(PlaybackFailureReason.OTHER)
+        else -> Reason(PlaybackFailureReason.NOT_ON_SERVER)
     }
 
     private fun expectedForARefusedStream(): Reason = when (server) {
         // LMS answers a media request with a wrong credential with a bare HTTP 400, no Subsonic error: the app has no sentence for it.
-        "lms" -> Reason(PlaybackFailureReason.OTHER, Ui.string(R.string.player_error_other))
-        else -> Reason(PlaybackFailureReason.SIGNIN_PROBLEM, Ui.string(R.string.playback_signin_problem))
+        "lms" -> Reason(PlaybackFailureReason.OTHER)
+        else -> Reason(PlaybackFailureReason.SIGNIN_PROBLEM)
     }
 
     // ---- helpers: the app
@@ -1353,6 +1367,9 @@ class E2E013Test {
 
         const val NOTHING_HAPPENS_MS = 4_000L
         const val INTERRUPTION_MS = 5_000L
+
+        /** The player gives up this long after the seek at the latest: its reconnect budget plus the margin of the clocks. */
+        val GIVE_UP_LIMIT_MS = PlaybackRecoveryPolicy.RECONNECT_BUDGET_MS + 15_000L
         const val SIGN_IN_ATTEMPTS = 10
         const val SIGN_IN_PAUSE_MS = 30_000L
 

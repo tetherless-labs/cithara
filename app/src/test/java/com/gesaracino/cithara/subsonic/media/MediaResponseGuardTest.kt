@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -13,8 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
-import com.gesaracino.cithara.ui.playback.PlaybackStatus
-import com.gesaracino.cithara.ui.playback.PlaybackStatusTracker
+import com.gesaracino.cithara.ui.feedback.PlaybackFailureText
 import com.gesaracino.cithara.util.DownloadUtil
 import com.gesaracino.cithara.util.PlaybackFailure
 import com.gesaracino.cithara.util.PlaybackFailureReason
@@ -32,10 +30,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -263,7 +257,7 @@ class MediaResponseGuardTest {
     }
 
     @Test
-    fun theCodeSurvivesTheMediaSession_andTheCardSaysWhatTheServerSaid() {
+    fun theCodeSurvivesTheMediaSession_andThePopupSaysWhatTheServerSaid() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val cases = listOf(
             70 to context.getString(R.string.player_error_not_on_server),
@@ -282,36 +276,8 @@ class MediaResponseGuardTest {
             val subsonicCode = PlaybackFailure.subsonicCodeOf(received.message, received.cause?.message)
             assertEquals("error $code", code, subsonicCode)
             val reason = PlaybackFailure.reasonOf(received.errorCode, PlaybackFailure.httpStatusOf(received.message, received.cause?.message), true, subsonicCode)
-            assertEquals("error $code", text, PlaybackStatus(failure = reason, failureCode = subsonicCode).failureText(context))
+            assertEquals("error $code", context.getString(R.string.player_error_with_reason, text), PlaybackFailureText.text(context, reason, subsonicCode))
         }
-        assertNull(PlaybackStatus.IDLE.failureText(context))
-    }
-
-    @Test
-    fun aServerErrorOfTheStream_reachesTheCardWithItsNumber_throughTheTracker() {
-        // No fragment test exists for the card: this drives the tracker the fragments use, with the
-        // error the controller receives over the session, and reads the sentence the way
-        // PlayerControllerFragment.renderPlaybackStatus does (PlaybackStatus.failureText).
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val thrown = refused(errorXml(60, "Trial period is over"), "audio/mpeg")
-        val received = PlaybackException.fromBundle(PlaybackException("Source error", thrown, thrown.reason).toBundle())
-
-        val player = mock<Player>()
-        whenever(player.playbackState).thenReturn(Player.STATE_IDLE)
-        whenever(player.playWhenReady).thenReturn(true)
-        whenever(player.playerError).thenReturn(received)
-        val seen = mutableListOf<PlaybackStatus>()
-        val tracker = PlaybackStatusTracker({ true }, { seen += it })
-        tracker.attach(player)
-        val captor = argumentCaptor<Player.Listener>()
-        verify(player).addListener(captor.capture())
-        captor.firstValue.onPlayerErrorChanged(received)
-
-        val status = seen.last()
-        assertEquals(PlaybackFailureReason.SERVER_ERROR, status.failure)
-        assertEquals(60, status.failureCode)
-        assertEquals("The server returned error 60.", status.failureText(context))
-        tracker.detach()
     }
 
     // --- real audio passes unchanged ---

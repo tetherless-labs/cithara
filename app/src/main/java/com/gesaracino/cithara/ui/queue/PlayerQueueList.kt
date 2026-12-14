@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -117,8 +118,11 @@ fun PlayerQueueList(
             .only(WindowInsetsSides.Bottom)
             .asPaddingValues()
 
+        // Only a finger on the list moves the sheet: what a fling leaves at an end of the list stays here.
+        val sheetGuard = remember { QueueSheetScrollGuard() }
         LazyColumn(
             modifier = modifier
+                .nestedScroll(sheetGuard)
                 .fillMaxSize()
                 .padding(horizontal = 8.dp),
             state = lazyListState,

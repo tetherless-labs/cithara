@@ -15,6 +15,11 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 - The red error card in the player and the red error line in the mini player. "Still trying to reach the server…" is gone too.
 
+### Fixed
+
+- After you play another song from an album, playlist, artist, search or song list page, only that song shows the pause icon; the song that played before no longer keeps it.
+- Up next no longer bounces up and down when you scroll a short queue quickly: a fast scroll that reaches the top or the end of the list stops there, and dragging the list down from the top still closes it.
+
 ## [4.33.0] - 2026-12-12
 
 

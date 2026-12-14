@@ -79,7 +79,6 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
 
     private String currentPlayingId;
     private boolean isPlaying;
-    private List<Integer> currentPlayingPositions = Collections.emptyList();
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
     // OUX-3.03: the ids whose rows are dimmed (offline only) and, once enabled, what works them out.
     private Set<String> unavailableOffline = Collections.emptySet();
@@ -116,11 +115,10 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
         @Override
         protected void publishResults(CharSequence constraint, FilterResults results) {
             List<Child> newSongs = (List<Child>) results.values;
+            // The playing song's rows may have moved: they are found again in the list just committed.
             differ.submitList(newSongs, () -> {
-                for (int pos : currentPlayingPositions) {
-                    if (pos >= 0 && pos < differ.getCurrentList().size()) {
-                        notifyItemChanged(pos, "payload_playback");
-                    }
+                for (int pos : positionsOf(currentIds(), currentPlayingId)) {
+                    notifyItemChanged(pos, "payload_playback");
                 }
             });
         }
@@ -408,44 +406,51 @@ public class SongHorizontalAdapter extends RecyclerView.Adapter<SongHorizontalAd
         return position;
     }
 
+    /**
+     * The playing song and whether it plays. The rows of the song that played before and of the one that
+     * plays now are rebound, both found in the list as it is now: positions remembered from an earlier
+     * call can be stale (that call may have come before the list was loaded), and then the old song's
+     * row kept its pause icon next to the new one's.
+     */
     public void setPlaybackState(String mediaId, boolean playing) {
         String oldId = this.currentPlayingId;
         boolean oldPlaying = this.isPlaying;
-        List<Integer> oldPositions = currentPlayingPositions;
 
         this.currentPlayingId = mediaId;
         this.isPlaying = playing;
 
-        if (Objects.equals(oldId, mediaId) && oldPlaying == playing) {
-            List<Integer> newPositionsCheck = mediaId != null ? findPositionsById(mediaId) : Collections.emptyList();
-            if (oldPositions.equals(newPositionsCheck)) {
-                return;
-            }
-        }
+        if (Objects.equals(oldId, mediaId) && oldPlaying == playing) return;
 
-        currentPlayingPositions = mediaId != null ? findPositionsById(mediaId) : Collections.emptyList();
-
-        for (int pos : oldPositions) {
-            if (pos >= 0 && pos < differ.getCurrentList().size()) {
-                notifyItemChanged(pos, "payload_playback");
-            }
-        }
-        for (int pos : currentPlayingPositions) {
-            if (!oldPositions.contains(pos) && pos >= 0 && pos < differ.getCurrentList().size()) {
-                notifyItemChanged(pos, "payload_playback");
-            }
+        for (int pos : playbackRowsToRebind(currentIds(), oldId, mediaId)) {
+            notifyItemChanged(pos, "payload_playback");
         }
     }
 
-    private List<Integer> findPositionsById(String id) {
+    private List<String> currentIds() {
+        List<Child> current = differ.getCurrentList();
+        List<String> ids = new ArrayList<>(current.size());
+        for (Child song : current) ids.add(song.getId());
+        return ids;
+    }
+
+    /** The positions of {@code ids} that hold {@code id}; none for a null id. */
+    static List<Integer> positionsOf(List<String> ids, @Nullable String id) {
         if (id == null) return Collections.emptyList();
         List<Integer> positions = new ArrayList<>();
-        for (int i = 0; i < differ.getCurrentList().size(); i++) {
-            if (id.equals(differ.getCurrentList().get(i).getId())) {
-                positions.add(i);
-            }
+        for (int i = 0; i < ids.size(); i++) {
+            if (id.equals(ids.get(i))) positions.add(i);
         }
         return positions;
+    }
+
+    /**
+     * The rows whose play/pause icon changes when the playing song goes from {@code oldId} to {@code newId}:
+     * every row of either song in {@code ids} (a song can be in a list twice), in order, each once.
+     */
+    static List<Integer> playbackRowsToRebind(List<String> ids, @Nullable String oldId, @Nullable String newId) {
+        java.util.TreeSet<Integer> rows = new java.util.TreeSet<>(positionsOf(ids, oldId));
+        rows.addAll(positionsOf(ids, newId));
+        return new ArrayList<>(rows);
     }
 
     @Override

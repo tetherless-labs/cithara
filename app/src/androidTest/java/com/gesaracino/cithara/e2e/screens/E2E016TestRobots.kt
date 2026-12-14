@@ -519,6 +519,12 @@ internal class EpisodeSheetRobot {
     }
 
     fun delete() = Ui.tap("Delete in the episode sheet", Ui.id("delete_text_view"))
+
+    /** Taps "Download" (offered for a completed episode that is not on the phone). */
+    fun download() = Ui.tap("Download in the episode sheet", Ui.id("download_text_view"))
+
+    /** True when the sheet offers "Remove" (the episode is on the phone). */
+    fun offersRemove(): Boolean = Ui.isShown(Ui.id("remove_text_view"))
 }
 
 /** The channel catalogue ("See all", `fragment_podcast_channel_catalogue`). */
@@ -591,6 +597,19 @@ internal class PodcastChannelPageRobot {
         waitForEpisode(title)
         retry("the episode") { Ui.await("the episode", Ui.id("podcast_title_label", title)).longClick() }
         return EpisodeSheetRobot().waitForShown()
+    }
+
+    /** Opens the episode's menu (the row's more button) and waits for the sheet. */
+    fun openMenu(title: String): EpisodeSheetRobot {
+        waitForEpisode(title)
+        rowOf(title).findObject(Ui.id("podcast_more_button"))?.click() ?: Ui.fail("the episode has no more button")
+        return EpisodeSheetRobot().waitForShown()
+    }
+
+    /** True when the episode's row is dimmed as "Not available offline" (its content description says so). */
+    fun isUnavailableOffline(title: String): Boolean {
+        waitForEpisode(title)
+        return rowOf(title).contentDescription?.contains(Ui.string(R.string.song_unavailable_offline)) == true
     }
 
     /** True when the episode's row offers the request-download button (the episode is not completed). */

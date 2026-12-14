@@ -125,7 +125,7 @@ public class PodcastChannelPageFragment extends Fragment implements ClickCallbac
         bind.podcastEpisodesRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         bind.podcastEpisodesRecyclerView.addItemDecoration(UIUtil.getDividerItemDecoration(requireContext()));
 
-        podcastEpisodeAdapter = new PodcastEpisodeAdapter(this);
+        podcastEpisodeAdapter = new PodcastEpisodeAdapter(getViewLifecycleOwner(), this);
         bind.podcastEpisodesRecyclerView.setAdapter(podcastEpisodeAdapter);
         podcastChannelPageViewModel.getEpisodes().observe(getViewLifecycleOwner(), episodes -> {
             if (episodes != null) podcastEpisodeAdapter.setItems(episodes);

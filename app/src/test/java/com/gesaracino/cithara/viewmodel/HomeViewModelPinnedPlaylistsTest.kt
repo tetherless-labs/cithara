@@ -107,7 +107,7 @@ class HomeViewModelPinnedPlaylistsTest {
             application, playlistRepository, playlistSnapshot,
             { forcedPlaylistRefreshes++ },
             { done, _ -> done.accept(true) },
-            { it.accept(true) },
+            { _, done -> done.accept(com.gesaracino.cithara.library.sync.SyncOutcome.Success) },
         )
     }
 

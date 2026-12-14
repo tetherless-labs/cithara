@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
@@ -20,11 +21,19 @@ import com.gesaracino.cithara.service.MediaService;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
+import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.util.Constants;
+import com.gesaracino.cithara.util.DownloadUtil;
+import com.gesaracino.cithara.util.ExternalAudioReader;
+import com.gesaracino.cithara.util.LockedPrompt;
+import com.gesaracino.cithara.util.MappingUtil;
+import com.gesaracino.cithara.util.Preferences;
 import com.gesaracino.cithara.util.MusicUtil;
 import com.gesaracino.cithara.viewmodel.PodcastEpisodeBottomSheetViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.Collections;
 
 @UnstableApi
 public class PodcastEpisodeBottomSheetDialog extends BottomSheetDialogFragment implements View.OnClickListener {
@@ -32,6 +41,8 @@ public class PodcastEpisodeBottomSheetDialog extends BottomSheetDialogFragment i
     private PodcastEpisode podcastEpisode;
 
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
+    private View downloadButton;
+    private View removeButton;
 
     @Nullable
     @Override
@@ -95,27 +106,32 @@ public class PodcastEpisodeBottomSheetDialog extends BottomSheetDialogFragment i
             dismissBottomSheet();
         });
 
-        TextView download = view.findViewById(R.id.download_text_view);
-        download.setOnClickListener(v -> {
-            // TODO
-            /* DownloadUtil.getDownloadTracker(requireContext()).download(
-                    MappingUtil.mapMediaItem(podcast, false),
-                    MappingUtil.mapDownload(podcast, null, null)
-            ); */
+        downloadButton = view.findViewById(R.id.download_text_view);
+        downloadButton.setOnClickListener(v -> {
+            Child child = MappingUtil.episodeToChild(podcastEpisode);
+            if (child == null) {
+                return;
+            }
+            if (LockedPrompt.downloadBlocked()) {
+                dismissBottomSheet();
+                return;
+            }
+            DownloadUtil.download(requireContext(), Collections.singletonList(child), null, null);
+            MainActivity activity = (MainActivity) requireActivity();
+            dismissBottomSheet();
+            ActionFeedback.downloading(activity, 1);
+        });
+
+        removeButton = view.findViewById(R.id.remove_text_view);
+        removeButton.setOnClickListener(v -> {
+            Child child = MappingUtil.episodeToChild(podcastEpisode);
+            if (child != null) {
+                DownloadUtil.removeDownloads(requireContext(), Collections.singletonList(child));
+            }
             dismissBottomSheet();
         });
 
-        TextView remove = view.findViewById(R.id.remove_text_view);
-        remove.setOnClickListener(v -> {
-            // TODO
-            /* DownloadUtil.getDownloadTracker(requireContext()).remove(
-                    MappingUtil.mapMediaItem(podcast, false),
-                    MappingUtil.mapDownload(podcast, null, null)
-            ); */
-            dismissBottomSheet();
-        });
-
-        initDownloadUI(download, remove);
+        initDownloadUI();
 
         TextView delete = view.findViewById(R.id.delete_text_view);
         delete.setOnClickListener(v -> {
@@ -131,6 +147,14 @@ public class PodcastEpisodeBottomSheetDialog extends BottomSheetDialogFragment i
     }
 
     @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (podcastEpisode != null) {
+            MappingUtil.observeExternalAudioRefresh(getViewLifecycleOwner(), this::initDownloadUI);
+        }
+    }
+
+    @Override
     public void onClick(View v) {
         dismissBottomSheet();
     }
@@ -139,15 +163,23 @@ public class PodcastEpisodeBottomSheetDialog extends BottomSheetDialogFragment i
         dismiss();
     }
 
-    private void initDownloadUI(TextView download, TextView remove) {
-        // TODO
-        /* if (DownloadUtil.getDownloadTracker(requireContext()).isDownloaded(MappingUtil.mapMediaItem(podcast, false))) {
-            download.setVisibility(View.GONE);
-            remove.setVisibility(View.VISIBLE);
-        } else {
-            download.setVisibility(View.VISIBLE);
-            remove.setVisibility(View.GONE);
-        } */
+    private void initDownloadUI() {
+        if (downloadButton == null || removeButton == null || podcastEpisode == null) {
+            return;
+        }
+
+        Child child = MappingUtil.episodeToChild(podcastEpisode);
+        if (child == null || !"completed".equals(podcastEpisode.getStatus())) {
+            downloadButton.setVisibility(View.GONE);
+            removeButton.setVisibility(View.GONE);
+            return;
+        }
+
+        boolean downloaded = Preferences.getDownloadDirectoryUri() == null
+                ? DownloadUtil.getDownloadTracker(requireContext()).isDownloaded(child.getId())
+                : ExternalAudioReader.getUri(podcastEpisode) != null;
+        downloadButton.setVisibility(downloaded ? View.GONE : View.VISIBLE);
+        removeButton.setVisibility(downloaded ? View.VISIBLE : View.GONE);
     }
 
     private void initializeMediaBrowser() {

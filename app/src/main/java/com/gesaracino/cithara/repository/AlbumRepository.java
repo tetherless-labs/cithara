@@ -41,16 +41,33 @@ public class AlbumRepository {
     /** Requests the regular, non-forced revalidation of the catalogue. */
     private final Runnable requestCatalogueSync;
 
+    /** The rule of the links to an album, see {@link SavedLinkLookup}. */
+    private final SavedLinkLookup<AlbumID3> linkLookup;
+
     public AlbumRepository() {
         // Resolved when used: nothing touches the library graph while the repository is built.
         this(() -> LibraryGraph.getAlbumRepository().catalogueYearRangeLiveData(),
-                () -> LibraryGraph.getAlbumRepository().refreshCatalogueAsync(false));
+                () -> LibraryGraph.getAlbumRepository().refreshCatalogueAsync(false), null);
     }
 
     /** For tests: the cached years and the sync request are given. */
     AlbumRepository(Supplier<LiveData<YearRange>> catalogueYears, Runnable requestCatalogueSync) {
+        this(catalogueYears, requestCatalogueSync, null);
+    }
+
+    /** For tests: the rule of the links to an album, with its collaborators given. */
+    @androidx.annotation.VisibleForTesting
+    public AlbumRepository(@NonNull SavedLinkLookup<AlbumID3> linkLookup) {
+        this(() -> null, () -> { }, linkLookup);
+    }
+
+    private AlbumRepository(Supplier<LiveData<YearRange>> catalogueYears, Runnable requestCatalogueSync,
+                            @Nullable SavedLinkLookup<AlbumID3> linkLookup) {
         this.catalogueYears = catalogueYears;
         this.requestCatalogueSync = requestCatalogueSync;
+        this.linkLookup = linkLookup != null ? linkLookup
+                : new SavedLinkLookup<>(com.gesaracino.cithara.ui.feedback.OfflineNotice::isOffline,
+                        this::askServerForAlbum, AlbumRepository::readSavedAlbum);
     }
 
     public MutableLiveData<List<AlbumID3>> getAlbums(String type, int size, Integer fromYear, Integer toYear) {
@@ -329,41 +346,41 @@ public class AlbumRepository {
      * For the asset link navigator: always delivers exactly one outcome, unlike {@link #getAlbum}
      * which stays silent when the album is gone or the call fails. Gone (error 70, or an "ok" answer
      * with no songs) is NOT_FOUND. When the call cannot be checked the cached album, if any, is
-     * FOUND (as {@link #getAlbum} would show it), otherwise UNREACHABLE.
+     * FOUND (as {@link #getAlbum} would show it), otherwise UNREACHABLE. While offline the server is
+     * not asked: the cached album is used (see {@link SavedLinkLookup}).
      */
     public MutableLiveData<AssetLookup<AlbumID3>> lookupAlbum(String id) {
         MutableLiveData<AssetLookup<AlbumID3>> result = new MutableLiveData<>();
+        linkLookup.lookup(id, result::setValue);
+        return result;
+    }
 
+    /** The server half of {@link #lookupAlbum}: one request, always one classified answer. */
+    private void askServerForAlbum(String id, Consumer<AssetLookup<AlbumID3>> deliver) {
         App.getSubsonicClientInstance(false)
                 .getBrowsingClient()
                 .getAlbum(id)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        deliver(AssetLookup.classify(response, null, AssetLookup::albumWithSongs));
+                        deliver.accept(AssetLookup.classify(response, null, AssetLookup::albumWithSongs));
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        deliver(AssetLookup.unreachable());
-                    }
-
-                    private void deliver(AssetLookup<AlbumID3> lookup) {
-                        if (lookup.status != AssetLookup.Status.UNREACHABLE) {
-                            result.setValue(lookup);
-                            return;
-                        }
-                        try {
-                            LibraryGraph.getAlbumRepository().cachedAlbumAsync(id, cached ->
-                                    result.setValue(cached != null ? AssetLookup.found(cached) : AssetLookup.unreachable()));
-                        } catch (RuntimeException e) {
-                            Log.e("AlbumRepository", "Cached album unavailable: " + e.getClass().getSimpleName());
-                            result.setValue(AssetLookup.unreachable());
-                        }
+                        deliver.accept(AssetLookup.unreachable());
                     }
                 });
+    }
 
-        return result;
+    /** The saved half of {@link #lookupAlbum}: the cached album of the active server, or null. */
+    private static void readSavedAlbum(String id, Consumer<AlbumID3> deliver) {
+        try {
+            LibraryGraph.getAlbumRepository().cachedAlbumAsync(id, deliver);
+        } catch (RuntimeException e) {
+            Log.e("AlbumRepository", "Cached album unavailable: " + e.getClass().getSimpleName());
+            deliver.accept(null);
+        }
     }
 
     /** Read-only fallback (D-5): sets the cached album if there is one, otherwise leaves the LiveData untouched. */

@@ -5,13 +5,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.R
+import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.e2e.screens.AlbumMenuRobot
 import com.gesaracino.cithara.e2e.screens.AlbumRobot
 import com.gesaracino.cithara.e2e.screens.BottomBar
+import com.gesaracino.cithara.e2e.screens.Airplane
 import com.gesaracino.cithara.e2e.screens.ClipboardProbe
+import com.gesaracino.cithara.e2e.screens.DownloadStore
+import com.gesaracino.cithara.e2e.screens.DownloadsRobot
 import com.gesaracino.cithara.e2e.screens.Feedback
 import com.gesaracino.cithara.e2e.screens.HomeRobot
 import com.gesaracino.cithara.e2e.screens.HomeTab
@@ -934,6 +939,92 @@ class E2E016Test {
     }
 
     /**
+     * FEAT-POD (download for offline, TC-POD-09-E): an episode downloaded to the phone plays with no network. The case
+     * downloads the first completed episode from its menu (waits for the `download` row and Media3's bytes), turns airplane
+     * mode on (an emulator only: [Airplane.requireEmulator]) and waits until the app is offline, then plays the episode from
+     * the channel page (served from the HTTP cache): the mini player shows its title and the position advances. When the
+     * server completed a second episode, its row is dimmed as "Not available offline" with Play disabled. Then the Downloads
+     * tab, grouped by album, lists the episode under the channel's title and a tap plays it again. The network is put back
+     * in [tearDown] (through [cleanups]), also when the case fails, and the phone download is removed there too.
+     *
+     * Covers the app's own storage only: the download folder (SAF) cannot be chosen by automation.
+     */
+    @Test
+    fun aDownloadedEpisodePlaysOffline() {
+        val channel = podcastChannel()
+        awaitCompleted(channel, FEED_EPISODES[0])
+        val episode = api.episodes(channel.id!!).first { it.title == FEED_EPISODES[0] }
+        requireEpisodeStreamReachable(episode)
+        val streamId = episode.streamId ?: episode.id!!
+        Airplane.requireEmulator()
+        // Put back last-in-first-out: the network first (the removal needs none, but a failed case must not leave airplane mode on).
+        cleanups += {
+            val child = com.gesaracino.cithara.util.MappingUtil.episodeToChild(episode)
+            if (child != null) {
+                com.gesaracino.cithara.util.DownloadUtil.removeDownloads(
+                    InstrumentationRegistry.getInstrumentation().targetContext, listOf(child),
+                )
+            }
+        }
+        cleanups += {
+            if (Airplane.isOn()) Airplane.disable()
+            Airplane.awaitValidated(Airplane.NETWORK_BACK_MS)
+        }
+        launchApp()
+        var page = openChannelPage(PodcastTabRobot().open(), channel) { it.waitForEpisodeShown(FEED_EPISODES[0]) }
+        page.openMenu(FEED_EPISODES[0]).download()
+        DownloadStore.awaitComplete(listOf(streamId), timeoutMs = EPISODE_DOWNLOAD_MS, what = "the episode")
+        assertEquals("the episode's row is not complete", 1, DownloadStore.row(streamId)?.downloadState)
+
+        // A second completed episode, when the server has one: it is not on the phone.
+        val second = try {
+            pollFor("a second episode to be completed", SECOND_EPISODE_S) {
+                api.episodes(channel.id!!).firstOrNull { it.title == FEED_EPISODES[1] }?.status == "completed"
+            }
+            true
+        } catch (e: AssertionError) {
+            false
+        }
+        // The channel page must list both before the network goes (it is served from the HTTP cache offline).
+        Ui.device.waitForIdle(1_000)
+
+        Airplane.enable()
+        Ui.until("the device to lose its network", Ui.SCREEN_TIMEOUT_MS) { Airplane.isDisconnected() }
+        Ui.until("the app to go offline", Ui.SCREEN_TIMEOUT_MS) { NetworkGraph.offlineMode.current() }
+
+        // Open the page again: offline it comes from the cache.
+        page.back()
+        page = openChannelPage(PodcastTabRobot().open(), channel) { it.waitForEpisodeShown(FEED_EPISODES[0]) }
+        page.waitForEpisode(FEED_EPISODES[0])
+        Ui.until("the downloaded episode to stay playable", Ui.SCREEN_TIMEOUT_MS) { page.isPlayEnabled(FEED_EPISODES[0]) }
+        assertFalse("the downloaded episode is dimmed offline", page.isUnavailableOffline(FEED_EPISODES[0]))
+        page.tapEpisode(FEED_EPISODES[0])
+        val player = PlayerRobot().waitForMiniPlayer().waitForTitle(FEED_EPISODES[0]).waitForPlaying()
+        val playback = probe().also { it.connect() }
+        playback.waitForPlaying()
+        playback.assertAdvancing()
+        assertTrue("the player does not show playing offline", player.isPlaying())
+
+        if (second && page.waitForEpisodeShown(FEED_EPISODES[1])) {
+            Ui.until("the episode that is not on the phone to be dimmed", Ui.SCREEN_TIMEOUT_MS) { page.isUnavailableOffline(FEED_EPISODES[1]) }
+            assertFalse("the Play button of an episode that is not on the phone is enabled offline", page.isPlayEnabled(FEED_EPISODES[1]))
+        }
+
+        // Stop playback, then play it again from the Downloads tab, grouped by album (an episode is grouped under its channel).
+        player.pause().waitForPaused()
+        val downloads = DownloadsRobot().open()
+        Ui.tap("the group-by button", Ui.id("downloaded_group_by_image_view"))
+        Ui.tap("Group by album", By.text(Ui.string(R.string.menu_group_by_album)).pkg(Ui.packageName))
+        Ui.until("the channel as a group of the Downloads tab", Ui.SCREEN_TIMEOUT_MS) { channel.title in downloads.visibleTitles() }
+        downloads.openGroup(channel.title!!)
+        downloads.playItem(FEED_EPISODES[0])
+        PlayerRobot().waitForMiniPlayer().waitForTitle(FEED_EPISODES[0]).waitForPlaying()
+        playback.waitForPlaying()
+        playback.assertAdvancing()
+        step("downloaded episode plays offline")
+    }
+
+    /**
      * FEAT-LYR-06 (TC-LYR-06-E): while an episode plays, the lyrics sheet shows the episode's description (no lyrics are
      * asked for a podcast). The first words of the description the server sent must be in the sheet.
      */
@@ -1580,6 +1671,7 @@ class E2E016Test {
         /** The podcast feed as the servers reach it, inside the Docker network. */
         const val FEED_URL = "http://feed/feed.xml"
         const val FEED_TITLE = "Harbour Lane Tales"
+        const val EPISODE_DOWNLOAD_MS = 90_000L
         val FEED_EPISODES = listOf("The Lamplighter's Map", "A Bell for the Baker", "Seven Gulls and a Ledger")
 
         const val DIRECTORY_QUERY = "jazz"
@@ -1587,6 +1679,7 @@ class E2E016Test {
         const val SENTINEL = "e2e-e016-sentinel"
         const val CHANNEL_TIMEOUT_S = 60L
         const val EPISODE_TIMEOUT_S = 90L
+        const val SECOND_EPISODE_S = 15L
         const val SAVE_TIMEOUT_MS = 15_000L
         const val GONE_TIMEOUT_MS = 12_000L
         const val STABLE_WATCH_MS = 5_000L

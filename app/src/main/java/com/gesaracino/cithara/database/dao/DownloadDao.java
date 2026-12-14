@@ -53,15 +53,15 @@ public interface DownloadDao {
     // rows of one server only, in album order.
 
     /** The completed songs of one album, in disc and track order. */
-    @Query("SELECT * FROM download WHERE server_id = :serverId AND album_id = :albumId AND download_state = 1 ORDER BY disc_number, track, title")
+    @Query("SELECT * FROM download WHERE server_id = :serverId AND album_id = :albumId AND download_state = 1 AND (type IS NULL OR type NOT IN ('podcast', 'podcastepisode')) ORDER BY disc_number, track, title")
     List<Download> getCompletedByAlbumSync(String serverId, String albumId);
 
     /** The completed songs of one genre (exact name, ignoring case). */
-    @Query("SELECT * FROM download WHERE server_id = :serverId AND genre = :genre COLLATE NOCASE AND download_state = 1 ORDER BY album, album_id, disc_number, track, title")
+    @Query("SELECT * FROM download WHERE server_id = :serverId AND genre = :genre COLLATE NOCASE AND download_state = 1 AND (type IS NULL OR type NOT IN ('podcast', 'podcastepisode')) ORDER BY album, album_id, disc_number, track, title")
     List<Download> getCompletedByGenreSync(String serverId, String genre);
 
     /** The completed songs whose year is in [fromYear, toYear], either bound inclusive. */
-    @Query("SELECT * FROM download WHERE server_id = :serverId AND year BETWEEN :fromYear AND :toYear AND download_state = 1 ORDER BY year, album, album_id, disc_number, track, title")
+    @Query("SELECT * FROM download WHERE server_id = :serverId AND year BETWEEN :fromYear AND :toYear AND download_state = 1 AND (type IS NULL OR type NOT IN ('podcast', 'podcastepisode')) ORDER BY year, album, album_id, disc_number, track, title")
     List<Download> getCompletedByYearRangeSync(String serverId, int fromYear, int toYear);
 
     /**
@@ -71,6 +71,7 @@ public interface DownloadDao {
      */
     @Query("SELECT * FROM download WHERE server_id = :serverId AND download_state = 1 AND " +
            "(title LIKE :pattern ESCAPE '\\' OR album LIKE :pattern ESCAPE '\\' OR artist LIKE :pattern ESCAPE '\\') " +
+           "AND (type IS NULL OR type NOT IN ('podcast', 'podcastepisode')) " +
            "ORDER BY title COLLATE NOCASE, album, disc_number, track LIMIT :limit")
     List<Download> searchCompletedSync(String serverId, String pattern, int limit);
 

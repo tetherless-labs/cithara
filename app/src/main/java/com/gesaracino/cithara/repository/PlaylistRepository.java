@@ -49,6 +49,8 @@ import retrofit2.Response;
 @UnstableApi
 public class PlaylistRepository {
     private final com.gesaracino.cithara.library.sync.ServerChangeCounter changes;
+    /** The rule of the links to a playlist, see {@link SavedLinkLookup}. */
+    private final SavedLinkLookup<Playlist> linkLookup;
 
     public PlaylistRepository() {
         this(LibraryGraph.INSTANCE.getServerChangeCounter());
@@ -57,6 +59,16 @@ public class PlaylistRepository {
     @VisibleForTesting
     PlaylistRepository(com.gesaracino.cithara.library.sync.ServerChangeCounter changes) {
         this.changes = changes;
+        // Resolved when used: nothing touches the database or the network state while the repository is built.
+        this.linkLookup = new SavedLinkLookup<>(com.gesaracino.cithara.ui.feedback.OfflineNotice::isOffline,
+                this::askServerForPlaylist, this::readSavedPlaylist);
+    }
+
+    /** For tests: the rule of the links to a playlist, with its collaborators given. */
+    @VisibleForTesting
+    public PlaylistRepository(@NonNull SavedLinkLookup<Playlist> linkLookup) {
+        this.changes = new com.gesaracino.cithara.library.sync.ServerChangeCounter();
+        this.linkLookup = linkLookup;
     }
 
     private long changeCount(@Nullable String id) {
@@ -188,6 +200,8 @@ public class PlaylistRepository {
     private final PlaylistDao playlistDao = AppDatabase.getInstance().playlistDao();
     private final PlaylistSongDao playlistSongDao = AppDatabase.getInstance().playlistSongDao();
     private final SyncedPlaylistDao syncedPlaylistDao = AppDatabase.getInstance().syncedPlaylistDao();
+    /** Reads the saved playlist behind a link, off the main thread. */
+    private static final java.util.concurrent.ExecutorService LINK_READS = java.util.concurrent.Executors.newSingleThreadExecutor();
     private static final java.util.concurrent.ExecutorService SYNCED_WRITES = java.util.concurrent.Executors.newSingleThreadExecutor();
     private static volatile String keptSyncRanFor;
 
@@ -746,6 +760,42 @@ public class PlaylistRepository {
         if (id.startsWith("local-playlist:")) return temporaryRead(id, this::lookupPlaylist,
                 server -> AssetLookup.unreachable(), null);
         MutableLiveData<AssetLookup<Playlist>> result = new MutableLiveData<>();
+        linkLookup.lookup(id, result::setValue);
+        return result;
+    }
+
+    /** The saved half of {@link #lookupPlaylist}: the playlist of the active server that is saved and not pending deletion, or null. */
+    private void readSavedPlaylist(String id, Consumer<Playlist> deliver) {
+        final String readFor = com.gesaracino.cithara.library.server.ActiveServer.current();
+        LINK_READS.execute(() -> {
+            Playlist saved = null;
+            try {
+                for (Playlist playlist : cachedPlaylistsSync()) {
+                    if (id.equals(playlist.getId())) {
+                        saved = playlist;
+                        break;
+                    }
+                }
+            } catch (RuntimeException e) {
+                android.util.Log.d("PlaylistRepository", "Saved playlist read failed (" + e.getClass().getSimpleName() + ")");
+            }
+            Playlist found = savedReadStillCurrent(readFor,
+                    com.gesaracino.cithara.library.server.ActiveServer.current()) ? saved : null;
+            runOnMain(() -> deliver.accept(found));
+        });
+    }
+
+    /** A saved read belongs to the server it started for: when the active server changed meanwhile, its result is dropped. */
+    @VisibleForTesting
+    static boolean savedReadStillCurrent(@Nullable String readFor, @Nullable String activeNow) {
+        return Objects.equals(readFor, activeNow);
+    }
+
+    /**
+     * The server half of {@link #lookupPlaylist}: one request, always one classified answer. An answer
+     * of another server is UNREACHABLE, and a playlist the server says is gone is dropped from the saved ones.
+     */
+    private void askServerForPlaylist(String id, Consumer<AssetLookup<Playlist>> deliver) {
         String sentFor = Preferences.getServerId();
         long countAtStart = changeCount(sentFor);
 
@@ -757,24 +807,22 @@ public class PlaylistRepository {
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (!commit(sentFor, countAtStart, () -> {
                         if (!current(sentFor, countAtStart)) {
-                            result.setValue(AssetLookup.unreachable());
+                            deliver.accept(AssetLookup.unreachable());
                             return;
                         }
                         AssetLookup<Playlist> lookup = AssetLookup.classify(response, null, sr -> sr.getPlaylist());
                         if (lookup.status == AssetLookup.Status.NOT_FOUND && sentFor != null) {
                             handleMissingPlaylist(sentFor, id, null, countAtStart);
                         }
-                        result.setValue(lookup);
-                        })) { result.setValue(AssetLookup.unreachable()); }
+                        deliver.accept(lookup);
+                        })) { deliver.accept(AssetLookup.unreachable()); }
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        result.setValue(AssetLookup.unreachable());
+                        deliver.accept(AssetLookup.unreachable());
                     }
                 });
-
-        return result;
     }
 
     @Nullable

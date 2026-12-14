@@ -457,6 +457,12 @@ object LibraryGraph {
             transactionRunner, serverChangeCounter, { NetworkGraph.offlineMode.current() })
     }
 
+    val bookmarkSynchronizer: com.gesaracino.cithara.library.bookmark.BookmarkSynchronizer by lazy {
+        com.gesaracino.cithara.library.bookmark.BookmarkSynchronizer(syncStateStore, syncPolicy, syncCoordinator,
+            remoteFactory, transactionRunner, serverChangeCounter, { NetworkGraph.offlineMode.current() },
+            hiddenIds = bookmarkDeletion::hiddenBookmarkIds)
+    }
+
     @get:JvmStatic
     val genreCatalogueRepository: CatalogueRepository<Genre> by lazy {
         val dao = database.libraryGenreDao()

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Describes** | `main` at `7798a0e0` (2026-12-12), Room schema 36. Checked against the source code. |
+| **Describes** | `main` at `fb20c8f4` (2026-12-14), Room schema 36. Checked against the source code. |
 | **Related** | [API client architecture](API_CLIENT_ARCHITECTURE.md) covers requests, sign-in, the HTTP cache and answer classification. [AGENTS.md](../../AGENTS.md) holds the contributor rules. |
 | **Paths** | `M/` is `app/src/main/java/com/gesaracino/cithara/`. `F/` is `app/src/full/java/com/gesaracino/cithara/` (Full and Play flavours only). |
 
@@ -95,6 +95,8 @@ There is no dependency-injection framework. `LibraryGraph` and `NetworkGraph` ar
 | | `SignInSignals`, `PingSignInState` | Set and clear the sign-in flag from syncs, writes, downloads and ping answers. | |
 | Read path | `AlbumLibraryRepository`, `ArtistLibraryRepository`, `StarredRepository`, `CatalogueRepository` | Observe Room for the active server. Start revalidation passes. Register observed keys for reconnects. | `M/library/album`, `artist`, `starred`, `catalogue` |
 | | `*Synchronizer` classes: AlbumCatalogue, AlbumList, ArtistIndex, GenreIndex, PlaylistCatalogue, Starred | Fetch one resource and write it to Room in one fenced transaction. | same, `genre`, `playlist` |
+| | `BookmarkSynchronizer` | Continue listening's bookmark read, a pass on `BOOKMARKS`. The request is sent with no lock held. Under the fence it records the attempt and merges the answer into the saved resume points (`Preferences`, not Room). | `M/library/bookmark/` |
+| | `SavedLinkLookup`, `ArtistLinkLookup` | Item links: offline the saved item opens with no request; online the server is asked, and a saved copy answers only when the server gives no usable answer. | `M/repository/` |
 | | `PlaylistDetailStore`, `AlbumExtrasStore`, `ArtistExtrasStore`, `SavedSongListStore` | Save answers that screens requested, for later offline use. | |
 | | `SyncPolicy`, `SyncCoordinator`, `SyncStateStore` | Freshness and cooldown rules; single-flight per sync key; `library_sync_state`. | `M/library/sync/` |
 | | `ReconnectRevalidator` | On a reconnect, re-runs the observed keys. A key whose last attempt failed is forced. | |
@@ -169,6 +171,7 @@ A list is **fresh** while `now − last success < window`. Nothing happens when 
 | Home album lists (`ALBUM_LIST`), starred items (`STARRED`), Discovery pick | 1 h |
 | Album catalogue, artist index, genres, playlists | 12 h |
 | Album tracks (`ALBUM_DETAIL`), artist albums (`ARTIST_DETAIL`) | 24 h |
+| Continue listening bookmarks (`BOOKMARKS`) | 5 min |
 | HTTP cache answers | The server's headers; up to 30 days stale while offline |
 
 ## 5. Connectivity and reachability
@@ -300,7 +303,7 @@ While the server is marked `UNREACHABLE`, requests go out only for these:
 - **Pings:** every ping in [§5.4](#54-pings) except the confirming probe. Each is bounded: one per event, or capped retries.
 - **Requests with no offline gate (G-01):**
   - the starred, album and artist detail passes, the playlist page, song lists and album notes;
-  - the player's `getSong`, item links and "Now playing";
+  - the player's `getSong` and "Now playing";
   - the LAN receiver and Android Auto mixes.
 
 Network-only reads send nothing; they are answered from the HTTP cache ([§6.1](#61-read-strategies)).
@@ -374,7 +377,7 @@ sequenceDiagram
 | Trigger | Effect |
 | --- | --- |
 | A list is observed | Ordinary pass |
-| Pull to refresh | `ManualRefresh`, then a forced pass. The pull reports one `RefreshResult`: `DONE`, `OFFLINE` or `FAILED`. Home combines its sections as failed over offline over done. An answered pull also delivers pending changes (`deliverNow`). |
+| Pull to refresh | `ManualRefresh`, then a forced pass. On Home, the Continue listening bookmark read is one part of it, started only after `ManualRefresh` answered online. The pull reports one `RefreshResult`: `DONE`, `OFFLINE` or `FAILED`. Home combines its sections as failed over offline over done. An answered pull also delivers pending changes (`deliverNow`). |
 | Reconnect | `ReconnectRevalidator` re-runs the observed keys. `ReconnectGate` reloads a screen's failed sections. Search re-runs the last query when its answer was not the server's. |
 | Music folder change | Folder-scoped lists switch partition. Library and Home force their folder lists; offline, the force waits for the reconnect. |
 | Active server change | Flows follow `ActiveServer`. The ordinary rules apply. |
@@ -426,7 +429,7 @@ A list is **known empty** when its last server answer was empty:
 | --- | --- | --- |
 | Saved sync state: settled, not failed, no rows | Home's 5 starred and 4 album-list sections; the starred artists page | Yes |
 | Catalogue rule: `lastSuccessAt` set, no rows, last load not failed | Library playlists and genres, the genre and playlist catalogues, the genre filter, Home playlists row | Yes |
-| In-memory flag, set only by a network answer | Continue listening, podcast lists | No |
+| In-memory flag, set only by a network answer (`HomeViewModel.bookmarksAnswered` for Continue listening) | Continue listening, podcast lists | No |
 | None | Every other list. Offline with nothing saved, it shows the offline text. | — |
 
 ## 7. Writing data
@@ -617,7 +620,7 @@ The process-start resume also runs once for the active server. Likes and legacy 
 ### 8.1 Playback
 
 A song plays offline from:
-- a completed download;
+- a completed download. A downloaded podcast episode counts, looked up by its stream id (`EpisodeStorage`); an episode queued before its download completed is re-addressed to the stored copy;
 - a file in a chosen download folder, matched by artist, title and album (G-15);
 - a stream cached whole. Offline, a whole cached copy at another quality also counts.
 
@@ -671,7 +674,7 @@ Media3 and WorkManager network requirements need a validated network, which a LA
 | Counted reconnect, "Retry failed downloads" | Waiting downloads may run, and failed ones are re-sent. The run count is reset. |
 | Download completes | The player-size song and album covers are kept in Glide (not with Data saver). |
 
-Downloads are listed by the Downloads screen from Room, with a "Waiting" group for queued rows. Folder downloads behave differently (G-15).
+A podcast episode is downloaded like a song, by its stream id with `type` = `podcast`, in both storages. Downloads are listed by the Downloads screen from Room, episodes included, with a "Waiting" group for queued rows. Folder downloads behave differently (G-15).
 
 ## 9. Design patterns
 
@@ -703,11 +706,14 @@ Downloads are listed by the Downloads screen from Room, with a "Waiting" group f
 | Status | Meaning |
 | --- | --- |
 | **Full** | Saved data shown offline and changes queued, within the stated scope |
-| **Partial** | Applies under conditions, or to part of the feature |
+| **Partial (by design)** | Applies under conditions, or to part of the feature. The limit is deliberate: a decision or a reason is recorded in the code or AGENTS.md. |
+| **Partial (gap)** | Partial only because of a gap ([§10.5](#105-implementation-gaps)) |
 | **Excluded** | Deliberately not applied, for a reason stated in the code or AGENTS.md |
 | **Excluded (no rationale)** | Deliberately direct, but no reason is recorded |
 | **N/A** | Phone-only, or no server involved |
 | **Gap** | Should follow the architecture but does not ([§10.5](#105-implementation-gaps)) |
+
+A gap id in the note of a **Full** or **Partial (by design)** row is a separate defect. It does not cause the status.
 
 ### 10.1 Library and browsing
 
@@ -720,19 +726,20 @@ Downloads are listed by the Downloads screen from Room, with a "Waiting" group f
 | Album and artist pages, artist info, top songs, album notes | Full | Saved. A never-fetched album shows its downloaded tracks; a never-fetched artist shows its saved albums. | A partial track list is never shown as the album (`AlbumDetail` D-3). Detail passes are not offline-gated (G-01). |
 | Playlist page | Full | Saved snapshot | The request is not offline-gated (G-01) |
 | Radio, server stations | Full | Saved list with pending changes overlaid | — |
-| Discovery | Partial | Saved pick. Mix and shuffle are refused. | 1 h reuse: `DiscoverySection`. Refusals: "no saved copy to fall back on" (`ServerActions`) |
-| Flashback | Partial | Decades from the saved catalogue; a decade's list falls back to downloads | Not documented |
-| Made for you, Best of | Partial | Rows from saved favourites. Made for you needs the server to play; Best of plays saved top songs. | "No saved copy to fall back on" (`ServerActions`) |
+| Discovery | Partial (by design) | Saved pick. A tap on a song (its instant mix) and "Shuffle all" are refused. | 1 h reuse: `DiscoverySection`. Refusals: "no saved copy to fall back on" (`ServerActions`, `HomeMixes`) |
+| Flashback | Partial (by design) | Decades from the saved catalogue; a decade's list falls back to downloads | Decades: the saved catalogue "works offline" (`AlbumRepository.getDecades`). List: downloads stand in by decision OUX-2.04 (`SavedSongsSource`). Why the list is not saved: not recorded. |
+| Made for you, Best of | Partial (by design) | Rows from saved favourites. Made for you needs the server to play; Best of plays saved top songs. | "No saved copy to fall back on" (`ServerActions`) |
 | Play, shuffle, queue from an album, artist or playlist | Full | Server unreachable: the saved songs at once, with no request. No network: the request falls back to the saved songs. Instant mix is refused. | `ServerActions` |
-| Continue listening | Partial | Local resume points shown | The bookmark read ignores offline mode (G-02) |
-| Home "Show all" album lists | Partial | The saved preview of 20, with no total | The longer list is not saved; reason not documented |
-| Song lists by genre, filter, decade; artist "Show all songs" | Partial | Downloaded matches, or saved top songs | Not documented |
-| Music folders, folder index, directories | Partial | HTTP cache answer, at most 30 days old | SCR-17 (`CacheUtil`). No pull (G-11); folder Play and Download are refused offline (G-09). |
-| Home Shares | Partial | HTTP cache answer plus pending edits | — |
-| Podcasts | Partial | HTTP cache answer. A cached empty answer shows the offline text. Episodes stream only; on-device episode download is hidden. | Not documented |
-| Search | Partial | Offline: saved albums, artists, playlists and downloaded songs from Room, no request; the last query re-runs on reconnect | Own state handling (G-10) |
-| Lyrics | Partial | Shown only if saved, by "auto download lyrics" or by the user | `PlayerLyricsRequests` |
-| Item links (`cithara://`, the player's album and artist line) | Gap | Album and artist fall back to saved data. Song and playlist links fail even when saved. | G-16 |
+| Continue listening | Full | Local resume points shown. The bookmark read follows the offline rule and the 5-minute window; offline nothing is sent. | `BookmarkSynchronizer` |
+| Home "Show all" album lists | Partial (by design) | The saved preview of 20, with no total | The preview stands in by decision OUX-2.04 (`AlbumListPageViewModel`). Why the longer list is not saved: not recorded. |
+| Song lists by genre, filter, decade; artist "Show all songs" | Partial (by design) | Downloaded matches, or saved top songs | Stand-ins by decision OUX-2.04 (`SavedSongsSource`). Why these lists are not saved: not recorded. |
+| Music folders, folder index, directories | Partial (by design) | HTTP cache answer, at most 30 days old | SCR-17 (`CacheUtil`). Gaps: no pull (G-11); folder Play and Download are refused offline (G-09). |
+| Home Shares | Partial (by design) | HTTP cache answer plus pending edits | SCR-17 (`CacheUtil`) |
+| Podcast catalogue and channel page | Partial (by design) | HTTP cache answer. A cached empty answer shows the offline text. | SCR-17 (`CacheUtil`). Gap: no pull (G-11). |
+| Podcast episodes | Partial (by design) | Downloaded episodes play and are listed in Downloads. Episodes not on the phone are dimmed, with Play disabled. | Audio must be on the phone, as for Phone playback (`OfflinePlayability`) |
+| Search | Partial (by design) | Offline: saved albums, artists, playlists and downloaded songs from Room, no request; the last query re-runs on reconnect | Offline answer by decision OUX-3.01 (`SavedSearch`). Why songs are limited to downloads: not recorded. Gap: own state handling (G-10). |
+| Lyrics | Partial (by design) | Shown only if saved, by "auto download lyrics" or by the user | Saved on demand; offline, nothing is sent (OUX-2.07, `PlayerLyricsRequests`) |
+| Item links (`cithara://`, the player's album and artist line) | Full | Songs, albums, artists and playlists open from saved data when the server cannot answer; nothing is sent offline. "Gone" on the server wins over a saved copy. Genre and year links open list pages with their own offline rule. | `SavedLinkLookup`, `ArtistLinkLookup` |
 | Your top songs, Downloads, local radio stations | N/A | Phone only, always the same | — |
 | Radio directory (radio-browser.info) | N/A | External service; offline text from device connectivity | Not the music server |
 
@@ -743,7 +750,7 @@ Downloads are listed by the Downloads screen from Room, with a "Waiting" group f
 | Likes, ratings, bookmarks, plays, queue snapshots, share edits and revokes, podcast add and remove, radio changes, every playlist change | Full | Saved, shown and delivered later ([§7](#7-writing-data)) | — |
 | Load queue from the server | Excluded | "Can't be loaded offline" | "A stale saved queue must not answer in place of the offline text" (`BookmarksService`) |
 | Instant mix (notification), continuous play | Excluded | Refused offline | "A mix needs the server" (`BaseSessionCallback`); "no server to ask" (`ContinuousPlayRun`) |
-| Instant mix (player chip) | Partial | Sent anyway; offline or failure text | "An answer also brings the app back online" (`PlayerInstantMix`) |
+| Instant mix (player chip) | Partial (by design) | Sent anyway; offline or failure text | "An answer also brings the app back online" (`PlayerInstantMix`) |
 | Share link creation, library scan, server-side podcast download | Excluded (no rationale) | Sent, then the offline or failure text; nothing queued | G-09 |
 | "Now playing" | Excluded (no rationale) | Sent on every song change, even offline; lost on failure | G-01 |
 
@@ -751,28 +758,28 @@ Downloads are listed by the Downloads screen from Room, with a "Waiting" group f
 
 | Feature | Status | Offline behaviour | Rationale or note |
 | --- | --- | --- | --- |
-| Phone playback | Partial | Stored and fully cached songs play. A song with no copy fails at once; a silent server fails it after 8 or 12 s, with a Retry message ([§8.1](#81-playback)) | Audio must be on the phone |
+| Phone playback | Partial (by design) | Stored and fully cached songs play. A song with no copy fails at once; a silent server fails it after 8 or 12 s, with a Retry message ([§8.1](#81-playback)) | Audio must be on the phone (`OfflinePlayability`) |
 | Downloads (app storage) | Full | Gated, bounded retry, credential refresh ([§8.2](#82-downloads)) | AGENTS.md, "Playback, downloads, and background work" |
-| Downloads to a chosen folder | Partial | Files play | G-15 |
-| Streaming cache, queue pre-cache | Partial | Whole cached songs play. The pre-cache ignores offline mode. | G-05 |
-| Artwork | Partial | Cached covers; another cached size; the album cover in the player; a placeholder | — |
-| Android Auto | Partial | Albums, artists, playlists, starred and their contents from Room; offline search and voice match downloads. Home lists, genres, radio, podcasts and folders show a message row; mixes fail. | G-13. Libre has no Android Auto. |
-| Chromecast | Partial | The receiver fetches server URLs; no offline skip or recovery | G-14; Full and Play flavours only |
-| UPnP/DLNA | Partial | The renderer fetches the server stream URL; no offline rules | G-14 |
-| LAN remote control | Partial | The device link needs no music server. The receiver loads each song from its own server; any failure aborts the load. | G-14 |
+| Downloads to a chosen folder | Partial (gap) | Files play | G-15 |
+| Streaming cache, queue pre-cache | Partial (gap) | Whole cached songs play. The pre-cache ignores offline mode. | G-05 |
+| Artwork | Partial (by design) | Cached covers; another cached size; the album cover in the player; a placeholder | Covers are cached as shown; a downloaded song keeps its covers (SCR-18, `DownloadArtwork`) |
+| Android Auto | Partial (gap) | Albums, artists, playlists, starred and their contents from Room; offline search and voice match downloads. Home lists, genres, radio, podcasts and folders show a message row; mixes fail. | G-13. Libre has no Android Auto. |
+| Chromecast | Partial (gap) | The receiver fetches server URLs; no offline skip or recovery | G-14; Full and Play flavours only |
+| UPnP/DLNA | Partial (gap) | The renderer fetches the server stream URL; no offline rules | G-14 |
+| LAN remote control | Partial (gap) | The device link needs no music server. The receiver loads each song from its own server; any failure aborts the load. | G-14 |
 | Widget, equalizer, sleep timer, speed | N/A | Mirror or control the local player | — |
 
 ### 10.4 App, account and background
 
 | Feature | Status | Behaviour | Rationale or note |
 | --- | --- | --- | --- |
-| Sign-in and server list | Partial | "Open offline" with a stored password and a saved library; checks wait for a network | `OfflineEntryRule` |
+| Sign-in and server list | Partial (by design) | "Open offline" with a stored password and a saved library; checks wait for a network | Any other failure concerns the credentials or the address, "which an offline entry would hide" (`OfflineEntryRule`) |
 | Sign out, server edit and delete | N/A | Local, with confirmations ([§4.2](#42-server-ownership)) | — |
-| Music folder setting | Partial | HTTP cache answer; reloads on reconnect if never loaded | — |
+| Music folder setting | Partial (by design) | HTTP cache answer; reloads on reconnect if never loaded | SCR-17 (`CacheUtil`) |
 | Server capability profile | Gap | An offline start stores "no OpenSubsonic extensions" for the session | G-03 |
 | Backup and restore, crash reporter, diagnostics, account card | N/A | Phone only | — |
 | Play trial and purchase (Play flavour) | N/A | Access works offline; buying needs Google Play | "So a paying user is not locked while offline" (`PlayUnlock`) |
-| Background library sync | Partial | Not on a LAN-only Wi-Fi; the starred step is not offline-gated | G-06, G-01 |
+| Background library sync | Partial (gap) | Not on a LAN-only Wi-Fi; the starred step is not offline-gated | G-06, G-01 |
 | Outbox jobs | Full | In-process delivery covers a LAN-only Wi-Fi | AGENTS.md |
 | Download works | Full | No network constraint while a network exists | AGENTS.md |
 
@@ -782,14 +789,13 @@ These are observed in code. None is backed by a recorded decision.
 
 | ID | Gap | Consequence for the user | Evidence |
 | --- | --- | --- | --- |
-| G-01 | Some requests ignore offline mode:<ul><li>the starred, album-detail and artist-detail passes;</li><li>the playlist page, song lists and album notes;</li><li>the player's `getSong` and item links;</li><li>"Now playing", the LAN receiver and Android Auto mixes.</li></ul> | <ul><li>Wasted requests and waits.</li><li>After the 1 h window, empty starred sections show the offline text instead of "No content", because the failed pass sets `lastError`.</li></ul> | `StarredRepository.kt` (`cachedItems`), `AlbumLibraryRepository.refreshAlbum`, `ArtistLibraryRepository.refreshArtist`, `BaseMediaService.kt` |
-| G-02 | Continue listening's bookmark read bypasses offline mode and `ManualRefresh`, and keeps its own 5-minute throttle. | Requests while away; AGENTS.md forbids independent throttles. | `ResumeBookmarkSync.kt`, `HomeViewModel.java` |
+| G-01 | Some requests ignore offline mode:<ul><li>the starred, album-detail and artist-detail passes;</li><li>the playlist page, song lists and album notes;</li><li>the player's `getSong`;</li><li>"Now playing", the LAN receiver and Android Auto mixes.</li></ul> | <ul><li>Wasted requests and waits.</li><li>After the 1 h window, empty starred sections show the offline text instead of "No content", because the failed pass sets `lastError`.</li></ul> | `StarredRepository.kt` (`cachedItems`), `AlbumLibraryRepository.refreshAlbum`, `ArtistLibraryRepository.refreshArtist`, `BaseMediaService.kt` |
 | G-03 | An offline start stores an empty server profile for the whole session; there is no reconnect hook. | Until a server change or sign-in: no song lyrics by id, no artist top songs by id, no transcode-offset seeking. | `M/subsonic/profile/ServerProfileRefresher.kt` |
 | G-04 | `ServerChangeCounter.changed()` has no production caller, so every `ServerChangeGate.changed()` returns false. `ReconnectRevalidator.onServerChanged` has no caller either. | The "server changed" reloads of Home, the pages, Radio and the catalogues never run. The impact depends on whether a switch recreates the ViewModels (not verified). | `M/library/sync/ServerChangeCounter.kt`, `M/ui/section/ServerChangeGate.kt` |
 | G-05 | Connectivity checks outside the shared snapshot:<ul><li>`QueuePreloader` (`activeNetwork != null`);</li><li>`isActiveNetworkMetered` in the Home starred-download row and the download notification;</li><li>`MusicUtil.getActiveTransport`;</li><li>`CarBrowseFallback`, which composes its own offline state.</li></ul> | <ul><li>Two definitions of "metered".</li><li>The pre-cache tries while the server is away.</li></ul> | AGENTS.md "UI and offline-state rules" acknowledges the first three |
 | G-06 | `library-sync`, `library-sync-now`, `favorite-outbox` and `outbox-held-retry` require `CONNECTED`, a validated network. | On a LAN-only Wi-Fi, no background refresh, and no delivery while the app is not running. | `M/library/sync/SyncScheduler.kt` |
 | G-07 | The playlist outbox has its own loop with a copied backoff. Its rows neither arm nor postpone the wake-up, and are not capped at 8 attempts. | Playlist retries depend on other passes and triggers. | `M/library/playlist/PlaylistMetadataOutbox.kt`, `OutboxProcessor.postponeUnanswered` |
-| G-08 | Two components hold the server fence across network I/O, each for up to 110 s:<ul><li>the generic outbox;</li><li>Continue listening's bookmark read.</li></ul> | Enqueues, purges and other passes' commits for that server wait during a slow request. A Home pull can last until the bookmark read times out (S9). | `M/library/outbox/OutboxStore.kt`, `M/repository/ResumeBookmarkSync.kt` |
+| G-08 | The generic outbox holds the server fence across network I/O, for up to 110 s. | Enqueues, purges and other passes' commits for that server wait during a slow request. | `M/library/outbox/OutboxStore.kt` |
 | G-09 | Direct actions are sent before checking offline mode, although `ActionFeedback.blockedOffline` exists. Folder Play and Download are refused offline although the folder is shown from the cache. | A wait, then the offline text; or a refusal that is not needed. | `LegacyActionMessages.kt`, `DirectoryFragment.java` |
 | G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against AGENTS.md. | `SearchFragment.java` |
 | G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
@@ -797,7 +803,6 @@ These are observed in code. None is backed by a recorded decision.
 | G-13 | Android Auto offline shows less than the phone, which has Room copies of Home lists, genres and radio. Even device-only stations are hidden. Mixes fail through an exception. | Fewer items in the car while offline. | `F/service/CarBrowseFallback.kt`, `F/service/MediaLibraryServiceCallback.kt` |
 | G-14 | Cast, UPnP and the LAN receiver get none of the offline playback rules. The LAN receiver has no saved fallback. | Playback on these devices stops on the first failure. | `BaseMediaService.kt`, `M/lan/LanReceiverService.kt` |
 | G-15 | Folder downloads:<ul><li>no "Waiting" row;</li><li>a 4xx is final;</li><li>no "Sign in needed";</li><li>not retried by `download-retry` or a reconnect;</li><li>files are matched across servers by artist, title and album.</li></ul> | Less recovery than app-storage downloads. A file can play for another server's matching song. | `M/util/FolderDownloadWorker.kt`, `M/util/MappingUtil.java` |
-| G-16 | Song and playlist links do not fall back to saved data. | "Couldn't open the link" offline. | `SongRepository.java`, `PlaylistRepository.java` |
 | G-17 | `ServerProblem.NotSubsonic` is defined and has a text, but is never set. | None today. | `M/core/network/ConnectionStatus.kt` |
 | G-18 | Share-edit conflicts are stored as `refused`, and `share-edit` is retry-safe. | Retry overwrites the server's change. | `M/library/shares/ShareMetadataOutbox.kt` |
 | G-19 | Likes have no "sending" guard. | A like can be discarded while it is being sent. | `FavoriteIntentWriter.kt` |
@@ -820,7 +825,7 @@ These were checked by reading source code only; nothing was run.
   - whether a failed direct request starts the confirming probe;
   - Cast with local addresses after an offline re-map;
   - whether Cast and UPnP routes are offered offline;
-  - offline playback of radio streams and podcast episodes;
+  - offline playback of radio streams. Downloaded podcast episodes were checked on an emulator: in the app's storage by `E2E016Test#aDownloadedEpisodePlaysOffline`, in a chosen download folder by hand;
   - the LAN sender side;
   - whether library clients answer from the HTTP cache when the phone has no network.
 - **Device behaviour:** the Media3 service restart after a process death is the stated intent in AGENTS.md. The device check saw the system restart the service rather than a scheduler job.
@@ -1144,7 +1149,7 @@ sequenceDiagram
    - empty sections show "No content" when known empty, else the offline text.
 7. After the chip's 1.5 s debounce (`OfflineChipDebounce`), the chip shows offline. The sheet says "*name* isn't answering", or "Can't find *name*" for a name that does not resolve, with **Try again**.
 
-**On Home:** the pull also includes Continue listening's bookmark read. That read holds the server's commit lock during its request (G-08). The other parts record their failure under the same lock, so the Home spinner can last until the bookmark request has timed out too.
+**On Home:** the pull also includes Continue listening's bookmark read. It starts only after `ManualRefresh` answered online, and sends its request outside the server's commit lock, so it does not delay the other parts' commits. Like them, it reports `FAILED` when the server does not answer.
 
 **The next pull:** the server is now `UNREACHABLE`, so `ManualRefresh` starts a `USER` probe and waits at most 1.5 s:
 - an unresolvable name fails within that time, and the pull answers `OFFLINE`;
@@ -1178,7 +1183,8 @@ Candidate ADRs:
 - the outbox model and its retry bounds;
 - server partitioning and the epoch fence;
 - the HTTP-cache answer for network-only reads;
-- the decision not to queue direct actions. Its rationale is not recorded today.
+- the decision not to queue direct actions. Its rationale is not recorded today;
+- why the lists behind decision OUX-2.04 and the offline Search (OUX-3.01) are not saved in full. These reasons are not recorded today.
 
 ## 13. Open inconsistencies
 
@@ -1192,7 +1198,6 @@ Each of these documents disagrees with the code. Where they disagree, the code d
 | AGENTS.md | `OfflineMode` collects `networkSnapshot` | It observes `isConnected` |
 | AGENTS.md | No other "are we online" check | `CarBrowseFallback`, `QueuePreloader`, and `CacheUtil`, which has a documented reason |
 | AGENTS.md | Album, artist and playlist pages and plain lists have pull to refresh | Folder screens, podcast catalogue and channel page have none (G-11) |
-| AGENTS.md | Callers must not add independent throttles | Continue listening keeps a 5-minute cooldown (G-02) |
 | AGENTS.md | New library code reads `ActiveServer` | `TopSongsSection` reads `Preferences.getServerId()` |
 | AGENTS.md | Pending Continue listening uploads are kept until a fresh bookmark answer resolves them | The upload acknowledgement clears them (`BookmarkPositionOutbox`) |
 | AGENTS.md | Sections use the shared state components | Search has its own states (G-10) |

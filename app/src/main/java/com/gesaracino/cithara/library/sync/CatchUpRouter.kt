@@ -13,6 +13,7 @@ import com.gesaracino.cithara.library.remote.RemoteError
  * - a failed favorite flush (`FAVORITE_OUTBOX`): the favorite job, whatever the background refresh
  *   switch says, because the queued stars belong to the user and are sent on any connected network
  * - a failed play flush (`PLAY_OUTBOX`, SYNC-003): the play job, for the same reason
+ * - a failed bookmark read (`BOOKMARKS`): nothing, because the catch-up job does not read bookmarks
  * - any other resource: a library catch-up, only for the active server and only while background
  *   refresh is on ([networkType] is not null)
  *
@@ -39,6 +40,8 @@ class CatchUpRouter(
             requestPlayFlush()
             return
         }
+        // The catch-up job does not read bookmarks; they are read again on reconnect and when Home opens.
+        if (key.resource == SyncResource.BOOKMARKS) return
         if (key.serverId != activeServerId()) return
         val type = networkType() ?: return
         Log.i(TAG, "catch-up requested: ${key.resource}")

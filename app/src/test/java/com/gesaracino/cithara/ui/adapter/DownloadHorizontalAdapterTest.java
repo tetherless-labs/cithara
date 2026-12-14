@@ -16,6 +16,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class DownloadHorizontalAdapterTest {
@@ -109,6 +110,57 @@ public class DownloadHorizontalAdapterTest {
         // 3rd: "Charlie Album" (no album artist, falls back to album title)
         assertEquals("Charlie Album", adapter.getItem(2).getAlbum());
         assertEquals("C", adapter.getTextToShowInBubble(2));
+    }
+
+    @Test
+    public void aDownloadedEpisodeIsListedUnderItsChannelTitleAndSongsKeepTheirAlbum() {
+        Child episode = new Child("stream-1");
+        episode.setTitle("Episode 1");
+        episode.setAlbum("Channel One");
+        episode.setArtist("Host");
+        episode.setType(Constants.MEDIA_TYPE_PODCAST);
+        Child second = new Child("stream-2");
+        second.setTitle("Episode 2");
+        second.setAlbum("Channel One");
+        second.setType(Constants.MEDIA_TYPE_PODCAST);
+        Child song = child("s", "Song", "Song Album", "Band", "Rock", 2001);
+        // A song without an album id (and not a podcast) still has no album group.
+        Child orphan = new Child("o");
+        orphan.setTitle("Orphan");
+        orphan.setAlbum("Loose");
+
+        List<Child> rows = Arrays.asList(song, episode, second, orphan);
+        adapter.setItems(Constants.DOWNLOAD_TYPE_ALBUM, Constants.DOWNLOAD_TYPE_ALBUM, null, new ArrayList<>(rows));
+
+        assertEquals(2, adapter.getItemCount());
+        assertEquals("Channel One", adapter.getItem(0).getAlbum());
+        assertEquals("Song Album", adapter.getItem(1).getAlbum());
+
+        // Opening the channel group lists both episodes, and none of the songs.
+        adapter.setItems(Constants.DOWNLOAD_TYPE_TRACK, Constants.DOWNLOAD_TYPE_ALBUM, "Channel One", new ArrayList<>(rows));
+        assertEquals(2, adapter.getItemCount());
+        assertEquals("Episode 1", adapter.getItem(0).getTitle());
+        assertEquals("Episode 2", adapter.getItem(1).getTitle());
+
+        // The track list keeps all 4 rows: episodes are listed among the tracks too.
+        adapter.setItems(Constants.DOWNLOAD_TYPE_TRACK, Constants.DOWNLOAD_TYPE_TRACK, null, new ArrayList<>(rows));
+        assertEquals(4, adapter.getItemCount());
+    }
+
+    @Test
+    public void shuffleAllInTheTrackGroupingHoldsSongsAndEpisodes() {
+        Child song = child("s", "Song", "Song Album", "Band", "Rock", 2001);
+        Child episode = new Child("e");
+        episode.setTitle("Episode");
+        episode.setAlbum("Channel One");
+        episode.setType(Constants.MEDIA_TYPE_PODCAST);
+
+        adapter.setItems(Constants.DOWNLOAD_TYPE_TRACK, Constants.DOWNLOAD_TYPE_TRACK, null, new ArrayList<>(Arrays.asList(song, episode)));
+
+        List<String> shuffled = new ArrayList<>();
+        for (Child c : adapter.getShuffling()) shuffled.add(c.getId());
+        Collections.sort(shuffled);
+        assertEquals(Arrays.asList("e", "s"), shuffled);
     }
 
     private void assertSortedAndLabelled(String type, List<Child> items, String expectedLabel, String expectedBubble) {

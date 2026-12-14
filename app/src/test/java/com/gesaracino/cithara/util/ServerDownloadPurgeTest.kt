@@ -70,6 +70,28 @@ class ServerDownloadPurgeTest {
     }
 
     @Test
+    fun anEpisodeDownloadGoesWithItsServerAndTheOthersEpisodeStays() {
+        fun episode(server: String, id: String, uri: String) =
+            Download(id, downloadUri = uri, serverId = server).apply { type = "podcast" }
+        val backend = FakeBackend(
+            listOf(
+                episode("A", "stream-1", "https://music.test.invalid/rest/download?id=stream-1"),
+                episode("A", "stream-2", "content://tree/doc/stream-2"),
+                episode("B", "stream-1", "https://music.test.invalid/rest/download?id=stream-1"),
+            ),
+        )
+
+        ServerDownloadPurge.purge("A", backend)
+
+        assertEquals(
+            listOf("cancel:A", "media3:A|stream-1", "file:A|stream-2", "rows:A:stream-1,stream-2"),
+            backend.events,
+        )
+        assertEquals(listOf("B"), backend.remainingRows.map { it.serverId })
+        assertEquals(listOf("podcast"), backend.remainingRows.map { it.type })
+    }
+
+    @Test
     fun aServerWithNoDownloadsStillCancelsItsWorks() {
         val backend = FakeBackend(listOf(row("B", "1", "content://x")))
         ServerDownloadPurge.purge("A", backend)

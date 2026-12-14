@@ -230,7 +230,6 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
                 result -> RefreshFeedback.report(host, result));
         bind.homeMusicSwipeRefresh.setOnRefreshListener(() -> {
             musicPull.onRefresh();
-            if (homeViewModel.isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING)) syncBookmarks(true);
         });
 
         bind.discoveryTextViewClickable.setOnClickListener(v -> {
@@ -516,7 +515,8 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
 
     /**
      * Syncs the server bookmarks (async) so cross-device resume points appear too, then refreshes
-     * Continue listening. Every five minutes at most, unless {@code force} (pull to refresh).
+     * Continue listening. The bookmark synchronizer applies the freshness window and the offline rule;
+     * {@code force} only asks it to ignore the window.
      */
     private void syncBookmarks(boolean force) {
         homeViewModel.syncBookmarks(force, () -> {

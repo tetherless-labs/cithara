@@ -21,7 +21,7 @@ class FakeLibrarySyncStateDao : LibrarySyncStateDao {
         flowOf(Key(serverId, resource, scope))
 
     override suspend fun newestSuccessAt(serverId: String): Long? =
-        rows.values.filter { it.serverId == serverId }.mapNotNull { it.lastSuccessAt }.maxOrNull()
+        rows.values.filter { it.serverId == serverId && it.resource != "BOOKMARKS" }.mapNotNull { it.lastSuccessAt }.maxOrNull()
 
     override suspend fun upsert(state: LibrarySyncStateEntity) {
         val key = Key(state.serverId, state.resource, state.scope)

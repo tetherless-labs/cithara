@@ -26,6 +26,7 @@ class SyncPolicy(
         SyncResource.GENRE_INDEX to TimeUnit.HOURS.toMillis(12),
         SyncResource.PLAYLIST_CATALOGUE to TimeUnit.HOURS.toMillis(12),
         SyncResource.STARRED to TimeUnit.HOURS.toMillis(1),
+        SyncResource.BOOKMARKS to TimeUnit.MINUTES.toMillis(5),
     ),
     val failureCooldownMillis: Long = TimeUnit.SECONDS.toMillis(30),
     val changeTokenMaxSkipMillis: Long = TimeUnit.DAYS.toMillis(7),

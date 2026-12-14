@@ -331,14 +331,20 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             val type = item.mediaMetadata.extras?.getString("type", "")
             val isRadio = type == Constants.MEDIA_TYPE_RADIO || item.mediaId.startsWith("ir-")
             if (isRadio || uri == null || uri.scheme == "file" || uri.scheme == "content") null
-            else MappingUtil.mapToChild(item)?.let { Triple(i, item, it) }
+            else MappingUtil.mapToStoredChild(item)?.let { Triple(i, item, it) }
         }
         if (entries.isEmpty()) return emptyList()
         // The table memo may predate the completion that triggered this.
         MappingUtil.invalidateDownloadCache()
         val stored = OfflinePlayability.create(this).storedOnPhone(serverId, entries.map { it.third })
-        return entries.filter { it.third.id in stored }.map { (i, old, child) ->
-            val new = MappingUtil.mapMediaItem(child)
+        return entries.filter { it.third.id in stored }.mapNotNull { (i, old, child) ->
+            // An episode keeps its media id and extras (it is not turned into a song item); only its address changes.
+            val new = if (isMediaType(old, Constants.MEDIA_TYPE_PODCAST, "podcastepisode")) {
+                val copy = MappingUtil.storedCopyUri(child) ?: return@mapNotNull null
+                EpisodeStorage.readdress(old, copy)
+            } else {
+                MappingUtil.mapMediaItem(child)
+            }
             mapped[i] = new
             RemapProposal(i, old.mediaId, old.requestMetadata.mediaUri?.toString(), new.requestMetadata.mediaUri?.toString(), true)
         }
@@ -519,21 +525,32 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     /**
      * Whether [item] plays with no server, and the proposal that gives it the address of its copy on the phone.
-     * Blocking (Room, Media3's index, the cache): off the main thread. Radio stations and podcast episodes have
-     * neither.
+     * Blocking (Room, Media3's index, the cache): off the main thread. Radio stations have neither. A podcast
+     * episode is looked up by its stream id ([EpisodeStorage]) and keeps its media id and extras when re-addressed.
      */
     private fun lookupCurrent(serverId: String?, item: MediaItem, index: Int, withPlayable: Boolean): CurrentLookup {
         val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
         val isRadio = isMediaType(item, Constants.MEDIA_TYPE_RADIO) || item.mediaId.startsWith("ir-")
-        val isPodcast = isMediaType(item, Constants.MEDIA_TYPE_PODCAST, "podcastepisode")
         if (isRadio) return CurrentLookup(false, emptyList(), emptyMap())
         if (uri != null && (uri.scheme == "file" || uri.scheme == "content")) return CurrentLookup(true, emptyList(), emptyMap())
-        if (isPodcast || serverId == null) return CurrentLookup(false, emptyList(), emptyMap())
         val mapped = HashMap<Int, MediaItem>()
-        val remap = storedProposals(serverId, listOf(Pair(index, item)), mapped)
-            .filter { it.newUri != null && it.newUri != it.oldUri }
-        val playable = withPlayable && (remap.isNotEmpty() ||
-            MappingUtil.mapToChild(item)?.let { OfflinePlayability.create(this).playableOffline(serverId, listOf(it)).isNotEmpty() } == true)
+        var remap: List<RemapProposal> = emptyList()
+        val decision = EpisodeStorage.decide(
+            isRadio = false,
+            oldUri = uri?.toString(),
+            scheme = uri?.scheme,
+            serverKnown = serverId != null,
+            withPlayable = withPlayable,
+            storedUri = {
+                remap = storedProposals(serverId!!, listOf(Pair(index, item)), mapped)
+                    .filter { it.newUri != null && it.newUri != it.oldUri }
+                remap.firstOrNull()?.newUri
+            },
+            playableOffline = {
+                MappingUtil.mapToStoredChild(item)?.let { OfflinePlayability.create(this).playableOffline(serverId!!, listOf(it)).isNotEmpty() } == true
+            },
+        )
+        val playable = decision.playable
         return CurrentLookup(playable, remap, mapped)
     }
 

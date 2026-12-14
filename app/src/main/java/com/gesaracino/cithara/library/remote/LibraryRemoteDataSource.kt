@@ -34,7 +34,7 @@ data class ArtistIndex(val artists: List<ArtistID3>, val lastModified: Long?)
 class LibraryRemoteDataSource(private val api: LibraryApi) {
 
     suspend fun getBookmarks(): RemoteResult<List<Bookmark>> =
-        execute({ api.bookmarks() }, requireUncached = true) {
+        execute({ api.bookmarks() }, requireUncached = true, classifyUnsupported = true) {
             val wrapper = it.bookmarks
             if (wrapper == null || wrapper.bookmarks.orEmpty().any { item ->
                     val bookmark: Bookmark? = item

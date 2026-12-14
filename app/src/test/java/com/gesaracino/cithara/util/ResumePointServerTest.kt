@@ -273,7 +273,16 @@ class ResumePointServerTest {
             val generationAtSubmission = Preferences.serverResumeInvalidation("a")
             queue.enqueue("a") {
                 if (Preferences.serverResumeInvalidation("a") == generationAtSubmission)
-                    ResumeBookmarkSync.syncServer("a", LibraryRemoteDataSource(api))
+                    com.gesaracino.cithara.library.bookmark.BookmarkSynchronizer(
+                        com.gesaracino.cithara.library.sync.SyncStateStore(com.gesaracino.cithara.library.fakes.FakeLibrarySyncStateDao()),
+                        com.gesaracino.cithara.library.sync.SyncPolicy(), com.gesaracino.cithara.library.sync.SyncCoordinator(backgroundScope),
+                        object : com.gesaracino.cithara.library.remote.LibraryRemoteProvider {
+                            override suspend fun forServer(serverId: String) = LibraryRemoteDataSource(api)
+                        },
+                        object : com.gesaracino.cithara.library.sync.TransactionRunner {
+                            override suspend fun <R> run(block: suspend () -> R): R = block()
+                        },
+                        com.gesaracino.cithara.library.sync.ServerChangeCounter(), { false }, { "a" }).sync("a", true)
             }
             Preferences.clearResumePointFor("a", "episode", "episode")
             queue.enqueue("a") { }

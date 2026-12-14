@@ -19,6 +19,7 @@ import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.glide.CustomGlideRequest;
 import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.model.Download;
+import com.gesaracino.cithara.service.EpisodeStorage;
 import com.gesaracino.cithara.provider.AlbumArtContentProvider;
 import com.gesaracino.cithara.repository.DownloadRepository;
 import com.gesaracino.cithara.subsonic.models.Child;
@@ -443,6 +444,29 @@ public class MappingUtil {
         Bundle extras = item.mediaMetadata.extras;
         String id = (extras != null && extras.getString("id") != null) ? extras.getString("id") : item.mediaId;
 
+        return mapToChild(item, id);
+    }
+
+    /**
+     * The id a queued item's copy on the phone is stored under: the stream id for a podcast episode (its download is a
+     * song download of that id), the item's own id for anything else. Same as {@link #mapToChild(MediaItem)} for songs.
+     */
+    public static Child mapToStoredChild(MediaItem item) {
+        if (item == null) return null;
+
+        Bundle extras = item.mediaMetadata.extras;
+        String id = EpisodeStorage.storageId(
+                extras != null ? extras.getString("type") : null,
+                extras != null ? extras.getString("streamId") : null,
+                extras != null ? extras.getString("id") : null,
+                item.mediaId);
+
+        return mapToChild(item, id);
+    }
+
+    private static Child mapToChild(MediaItem item, String id) {
+        Bundle extras = item.mediaMetadata.extras;
+
         if (id == null) return null;
 
         Child child = new Child(id);
@@ -558,6 +582,21 @@ public class MappingUtil {
         return uris;
     }
 
+    /**
+     * The address of the copy of [media] on the phone: its completed download (stored address, or the app's download
+     * address), else its file in the download folder. Null when it has none. Blocking: off the main thread.
+     */
+    public static Uri storedCopyUri(Child media) {
+        Download row = getCachedDownloads().get(media.getId());
+        if (row != null && row.getDownloadState() == 1) {
+            return MusicUtil.getDownloadUri(media.getId(), row);
+        }
+        if (Preferences.getDownloadDirectoryUri() != null) {
+            return ExternalAudioReader.getUri(media);
+        }
+        return null;
+    }
+
     private static Uri getUri(Child media) {
         String localUri = getDownloadUris().get(media.getId());
         if (localUri != null) {
@@ -572,6 +611,34 @@ public class MappingUtil {
 
         // Fallback to streaming
         return MusicUtil.getStreamUri(media.getId());
+    }
+
+    /**
+     * The download of an episode is a song download of the episode's stream id: the id the server
+     * streams and downloads it by. Title, artist and album are the ones the download folder is
+     * searched by ({@code ExternalAudioReader.getUri(PodcastEpisode)}). Null when the episode has no
+     * stream id (it is not downloaded on the server yet).
+     */
+    public static Child episodeToChild(PodcastEpisode episode) {
+        if (episode == null || episode.getStreamId() == null || episode.getStreamId().trim().isEmpty()) {
+            return null;
+        }
+
+        Child child = new Child(episode.getStreamId());
+        child.setTitle(episode.getTitle());
+        child.setArtist(episode.getArtist());
+        child.setAlbum(episode.getAlbum());
+        child.setCoverArtId(episode.getCoverArtId());
+        child.setDuration(episode.getDuration());
+        child.setSize(episode.getSize());
+        child.setSuffix(episode.getSuffix());
+        child.setContentType(episode.getContentType());
+        child.setYear(episode.getYear());
+        child.setCreated(episode.getCreated());
+        child.setParentId(episode.getChannelId() != null ? episode.getChannelId() : episode.getParentId());
+        child.setType(Constants.MEDIA_TYPE_PODCAST);
+        child.setDir(false);
+        return child;
     }
 
     private static Uri getUri(PodcastEpisode podcastEpisode) {

@@ -168,7 +168,7 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         bind.newestPodcastsRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         bind.newestPodcastsRecyclerView.addItemDecoration(UIUtil.getDividerItemDecoration(requireContext()));
 
-        podcastEpisodeAdapter = new PodcastEpisodeAdapter(this);
+        podcastEpisodeAdapter = new PodcastEpisodeAdapter(getViewLifecycleOwner(), this);
         bind.newestPodcastsRecyclerView.setAdapter(podcastEpisodeAdapter);
         podcastViewModel.getNewestPodcastEpisodes().observe(getViewLifecycleOwner(), podcastEpisodes -> {
             if (podcastEpisodes != null) podcastEpisodeAdapter.setItems(podcastEpisodes);

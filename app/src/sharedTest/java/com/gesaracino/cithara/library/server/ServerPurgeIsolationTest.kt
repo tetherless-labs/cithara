@@ -226,6 +226,8 @@ class ServerPurgeIsolationTest {
         db.downloadDao().insert(Download("dl-1", downloadState = 1, serverId = SERVER_A).apply { title = "Downloaded One"; album = "Album"; duration = 200 })
         db.downloadDao().insert(Download("dl-2", downloadState = 1, serverId = SERVER_B).apply { title = "Downloaded Two"; album = "Album"; duration = 210 })
         db.downloadDao().insert(Download("dl-3", downloadState = 1, serverId = SERVER_B).apply { title = "Downloaded Three"; album = "Album"; duration = 220 })
+        // An episode download is a download row of type podcast: a library purge leaves it like a song.
+        db.downloadDao().insert(Download("stream-b1", downloadState = 1, serverId = SERVER_B).apply { title = "Episode"; type = "podcast"; duration = 1800 })
         // A station the user created on the device lives in the radio table under no server (''): a purge never touches it.
         db.internetRadioStationDao().insert(
             InternetRadioStationCache(id = "local_1", name = "My station", streamUrl = "https://radio.example/mine", source = InternetRadioStationCache.SOURCE_LOCAL),
@@ -236,7 +238,7 @@ class ServerPurgeIsolationTest {
             assertTrue("$table must hold rows of A", count(table, column, SERVER_A) > 0)
             assertTrue("$table must hold rows of B", count(table, column, SERVER_B) > 0)
         }
-        assertEquals(3, db.downloadDao().allServersSync.size)
+        assertEquals(4, db.downloadDao().allServersSync.size)
 
         // A new server-scoped table must be added to this test (and to the purge) before it ships.
         assertEquals(
@@ -280,7 +282,7 @@ class ServerPurgeIsolationTest {
         assertEquals("the downloads are untouched", beforeDownloads, snapshot("download", ""))
         assertFalse(beforeLocalStation.isEmpty())
         assertEquals("the stations that belong to no server are kept", beforeLocalStation, snapshot("internet_radio_station_cache", "WHERE server_id = ''"))
-        assertEquals(3, db.downloadDao().allServersSync.size)
+        assertEquals(4, db.downloadDao().allServersSync.size)
         db.openHelper.readableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
         assertEquals("nothing is left that names B as a cached server", listOf(SERVER_A), db.libraryMaintenanceDao().cachedServerIds())
     }

@@ -70,7 +70,7 @@ public class HomeViewModel extends AndroidViewModel {
 
     private final Prepare prepare;
     private boolean cleared;
-    private final Consumer<Consumer<Boolean>> bookmarkSync;
+    private final BookmarkSync bookmarkSync;
 
     private final SongRepository songRepository;
     private final AlbumRepository albumRepository;
@@ -104,8 +104,6 @@ public class HomeViewModel extends AndroidViewModel {
     private final MutableLiveData<List<Share>> shares = new MutableLiveData<>(null);
     // Read from the device, not the network: the saved resume points.
     private final ContinueListeningLiveData continueListening = ContinueListeningLiveData.create();
-    private final com.gesaracino.cithara.util.Cooldown bookmarksSyncCooldown = new com.gesaracino.cithara.util.Cooldown(5 * 60 * 1000L);
-    private boolean bookmarksSyncRunning;
 
     // Outcome of the last network load of each section: null until one has finished, true when it
     // failed, false when the server answered. The four album lists and the five starred sections
@@ -164,7 +162,16 @@ public class HomeViewModel extends AndroidViewModel {
         this(application, playlists, playlistSnapshot, refreshPlaylists,
                 (Prepare) (done, backOnline, waitMillis) ->
                         NetworkGraph.getManualRefresh().prepareThen(done, backOnline, waitMillis),
-                done -> new QueueRepository().syncBookmarksFromServerReporting(done));
+                (force, done) -> new QueueRepository().syncBookmarksFromServerOutcome(force, done));
+    }
+
+    /**
+     * One bookmark request. The synchronizer behind it decides whether it goes out (offline rule,
+     * freshness window, cool-down, single flight); {@code force} only asks it to ignore the window.
+     */
+    @androidx.annotation.VisibleForTesting
+    interface BookmarkSync {
+        void run(boolean force, Consumer<SyncOutcome> onDone);
     }
 
     /** The step before a reporting pull, with the wait for the probe chosen for this call ({@code ManualRefresh.prepareThen}). */
@@ -179,7 +186,7 @@ public class HomeViewModel extends AndroidViewModel {
                   @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
                   @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists,
                   @NonNull java.util.function.BiConsumer<Consumer<Boolean>, Runnable> prepare,
-                  @NonNull Consumer<Consumer<Boolean>> bookmarkSync) {
+                  @NonNull BookmarkSync bookmarkSync) {
         // A caller that injects only the two-argument step has no use for the wait.
         this(application, playlists, playlistSnapshot, refreshPlaylists,
                 (Prepare) (done, backOnline, waitMillis) -> prepare.accept(done, backOnline), bookmarkSync);
@@ -188,7 +195,7 @@ public class HomeViewModel extends AndroidViewModel {
     /**
      * @param refreshPlaylists a forced pass of the playlist catalogue; the callback, when not null, gets its outcome
      * @param prepare the step before a reporting pull ({@code ManualRefresh.prepareThen})
-     * @param bookmarkSync one bookmark request; the callback gets whether the server answered
+     * @param bookmarkSync one bookmark request, forced or not; the callback gets the outcome of the read
      */
     @androidx.annotation.VisibleForTesting
     @OptIn(markerClass = UnstableApi.class)
@@ -196,7 +203,7 @@ public class HomeViewModel extends AndroidViewModel {
                   @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
                   @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists,
                   @NonNull Prepare prepare,
-                  @NonNull Consumer<Consumer<Boolean>> bookmarkSync) {
+                  @NonNull BookmarkSync bookmarkSync) {
         super(application);
         this.prepare = prepare;
         this.bookmarkSync = bookmarkSync;
@@ -476,23 +483,23 @@ public class HomeViewModel extends AndroidViewModel {
     }
 
     /**
-     * Asks the server for the bookmarks, at most every five minutes unless {@code force} (pull to
-     * refresh, a reconnect, a server change), and calls {@code onSynced} (may be null) on the main
-     * thread when the request ended. The five minutes start only when the server answered: a
-     * request that failed (offline) leaves the next one free to go. Held here so it outlives the
-     * Home view. Main thread only.
+     * Asks for the server's bookmarks and calls {@code onSynced} (may be null) on the main thread
+     * when the request ended. Whether a request really goes out is the bookmark synchronizer's
+     * decision (not while offline, not within its freshness window or after a recent failure,
+     * never two at once); {@code force} (pull to refresh, a reconnect, a server change) only asks
+     * it to ignore the freshness window. Held here so it outlives the Home view. Main thread only.
      */
     public void syncBookmarks(boolean force, @Nullable Runnable onSynced) {
-        if (!force && (bookmarksSyncRunning || !bookmarksSyncCooldown.isDue())) return;
-        bookmarksSyncRunning = true;
-        bookmarkSync.accept(answered -> {
-            bookmarksSyncRunning = false;
-            if (Boolean.TRUE.equals(answered)) {
-                bookmarksSyncCooldown.mark();
-                bookmarksAnswered.setValue(true);
-            }
+        bookmarkSync.run(force, outcome -> {
+            if (serverAnswered(outcome)) bookmarksAnswered.setValue(true);
             if (onSynced != null) onSynced.run();
         });
+    }
+
+    /** The server answered the bookmark read: a success, or a skip because an answer is still fresh. */
+    private static boolean serverAnswered(SyncOutcome outcome) {
+        return outcome == SyncOutcome.Success.INSTANCE
+                || (outcome instanceof SyncOutcome.Skipped && "fresh".equals(((SyncOutcome.Skipped) outcome).getReason()));
     }
 
     /**
@@ -697,7 +704,7 @@ public class HomeViewModel extends AndroidViewModel {
 
         boolean refreshedFolder = folderRefreshPending;
         if (refreshedFolder) refreshFolderSections(owner);
-        // Continue listening merges the server's bookmarks: one request per reconnect, past the five minutes.
+        // Continue listening merges the server's bookmarks: one forced request per reconnect.
         if (isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING)) syncBookmarks(true, this::reloadContinueListening);
         // Asks for a new pick only if the last request failed; the pick on screen, if any, stays until it arrives.
         discovery.reloadIfFailed();
@@ -819,6 +826,15 @@ public class HomeViewModel extends AndroidViewModel {
             if (starred) {
                 // One forced revalidation serves every section built on the starred data.
                 parts.put("starred", done -> LibraryGraph.getStarredRepository().refreshForcedAsync(outcome -> done.accept(RefreshResult.of(outcome))));
+            }
+            if (isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING)) {
+                // Only reached online (after the step before answered), so no read goes out while offline.
+                parts.put("bookmarks", done -> bookmarkSync.run(true, outcome -> {
+                    if (serverAnswered(outcome)) bookmarksAnswered.setValue(true);
+                    // The row shows the merged resume points, as the fragment's callback did.
+                    reloadContinueListening();
+                    done.accept(RefreshResult.of(outcome));
+                }));
             }
             if (isHomeSectorEnabled(Constants.HOME_SECTOR_MOST_PLAYED)) parts.put("mostPlayed", done -> forceAlbumList(ALBUM_LIST_MOST_PLAYED, done));
             if (isHomeSectorEnabled(Constants.HOME_SECTOR_LAST_PLAYED)) parts.put("recentlyPlayed", done -> forceAlbumList(ALBUM_LIST_RECENTLY_PLAYED, done));

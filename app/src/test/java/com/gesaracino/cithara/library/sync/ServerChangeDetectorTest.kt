@@ -28,7 +28,7 @@ class ServerChangeDetectorTest {
         val rows = mutableMapOf<Triple<String, String, String>, LibrarySyncStateEntity>()
         override suspend fun get(serverId: String, resource: String, scope: String) = rows[Triple(serverId, resource, scope)]
         override fun observe(serverId: String, resource: String, scope: String): Flow<LibrarySyncStateEntity?> = MutableStateFlow(rows[Triple(serverId, resource, scope)])
-        override suspend fun newestSuccessAt(serverId: String): Long? = rows.values.filter { it.serverId == serverId }.mapNotNull { it.lastSuccessAt }.maxOrNull()
+        override suspend fun newestSuccessAt(serverId: String): Long? = rows.values.filter { it.serverId == serverId && it.resource != "BOOKMARKS" }.mapNotNull { it.lastSuccessAt }.maxOrNull()
         override suspend fun upsert(state: LibrarySyncStateEntity) { rows[Triple(state.serverId, state.resource, state.scope)] = state }
     }
     private val tx = object : TransactionRunner { override suspend fun <R> run(block: suspend () -> R): R = block() }

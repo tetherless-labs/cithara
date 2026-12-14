@@ -234,6 +234,22 @@ public class QueueRepository {
         ResumeBookmarkSync.INSTANCE.syncReporting(onDone);
     }
 
+    /**
+     * Like {@link #syncBookmarksFromServerReporting(java.util.function.Consumer)}; {@code force}
+     * asks the bookmark synchronizer to ignore its freshness window (it still skips while offline).
+     */
+    public void syncBookmarksFromServerReporting(boolean force, @Nullable java.util.function.Consumer<Boolean> onDone) {
+        ResumeBookmarkSync.INSTANCE.syncReporting(force, onDone);
+    }
+
+    /**
+     * Like {@link #syncBookmarksFromServerReporting(boolean, java.util.function.Consumer)}, with the
+     * outcome of the bookmark read instead of whether it answered.
+     */
+    public void syncBookmarksFromServerOutcome(boolean force, @Nullable java.util.function.Consumer<com.gesaracino.cithara.library.sync.SyncOutcome> onDone) {
+        ResumeBookmarkSync.INSTANCE.syncOutcome(force, onDone);
+    }
+
     public void insert(Child media, boolean reset, int afterIndex) {
         final String server = server();
         if (server == null) return;

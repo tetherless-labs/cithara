@@ -34,6 +34,13 @@ enum class SyncResource {
      */
     STARRED,
     SERVER_FINGERPRINT,
+
+    /**
+     * The server's bookmark list behind "Continue listening" (scope `all`): one `getBookmarks`
+     * request merged into the saved resume points. The points live in `Preferences`, so the row
+     * only records when the server last answered.
+     */
+    BOOKMARKS,
 }   // extended by later phases
 
 /**

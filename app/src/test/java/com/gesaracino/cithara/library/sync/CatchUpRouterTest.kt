@@ -58,6 +58,13 @@ class CatchUpRouterTest {
     }
 
     @Test
+    fun aBookmarkReadFailureQueuesNothing() {
+        router().onRetryableFailure(key(SyncResource.BOOKMARKS), RemoteError.Network)
+        router().onRetryableFailure(key(SyncResource.BOOKMARKS), RemoteError.Http(503))
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
     fun aKeyOfAnInactiveServerDoesNothing() {
         router().onRetryableFailure(key(SyncResource.ALBUM_CATALOGUE, "s2"), RemoteError.Network)
         assertEquals(emptyList<String>(), calls)

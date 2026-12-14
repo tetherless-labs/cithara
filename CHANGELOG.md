@@ -4,8 +4,15 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Podcast episodes can be downloaded to the phone from the episode menu. Downloaded episodes are listed in Downloads under their channel and play offline.
+
 ### Changed
 
+- Offline, podcast episodes that are not on the phone are dimmed, like songs that are not on the phone.
+- Links to songs and playlists you saved open offline, and a link no longer contacts the server while the app is offline.
+- Continue listening no longer contacts the server while the app is offline, and pulling down to refresh Home refreshes it along with the rest.
 - A song that can't be reached now stops sooner. A song that is starting fails after about 8 seconds without an answer from the server, and a song that was playing and got interrupted fails after about 12 seconds. Before, the app kept retrying for up to two and a half minutes. A slow stream that keeps delivering is not stopped.
 - Offline, a song that isn't on the phone stops at once. The player no longer skips to the next stored song, and a list no longer starts at another song.
 - When a song fails, a message says so ("You're offline. Couldn't play this song." or "Couldn't play this song." with the reason) and offers Retry. The notification and Android Auto say "Playback stopped: this song isn't available offline." Playback does not start again by itself when the network returns: use Play or Retry. Retry and Play check the server first when it was unreachable.

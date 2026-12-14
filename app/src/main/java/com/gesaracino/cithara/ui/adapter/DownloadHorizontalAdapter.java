@@ -15,6 +15,7 @@ import com.gesaracino.cithara.glide.CustomGlideRequest;
 import com.gesaracino.cithara.helper.recyclerview.FastScrollbar;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.model.Download;
+import com.gesaracino.cithara.service.EpisodeStorage;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.MusicUtil;
@@ -181,7 +182,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
             case Constants.DOWNLOAD_TYPE_TRACK:
                 return filterSong(filterKey, filterValue, songs.stream().filter(song -> Objects.nonNull(song.getId())).filter(Util.distinctByKey(Child::getId)).collect(Collectors.toList()));
             case Constants.DOWNLOAD_TYPE_ALBUM:
-                return filterSong(filterKey, filterValue, songs.stream().filter(song -> Objects.nonNull(song.getAlbumId())).filter(Util.distinctByKey(Child::getAlbumId)).collect(Collectors.toList()));
+                return filterSong(filterKey, filterValue, songs.stream().filter(song -> Objects.nonNull(albumKey(song))).filter(Util.distinctByKey(DownloadHorizontalAdapter::albumKey)).collect(Collectors.toList()));
             case Constants.DOWNLOAD_TYPE_ARTIST:
                 return filterSong(filterKey, filterValue, songs.stream().filter(song -> Objects.nonNull(song.getArtistId())).filter(Util.distinctByKey(Child::getArtistId)).sorted(Comparator.comparing(Child::getArtist, Comparator.nullsLast(Comparator.naturalOrder()))).collect(Collectors.toList()));
             case Constants.DOWNLOAD_TYPE_GENRE:
@@ -204,7 +205,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
                 case Constants.DOWNLOAD_TYPE_TRACK:
                     return songs.stream().filter(child -> child.getId().equals(filterValue)).collect(Collectors.toList());
                 case Constants.DOWNLOAD_TYPE_ALBUM:
-                    return songs.stream().filter(child -> Objects.equals(child.getAlbumId(), filterValue)).collect(Collectors.toList());
+                    return songs.stream().filter(child -> Objects.equals(albumKey(child), filterValue)).collect(Collectors.toList());
                 case Constants.DOWNLOAD_TYPE_GENRE:
                     return songs.stream().filter(child -> Objects.equals(child.getGenre(), filterValue)).collect(Collectors.toList());
                 case Constants.DOWNLOAD_TYPE_YEAR:
@@ -228,7 +229,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
             case Constants.DOWNLOAD_TYPE_TRACK:
                 return songs.stream().filter(child -> child.getId().equals(filterValue)).collect(Collectors.toList());
             case Constants.DOWNLOAD_TYPE_ALBUM:
-                return songs.stream().filter(child -> Objects.equals(child.getAlbumId(), filterValue)).collect(Collectors.toList());
+                return songs.stream().filter(child -> Objects.equals(albumKey(child), filterValue)).collect(Collectors.toList());
             case Constants.DOWNLOAD_TYPE_GENRE:
                 return songs.stream().filter(child -> Objects.equals(child.getGenre(), filterValue)).collect(Collectors.toList());
             case Constants.DOWNLOAD_TYPE_YEAR:
@@ -252,7 +253,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
                 case Constants.DOWNLOAD_TYPE_TRACK:
                     return (int) (songs.stream().filter(child -> child.getId().equals(filterValue)).count());
                 case Constants.DOWNLOAD_TYPE_ALBUM:
-                    return (int) (songs.stream().filter(child -> Objects.equals(child.getAlbumId(), filterValue)).count());
+                    return (int) (songs.stream().filter(child -> Objects.equals(albumKey(child), filterValue)).count());
                 case Constants.DOWNLOAD_TYPE_GENRE:
                     return (int) (songs.stream().filter(child -> Objects.equals(child.getGenre(), filterValue)).count());
                 case Constants.DOWNLOAD_TYPE_YEAR:
@@ -298,6 +299,18 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
         }
     }
 
+    /**
+     * What an album group is keyed by: the album id; for a downloaded podcast episode, which has none, the channel
+     * title (the row's album). Null for a song without an album id, which has no album group.
+     */
+    static String albumKey(Child song) {
+        if (song == null) return null;
+        if (song.getAlbumId() != null) return song.getAlbumId();
+        String album = song.getAlbum();
+        if (EpisodeStorage.isPodcastType(song.getType()) && album != null && !album.trim().isEmpty()) return album;
+        return null;
+    }
+
     private static String albumArtistOrNull(Child song) {
         if (song == null) return null;
         String albumArtist = song.getAlbumArtist();
@@ -334,7 +347,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
         Child song = grouped.get(position);
 
         holder.item.downloadedItemTitleTextView.setText(song.getAlbum());
-        holder.item.downloadedItemSubtitleTextView.setText(songCountText(holder, countSong(Constants.DOWNLOAD_TYPE_ALBUM, song.getAlbumId(), songs)));
+        holder.item.downloadedItemSubtitleTextView.setText(songCountText(holder, countSong(Constants.DOWNLOAD_TYPE_ALBUM, albumKey(song), songs)));
         holder.item.downloadedItemPreTextView.setText(albumArtistOrArtist(song));
 
         CustomGlideRequest.Builder
@@ -452,7 +465,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
                     click.onMediaClick(bundle);
                     break;
                 case Constants.DOWNLOAD_TYPE_ALBUM:
-                    bundle.putString(Constants.DOWNLOAD_TYPE_ALBUM, grouped.get(getBindingAdapterPosition()).getAlbumId());
+                    bundle.putString(Constants.DOWNLOAD_TYPE_ALBUM, albumKey(grouped.get(getBindingAdapterPosition())));
                     click.onAlbumClick(bundle);
                     break;
                 case Constants.DOWNLOAD_TYPE_ARTIST:
@@ -486,7 +499,7 @@ public class DownloadHorizontalAdapter extends RecyclerView.Adapter<DownloadHori
                     filteredSongs.add(grouped.get(getBindingAdapterPosition()));
                     break;
                 case Constants.DOWNLOAD_TYPE_ALBUM:
-                    filteredSongs.addAll(filterSong(Constants.DOWNLOAD_TYPE_ALBUM, grouped.get(getBindingAdapterPosition()).getAlbumId(), songs));
+                    filteredSongs.addAll(filterSong(Constants.DOWNLOAD_TYPE_ALBUM, albumKey(grouped.get(getBindingAdapterPosition())), songs));
                     break;
                 case Constants.DOWNLOAD_TYPE_ARTIST:
                     filteredSongs.addAll(filterSong(Constants.DOWNLOAD_TYPE_ARTIST, grouped.get(getBindingAdapterPosition()).getArtistId(), songs));

@@ -43,6 +43,7 @@ class DownloadSavedQueriesTest {
         disc: Int? = 1,
         track: Int? = 1,
         state: Int = 1,
+        type: String? = null,
     ) = Download(
         Child(id).apply {
             title = "Song $id"
@@ -53,6 +54,7 @@ class DownloadSavedQueriesTest {
             this.year = year
             discNumber = disc
             this.track = track
+            this.type = type
         },
         server,
     ).apply { downloadState = state }
@@ -104,5 +106,23 @@ class DownloadSavedQueriesTest {
         assertEquals(listOf("y1990", "y1995", "y2000"), dao.getCompletedByYearRangeSync("A", 1990, 2000).map { it.id })
         assertEquals(listOf("b1995"), dao.getCompletedByYearRangeSync("B", 1990, 2000).map { it.id })
         assertEquals(emptyList<String>(), dao.getCompletedByYearRangeSync("A", 2010, 2020).map { it.id })
+    }
+
+    @Test
+    fun aDownloadedPodcastEpisodeIsNeverOfferedAsASongByTheFourSongQueries() {
+        val dao = db.downloadDao()
+        // Same album id, genre, year and title words as the songs: only the type tells them apart.
+        dao.insert(row("A", "song-null", type = null))
+        dao.insert(row("A", "song-music", type = "music"))
+        dao.insert(row("A", "ep-podcast", type = "podcast"))
+        dao.insert(row("A", "ep-episode", type = "podcastepisode"))
+
+        val expected = setOf("song-null", "song-music")
+        assertEquals(expected, dao.getCompletedByAlbumSync("A", "alb").map { it.id }.toSet())
+        assertEquals(expected, dao.getCompletedByGenreSync("A", "Rock").map { it.id }.toSet())
+        assertEquals(expected, dao.getCompletedByYearRangeSync("A", 1990, 2000).map { it.id }.toSet())
+        assertEquals(expected, dao.searchCompletedSync("A", "%Song%", 50).map { it.id }.toSet())
+        // The episodes are still completed rows of the server (the Downloads screen lists them).
+        assertEquals(4, dao.getAllSync("A").size)
     }
 }

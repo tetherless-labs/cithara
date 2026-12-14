@@ -7,6 +7,9 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.gesaracino.cithara.R;
@@ -15,13 +18,18 @@ import com.gesaracino.cithara.glide.CustomGlideRequest;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
 import com.gesaracino.cithara.util.Constants;
+import com.gesaracino.cithara.subsonic.models.Child;
+import com.gesaracino.cithara.util.MappingUtil;
 import com.gesaracino.cithara.util.MusicUtil;
+import com.gesaracino.cithara.util.UnavailableOfflineRows;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class PodcastEpisodeAdapter extends RecyclerView.Adapter<PodcastEpisodeAdapter.ViewHolder> {
@@ -32,8 +40,22 @@ public class PodcastEpisodeAdapter extends RecyclerView.Adapter<PodcastEpisodeAd
     /** What the list shows: the downloaded episodes (what a new list starts with) or all of them. */
     private String filter = Constants.PODCAST_FILTER_BY_DOWNLOAD;
 
+    /** Stream ids of the episodes that cannot play with no server (empty while online). */
+    private Set<String> unavailableOffline = Collections.emptySet();
+    @Nullable
+    private UnavailableOfflineRows offlineRows;
+
     public PodcastEpisodeAdapter(ClickCallback click) {
+        this(null, click);
+    }
+
+    /** With a lifecycle owner the rows of the episodes that cannot play offline are dimmed while the app is offline. */
+    public PodcastEpisodeAdapter(@Nullable LifecycleOwner lifecycleOwner, ClickCallback click) {
         this.click = click;
+        if (lifecycleOwner != null) {
+            offlineRows = UnavailableOfflineRows.create(lifecycleOwner, this::setUnavailableOffline);
+            offlineRows.observeOfflineState();
+        }
         this.podcastEpisodes = Collections.emptyList();
         this.podcastEpisodesFull = Collections.emptyList();
     }
@@ -79,9 +101,47 @@ public class PodcastEpisodeAdapter extends RecyclerView.Adapter<PodcastEpisodeAd
                 .into(holder.item.podcastCoverImageView);
 
         boolean completed = isCompleted(podcastEpisode);
-        holder.item.podcastPlayButton.setEnabled(completed);
+        boolean unavailable = isUnavailableOffline(podcastEpisode);
+        holder.item.podcastPlayButton.setEnabled(completed && !unavailable);
+        applyOfflineAvailability(holder.itemView, podcastEpisode.getTitle(), unavailable);
         holder.item.podcastMoreButton.setVisibility(completed ? View.VISIBLE : View.GONE);
         holder.item.podcastDownloadRequestButton.setVisibility(completed ? View.GONE : View.VISIBLE);
+    }
+
+    private boolean isUnavailableOffline(PodcastEpisode episode) {
+        String streamId = episode.getStreamId();
+        return streamId != null && unavailableOffline.contains(streamId);
+    }
+
+    /** As the song rows: dimmed, with a description that says why; a rebound row that can play is restored. */
+    static void applyOfflineAvailability(@NonNull View row, @Nullable String title, boolean unavailable) {
+        if (!unavailable) {
+            row.setAlpha(1f);
+            row.setContentDescription(null);
+            return;
+        }
+        Context context = row.getContext();
+        row.setAlpha(ResourcesCompat.getFloat(context.getResources(), R.dimen.unavailable_offline_alpha));
+        String text = context.getString(R.string.song_unavailable_offline);
+        row.setContentDescription(title == null || title.isEmpty() ? text : title + ", " + text);
+    }
+
+    /** Dims the rows of the episodes (by stream id) that cannot play offline. Empty while online. */
+    public void setUnavailableOffline(@NonNull Set<String> ids) {
+        if (unavailableOffline.equals(ids)) return;
+        unavailableOffline = ids;
+        // The list did not change, only the state of its rows.
+        notifyItemRangeChanged(0, getItemCount());
+    }
+
+    private void refreshOfflineRows() {
+        if (offlineRows == null) return;
+        List<Child> children = new ArrayList<>();
+        for (PodcastEpisode episode : podcastEpisodesFull) {
+            Child child = MappingUtil.episodeToChild(episode);
+            if (child != null) children.add(child);
+        }
+        offlineRows.setSongs(children);
     }
 
     /** An episode without a status (the server sent none) counts as not downloaded. */
@@ -108,6 +168,7 @@ public class PodcastEpisodeAdapter extends RecyclerView.Adapter<PodcastEpisodeAd
                     .filter(podcastEpisode -> Objects.equals(podcastEpisode.getStatus(), "completed"))
                     .collect(Collectors.toList());
         }
+        refreshOfflineRows();
         notifyDataSetChanged();
     }
 
@@ -140,7 +201,7 @@ public class PodcastEpisodeAdapter extends RecyclerView.Adapter<PodcastEpisodeAd
         public void onClick() {
             PodcastEpisode podcastEpisode = podcastEpisodes.get(getBindingAdapterPosition());
 
-            if (isCompleted(podcastEpisode)) {
+            if (isCompleted(podcastEpisode) && !isUnavailableOffline(podcastEpisode)) {
                 Bundle bundle = new Bundle();
                 bundle.putParcelable(Constants.PODCAST_OBJECT, podcastEpisodes.get(getBindingAdapterPosition()));
 

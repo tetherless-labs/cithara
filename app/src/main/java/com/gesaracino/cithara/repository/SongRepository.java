@@ -4,12 +4,14 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.library.LibraryGraph;
+import com.gesaracino.cithara.library.album.SavedSongReader;
 import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.library.starred.StarredRepository;
 import com.gesaracino.cithara.library.starred.StarredState;
@@ -21,6 +23,7 @@ import com.gesaracino.cithara.subsonic.profile.ServerPolicies;
 import com.gesaracino.cithara.subsonic.profile.ServerProfile;
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
+import com.gesaracino.cithara.ui.feedback.OfflineNotice;
 import com.gesaracino.cithara.util.Constants.SeedType;
 
 import java.util.ArrayList;
@@ -48,13 +51,29 @@ public class SongRepository {
     /** Whether the active server needs getSongsByGenre for the genre page, see {@link #getGenreSample}. */
     private final BooleanSupplier genreSampleNeedsSongsByGenre;
 
+    /** The rule of the links to a song, see {@link SavedLinkLookup}. */
+    private final SavedLinkLookup<Child> linkLookup;
+
     public SongRepository() {
-        this(() -> genreSampleNeedsSongsByGenre(new ServerProfileStore(), ActiveServer.current()));
+        this(() -> genreSampleNeedsSongsByGenre(new ServerProfileStore(), ActiveServer.current()), null);
     }
 
     /** For tests: the answer to "does the active server need getSongsByGenre" is given. */
     SongRepository(BooleanSupplier genreSampleNeedsSongsByGenre) {
+        this(genreSampleNeedsSongsByGenre, null);
+    }
+
+    /** For tests: the rule of the links to a song, with its collaborators given. */
+    @VisibleForTesting
+    public SongRepository(@NonNull SavedLinkLookup<Child> linkLookup) {
+        this(() -> false, linkLookup);
+    }
+
+    private SongRepository(BooleanSupplier genreSampleNeedsSongsByGenre, @Nullable SavedLinkLookup<Child> linkLookup) {
         this.genreSampleNeedsSongsByGenre = genreSampleNeedsSongsByGenre;
+        // Resolved when used: nothing touches the database or the network state while the repository is built.
+        this.linkLookup = linkLookup != null ? linkLookup
+                : new SavedLinkLookup<>(OfflineNotice::isOffline, this::askServerForSong, SongRepository::readSavedSong);
     }
 
     /**
@@ -774,15 +793,25 @@ public class SongRepository {
      */
     public MutableLiveData<AssetLookup<Child>> lookupSong(String id) {
         MutableLiveData<AssetLookup<Child>> result = new MutableLiveData<>();
+        linkLookup.lookup(id, result::setValue);
+        return result;
+    }
+
+    /** The server half of {@link #lookupSong}: one request, always one classified answer. */
+    private void askServerForSong(String id, Consumer<AssetLookup<Child>> deliver) {
         App.getSubsonicClientInstance(false).getBrowsingClient().getSong(id).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                result.setValue(AssetLookup.classify(response, null, sr -> sr.getSong()));
+                deliver.accept(AssetLookup.classify(response, null, sr -> sr.getSong()));
             }
             @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                result.setValue(AssetLookup.unreachable());
+                deliver.accept(AssetLookup.unreachable());
             }
         });
-        return result;
+    }
+
+    /** The saved half of {@link #lookupSong}: the saved song or completed download of the active server, or null. */
+    private static void readSavedSong(String id, Consumer<Child> deliver) {
+        SavedSongReader.forApp().cachedSongAsync(id, deliver);
     }
 
     public MutableLiveData<String> getSongLyrics(Child song) {

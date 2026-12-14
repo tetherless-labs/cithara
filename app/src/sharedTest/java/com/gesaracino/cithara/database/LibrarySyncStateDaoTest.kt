@@ -107,6 +107,18 @@ class LibrarySyncStateDaoTest {
     }
 
     @Test
+    fun newestSuccessAtIgnoresTheBookmarkReadRows() = runTest {
+        assertNull(dao.newestSuccessAt(SERVER_A))
+        dao.upsert(syncState(SERVER_A, "CATALOGUE", "all", lastSuccessAt = 50))
+        dao.upsert(syncState(SERVER_A, "BOOKMARKS", "all", lastSuccessAt = 500))
+        assertEquals(50L, dao.newestSuccessAt(SERVER_A))
+        dao.upsert(syncState(SERVER_B, "BOOKMARKS", "all", lastSuccessAt = 700))
+        assertNull(dao.newestSuccessAt(SERVER_B))
+        dao.upsert(syncState(SERVER_A, "ALBUM_LIST", "all", lastSuccessAt = 60))
+        assertEquals(60L, dao.newestSuccessAt(SERVER_A))
+    }
+
+    @Test
     fun observeReturnsTheCurrentRowOrNull() = runTest {
         assertNull(dao.observe(SERVER_A, "CATALOGUE", "all").first())
 

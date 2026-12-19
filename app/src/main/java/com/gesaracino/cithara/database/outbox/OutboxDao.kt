@@ -89,6 +89,13 @@ interface OutboxDao {
     suspend fun makeRetryDue(serverId: String, now: Long, heldKind: String, heldDelay: Long): Int
 
     /**
+     * The backed-off rows of one [kind] of the server become due now; other kinds, states and servers are untouched.
+     * Blocking: call it off the main thread.
+     */
+    @Query("UPDATE outbox_entry SET next_attempt_at = :now WHERE server_id = :serverId AND kind = :kind AND state = 'retry'")
+    fun makeKindRetryDue(serverId: String, kind: String, now: Long): Int
+
+    /**
      * The earliest time, after [now], of a deliberate hold of the server: a row of [heldKind] in `retry` waiting
      * exactly [heldDelay] after it was queued. Null when there is none. A hold already due is not counted: a pass
      * sends it (or leaves it for a reason that waiting does not change).

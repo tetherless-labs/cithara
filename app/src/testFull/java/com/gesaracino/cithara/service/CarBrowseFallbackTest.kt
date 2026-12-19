@@ -136,19 +136,79 @@ class CarBrowseFallbackTest {
             ConstantsAA.ALBUM_ID + "al1",
             ConstantsAA.ARTIST_ID + "ar1",
             ConstantsAA.PLAYLIST_ID + "pl1",
-        )
-        for (id in saved) assertTrue(id, CarBrowseFallback.servesSaved(id))
-        val notSaved = listOf(
-            ConstantsAA.GENRES_ID,
-            ConstantsAA.RANDOM_ID,
             ConstantsAA.LAST_PLAYED_ID,
             ConstantsAA.MOST_PLAYED_ID,
             ConstantsAA.RECENTLY_ADDED_ID,
-            ConstantsAA.PODCAST_ID,
+            ConstantsAA.GENRES_ID,
+            ConstantsAA.GENRES_ID + "Jazz",
             ConstantsAA.RADIO_ID,
-            ConstantsAA.FOLDER_ID + "f1",
+            ConstantsAA.PODCAST_ID,
+        )
+        for (id in saved) assertTrue(id, CarBrowseFallback.servesSaved(id))
+        val notSaved = listOf(
+            ConstantsAA.RANDOM_ID,
+            ConstantsAA.QUICKMIX_ID,
+            ConstantsAA.MYMIX_ID,
+            ConstantsAA.DISCOVERYMIX_ID,
         )
         for (id in notSaved) assertFalse(id, CarBrowseFallback.servesSaved(id))
+    }
+
+    @Test
+    fun theFolderLevelsAreLetThroughForThePhonesHttpCacheButRandomIsNot() {
+        val folders = listOf(
+            ConstantsAA.FOLDER_ID,
+            ConstantsAA.FOLDER_ID + "f1",
+            ConstantsAA.INDEX_ID + "x",
+            ConstantsAA.DIRECTORY_ID + "x",
+        )
+        for (id in folders) assertTrue(id, CarBrowseFallback.servesSaved(id))
+        assertFalse(CarBrowseFallback.servesSaved(ConstantsAA.RANDOM_ID))
+    }
+
+    @Test
+    fun noNetworkAndAnUnreachableServerLetTheFoldersThroughButNotRandom() {
+        for (id in listOf(ConstantsAA.FOLDER_ID, ConstantsAA.FOLDER_ID + "f1", ConstantsAA.INDEX_ID + "x", ConstantsAA.DIRECTORY_ID + "x")) {
+            assertEquals(id, Verdict.SAVED_LIBRARY, fallback(connected = false).beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+            assertEquals(id, Verdict.SAVED_LIBRARY, fallback(unreachable = true).beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+            // online nothing changes
+            assertEquals(id, Verdict.PROCEED, fallback().beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+        }
+        val random = ConstantsAA.RANDOM_ID
+        assertEquals(Verdict.NO_NETWORK, fallback(connected = false).beforeRequest(CarBrowseFallback.needsServer(random), CarBrowseFallback.servesSaved(random)))
+        assertEquals(Verdict.SERVER_FAILED, fallback(unreachable = true).beforeRequest(CarBrowseFallback.needsServer(random), CarBrowseFallback.servesSaved(random)))
+    }
+
+    private val homeGenresAndRadio = listOf(
+        ConstantsAA.LAST_PLAYED_ID,
+        ConstantsAA.MOST_PLAYED_ID,
+        ConstantsAA.RECENTLY_ADDED_ID,
+        ConstantsAA.GENRES_ID,
+        ConstantsAA.GENRES_ID + "Jazz",
+        ConstantsAA.RADIO_ID,
+        ConstantsAA.PODCAST_ID,
+    )
+
+    @Test
+    fun noNetworkGoesOnToTheSavedLibraryForTheHomeListsGenresAndRadio() {
+        val offline = fallback(connected = false)
+        for (id in homeGenresAndRadio) {
+            assertEquals(id, Verdict.SAVED_LIBRARY, offline.beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+        }
+        for (id in listOf(ConstantsAA.RANDOM_ID)) {
+            assertEquals(id, Verdict.NO_NETWORK, offline.beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+        }
+    }
+
+    @Test
+    fun anUnreachableServerGoesOnToTheSavedLibraryForTheHomeListsGenresAndRadio() {
+        val unreachable = fallback(unreachable = true)
+        for (id in homeGenresAndRadio) {
+            assertEquals(id, Verdict.SAVED_LIBRARY, unreachable.beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+        }
+        for (id in listOf(ConstantsAA.RANDOM_ID)) {
+            assertEquals(id, Verdict.SERVER_FAILED, unreachable.beforeRequest(CarBrowseFallback.needsServer(id), CarBrowseFallback.servesSaved(id)))
+        }
     }
 
     @Test

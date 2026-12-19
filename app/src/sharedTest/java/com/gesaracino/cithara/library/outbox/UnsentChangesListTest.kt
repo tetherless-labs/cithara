@@ -21,6 +21,7 @@ import com.gesaracino.cithara.library.rating.RatingOutbox
 import com.gesaracino.cithara.library.shares.ShareMetadataIntent
 import com.gesaracino.cithara.library.shares.ShareRevocation
 import com.gesaracino.cithara.model.Favorite
+import com.gesaracino.cithara.ui.offline.stateLabel
 import com.gesaracino.cithara.model.PendingPlay
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.first
@@ -190,5 +191,37 @@ class UnsentChangesListTest {
         assertEquals("Evening", names["outbox:rename"])
         assertEquals("Road trip", names["outbox:create"])
         assertFalse(names.values.any { it?.startsWith("p1") == true || it?.contains("local-playlist") == true })
+    }
+
+    @Test fun theReasonOfAStationRowReachesTheListAndItsLabel() = runBlocking {
+        db.serverDao().insertNew(com.gesaracino.cithara.model.Server("A", "A", "user", "secret", "https://example.test", 0, false, null))
+        val store = com.gesaracino.cithara.subsonic.profile.ServerProfileStore(
+            InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("unsent-radio-profiles", android.content.Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+        val cases = listOf(
+            Triple(com.gesaracino.cithara.library.radio.RadioRead.Unsupported, "refused", com.gesaracino.cithara.R.string.pending_change_state_not_supported),
+            Triple(com.gesaracino.cithara.library.radio.RadioRead.NotAuthorized, "refused", com.gesaracino.cithara.R.string.pending_change_state_not_allowed),
+            Triple(com.gesaracino.cithara.library.radio.RadioRead.ServerProblem, "retry", com.gesaracino.cithara.R.string.pending_change_state_server_problem),
+        )
+        for ((read, state, label) in cases) {
+            val changes = com.gesaracino.cithara.library.sync.ServerChangeCounter()
+            val outbox = RadioOutbox(db, changes, { read }, { _, revision, _, _ -> WriteResult.Confirmed(revision) }, { false },
+                { com.gesaracino.cithara.library.radio.RadioCapabilities.forServer(it, store) })
+            val key = outbox.create("A", 0, "FM $state $label", "https://s.test", null)!!
+            OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("A")
+            assertEquals(state, db.outboxDao().get("A", "radio:$key")!!.state)
+            val change = list.list("A").single { it.name == "FM $state $label" }
+            assertEquals(label.toString(), label, change.stateLabel())
+            db.outboxDao().deleteKindForKey("A", "radio:$key", RadioOutbox.KIND)
+        }
+        // A refusal after sending, and a row with no reason at all.
+        val changes = com.gesaracino.cithara.library.sync.ServerChangeCounter()
+        val refusing = RadioOutbox(db, changes, { com.gesaracino.cithara.library.radio.RadioRead.Fresh(emptyList()) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) }, { false },
+            { com.gesaracino.cithara.library.radio.RadioCapabilities.forServer(it, store) },
+            { _, revision, _, _ -> PreparedWriteAnswer(WriteResult.Refused(revision, "SUBSONIC_70"), evidence = com.gesaracino.cithara.subsonic.capability.AnswerEvidence.NotFound(true)) })
+        refusing.create("A", 0, "refused after sending", "https://s.test", null)
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(refusing)).run("A")
+        assertEquals(com.gesaracino.cithara.R.string.pending_change_state_refused, list.list("A").single { it.name == "refused after sending" }.stateLabel())
+        db.outboxDao().put(row("A", "no-reason", RadioOutbox.KIND, """{"key":"k","action":"update","name":"no reason","stream":"x"}""", state = "refused"))
+        assertEquals(com.gesaracino.cithara.R.string.pending_change_state_not_saved, list.list("A").single { it.name == "no reason" }.stateLabel())
     }
 }

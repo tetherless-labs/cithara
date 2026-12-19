@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.databinding.FragmentHomeTabRadioBinding
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -64,14 +65,17 @@ class RadioTabViewsTest {
     }
 
     @Test
-    fun stationsThatCouldNotBeRefreshedShowTheCouldntUpdateLineOverThem() {
+    fun stationsThatCouldNotBeRefreshedShowTheSavedStationsWithTheCalmNoticeNotAnError() {
         show(SectionState.DATA_WITH_NOTICE)
 
         val s = shown()
         assertEquals(View.VISIBLE, s.title)
         assertEquals(View.VISIBLE, s.list)
         assertEquals(View.VISIBLE, s.notice)
-        assertEquals("Couldn't update", bind.internetRadioStationNoticeTextView.text.toString())
+        assertEquals(
+            "This server’s radio stations aren’t available right now. Showing the stations saved on this phone.",
+            bind.internetRadioStationNoticeTextView.text.toString(),
+        )
         assertEquals(View.GONE, s.message)
         assertEquals(View.GONE, s.empty)
     }
@@ -90,15 +94,25 @@ class RadioTabViewsTest {
     }
 
     @Test
-    fun aFailureWithNoStationSaysCouldntUpdate() {
+    fun aFailureWithNoStationSavedSaysSoCalmlyNotCouldntUpdateNorNoStationsYet() {
         show(SectionState.NOTICE_ONLY)
 
         val s = shown()
         assertEquals(View.VISIBLE, s.message)
-        assertEquals("Couldn't update", bind.internetRadioStationMessageTextView.text.toString())
+        assertEquals("This server’s radio stations aren’t available right now.", bind.internetRadioStationMessageTextView.text.toString())
         assertEquals(View.GONE, s.list)
         assertEquals(View.GONE, s.title)
         assertEquals(View.GONE, s.empty)
+        assertEquals(View.GONE, s.notice)
+    }
+
+    @Test
+    fun noStateOfTheTabEverSaysCouldntUpdate() {
+        for (state in SectionState.values()) {
+            show(state)
+            assertFalse("$state", bind.internetRadioStationNoticeTextView.text.toString() == "Couldn't update" && bind.internetRadioStationNoticeTextView.visibility == View.VISIBLE)
+            assertFalse("$state", bind.internetRadioStationMessageTextView.text.toString() == "Couldn't update" && bind.internetRadioStationMessageLayout.visibility == View.VISIBLE)
+        }
     }
 
     @Test

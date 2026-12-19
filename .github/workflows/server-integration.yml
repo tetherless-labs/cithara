@@ -230,12 +230,19 @@ jobs:
       - name: Generate the dataset
         run: tools/api-compat/dataset/generate.sh
 
+      # Self-test of the expected-results guard that run-integration.sh applies
+      # after the Gradle run (synthetic data, no server).
+      - name: Self-test the expected-results check
+        run: python3 tools/api-compat/test_expected_results.py
+
       # One call of the runner: up.sh <server>, up.sh aux, wait.sh, init.sh,
       # wait-aux.sh, wait-ready.sh, the Gradle gate (-PserverIt=<server>), the
       # ledger, JUnit XML, HTML report, filtered server logs into
       # results/<date>/<label>/ and filtered aux logs into its aux/ folder,
       # down.sh aux and down.sh <server>. Exit 0 when it passed (open findings
-      # do not fail it), 1 on a failure.
+      # do not fail it), 1 on a failure, which includes the expected-results
+      # guard: an unexpected skip or a missing case (the guard's result is in the
+      # summary block).
       # The output goes through a loop that registers every secret value with
       # the log masking (::add-mask::) before the next line is shown, so that
       # no later line can show one. Nothing here prints a value or sets -x.

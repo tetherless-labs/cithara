@@ -231,7 +231,7 @@ class OutboxDiscardTest {
 
     @Test fun aDiscardedStationChangeLeavesTheServersStationList() = runBlocking {
         val radio = RadioOutbox(db, changes, { RadioRead.Fresh(emptyList()) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
-            { _, _ -> true }, { _, _ -> }, { false })
+            { false })
         assertNotNull(radio.create("a", 0, "FM", "https://radio.example.test/live", null))
         val queued = db.outboxDao().forServer("a").single()
         assertEquals(1, RadioOutbox.overlay(db, "a", emptyList()).size)

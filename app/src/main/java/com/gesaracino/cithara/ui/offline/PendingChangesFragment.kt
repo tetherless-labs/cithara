@@ -19,6 +19,7 @@ import com.gesaracino.cithara.databinding.ItemPendingChangeBinding
 import com.gesaracino.cithara.library.outbox.PendingChange
 import com.gesaracino.cithara.library.outbox.PendingChangeKind
 import com.gesaracino.cithara.library.outbox.PendingChangeState
+import com.gesaracino.cithara.library.radio.RadioDeliveryReason
 import com.gesaracino.cithara.ui.activity.MainActivity
 import com.gesaracino.cithara.ui.feedback.ActionFeedback
 import com.gesaracino.cithara.ui.section.ScreenViews
@@ -93,6 +94,28 @@ internal fun PendingChangeState.label(): Int = when (this) {
     PendingChangeState.CONFLICT -> R.string.pending_change_state_conflict
 }
 
+/**
+ * The text of where a change stands. A station change that may never have reached the server (no internet radio, an account that
+ * cannot manage stations, no known reason) is not described as refused by the server; every other change keeps the label of its state.
+ */
+@StringRes
+internal fun PendingChange.stateLabel(): Int {
+    if (kind == PendingChangeKind.RADIO && state == PendingChangeState.REFUSED) {
+        return when (radioReason) {
+            RadioDeliveryReason.NOT_SUPPORTED -> R.string.pending_change_state_not_supported
+            RadioDeliveryReason.PERMISSION_BEFORE_SEND, RadioDeliveryReason.PERMISSION_AFTER_SEND -> R.string.pending_change_state_not_allowed
+            RadioDeliveryReason.REFUSED_AFTER_SEND -> R.string.pending_change_state_refused
+            // No reason (an older version of the app) or a local data error: it may never have been sent.
+            else -> R.string.pending_change_state_not_saved
+        }
+    }
+    // A station change that waits because the server is not answering normally is not "Waiting" like a plain pending one.
+    if (kind == PendingChangeKind.RADIO && state == PendingChangeState.WAITING && radioReason == RadioDeliveryReason.SERVER_PROBLEM) {
+        return R.string.pending_change_state_server_problem
+    }
+    return state.label()
+}
+
 private class PendingChangesAdapter(
     private val onRetry: (PendingChange) -> Unit,
     private val onDiscard: (PendingChange) -> Unit,
@@ -110,7 +133,7 @@ private class PendingChangesAdapter(
         b.pendingChangeKind.text = kind
         b.pendingChangeName.text = change.name
         b.pendingChangeName.isVisible = !change.name.isNullOrBlank()
-        b.pendingChangeState.setText(change.state.label())
+        b.pendingChangeState.setText(change.stateLabel())
         // The buttons say what they act on, as the rows are alike: "Retry: Rating, Blue in Green".
         val what = change.name?.takeIf { it.isNotBlank() }?.let { context.getString(R.string.pending_change_description, kind, it) } ?: kind
         b.pendingChangeRetry.isVisible = change.canRetry

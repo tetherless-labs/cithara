@@ -21,4 +21,10 @@ class InternetRadioStation @JvmOverloads constructor(
     var pendingCandidate: String? = null,
     var ownerServerId: String? = null,
     var ownerEpoch: Long? = null,
+    /** Why a queued change is not delivered, one of [com.gesaracino.cithara.library.radio.RadioDeliveryReason]; null when there is no reason (yet). */
+    var pendingReason: String? = null,
+    /** What the queued change does: `create`, `update` or `delete`; null when there is no queued change. */
+    var pendingAction: String? = null,
+    /** The queued creation was dispatched to the server at least once (its write may have been applied). */
+    var pendingSent: Boolean = false,
 ) : Parcelable

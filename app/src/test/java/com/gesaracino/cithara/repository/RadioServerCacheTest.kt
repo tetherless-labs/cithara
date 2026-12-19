@@ -11,7 +11,8 @@ import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.repository.RadioRepository.WriteResult
 import com.gesaracino.cithara.repository.RadioRepository.WriteResult.Kind
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.library.radio.RadioCapabilities
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
 import com.gesaracino.cithara.subsonic.profile.ServerPolicies
 import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
@@ -84,7 +85,7 @@ class RadioServerCacheTest {
         startServer()
         subsonic.signIn()
         store = ServerProfileStore(FakeSharedPreferences())
-        radio = RadioRepository(Capabilities(store, { active }, { 1_700_000_000_000L }), store) { active }
+        radio = RadioRepository(OperationCapabilities(store, { active }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS), store) { active }
 
         database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
         databaseBefore = appDatabase()
@@ -328,17 +329,31 @@ class RadioServerCacheTest {
     }
 
     @Test
-    fun aServerRecordedAsNotSupportingTheListShowsItsCacheWithoutAnotherRequest() {
+    fun aServerWhoseApiPredatesTheListShowsItsCacheWithoutAnyRequest() {
+        seedTwoServers()
+        store.put(SERVER_A, ServerProfile(apiVersion = "1.8.0"))
+
+        assertEquals(listOf("A one", "A two", "My own"), load())
+        assertEquals(listOf("A one", "A two", "My own"), load())
+
+        assertEquals("nothing is ever sent", 0, mock.requestCount)
+        assertEquals(listOf("subsonic:a1", "subsonic:a2"), rows(SERVER_A))
+    }
+
+    @Test
+    fun anAnswerWithErrorZeroIsAskedAgainEveryTimeAndRemembersNothing() {
         seedTwoServers()
         enqueueFailed(0, "Not implemented")
         assertEquals(listOf("A one", "A two", "My own"), load())
         val sent = mock.requestCount
-
-        // The record now counts: the second read sends nothing and shows what a failed call shows.
+        enqueueFailed(0, "Error creating response.")
         assertEquals(listOf("A one", "A two", "My own"), load())
 
-        assertEquals("nothing is sent again", sent, mock.requestCount)
+        assertEquals("the second load sends its own request", sent + 1, mock.requestCount)
         assertEquals(listOf("subsonic:a1", "subsonic:a2"), rows(SERVER_A))
+        val profile = store.get(SERVER_A)
+        assertTrue(profile.unsupportedOperations.isEmpty())
+        assertTrue(profile.supportedOperations.isEmpty())
     }
 
     // ==== two servers ====================================================================================
@@ -479,7 +494,6 @@ class RadioServerCacheTest {
         val network = com.gesaracino.cithara.library.outbox.OutboxWriteClient({ client }, { false }, { retrofit }, dispatchers)
         val handler = com.gesaracino.cithara.library.radio.RadioOutbox(database, changes,
             { com.gesaracino.cithara.library.radio.RadioRead.Fresh(listOf(baseline)) }, network::send,
-            { _, _ -> true }, { _, _ -> },
             { ServerPolicies.isActive(ServerPolicies.AMPACHE_RADIO_STATION_NEEDS_HOMEPAGE_URL, store.get(SERVER_A), false) })
         val key = if (operation == "create") handler.create(SERVER_A, 0, "Name", "http://stream/x", home)!! else {
             handler.edit(SERVER_A, 0, "r1", "Name", "http://stream/x", home); "r1"

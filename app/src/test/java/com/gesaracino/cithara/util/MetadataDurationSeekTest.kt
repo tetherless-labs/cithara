@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,9 +44,9 @@ class MetadataDurationSeekTest {
         val caller = mock<MediaSource.MediaSourceCaller>()
         doAnswer { timelines.add(it.getArgument(1)); null }.whenever(caller).onSourceInfoRefreshed(any(), any())
         val source = MetadataDurationMediaSource(child, answers)
-        source.prepareSource(caller, null, PlayerId.UNSET)
+        source.prepareSource(caller, PlayerId.UNSET, mock<BandwidthMeter>())
         val childCaller = argumentCaptor<MediaSource.MediaSourceCaller>()
-        verify(child).prepareSource(childCaller.capture(), anyOrNull(), any())
+        verify(child).prepareSource(childCaller.capture(), any<PlayerId>(), any<BandwidthMeter>())
         childCaller.lastValue.onSourceInfoRefreshed(child, SinglePeriodTimeline(durationUs, seekable, false, false, null, item))
         return timelines.last().getWindow(0, Timeline.Window())
     }

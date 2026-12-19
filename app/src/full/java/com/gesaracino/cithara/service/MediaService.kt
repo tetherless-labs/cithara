@@ -1,11 +1,14 @@
 package com.gesaracino.cithara.service
 
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.media3.cast.CastPlayer
 import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.util.UnstableApi
 import com.gesaracino.cithara.cast.CastMediaItemConverter
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
+import com.gesaracino.cithara.core.network.NetworkGraph
+import com.gesaracino.cithara.core.network.leftSignInNeeded
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.repository.AutomotiveRepository
 import com.gesaracino.cithara.util.ConstantsAA
@@ -22,6 +25,7 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
     private val automotiveRepository = AutomotiveRepository()
     private lateinit var castPlayer: CastPlayer
     private var activeServerJob: Job? = null
+    private var signInJob: Job? = null
 
     @Suppress("DEPRECATION")
     private fun initializeCastPlayer() {
@@ -30,11 +34,14 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
         ) {
             CastContext.getSharedInstance(this, ContextCompat.getMainExecutor(this))
                 .addOnSuccessListener { castContext ->
+                    // The cast context arrives asynchronously and can come after onDestroy, for instance when Media3
+                    // stops a restarted service at once; a player created then would never be released.
+                    if (lifecycle.currentState == Lifecycle.State.DESTROYED) return@addOnSuccessListener
                     castPlayer = CastPlayer(castContext, CastMediaItemConverter())
                     castPlayer.setSessionAvailabilityListener(this@MediaService)
                     initializePlayerListener(castPlayer)
                     if (castPlayer.isCastSessionAvailable)
-                        setPlayer(mediaLibrarySession.player, castPlayer)
+                        setPlayer(sessionPlayer, castPlayer)
                 }
         }
     }
@@ -53,16 +60,28 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
     private fun observeActiveServer() {
         activeServerJob?.cancel()
         activeServerJob = AppCoroutines.applicationScope.launch(Dispatchers.Main.immediate) {
-            ActiveServer.serverId.drop(1).collect {
-                mediaLibrarySession.clearReplicatedLibraryError()
-                mediaLibrarySession.notifyChildrenChanged(ConstantsAA.ROOT_ID, Int.MAX_VALUE, null)
+            ActiveServer.serverId.drop(1).collect { reloadRootAfterSignInChange() }
+        }
+        signInJob?.cancel()
+        signInJob = AppCoroutines.applicationScope.launch(Dispatchers.Main.immediate) {
+            var previous = NetworkGraph.offlineMode.status.value
+            NetworkGraph.offlineMode.status.collect { current ->
+                if (leftSignInNeeded(previous, current)) reloadRootAfterSignInChange()
+                previous = current
             }
         }
+    }
+
+    private fun reloadRootAfterSignInChange() {
+        mediaLibrarySession.clearReplicatedLibraryError()
+        mediaLibrarySession.notifyChildrenChanged(ConstantsAA.ROOT_ID, Int.MAX_VALUE, null)
     }
 
     override fun onDestroy() {
         activeServerJob?.cancel()
         activeServerJob = null
+        signInJob?.cancel()
+        signInJob = null
         super.onDestroy()
     }
 

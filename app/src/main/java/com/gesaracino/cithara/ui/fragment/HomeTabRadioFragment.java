@@ -124,6 +124,14 @@ public class HomeTabRadioFragment extends Fragment implements ClickCallback, Rad
             com.gesaracino.cithara.library.radio.RadioOutboxBridge.discard(station.getPendingKey(), station.getPendingRevision(), discarded -> {
                 if (!discarded) com.gesaracino.cithara.ui.feedback.ActionFeedback.show(getActivity(), com.gesaracino.cithara.R.string.radio_conflict_discard_failed);
             });
+        }, station -> {
+            if (station.getPendingKey() == null || station.getPendingRevision() == null) return;
+            com.gesaracino.cithara.library.radio.RadioOutboxBridge.keepOnDevice(station.getPendingKey(), station.getPendingRevision(), kept -> {
+                com.gesaracino.cithara.ui.feedback.ActionFeedback.show(getActivity(), kept
+                        ? com.gesaracino.cithara.R.string.radio_kept_on_device : com.gesaracino.cithara.R.string.radio_keep_failed);
+                // The saved stations now hold the station of the device (or the change as it is): show them again.
+                if (radioViewModel != null) radioViewModel.reloadInternetRadioStations();
+            });
         });
         bind.internetRadioStationRecyclerView.setAdapter(internetRadioStationAdapter);
         radioViewModel.getInternetRadioStations().observe(getViewLifecycleOwner(), internetRadioStations -> {

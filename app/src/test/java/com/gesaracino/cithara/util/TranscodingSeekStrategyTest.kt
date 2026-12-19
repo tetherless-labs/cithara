@@ -9,6 +9,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.source.MediaPeriod
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -100,8 +101,8 @@ class TranscodingSeekStrategyTest {
 
         init {
             doAnswer { timelines.add(it.getArgument(1)); null }.whenever(caller).onSourceInfoRefreshed(any(), any())
-            source.prepareSource(caller, null, PlayerId.UNSET)
-            verify(base.source).prepareSource(base.sourceCaller.capture(), anyOrNull(), any())
+            source.prepareSource(caller, PlayerId.UNSET, mock<BandwidthMeter>())
+            verify(base.source).prepareSource(base.sourceCaller.capture(), any<PlayerId>(), any<BandwidthMeter>())
         }
 
         val base get() = children[0]
@@ -415,7 +416,7 @@ class TranscodingSeekStrategyTest {
     private fun seekAndDeliver(h: Harness, period: MediaPeriod, seekToUs: Long, streamDurationUs: Long) {
         period.seekToUs(seekToUs)
         val child = h.children.last()
-        verify(child.source).prepareSource(child.sourceCaller.capture(), anyOrNull(), any())
+        verify(child.source).prepareSource(child.sourceCaller.capture(), any<PlayerId>(), any<BandwidthMeter>())
         verify(child.period).prepare(child.periodCallback.capture(), any())
         // What the child reports of itself, then that it is prepared (the order the progressive period has).
         child.sourceCaller.lastValue.onSourceInfoRefreshed(

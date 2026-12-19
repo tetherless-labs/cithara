@@ -8,7 +8,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.model.InternetRadioStationCache
+import com.gesaracino.cithara.library.radio.RadioCapabilities
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
 import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
@@ -73,7 +76,7 @@ class CarCapabilityAndCoverTest {
         database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
         databaseBefore = appDatabase()
         appDatabase(database)
-        car = AutomotiveRepository(capabilities)
+        car = AutomotiveRepository(capabilities, OperationCapabilities(store, { active }, { now }, RadioCapabilities.OPERATIONS))
     }
 
     @After
@@ -224,37 +227,42 @@ class CarCapabilityAndCoverTest {
     // --- the Radio node ---
 
     @Test
-    fun anUnsupportedRadioNodeIsAskedOnceThenListsTheDeviceStationsWithoutARequest() {
-        localStation("local_1", "Jazz FM")
-        localStation("local_2", "Blues FM")
+    fun aRadioAnswerThatLooksLikeNoRadioIsAskedAgainOnTheNextBrowseAndStoresNothing() {
         val shapes = listOf<Pair<String, () -> Unit>>(
             "LMS" to { enqueueFailed(0, "Not implemented") },
+            "Ampache" to { enqueueFailed(0, "Error creating response.") },
             "Gonic" to { enqueueFailed(70, "view not found") },
-            "Nextcloud Music" to { enqueueFailed(0, "Requested action getInternetRadioStations is not supported") },
             "Navidrome" to { enqueueHttp501() },
         )
         for ((server, enqueue) in shapes) {
-            capabilities.forget("getInternetRadioStations")
             val before = mock.requestCount
-            enqueue()
-
-            assertEquals(server, listOf("Blues FM", "Jazz FM"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
-            assertTrue(server, recorded("getInternetRadioStations"))
-            assertEquals(server, before + 1, mock.requestCount)
-
-            repeat(3) {
-                assertEquals(server, listOf("Blues FM", "Jazz FM"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
+            repeat(2) { i ->
+                enqueue()
+                try { items(car.getInternetRadioStations()) } catch (_: Throwable) { /* nothing saved: the error goes on */ }
+                assertEquals("$server browse $i", before + i + 1, mock.requestCount)
             }
-            assertRequests(before + 1)
         }
+        assertTrue(store.get(active).unsupportedOperations.isEmpty())
+        assertTrue(store.get(active).supportedOperations.isEmpty())
     }
 
     @Test
-    fun anUnsupportedRadioNodeWithNoDeviceStationIsEmptyNotAnError() {
-        enqueueFailed(0, "Not implemented")
-        assertEquals(emptyList<MediaItem>(), items(car.getInternetRadioStations()))
-        assertEquals(emptyList<MediaItem>(), items(car.getInternetRadioStations()))
-        assertRequests(1)
+    fun aRadioNodeOfAnApiThatPredatesTheListIsNotAskedAndListsTheDeviceStations() {
+        localStation("local_1", "Jazz FM")
+        localStation("local_2", "Blues FM")
+        store.put(active, ServerProfile(apiVersion = "1.8.0"))
+
+        repeat(2) {
+            assertEquals(listOf("Blues FM", "Jazz FM"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
+        }
+        assertRequests(0)
+    }
+
+    @Test
+    fun anOkRadioAnswerIsRememberedAsSupported() {
+        enqueueOk(stationsJson)
+        items(car.getInternetRadioStations())
+        assertEquals(setOf("getInternetRadioStations"), store.get(active).supportedOperations.keys)
     }
 
     @Test

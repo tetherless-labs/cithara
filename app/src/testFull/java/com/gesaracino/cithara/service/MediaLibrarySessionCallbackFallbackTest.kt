@@ -11,6 +11,8 @@ import androidx.media3.session.SessionError
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.R
+import com.gesaracino.cithara.core.network.ConnectionStatus
+import com.gesaracino.cithara.core.network.FailureCause
 import com.gesaracino.cithara.repository.AutomotiveRepository
 import com.gesaracino.cithara.ui.activity.MainActivity
 import com.gesaracino.cithara.util.ConstantsAA
@@ -23,6 +25,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.never
@@ -45,6 +48,7 @@ class MediaLibrarySessionCallbackFallbackTest {
     private var unreachable = false
     private var rechecks = 0
     private var serverName: String? = "Home server"
+    private var status: ConnectionStatus = ConnectionStatus.Online
 
     private val callback by lazy {
         MediaLibrarySessionCallback(
@@ -59,6 +63,7 @@ class MediaLibrarySessionCallbackFallbackTest {
                 executor = MoreExecutors.directExecutor(),
                 isServerUnreachable = { unreachable },
                 recheckServer = { rechecks++ },
+                connectionStatus = { status },
             )
         )
     }
@@ -160,16 +165,16 @@ class MediaLibrarySessionCallbackFallbackTest {
     fun noNetworkShowsTheMessageRowWithoutCallingTheServerForWhatIsNotSaved() {
         connected = false
 
-        assertMessageRow(browse(ConstantsAA.GENRES_ID), context.getString(R.string.offline_sheet_network_title))
-        verify(repository, never()).getGenres(anyString())
+        assertMessageRow(browse(ConstantsAA.RANDOM_ID), context.getString(R.string.offline_sheet_network_title))
+        verify(repository, never()).getRandomSongs(anyInt())
     }
 
     @Test
     fun anUnreachableServerShowsTheMessageRowAtOnceForWhatIsNotSaved() {
         unreachable = true
 
-        assertMessageRow(browse(ConstantsAA.GENRES_ID), context.getString(R.string.offline_sheet_server_title, "Home server"))
-        verify(repository, never()).getGenres(anyString())
+        assertMessageRow(browse(ConstantsAA.RANDOM_ID), context.getString(R.string.offline_sheet_server_title, "Home server"))
+        verify(repository, never()).getRandomSongs(anyInt())
         assertEquals("the unreachable mark is checked once", 1, rechecks)
     }
 
@@ -203,6 +208,150 @@ class MediaLibrarySessionCallbackFallbackTest {
         assertMessageRow(browse(ConstantsAA.ALBUMS_ID), context.getString(R.string.offline_sheet_server_title, "Home server"))
     }
 
+    private fun emptyAnswer() = Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), null))
+
+    private fun savedAnswer(vararg ids: String) =
+        Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(ids.map { song(it) }), null))
+
+    private fun stubSavedSections(answer: () -> ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>) {
+        whenever(repository.getAlbums(anyString(), anyString(), anyInt())).thenReturn(answer())
+        whenever(repository.getGenresForBrowsing(anyString())).thenReturn(answer())
+        whenever(repository.getSongsByGenreForBrowsing(anyString(), anyInt(), anyBoolean())).thenReturn(answer())
+        whenever(repository.getInternetRadioStations()).thenReturn(answer())
+        whenever(repository.getNewestPodcastEpisodes(anyInt())).thenReturn(answer())
+    }
+
+    private val savedSections = listOf(
+        ConstantsAA.LAST_PLAYED_ID,
+        ConstantsAA.MOST_PLAYED_ID,
+        ConstantsAA.RECENTLY_ADDED_ID,
+        ConstantsAA.GENRES_ID,
+        ConstantsAA.GENRES_ID + "Jazz",
+        ConstantsAA.RADIO_ID,
+        ConstantsAA.PODCAST_ID,
+    )
+
+    @Test
+    fun offlineWithNothingSavedTheHomeListsGenresRadioAndPodcastShowTheMessageRow() {
+        stubSavedSections { emptyAnswer() }
+
+        connected = false
+        for (id in savedSections) assertMessageRow(browse(id), context.getString(R.string.offline_sheet_network_title))
+
+        connected = true
+        unreachable = true
+        for (id in savedSections) {
+            assertMessageRow(browse(id), context.getString(R.string.offline_sheet_server_title, "Home server"))
+        }
+    }
+
+    @Test
+    fun offlineWithNoDownloadedEpisodeThePodcastNodeShowsTheMessageRow() {
+        whenever(repository.getNewestPodcastEpisodes(anyInt())).thenReturn(emptyAnswer())
+
+        connected = false
+        assertMessageRow(browse(ConstantsAA.PODCAST_ID), context.getString(R.string.offline_sheet_network_title))
+        connected = true
+        unreachable = true
+        assertMessageRow(browse(ConstantsAA.PODCAST_ID), context.getString(R.string.offline_sheet_server_title, "Home server"))
+    }
+
+    @Test
+    fun offlineWithSomethingSavedTheHomeListsGenresRadioAndPodcastShowTheItems() {
+        stubSavedSections { savedAnswer("x1", "x2") }
+
+        connected = false
+        for (id in savedSections) assertEquals(id, listOf("x1", "x2"), browse(id).value!!.map { it.mediaId })
+
+        connected = true
+        unreachable = true
+        for (id in savedSections) assertEquals(id, listOf("x1", "x2"), browse(id).value!!.map { it.mediaId })
+    }
+
+    private val folderIds = listOf(
+        ConstantsAA.FOLDER_ID,
+        ConstantsAA.FOLDER_ID + "f1",
+        ConstantsAA.INDEX_ID + "x",
+        ConstantsAA.DIRECTORY_ID + "x",
+    )
+
+    private fun stubFolders(answer: () -> ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>) {
+        whenever(repository.getMusicFolders(anyString())).thenReturn(answer())
+        whenever(repository.getIndexes(anyString(), anyString())).thenReturn(answer())
+        whenever(repository.getDirectories(anyString(), anyString())).thenReturn(answer())
+    }
+
+    private fun bothOfflineCases(check: () -> Unit) {
+        connected = false
+        check()
+        connected = true
+        unreachable = true
+        check()
+    }
+
+    private fun offlineMessage(): String =
+        if (!connected) context.getString(R.string.offline_sheet_network_title)
+        else context.getString(R.string.offline_sheet_server_title, "Home server")
+
+    @Test
+    fun offlineAFolderListIsShownWhenTheCacheHoldsIt() {
+        stubFolders { savedAnswer("x1", "x2") }
+
+        bothOfflineCases {
+            for (id in folderIds) assertEquals(id, listOf("x1", "x2"), browse(id).value!!.map { it.mediaId })
+        }
+    }
+
+    @Test
+    fun offlineAFolderCacheMissIsTheMessageRowOfTheCause() {
+        stubFolders { Futures.immediateFuture(LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "HTTP 504"))) }
+
+        bothOfflineCases { for (id in folderIds) assertMessageRow(browse(id), offlineMessage()) }
+    }
+
+    @Test
+    fun offlineAFolderRequestThatThrowsIsTheMessageRowOfTheCause() {
+        stubFolders { Futures.immediateFailedFuture(java.io.IOException("cache")) }
+
+        bothOfflineCases { for (id in folderIds) assertMessageRow(browse(id), offlineMessage()) }
+    }
+
+    @Test
+    fun offlineAnEmptyFolderListIsTheMessageRowOfTheCause() {
+        stubFolders { emptyAnswer() }
+
+        bothOfflineCases { for (id in folderIds) assertMessageRow(browse(id), offlineMessage()) }
+    }
+
+    @Test
+    fun offlineAnErrorOrAnExceptionOfASavedSectionIsTheMessageRowOfTheCause() {
+        bothOfflineCases {
+            albumsReturn(Futures.immediateFuture(LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "db"))))
+            assertMessageRow(browse(ConstantsAA.ALBUMS_ID), offlineMessage())
+            albumsReturn(Futures.immediateFailedFuture(java.io.IOException("db")))
+            assertMessageRow(browse(ConstantsAA.ALBUMS_ID), offlineMessage())
+        }
+    }
+
+    @Test
+    fun offlineRandomKeepsItsMessageRow() {
+        bothOfflineCases {
+            assertMessageRow(browse(ConstantsAA.RANDOM_ID), offlineMessage())
+        }
+        verify(repository, never()).getRandomSongs(anyInt())
+    }
+
+    @Test
+    fun onlineAFailedFolderRequestIsStillTheServerMessageRow() {
+        val serverTitle = context.getString(R.string.offline_sheet_server_title, "Home server")
+
+        stubFolders { Futures.immediateFuture(LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "HTTP 500"))) }
+        for (id in folderIds) assertMessageRow(browse(id), serverTitle)
+
+        stubFolders { Futures.immediateFailedFuture(java.io.IOException("timeout")) }
+        for (id in folderIds) assertMessageRow(browse(id), serverTitle)
+    }
+
     @Test
     fun onlineAnEmptyListStaysAnEmptyList() {
         // only offline does an empty list mean "nothing saved"
@@ -223,7 +372,7 @@ class MediaLibrarySessionCallbackFallbackTest {
         .build()
 
     private fun statusOf(item: MediaItem): Long? =
-        item.mediaMetadata.extras!!.takeIf { it.containsKey(MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS) }
+        item.mediaMetadata.extras?.takeIf { it.containsKey(MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS) }
             ?.getLong(MediaConstants.EXTRAS_KEY_DOWNLOAD_STATUS)
 
     @Test
@@ -237,6 +386,24 @@ class MediaLibrarySessionCallbackFallbackTest {
 
         assertEquals(MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADED, statusOf(rows[0]))
         assertEquals(MediaConstants.EXTRAS_VALUE_STATUS_NOT_DOWNLOADED, statusOf(rows[1]))
+    }
+
+    @Test
+    fun aFolderSongRowIsMarkedWithTheDownloadStatusAndDirectoriesAreNot() {
+        val directory = MediaItem.Builder()
+            .setMediaId(ConstantsAA.DIRECTORY_ID + "d9")
+            .setMediaMetadata(MediaMetadata.Builder().setIsBrowsable(true).setIsPlayable(false).build())
+            .build()
+        whenever(repository.getDirectories(anyString(), anyString())).thenReturn(
+            Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(directory, songRow("s1"), songRow("s2")), null))
+        )
+        whenever(repository.downloadedIds(listOf("s1", "s2"))).thenReturn(setOf("s2"))
+
+        val rows = browse(ConstantsAA.DIRECTORY_ID + "d1").value!!
+
+        assertEquals(null, statusOf(rows[0]))
+        assertEquals(MediaConstants.EXTRAS_VALUE_STATUS_NOT_DOWNLOADED, statusOf(rows[1]))
+        assertEquals(MediaConstants.EXTRAS_VALUE_STATUS_DOWNLOADED, statusOf(rows[2]))
     }
 
     @Test
@@ -281,15 +448,53 @@ class MediaLibrarySessionCallbackFallbackTest {
         whenever(repository.searchSaved("zzz"))
             .thenReturn(Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), null)))
 
-        assertMessageRow(search("zzz"), context.getString(R.string.offline_sheet_network_title))
+        assertMessageRow(search("zzz"), context.getString(R.string.search_offline_no_match))
     }
 
     @Test
-    fun aFailedOfflineSearchShowsTheMessageRow() {
+    fun anOfflineSearchThatReturnsAnErrorShowsTheStatusTitleNotNoMatch() {
+        unreachable = true
+        whenever(repository.searchSaved("zzz"))
+            .thenReturn(Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN)))
+
+        assertMessageRow(search("zzz"), context.getString(R.string.offline_sheet_server_title, "Home server"))
+    }
+
+    @Test
+    fun anOfflineSearchThatThrowsShowsTheStatusTitleNotNoMatch() {
         unreachable = true
         whenever(repository.searchSaved("zzz")).thenReturn(Futures.immediateFailedFuture(java.io.IOException("db")))
 
         assertMessageRow(search("zzz"), context.getString(R.string.offline_sheet_server_title, "Home server"))
+    }
+
+    @Test
+    fun offlineSearchWithNoMatchSaysThePhonesSearchTextWithNoNetwork() {
+        connected = false
+        whenever(repository.searchSaved("zzz"))
+            .thenReturn(Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), null)))
+
+        assertMessageRow(search("zzz"), context.getString(R.string.search_offline_no_match))
+    }
+
+    @Test
+    fun offlineSearchWithNoMatchSaysThePhonesSearchTextWithAnUnreachableServer() {
+        unreachable = true
+        whenever(repository.searchSaved("zzz"))
+            .thenReturn(Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), null)))
+
+        assertMessageRow(search("zzz"), context.getString(R.string.search_server_silent_no_match, "Home server"))
+        serverName = null
+        assertMessageRow(search("zzz"), context.getString(R.string.search_server_silent_no_match_no_name))
+    }
+
+    @Test
+    fun theMessageRowHeadingFollowsTheStatusTitleOfThePhone() {
+        unreachable = true
+        status = ConnectionStatus.Unreachable(FailureCause.TLS)
+        stubSavedSections { emptyAnswer() }
+
+        for (id in savedSections) assertMessageRow(browse(id), context.getString(R.string.offline_sheet_tls_title, "Home server"))
     }
 
     // ---- voice offline: the downloaded songs, and what the driver is told otherwise ----
@@ -407,8 +612,10 @@ class MediaLibrarySessionCallbackFallbackTest {
     @Test
     fun searchWithNoNetworkShowsTheMessageRowWithoutCallingTheServer() {
         connected = false
+        whenever(repository.searchSaved("adele"))
+            .thenReturn(Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), null)))
 
-        assertMessageRow(search("adele"), context.getString(R.string.offline_sheet_network_title))
+        assertMessageRow(search("adele"), context.getString(R.string.search_offline_no_match))
         verify(repository, never()).search(anyString(), anyString(), anyString())
     }
 

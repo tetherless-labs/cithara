@@ -34,6 +34,7 @@ import com.gesaracino.cithara.e2e.screens.waitForPopup
 import com.gesaracino.cithara.e2e.support.E2eRule
 import com.gesaracino.cithara.e2e.support.E2eSkipCategory
 import com.gesaracino.cithara.e2e.support.PlaybackProbe
+import com.gesaracino.cithara.e2e.support.PlayerSnapshot
 import com.gesaracino.cithara.e2e.support.Provisioner
 import com.gesaracino.cithara.e2e.support.OfflineSuite
 import com.gesaracino.cithara.e2e.support.StateReset
@@ -162,16 +163,44 @@ class E2E018Test {
         // A stream that is being read is not cut by the rule alone (its data is in the socket's buffer), so the block comes
         // with a seek past the buffer: the new request meets it. The block is half the reconnect budget: the player is still
         // inside its wait when the server is back.
+        // Proof that the block was felt, from two signals, neither of them an error event. (1) The rule's packet counter
+        // (`iptables -L OUTPUT -n -v -x`, a documented tool signal) proves the player's own request met the block: the seek
+        // opens a new connection and the REJECT rule matches its packets; without the block the counter stays at 0. It is read
+        // before the rule is taken out (a removed rule has no counter). (2) The player's persistent state (documented Player
+        // API through the probe's MediaController: playbackState, isPlaying, currentPosition) proves the player did not play
+        // at the requested place while blocked. The state alone cannot tell the block from a slow seek (a far seek buffers for
+        // seconds by itself), which is why the counter is needed. Fatal errors are not a reliable signal here: the
+        // recovery clears the first one at once and Media3 (1.9.2 to 1.11.1) does not deliver an error cleared before
+        // the session's coalesced dispatch to controllers (known upstream defect UD-1). A multi-second stall is a
+        // state that lasts, so sampling every SAMPLE_MS during the block sees it. If the block were not felt the
+        // player would play at the requested place (FAR_MS) while the rule is in; that is what is detected. The
+        // samples are taken inside the block itself, so no clock needs to be aligned with the probe's timed events.
+        val playedAtFarDuringBlock = ArrayList<String>()
+        var samples = 0
+        var lastDuringBlock: PlayerSnapshot? = null
+        var ruleHits = 0L
         try {
             outage.begin()
             probe.seekTo(FAR_MS)
-            Thread.sleep(SHORT_BLOCK_MS)
+            val blockStart = SystemClock.elapsedRealtime()
+            while (SystemClock.elapsedRealtime() - blockStart < SHORT_BLOCK_MS) {
+                val now = probe.snapshot()
+                samples++
+                lastDuringBlock = now
+                if (now.isPlaying && now.positionMs >= FAR_MS) playedAtFarDuringBlock += now.describe()
+                Thread.sleep(SAMPLE_MS)
+            }
+            ruleHits = outage.hits()
         } finally {
             outage.end()
         }
         assertFalse("the firewall rule is still in", outage.isActive())
         val unblockedAt = SystemClock.elapsedRealtime()
-        step("blocked ${SHORT_BLOCK_MS / 1000} s, server accepted connections ${outage.recoveredAfterMs} ms after the rule was taken out; ${errors.count} errors so far")
+        assertTrue("the block was not felt: the rule matched $ruleHits packets, the player's request never met it", ruleHits > 0)
+        assertTrue("the block was not felt: the player played at the requested place while the server was blocked " +
+            "(${playedAtFarDuringBlock.size} of $samples samples, first: ${playedAtFarDuringBlock.firstOrNull()})", playedAtFarDuringBlock.isEmpty())
+        assertFalse("the block was not felt: the player was still playing at its end (${lastDuringBlock?.describe()})", lastDuringBlock!!.isPlaying)
+        step("blocked ${SHORT_BLOCK_MS / 1000} s, server accepted connections ${outage.recoveredAfterMs} ms after the rule was taken out; the rule matched $ruleHits packets; ${errors.count} errors so far")
 
         // No tap: the player mends the stream by itself, at the place that was asked for. The next retry after the block comes
         // at most the longest pause of the policy later.
@@ -181,7 +210,6 @@ class E2E018Test {
         val recoveredAfter = SystemClock.elapsedRealtime() - unblockedAt
         probe.assertAdvancing()
         probe.assertNoError()
-        assertTrue("the block was not felt: the player never reported an error (${errors.count})", errors.count >= 1)
         step("recovered ${recoveredAfter} ms after the block ended, at ${back.positionMs} ms, after ${errors.count} errors at ${errors.timesMs()} ms; events: ${probe.events()}")
         assertNull("a failure was published although the player recovered by itself", PlaybackFailureNotices.currentValue())
         assertFalse("a popup is up although the player recovered by itself", player.isPopupShown())
@@ -715,6 +743,9 @@ class E2E018Test {
 
         /** The short block of the recovery test: half the reconnect budget, so the player is still inside its wait. */
         const val SHORT_BLOCK_MS = BUDGET_MS / 2
+
+        /** How often the player's state is looked at while the server is blocked. */
+        const val SAMPLE_MS = 250L
 
         /** How long the block goes on after the player gave up, to see that it tries nothing. */
         const val HOLD_BLOCKED_MS = 4_000L

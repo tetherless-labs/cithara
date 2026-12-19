@@ -30,15 +30,25 @@ public class InternetRadioStationAdapter extends RecyclerView.Adapter<InternetRa
     private List<InternetRadioStation> internetRadioStations;
 
     private final java.util.function.Consumer<InternetRadioStation> onDiscardConflict;
+    private final java.util.function.Consumer<InternetRadioStation> onKeepOnDevice;
 
     public InternetRadioStationAdapter(ClickCallback click) {
         this(click, null);
     }
 
-    /** @param onDiscardConflict called with the station whose conflict card's Discard was tapped; null for no action. */
     public InternetRadioStationAdapter(ClickCallback click, java.util.function.Consumer<InternetRadioStation> onDiscardConflict) {
+        this(click, onDiscardConflict, null);
+    }
+
+    /**
+     * @param onDiscardConflict called with the station whose card's Discard was tapped; null for no action.
+     * @param onKeepOnDevice called with the new station whose card's Keep on this device was tapped; null for no action.
+     */
+    public InternetRadioStationAdapter(ClickCallback click, java.util.function.Consumer<InternetRadioStation> onDiscardConflict,
+                                       java.util.function.Consumer<InternetRadioStation> onKeepOnDevice) {
         this.click = click;
         this.onDiscardConflict = onDiscardConflict;
+        this.onKeepOnDevice = onKeepOnDevice;
         this.internetRadioStations = Collections.emptyList();
     }
 
@@ -55,30 +65,33 @@ public class InternetRadioStationAdapter extends RecyclerView.Adapter<InternetRa
 
         holder.item.internetRadioStationTitleTextView.setText(internetRadioStation.getName());
         String pending = internetRadioStation.getPendingState();
+        RadioPendingPresentation presentation = RadioPendingPresentations.of(
+                pending, internetRadioStation.getPendingReason(), internetRadioStation.getPendingAction(),
+                internetRadioStation.getPendingSent());
         holder.item.internetRadioStationConflictCard.setVisibility(android.view.View.GONE);
-        if (pending == null || "conflict".equals(pending)) {
+        if (presentation.getStatus() == null) {
             holder.item.internetRadioStationSubtitleTextView.setText(internetRadioStation.getStreamUrl());
         } else {
-            int status = pending.startsWith("delete:") ? R.string.radio_pending_delete :
-                    ("refused".equals(pending) ? R.string.radio_pending_failed :
-                    ("auth".equals(pending) ? R.string.sign_in_needed_waiting :
-                    ("uncertain".equals(pending) ? R.string.radio_pending_attention : R.string.radio_pending_waiting)));
             String stream = internetRadioStation.getStreamUrl() == null ? "" : internetRadioStation.getStreamUrl();
             holder.item.internetRadioStationSubtitleTextView.setText(holder.itemView.getContext().getString(
-                    R.string.radio_pending_subtitle, stream, holder.itemView.getContext().getString(status)));
+                    R.string.radio_pending_subtitle, stream, holder.itemView.getContext().getString(presentation.getStatus())));
         }
-        RadioPendingCard card = RadioPendingCard.of(pending);
+        RadioCard card = presentation.getCard();
         if (card != null) {
             // Discard drops the saved or refused change: the station then shows the server's version.
             com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action discard = onDiscardConflict == null ? null :
                     new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(
-                            holder.itemView.getContext().getString(R.string.radio_conflict_discard),
+                            holder.itemView.getContext().getString(card.getDiscardLabel()),
                             () -> onDiscardConflict.accept(internetRadioStation));
-            boolean refused = card == RadioPendingCard.REFUSED;
+            // Keep on this device turns a new station that the server never created into a station of the device.
+            com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action keep = !card.getKeepOnDevice() || onKeepOnDevice == null ? null :
+                    new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(
+                            holder.itemView.getContext().getString(R.string.radio_keep_on_device),
+                            () -> onKeepOnDevice.accept(internetRadioStation));
             holder.item.internetRadioStationConflictCard.bind(
-                    holder.itemView.getContext().getString(refused ? R.string.radio_refused_title : R.string.radio_pending_conflict),
-                    holder.itemView.getContext().getString(refused ? R.string.radio_refused_message : R.string.radio_conflict_message),
-                    discard, null, null);
+                    holder.itemView.getContext().getString(card.getTitle()),
+                    holder.itemView.getContext().getString(card.getMessage()),
+                    discard, keep, null);
         }
 
         if (internetRadioStation.getId() != null && internetRadioStation.getId().startsWith("local_")) {

@@ -19,6 +19,7 @@ import com.gesaracino.cithara.repository.SharingRepository
 import com.gesaracino.cithara.servers.AccountRole
 import com.gesaracino.cithara.servertest.support.LiveRoute
 import com.gesaracino.cithara.servertest.support.OpenFinding
+import com.gesaracino.cithara.servertest.support.RadioOutboxHarness
 import com.gesaracino.cithara.servertest.support.ServerUnderTest
 import com.gesaracino.cithara.servertest.support.SkipCategory
 import com.gesaracino.cithara.servertest.support.SkipLedger
@@ -37,8 +38,14 @@ import com.gesaracino.cithara.subsonic.models.PodcastEpisode
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
 import com.gesaracino.cithara.subsonic.models.Share
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse
+import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.radio.RadioCapabilities
+import com.gesaracino.cithara.library.radio.RadioDeliveryReason
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
+import com.gesaracino.cithara.subsonic.capability.CapabilityState
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
 import com.gesaracino.cithara.subsonic.profile.Capabilities
-import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
@@ -55,6 +62,7 @@ import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -88,14 +96,17 @@ import java.util.concurrent.atomic.AtomicReference
  * - **Unsupported operations** (EXT-002 to EXT-004; F-09): for each operation the matrix says the server lacks, one
  *   request; Cithara's classifier reads the server's own shape (HTTP 501, error 70 "view not found", error 0 "Not
  *   implemented" or "Requested action X is not supported") as "not supported" and `Capabilities` records it, so the
- *   operation is not sent again; the production repositories (`RadioRepository`, `SharingRepository`,
- *   `PodcastRepository`, `ScanRepository`) are then run twice more over the route and send nothing. Ampache's
- *   `startScan` is a stub (it answers `ok`): that is what is asserted, and it is not recorded.
+ *   operation is not sent again; the production repositories (`SharingRepository`, `PodcastRepository`,
+ *   `ScanRepository`) are then run twice more over the route and send nothing. Ampache's `startScan` is a stub (it
+ *   answers `ok`): that is what is asserted, and it is not recorded. Internet radio does not use that mechanism: the
+ *   answer of a server without radio (LMS: error 0) is a failure of that request, read as evidence that proves
+ *   nothing, never remembered as "not supported", and `RadioRepository` asks again every time.
  * - **Internet radio** (RAD-01, RAD-03 to RAD-05, RAD-08; F-19, F-24): the list; add, edit and delete of a station
- *   that points at the local Icecast stream, through `RadioRepository` (the production write path with its capability
- *   record); the home page left out (F-19; on Ampache also the single space SYNC-002 sends for it, on a create and
- *   an update); the last station deleted and the list read again through
- *   `RadioRepository` with its cache (F-24); a station's cover; and the local stream itself.
+ *   that points at the local Icecast stream, through the production outbox (see the next paragraph) with every
+ *   lifecycle stage checked; the home page left out (F-19; on Ampache also the single space SYNC-002 sends for it, on a
+ *   create and an update); the last station deleted on the server and the list read again through `RadioRepository`
+ *   with its cache (F-24); a station's cover; the production-path write on a server without a radio list (LMS: the create
+ *   stays waiting with a server-problem reason, no create request, nothing remembered as not supported); and the local stream itself.
  * - **Podcasts** (POD-01 to POD-09; F-17): the channel list and the newest episodes with their `status`; a channel
  *   added from the local feed (`http://feed/feed.xml?run=it-i026-<random>`, the address the servers have inside the
  *   Docker network), listed, read with its three episodes and deleted; an episode downloaded by the server, streamed
@@ -113,17 +124,28 @@ import java.util.concurrent.atomic.AtomicReference
  * reads). Ids are found by browsing, never typed in. What no file says (which servers an open finding lists) is a
  * private table, with the evidence in the comment.
  *
- * Production repositories read the active server from the preferences, which the route does not write (FU-19). The
- * cases that run one put the route's own client in the static field of `App` ([useAsActiveClient]), which the client
- * rule of the route restores at the end of the case: the repository sends what it would send, through the route, and
- * nothing is written to the preferences. The repositories that need Room get an in-memory database for the case. No
- * production change. The other cases drive the production clients and the production `LibraryRemoteDataSource`,
- * `LyricsChoice`, `ApiOutcomeClassifier`, `Capabilities` and `MediaUrlFactory` directly.
+ * **Radio writes run the production outbox** (`RadioOutboxHarness`, the durable radio outbox). Since the durable outbox, `RadioRepository` only saves a station intent (`PENDING`) and the outbox processor
+ * sends it later, so a case cannot assert `OK` from the repository. The harness assembles, per case and over an
+ * in-memory database, what `LibraryGraph` assembles (the `server` row of the account with the route's address,
+ * `RadioOutbox`, `OutboxProcessor`, the write client, the profile recorded by the production `ServerProfileRefresher`
+ * so Ampache's home-page rule is active as in the app) and a `RadioRepository` whose submitter does what
+ * `RadioOutboxBridge` does; the case releases delivery with `deliver()` (the app's in-process trigger). Each write is
+ * checked at every stage: saved (`PENDING`, one pending row, no request yet), dispatched (exactly one request of the
+ * operation, with the parameters and the account's user), answered (confirmed: the row is acknowledged), the server's
+ * state read through the raw client (independent of the cache), reconciled (cache, mapping, overlay) and terminal (no
+ * row left). A failure names the stage that was not reached and the last stage completed. The cases never pass on
+ * `PENDING` alone. The harness never writes the preferences (FU-19); the cases that read the list through the
+ * repository (`getInternetRadioStations`) still put the route's own client in the static field of `App`
+ * ([useAsActiveClient]), which the client rule of the route restores at the end of the case. The repositories of the
+ * other groups that need Room get an in-memory database for the case. No production change. The other cases drive the
+ * production clients and the production `LibraryRemoteDataSource`, `LyricsChoice`, `ApiOutcomeClassifier`,
+ * `Capabilities` and `MediaUrlFactory` directly.
  *
  * Open findings: F-19 (Ampache: error 0 on a radio station without a home page) has a pair of cases, as INTEG-021 has
  * for F-15: the plain case runs where the server conforms and is skipped as `open finding` where the finding lists the
- * server; the case with `@OpenFinding` runs where the server is affected (it checks the server without SYNC-002's
- * workaround, so it stays an expected failure until REL removes it) and is skipped as `not applicable` elsewhere. F-24
+ * server; the case with `@OpenFinding` runs where the server is affected (it sends the create through the raw client,
+ * without SYNC-002's workaround, and asserts that the request reached the server, so it stays an expected failure
+ * until REL removes it) and is skipped as `not applicable` elsewhere. F-24
  * (an empty station list has no list key, so a deleted station kept showing from the cache) is fixed by SYNC-002: its
  * case is plain and runs everywhere. F-05 (a scan status without `count`), F-09 (operations sent without knowing whether the server has them)
  * and F-25 (lyrics variants, offset and fallback) are fixed by LIB-001, EXT-002 to EXT-004 and LIB-006, so their cases
@@ -244,6 +266,8 @@ class INTEG026Suite {
 
     /** Runs [block] with an in-memory database as the app's (the radio list reads the stations of the device from it). */
     private fun <T> withInMemoryDatabase(block: (AppDatabase) -> T): T {
+        // Bind LibraryGraph.database (a lazy that keeps its first value for the whole JVM) to the app's own database before it is swapped for a test one that is closed later.
+        com.gesaracino.cithara.library.LibraryGraph.database
         val field = AppDatabase::class.java.getDeclaredField("instance").apply { isAccessible = true }
         val before = field.get(null)
         val database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
@@ -556,10 +580,31 @@ class INTEG026Suite {
         assertEquals("one request for each operation", lacking.size, live.takeRequests().size)
     }
 
-    /** SUB-ERR-003, F-09: the radio operations of a server without internet radio (LMS: error 0 "Not implemented"). */
+    /**
+     * SUB-ERR-003: the radio operations of a server without internet radio (LMS: error 0 "Not implemented"). One request
+     * each; the answer is a failure that proves nothing (never `Ok`), and handing it to the production radio decision
+     * (`OperationCapabilities` over the radio operations) leaves the operation's state `UNKNOWN`: it is never remembered
+     * as not supported, so the next request is sent again. Skipped as `not applicable` where the server has every radio
+     * operation.
+     */
     @Test
     @SpecRequirement("SUB-ERR-003")
-    fun aServerWithoutRadioAnswersNotSupportedOnEveryRadioOperation() = unsupportedAnswersAreRecognised("radio", radioOps)
+    fun aServerWithoutRadioAnswersEveryRadioOperationWithAFailureThatIsNeverRememberedAsNotSupported() {
+        val lacking = radioOps.filter { !expectations.supportsOperation(it.name) }
+        if (lacking.isEmpty()) notApplicable("${expectations.displayName} implements every radio operation")
+        drain()
+        val capabilities = OperationCapabilities(ServerProfileStore(FakeSharedPreferences()), { CAPABILITY_SERVER_ID }, managed = RadioCapabilities.OPERATIONS)
+        for (op in lacking) {
+            val client = live.client(sut.assumeAccount(op.role))
+            scenario(op.name, "unsupported", "the server's own way of answering a radio operation it does not have")
+            val evidence = AnswerEvidenceClassifier.classify(op.send(client).execute())
+            measure("${op.name} on a server without it: ${evidence.javaClass.simpleName}")
+            assertNotEquals("${op.name}: a failure is not a success", AnswerEvidence.Ok, evidence)
+            capabilities.record(op.name, evidence)
+            assertEquals("${op.name} after the answer", CapabilityState.UNKNOWN, capabilities.state(op.name))
+        }
+        assertEquals("one request for each operation", lacking.size, live.takeRequests().size)
+    }
 
     /** SUB-ERR-003, F-09: the share operations of a server without shares (Gonic: error 70 "view not found"; LMS, Nextcloud Music: error 0). */
     @Test
@@ -577,10 +622,11 @@ class INTEG026Suite {
     fun aServerWithoutScanAnswersNotSupportedOrAnOkThatDoesNothing() = unsupportedAnswersAreRecognised("scan", scanOps)
 
     /**
-     * EXT-003, EXT-004: the production repositories, over the route, learn from the first answer. The radio list on LMS,
-     * the share list on Gonic, LMS and Nextcloud Music, the channel list on Navidrome and `startScan` on Nextcloud Music
-     * are each sent once; the next calls send nothing and give what a failed call gives (the stations of the device, an
-     * empty list). Only the first request of each reaches the server.
+     * EXT-003, EXT-004: the production repositories, over the route, learn from the first answer. The share list on
+     * Gonic, LMS and Nextcloud Music, the channel list on Navidrome and `startScan` on Nextcloud Music are each sent
+     * once; the next calls send nothing and give what a failed call gives (an empty list). Only the first request of
+     * each reaches the server. The radio list is the exception: such an answer is never remembered, so each call is
+     * sent.
      */
     @Test
     @SpecRequirement("SUB-ERR-003")
@@ -599,7 +645,7 @@ class INTEG026Suite {
         withInMemoryDatabase {
             if (lacksRadio) {
                 scenario("getInternetRadioStations", "unsupported", "the server's own way of saying it has no radio")
-                askTwice("getInternetRadioStations", capabilities) { RadioRepository(capabilities).getInternetRadioStations() }
+                askRadioTwice()
             }
             if (lacksShares) {
                 scenario("getShares", "unsupported", "the server's own way of saying it has no shares")
@@ -614,6 +660,23 @@ class INTEG026Suite {
                 askTwice("startScan", capabilities) { ScanRepository(capabilities).startScan(object : ScanCallback {}) }
             }
         }
+    }
+
+    /**
+     * The radio list answered the way a server without radio does is a failure of that request only: it is asked again,
+     * so both calls reach the server, and nothing is remembered about the operation.
+     */
+    private fun askRadioTwice() {
+        val radioCapabilities = OperationCapabilities(ServerProfileStore(FakeSharedPreferences()), { CAPABILITY_SERVER_ID },
+            managed = RadioCapabilities.OPERATIONS)
+        val radio = RadioRepository(radioCapabilities)
+        val before = live.requestCount
+        radio.getInternetRadioStations()
+        waitFor("the first radio list request") { live.requestCount == before + 1 }
+        radio.getInternetRadioStations()
+        waitFor("the second radio list request") { live.requestCount == before + 2 }
+        assertEquals(CapabilityState.UNKNOWN, radioCapabilities.state(RadioCapabilities.LIST))
+        measure("getInternetRadioStations: asked twice, nothing remembered")
     }
 
     /** Runs [ask] until the capability record has [operation], then twice more: the server sees the first request only. */
@@ -639,17 +702,18 @@ class INTEG026Suite {
         return ok(client.internetRadioClient.getInternetRadioStations()).internetRadioStations?.internetRadioStations.orEmpty()
     }
 
-    /** Writes through the production repository, which reads the answer as the editor dialog does; the case waits for it. */
-    private fun radioWrite(
-        client: Subsonic,
-        capabilities: Capabilities,
-        write: (RadioRepository, RadioRepository.WriteListener) -> Unit,
-    ): RadioRepository.WriteResult {
-        useAsActiveClient(client)
-        val result = AtomicReference<RadioRepository.WriteResult>()
-        write(RadioRepository(capabilities), RadioRepository.WriteListener { result.set(it) })
-        waitFor("the radio write to be answered") { result.get() != null }
-        return result.get()
+    /**
+     * The production delivery path of a radio write over this case's route, database and server (see
+     * [RadioOutboxHarness]): a write is saved by the repository (`PENDING`), delivered by the production outbox
+     * processor when the case says so, and checked at every lifecycle stage. Close it with `use`.
+     */
+    private fun radioHarness(): RadioOutboxHarness = RadioOutboxHarness.open(live, admin())
+
+    /** Delivers the saved [write] and checks the stages DISPATCHED and ANSWERED (the server read, RECONCILED and TERMINAL follow in the case). */
+    private fun RadioOutboxHarness.dispatched(write: RadioOutboxHarness.StationWrite, params: Map<String, String>, absent: Set<String> = emptySet()) {
+        deliver()
+        assertDispatched(write, params, absent)
+        awaitAnswered(write)
     }
 
     /** Removes the stations this case made (their names start with [prefix]); a failure is printed, not thrown over the case's own. */
@@ -693,40 +757,52 @@ class INTEG026Suite {
     fun aStationIsAddedListedEditedAndDeleted() {
         sut.assumeOperationSupported("createInternetRadioStation")
         val client = adminClient
-        val capabilities = newCapabilities()
         val name = uniqueName()
         drain()
-        try {
-            scenario("createInternetRadioStation", "with-homepage", "adds a station with name, stream address and home page")
-            val created = radioWrite(client, capabilities) { r, l -> r.createInternetRadioStation(name, RADIO_STREAM, RADIO_HOME, l) }
-            assertEquals("the create", RadioRepository.WriteResult.Kind.OK, created.kind)
-            RequestAssertions.of(requestsOf("createInternetRadioStation").single()).method("GET").operation("createInternetRadioStation")
-                .parameter("name", name).parameter("streamUrl", RADIO_STREAM).parameter("homepageUrl", RADIO_HOME)
+        radioHarness().use { h ->
+            try {
+                scenario("createInternetRadioStation", "with-homepage", "adds a station with name, stream address and home page")
+                val created = h.createStation(name, RADIO_STREAM, RADIO_HOME)
+                h.dispatched(created, mapOf("name" to name, "streamUrl" to RADIO_STREAM, "homepageUrl" to RADIO_HOME))
 
-            val station = stationsOf(client).firstOrNull { it.name == name }
-            assertNotNull("the station is not in the list after the create", station)
-            assertFalse("the station has no id", station!!.id.isNullOrBlank())
-            assertEquals("streamUrl", RADIO_STREAM, station.streamUrl)
-            assertEquals("homePageUrl", RADIO_HOME, station.homePageUrl)
-            measure("station fields: coverArt ${if (station.coverArt.isNullOrBlank()) "absent" else "sent"}")
+                val station = h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, created) {
+                    val found = stationsOf(client).firstOrNull { it.name == name }
+                    assertNotNull("the station is not in the list after the create", found)
+                    assertFalse("the station has no id", found!!.id.isNullOrBlank())
+                    assertEquals("streamUrl", RADIO_STREAM, found.streamUrl)
+                    assertEquals("homePageUrl", RADIO_HOME, found.homePageUrl)
+                    found
+                }
+                measure("station fields: coverArt ${if (station.coverArt.isNullOrBlank()) "absent" else "sent"}")
+                h.assertReconciled(created, station.id!!, RadioOutboxHarness.Station(name, RADIO_STREAM, RADIO_HOME))
+                h.assertTerminal(created)
 
-            val renamed = name + "-b"
-            scenario("updateInternetRadioStation", "rename", "changes the name of the station")
-            val updated = radioWrite(client, capabilities) { r, l -> r.updateInternetRadioStation(station.id!!, renamed, RADIO_STREAM, RADIO_HOME, l) }
-            assertEquals("the update", RadioRepository.WriteResult.Kind.OK, updated.kind)
-            RequestAssertions.of(requestsOf("updateInternetRadioStation").single()).operation("updateInternetRadioStation")
-                .parameter("id", station.id!!).parameter("name", renamed).parameter("streamUrl", RADIO_STREAM)
-            val after = stationsOf(client)
-            assertTrue("the new name is not in the list", after.any { it.name == renamed && it.id == station.id })
-            assertFalse("the old name is still in the list", after.any { it.name == name })
+                val renamed = name + "-b"
+                scenario("updateInternetRadioStation", "rename", "changes the name of the station")
+                val updated = h.updateStation(station.id!!, renamed, RADIO_STREAM, RADIO_HOME)
+                h.dispatched(updated, mapOf("id" to station.id!!, "name" to renamed, "streamUrl" to RADIO_STREAM))
+                h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, updated) {
+                    val after = stationsOf(client)
+                    assertTrue("the new name is not in the list", after.any { it.name == renamed && it.id == station.id })
+                    val renamedStation = after.first { it.name == renamed && it.id == station.id }
+                    assertEquals("streamUrl", RADIO_STREAM, renamedStation.streamUrl)
+                    assertEquals("homePageUrl", RADIO_HOME, renamedStation.homePageUrl)
+                    assertFalse("the old name is still in the list", after.any { it.name == name })
+                }
+                h.assertReconciled(updated, station.id!!, RadioOutboxHarness.Station(renamed, RADIO_STREAM, RADIO_HOME))
+                h.assertTerminal(updated)
 
-            scenario("deleteInternetRadioStation", "delete", "removes the station")
-            val deleted = radioWrite(client, capabilities) { r, l -> r.deleteInternetRadioStation(station.id!!, l) }
-            assertEquals("the delete", RadioRepository.WriteResult.Kind.OK, deleted.kind)
-            RequestAssertions.of(requestsOf("deleteInternetRadioStation").single()).operation("deleteInternetRadioStation").parameter("id", station.id!!)
-            assertFalse("the station is still in the list after the delete", stationsOf(client).any { it.id == station.id })
-        } finally {
-            deleteStationsNamed(client, name)
+                scenario("deleteInternetRadioStation", "delete", "removes the station")
+                val deleted = h.deleteStation(station.id!!)
+                h.dispatched(deleted, mapOf("id" to station.id!!))
+                h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, deleted) {
+                    assertFalse("the station is still in the list after the delete", stationsOf(client).any { it.id == station.id })
+                }
+                h.assertReconciled(deleted, station.id!!, null)
+                h.assertTerminal(deleted)
+            } finally {
+                deleteStationsNamed(client, name)
+            }
         }
     }
 
@@ -743,48 +819,78 @@ class INTEG026Suite {
         stationWithoutHomePage()
     }
 
-    /** F-19 on Ampache: error 0 on a create without `homepageUrl` (`H/InternetRadio:66`, a type error). When the server or Cithara changes this passes. */
+    /**
+     * F-19 on Ampache: error 0 on a create without `homepageUrl` (`H/InternetRadio:66`, a type error). It documents the
+     * server's own behaviour, without Cithara's workaround (SYNC-002, which the outbox applies), so the create goes
+     * through the raw client: the request must reach the server (HTTP 200 and an envelope) and the only thing that can
+     * fail the case is the server's answer. When the server changes this passes.
+     */
     @Test
     @OpenFinding("F-19")
     @SpecRequirement("SUB-RADIO-001")
     fun aStationWithoutAHomePageIsRefusedByAmpache() {
         sut.assumeOperationSupported("createInternetRadioStation")
         runOnlyWhereOpen("F-19")
-        stationWithoutHomePage()
-    }
-
-    private fun stationWithoutHomePage() {
         val client = adminClient
-        val capabilities = newCapabilities()
         val name = uniqueName()
         drain()
         try {
             scenario("createInternetRadioStation", "without-homepage", "adds a station with only a name and a stream address")
-            val created = radioWrite(client, capabilities) { r, l -> r.createInternetRadioStation(name, RADIO_STREAM, null, l) }
-            RequestAssertions.of(requestsOf("createInternetRadioStation").single()).operation("createInternetRadioStation")
+            val envelope = envelopeOf(client.internetRadioClient.createInternetRadioStation(RADIO_STREAM, name, null))
+            RequestAssertions.of(requestsOf("createInternetRadioStation").single()).method("GET").operation("createInternetRadioStation")
                 .parameter("name", name).parameter("streamUrl", RADIO_STREAM).lacksParameters("homepageUrl")
-            measure("createInternetRadioStation without homepageUrl: ${created.kind}")
-            assertEquals("the create without a home page", RadioRepository.WriteResult.Kind.OK, created.kind)
-            val station = stationsOf(client).firstOrNull { it.name == name }
-            assertNotNull("the station is not in the list after the create", station)
-
-            scenario("updateInternetRadioStation", "without-homepage", "changes the name of a station, with no home page sent")
-            val updated = radioWrite(client, capabilities) { r, l -> r.updateInternetRadioStation(station!!.id!!, name + "-b", RADIO_STREAM, null, l) }
-            RequestAssertions.of(requestsOf("updateInternetRadioStation").single()).operation("updateInternetRadioStation").lacksParameters("homepageUrl")
-            measure("updateInternetRadioStation without homepageUrl: ${updated.kind}")
-            assertEquals("the update without a home page", RadioRepository.WriteResult.Kind.OK, updated.kind)
+            measure("createInternetRadioStation without homepageUrl, raw client: ${envelope.status}")
+            assertEquals("the create without a home page (error code ${envelope.error?.code})", ResponseStatus.OK, envelope.status)
         } finally {
             deleteStationsNamed(client, name)
         }
     }
 
+    private fun stationWithoutHomePage() {
+        val client = adminClient
+        val name = uniqueName()
+        drain()
+        radioHarness().use { h ->
+            try {
+                scenario("createInternetRadioStation", "without-homepage", "adds a station with only a name and a stream address")
+                val created = h.createStation(name, RADIO_STREAM, null)
+                h.dispatched(created, mapOf("name" to name, "streamUrl" to RADIO_STREAM), absent = setOf("homepageUrl"))
+                val station = h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, created) {
+                    val found = stationsOf(client).firstOrNull { it.name == name }
+                    assertNotNull("the station is not in the list after the create", found)
+                    assertFalse("the station has no id", found!!.id.isNullOrBlank())
+                    assertEquals("streamUrl", RADIO_STREAM, found.streamUrl)
+                    assertTrue("the station has a home page although none was given", found.homePageUrl.isNullOrBlank())
+                    found
+                }
+                h.assertReconciled(created, station.id!!, RadioOutboxHarness.Station(name, RADIO_STREAM, null))
+                h.assertTerminal(created)
+
+                scenario("updateInternetRadioStation", "without-homepage", "changes the name of a station, with no home page sent")
+                val updated = h.updateStation(station.id!!, name + "-b", RADIO_STREAM, null)
+                h.dispatched(updated, mapOf("id" to station.id!!, "name" to name + "-b", "streamUrl" to RADIO_STREAM), absent = setOf("homepageUrl"))
+                h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, updated) {
+                    val read = stationsOf(client).filter { it.id == station.id }
+                    assertEquals("stations with the station's id after the update", 1, read.size)
+                    assertEquals("the update did not change the name", name + "-b", read.single().name)
+                    assertEquals("streamUrl", RADIO_STREAM, read.single().streamUrl)
+                    assertTrue("the station has a home page although none was given", read.single().homePageUrl.isNullOrBlank())
+                }
+                h.assertReconciled(updated, station.id!!, RadioOutboxHarness.Station(name + "-b", RADIO_STREAM, null))
+                h.assertTerminal(updated)
+            } finally {
+                deleteStationsNamed(client, name)
+            }
+        }
+    }
+
     /**
-     * SYNC-002 (F-19): where the Ampache rule is active, the repository sends a single space for a missing home page, on a
-     * create and on an update. The create is confirmed by the recorded `quirk-blank-homepage` fixture (LIB-004); this case
-     * checks the update, which LIB-004 did not run: `updateInternetRadioStation/space-homepage` records what Ampache answers
-     * to an update whose home page is a space, and the list read back shows what it stored. The station is the case's own
-     * (`it-s002-<random>`), deleted in `finally`. The repository reads the profile of the active server from a store given
-     * to it (in the app: the profile store), here one that holds the type of the server under test.
+     * SYNC-002 (F-19): where the Ampache rule is active, the outbox sends a single space for a missing home page, on a
+     * create and on an update. The rule is applied by `RadioOutbox.perform` from the profile the production refresher
+     * recorded for the server (the harness runs it), exactly as in the app. The create is confirmed by the recorded
+     * `quirk-blank-homepage` fixture (LIB-004); this case checks the update, which LIB-004 did not run:
+     * `updateInternetRadioStation/space-homepage` records what Ampache answers to an update whose home page is a space,
+     * and the list read back shows what it stored. The station is the case's own (`it-s002-<random>`), deleted in `finally`.
      */
     @Test
     @SpecRequirement("SUB-RADIO-001")
@@ -792,41 +898,44 @@ class INTEG026Suite {
         sut.assumeOperationSupported("createInternetRadioStation")
         if (!affectedBy("F-19")) notApplicable("only Ampache has the rule that a home page is sent with every write")
         val client = adminClient
-        val profiles = ServerProfileStore(FakeSharedPreferences()).also { it.put(CAPABILITY_SERVER_ID, ServerProfile(type = sut.name)) }
         val name = "it-s002-" + UUID.randomUUID().toString().replace("-", "").take(10)
         drain()
-        try {
-            useAsActiveClient(client)
-            val created = AtomicReference<RadioRepository.WriteResult>()
-            scenario("createInternetRadioStation", "space-homepage", "adds a station with no home page: the repository sends a single space")
-            RadioRepository(newCapabilities(), profiles) { CAPABILITY_SERVER_ID }
-                .createInternetRadioStation(name, RADIO_STREAM, null, RadioRepository.WriteListener { created.set(it) })
-            waitFor("the create to be answered") { created.get() != null }
-            RequestAssertions.of(requestsOf("createInternetRadioStation").single()).operation("createInternetRadioStation")
-                .parameter("name", name).parameter("streamUrl", RADIO_STREAM).parameter("homepageUrl", " ")
-            measure("createInternetRadioStation with a space as the home page: ${created.get().kind}")
-            assertEquals("the create without a home page", RadioRepository.WriteResult.Kind.OK, created.get().kind)
+        radioHarness().use { h ->
+            try {
+                h.checkAt(RadioOutboxHarness.Stage.SAVED) {
+                    assertEquals("the profile the refresher recorded is the server's", sut.name, h.profile().type?.lowercase())
+                }
+                scenario("createInternetRadioStation", "space-homepage", "adds a station with no home page: the outbox sends a single space")
+                val created = h.createStation(name, RADIO_STREAM, null)
+                h.dispatched(created, mapOf("name" to name, "streamUrl" to RADIO_STREAM, "homepageUrl" to " "))
 
-            val station = stationsOf(client, "space-homepage-after-create").firstOrNull { it.name == name }
-            assertNotNull("the station is not in the list after the create", station)
-            measure("home page read back after the create: ${if (station!!.homePageUrl == null) "absent" else if (station.homePageUrl!!.isEmpty()) "empty" else if (station.homePageUrl!!.isBlank()) "blank" else "a value"}")
+                val station = h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, created) {
+                    val found = stationsOf(client, "space-homepage-after-create").firstOrNull { it.name == name }
+                    assertNotNull("the station is not in the list after the create", found)
+                    measure("home page read back after the create: ${if (found!!.homePageUrl == null) "absent" else if (found.homePageUrl!!.isEmpty()) "empty" else if (found.homePageUrl!!.isBlank()) "blank" else "a value"}")
+                    assertEquals("streamUrl", RADIO_STREAM, found.streamUrl)
+                    assertTrue("a home page that is a space reads back blank after the create", found.homePageUrl.isNullOrBlank())
+                    found
+                }
+                h.assertReconciled(created, station.id!!, RadioOutboxHarness.Station(name, RADIO_STREAM, null))
+                h.assertTerminal(created)
 
-            val updated = AtomicReference<RadioRepository.WriteResult>()
-            scenario("updateInternetRadioStation", "space-homepage", "renames the station with no home page: the repository sends a single space")
-            RadioRepository(newCapabilities(), profiles) { CAPABILITY_SERVER_ID }
-                .updateInternetRadioStation(station.id!!, name + "-b", RADIO_STREAM, null, RadioRepository.WriteListener { updated.set(it) })
-            waitFor("the update to be answered") { updated.get() != null }
-            RequestAssertions.of(requestsOf("updateInternetRadioStation").single()).operation("updateInternetRadioStation")
-                .parameter("id", station.id!!).parameter("name", name + "-b").parameter("streamUrl", RADIO_STREAM).parameter("homepageUrl", " ")
-            measure("updateInternetRadioStation with a space as the home page: ${updated.get().kind}")
-            assertEquals("the update without a home page", RadioRepository.WriteResult.Kind.OK, updated.get().kind)
-
-            val renamed = stationsOf(client, "space-homepage-after-update").firstOrNull { it.id == station.id }
-            assertEquals("the update changed the name", name + "-b", renamed?.name)
-            measure("home page read back after the update: ${if (renamed?.homePageUrl == null) "absent" else if (renamed.homePageUrl!!.isEmpty()) "empty" else if (renamed.homePageUrl!!.isBlank()) "blank" else "a value"}")
-            assertTrue("a home page that is a space reads back blank", renamed?.homePageUrl.isNullOrBlank())
-        } finally {
-            deleteStationsNamed(client, name, "space-homepage-cleanup")
+                scenario("updateInternetRadioStation", "space-homepage", "renames the station with no home page: the outbox sends a single space")
+                val updated = h.updateStation(station.id!!, name + "-b", RADIO_STREAM, null)
+                h.dispatched(updated, mapOf("id" to station.id!!, "name" to name + "-b", "streamUrl" to RADIO_STREAM, "homepageUrl" to " "))
+                val renamed = h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, updated) {
+                    val read = stationsOf(client, "space-homepage-after-update").firstOrNull { it.id == station.id }
+                    assertEquals("the update changed the name", name + "-b", read?.name)
+                    assertEquals("streamUrl", RADIO_STREAM, read?.streamUrl)
+                    measure("home page read back after the update: ${if (read?.homePageUrl == null) "absent" else if (read.homePageUrl!!.isEmpty()) "empty" else if (read.homePageUrl!!.isBlank()) "blank" else "a value"}")
+                    assertTrue("a home page that is a space reads back blank", read?.homePageUrl.isNullOrBlank())
+                    read
+                }
+                h.assertReconciled(updated, renamed!!.id!!, RadioOutboxHarness.Station(name + "-b", RADIO_STREAM, null))
+                h.assertTerminal(updated)
+            } finally {
+                deleteStationsNamed(client, name, "space-homepage-cleanup")
+            }
         }
     }
 
@@ -850,46 +959,54 @@ class INTEG026Suite {
         val client = adminClient
         val name = uniqueName()
         drain()
-        withInMemoryDatabase { database ->
-            val capabilities = newCapabilities()
+        radioHarness().use { h ->
+            val database = h.db
             try {
                 val others = stationsOf(client, "precondition")
                 if (others.isNotEmpty()) {
                     skip(SkipCategory.NEEDS_CONFIGURATION, "${expectations.displayName} has ${others.size} radio station(s) of another run: the case needs a server with none")
                 }
                 scenario("createInternetRadioStation", "last-station", "adds the only station of the server")
-                val created = radioWrite(client, capabilities) { r, l -> r.createInternetRadioStation(name, RADIO_STREAM, RADIO_HOME, l) }
-                assertEquals("the create", RadioRepository.WriteResult.Kind.OK, created.kind)
-
-                useAsActiveClient(client)
-                scenario("getInternetRadioStations", "with-one-station", "the list holds the one station")
-                val first = RadioRepository(capabilities).getInternetRadioStations()
-                waitFor("the station in the list") { first.value.orEmpty().any { it.name == name } }
-                waitFor("the station in the cache") { database.internetRadioStationDao().getAll().any { it.name == name } }
-
-                val id = stationsOf(client, "lookup").first { it.name == name }.id!!
-                scenario("deleteInternetRadioStation", "last-station", "removes the only station of the server")
-                envelopeOf(client.internetRadioClient.deleteInternetRadioStation(id))
-
-                useAsActiveClient(client)
-                scenario("getInternetRadioStations", "after-delete", "an ok answer with no station, usually without a list key")
-                val wire = ok(client.internetRadioClient.getInternetRadioStations()).internetRadioStations
-                measure("empty station list on the wire: ${if (wire == null) "no internetRadioStations node" else if (wire.internetRadioStations == null) "a node without a list" else "an empty list"}")
-                useAsActiveClient(client)
-                val second = RadioRepository(capabilities).getInternetRadioStations()
-                // The answer is read at once; what the repository does with it follows within moments.
-                val reappeared = AtomicReference(false)
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
-                while (System.nanoTime() < deadline && !reappeared.get()) {
-                    shadowOf(Looper.getMainLooper()).idle()
-                    if (second.value.orEmpty().any { it.name == name }) reappeared.set(true)
-                    Thread.sleep(25)
+                val created = h.createStation(name, RADIO_STREAM, RADIO_HOME)
+                h.dispatched(created, mapOf("name" to name, "streamUrl" to RADIO_STREAM, "homepageUrl" to RADIO_HOME))
+                val id = h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, created) {
+                    stationsOf(client, "lookup").first { it.name == name }.id!!
                 }
-                measure("radio list after the delete of the last station: ${if (reappeared.get()) "the deleted station is still shown" else "the deleted station is gone"}")
-                assertFalse("the station the server no longer lists is still shown", reappeared.get())
-                // The fixed behaviour: the repository's list for the server is empty and its cached stations are gone.
-                waitFor("the cache of the server to be emptied", seconds = 5) { database.internetRadioStationDao().getAll().none { it.name == name } }
-                assertTrue("the list is not empty after the last station was deleted", second.value.orEmpty().isEmpty())
+                h.assertReconciled(created, id, RadioOutboxHarness.Station(name, RADIO_STREAM, RADIO_HOME))
+                h.assertTerminal(created)
+
+                h.checkAt(RadioOutboxHarness.Stage.RECONCILED, created) {
+                    // The list as a screen reads it: through the repository of the case's server, which fills its cache.
+                    useAsActiveClient(client)
+                    scenario("getInternetRadioStations", "with-one-station", "the list holds the one station")
+                    val first = h.repository.getInternetRadioStations()
+                    waitFor("the station in the list") { first.value.orEmpty().any { it.name == name } }
+                    waitFor("the station in the cache") { database.internetRadioStationDao().getAll(h.serverId).any { it.name == name } }
+
+                    // The station is removed on the server by someone else (not through the outbox): F-24's scenario.
+                    scenario("deleteInternetRadioStation", "last-station", "removes the only station of the server")
+                    envelopeOf(client.internetRadioClient.deleteInternetRadioStation(id))
+
+                    useAsActiveClient(client)
+                    scenario("getInternetRadioStations", "after-delete", "an ok answer with no station, usually without a list key")
+                    val wire = ok(client.internetRadioClient.getInternetRadioStations()).internetRadioStations
+                    measure("empty station list on the wire: ${if (wire == null) "no internetRadioStations node" else if (wire.internetRadioStations == null) "a node without a list" else "an empty list"}")
+                    useAsActiveClient(client)
+                    val second = h.repository.getInternetRadioStations()
+                    // The answer is read at once; what the repository does with it follows within moments.
+                    val reappeared = AtomicReference(false)
+                    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+                    while (System.nanoTime() < deadline && !reappeared.get()) {
+                        shadowOf(Looper.getMainLooper()).idle()
+                        if (second.value.orEmpty().any { it.name == name }) reappeared.set(true)
+                        Thread.sleep(25)
+                    }
+                    measure("radio list after the delete of the last station: ${if (reappeared.get()) "the deleted station is still shown" else "the deleted station is gone"}")
+                    assertFalse("the station the server no longer lists is still shown", reappeared.get())
+                    // The fixed behaviour: the repository's list for the server is empty and its cached stations are gone.
+                    waitFor("the cache of the server to be emptied", seconds = 5) { database.internetRadioStationDao().getAll(h.serverId).none { it.name == name } }
+                    assertTrue("the list is not empty after the last station was deleted", second.value.orEmpty().isEmpty())
+                }
             } finally {
                 deleteStationsNamed(client, name)
             }
@@ -907,25 +1024,92 @@ class INTEG026Suite {
     fun aStationsCoverArtIsServedWhenTheServerSendsOne() {
         sut.assumeOperationSupported("createInternetRadioStation")
         val client = adminClient
-        val capabilities = newCapabilities()
         val name = uniqueName()
         drain()
-        try {
-            val created = radioWrite(client, capabilities) { r, l -> r.createInternetRadioStation(name, RADIO_STREAM, RADIO_HOME, l) }
-            assertEquals("the create", RadioRepository.WriteResult.Kind.OK, created.kind)
-            val station = stationsOf(client).first { it.name == name }
-            val cover = station.coverArt
-            if (cover.isNullOrBlank() || cover.startsWith("http")) {
-                measure("coverArt of a new station: ${if (cover.isNullOrBlank()) "none" else "an address"}")
-                notApplicable("${expectations.displayName} sends no cover id for a station without an uploaded image")
+        radioHarness().use { h ->
+            try {
+                val created = h.createStation(name, RADIO_STREAM, RADIO_HOME)
+                h.dispatched(created, mapOf("name" to name, "streamUrl" to RADIO_STREAM, "homepageUrl" to RADIO_HOME))
+                val station = h.atStage(RadioOutboxHarness.Stage.SERVER_STATE, created) { stationsOf(client).first { it.name == name } }
+                h.assertReconciled(created, station.id!!, RadioOutboxHarness.Station(name, RADIO_STREAM, RADIO_HOME))
+                h.assertTerminal(created)
+                val cover = station.coverArt
+                if (cover.isNullOrBlank() || cover.startsWith("http")) {
+                    measure("coverArt of a new station: ${if (cover.isNullOrBlank()) "none" else "an address"}")
+                    notApplicable("${expectations.displayName} sends no cover id for a station without an uploaded image")
+                }
+                scenario("getCoverArt", "radio-station", "the cover of a station, or a refusal")
+                h.checkAt(RadioOutboxHarness.Stage.TERMINAL, created) {
+                    val fetched = fetch(MediaUrlFactory(client.url, client.params).cover(cover, 160))
+                    measure("getCoverArt of a station's coverArt: HTTP ${fetched.status}, ${fetched.contentType}")
+                    assertTrue("the station's cover is not served (HTTP ${fetched.status}, ${fetched.contentType})",
+                        fetched.status in 200..299 && fetched.contentType.orEmpty().startsWith("image/"))
+                }
+            } finally {
+                deleteStationsNamed(client, name)
             }
-            scenario("getCoverArt", "radio-station", "the cover of a station, or a refusal")
-            val fetched = fetch(MediaUrlFactory(client.url, client.params).cover(cover, 160))
-            measure("getCoverArt of a station's coverArt: HTTP ${fetched.status}, ${fetched.contentType}")
-            assertTrue("the station's cover is not served (HTTP ${fetched.status}, ${fetched.contentType})",
-                fetched.status in 200..299 && fetched.contentType.orEmpty().startsWith("image/"))
-        } finally {
-            deleteStationsNamed(client, name)
+        }
+    }
+
+    /**
+     * A write on a server that has no radio list, through the production path (LMS answers error 0 "Not implemented" to
+     * every radio operation, which proves nothing about the server: it is a failure of that request only).
+     *
+     * 1. A create saved through the repository (`PENDING`) is delivered: the list read before it fails, so the row ends
+     *    `retry` with the server-problem reason (never `refused`) and no create request is sent, also by a second pass
+     *    with the clock past the backoff. Nothing is stored in the profile's `unsupportedOperations` and the radio
+     *    list's state is not `NOT_SUPPORTED`.
+     * 2. After the list has been read through the production `RadioRepository`, a second create is still queued
+     *    (`PENDING`, a fresh row), not refused when it is saved, and still no create request is sent.
+     *
+     * Skipped where the matrix says the server has a radio list.
+     */
+    @Test
+    @SpecRequirement("SUB-RADIO-001", "SUB-ERR-003")
+    fun aStationWrittenOnAServerWithoutTheRadioListWaitsWithAServerProblemWithoutAnyCreateRequest() {
+        if (expectations.supportsOperation("getInternetRadioStations")) {
+            notApplicable("${expectations.displayName} has a radio list: the write cases cover it")
+        }
+        val client = adminClient
+        val name = uniqueName()
+        drain()
+        radioHarness().use { h ->
+            // Step 1: the list read fails, the create waits.
+            scenario("getInternetRadioStations", "unsupported", "the server's own way of answering a radio list it does not have")
+            val write = h.createStation(name, RADIO_STREAM, RADIO_HOME)
+            h.deliverAndAwait()
+            h.awaitState(write, "retry", seconds = 10)
+            h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+            h.deliverAndAwait()
+            h.awaitState(write, "retry", seconds = 10)
+            h.drain()
+            h.checkAt(RadioOutboxHarness.Stage.ANSWERED, write) {
+                assertEquals("the reason the waiting row keeps", RadioDeliveryReason.SERVER_PROBLEM, h.reasonOf(write))
+                assertTrue("a create request was sent to a server without a radio list", h.writeRequests("createInternetRadioStation").isEmpty())
+                assertTrue("the profile holds a record of an unsupported operation: ${h.profile().unsupportedOperations.keys}", h.profile().unsupportedOperations.isEmpty())
+                assertNotEquals("the radio list is remembered as not supported", CapabilityState.NOT_SUPPORTED, h.listState())
+            }
+            measure("a create on a server without a radio list: retry with a server problem, no create request, nothing recorded")
+
+            // Step 2: a list read through the repository changes nothing: a second create is queued, not refused.
+            useAsActiveClient(client)
+            val listsBefore = h.operationsSeen().count { it == "getInternetRadioStations" }
+            h.repository.getInternetRadioStations()
+            h.checkAt(RadioOutboxHarness.Stage.SAVED) {
+                waitFor("the repository's radio list request") { h.drain(); h.operationsSeen().count { it == "getInternetRadioStations" } > listsBefore }
+            }
+            val attempt = h.tryCreateStation(name + "-2", RADIO_STREAM, RADIO_HOME)
+            measure("a create after the radio list was read through the repository: the repository says ${attempt.kind}")
+            h.checkAt(RadioOutboxHarness.Stage.SAVED, attempt.write) {
+                assertEquals("a create on a server whose radio list failed", RadioRepository.WriteResult.Kind.PENDING, attempt.kind)
+                assertNotNull("the second change was not saved", attempt.write)
+                assertEquals("rows after the second save", 2, h.radioRows().size)
+                assertTrue("the profile holds a record of an unsupported operation", h.profile().unsupportedOperations.isEmpty())
+            }
+            h.drain()
+            h.checkAt(RadioOutboxHarness.Stage.SAVED) {
+                assertTrue("a create request was sent to a server without a radio list", h.writeRequests("createInternetRadioStation").isEmpty())
+            }
         }
     }
 

@@ -7,16 +7,29 @@ All notable user-visible changes to Cithara are documented here. The format foll
 ### Added
 
 - Podcast episodes can be downloaded to the phone from the episode menu. Downloaded episodes are listed in Downloads under their channel and play offline.
+- "Keep on this device" for a new radio station that the server did not take: the station is kept in your own stations on the phone and the waiting change is dropped.
 
 ### Changed
 
+- In Android Auto, a song that fails offline shows the phone's sentence "You're offline. Couldn't play this song." instead of a technical "Source error".
+- In Android Auto, a mix that can't start without a connection, from a list or from the player button, says "No connection" or that the server isn't answering. Tapping the instant-mix button again while a mix is on its way says "Generating instant mix...".
+- In Android Auto, messages call the server "the server" when its name is its address or contains one, instead of showing the address.
+- In Android Auto, an offline search with nothing downloaded that matches says "You're offline. Nothing saved matches.", a voice request that finds nothing says "No results for “…”", and the sign-in message asks you to use the phone only when it's safe.
 - Offline, podcast episodes that are not on the phone are dimmed, like songs that are not on the phone.
 - Links to songs and playlists you saved open offline, and a link no longer contacts the server while the app is offline.
 - Continue listening no longer contacts the server while the app is offline, and pulling down to refresh Home refreshes it along with the rest.
 - A song that can't be reached now stops sooner. A song that is starting fails after about 8 seconds without an answer from the server, and a song that was playing and got interrupted fails after about 12 seconds. Before, the app kept retrying for up to two and a half minutes. A slow stream that keeps delivering is not stopped.
 - Offline, a song that isn't on the phone stops at once. The player no longer skips to the next stored song, and a list no longer starts at another song.
-- When a song fails, a message says so ("You're offline. Couldn't play this song." or "Couldn't play this song." with the reason) and offers Retry. The notification and Android Auto say "Playback stopped: this song isn't available offline." Playback does not start again by itself when the network returns: use Play or Retry. Retry and Play check the server first when it was unreachable.
+- When a song fails, a message says so ("You're offline. Couldn't play this song." or "Couldn't play this song." with the reason) and offers Retry. The notification says "Playback stopped: this song isn't available offline." Playback does not start again by itself when the network returns: use Play or Retry. Retry and Play check the server first when it was unreachable.
 - If the failing song is also stored on the phone, that copy plays.
+- Android Auto without a connection now shows Recently played, Most played, Recently added, Genres and Radio from what the phone saved, and a genre lists its downloaded songs. These lists also stand in when the server doesn't answer, and Radio always lists the stations you added on the phone.
+- In Android Auto, a mix started without a connection is refused at once, without contacting the server, and what was playing goes on.
+- Android Auto without a connection now lists the podcast episodes downloaded to the phone, newest first, and shows the folders already opened on the phone or in the car. Songs in folders show whether they are on the phone. The downloaded episodes also stand in when the server doesn't answer.
+- Waiting radio changes now say what is wrong: the server does not support it, you are not allowed, you need to sign in, the server has a problem and the app will try again, or the change is waiting to sync. A change that was never sent is never described as refused by the server.
+- Pulling down to refresh the Radio tab tries again, even when the server did not answer well before, and sends the waiting radio changes as soon as the list loads.
+- When the server's radio stations can't be loaded, the Radio tab shows the stations saved on the phone with a calm notice instead of "Couldn't update". Pull down to refresh the station list; each visit to the tab also tries again until the stations have loaded. Previously saved stations remain available if the update fails.
+- In Android Auto, the radio list shows the stations saved on the phone, or an empty list, instead of an error when the server's radio fails.
+- Playback now uses the Media3 1.11.1 library.
 
 ### Removed
 
@@ -26,6 +39,13 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 - After you play another song from an album, playlist, artist, search or song list page, only that song shows the pause icon; the song that played before no longer keeps it.
 - Up next no longer bounces up and down when you scroll a short queue quickly: a fast scroll that reaches the top or the end of the list stops there, and dragging the list down from the top still closes it.
+- In Android Auto, a mix whose request fails no longer stops what was playing.
+- In Android Auto, the "For you" mixes, such as Quick mix, no longer fail when the album they pick, or the server's random pick, has no songs.
+- Deleting a radio station now says "Radio station deleted" instead of "Radio station updated", and a deletion waiting for the server says so.
+- In Android Auto, the player shows the Cithara icon next to the back arrow instead of a generic equalizer icon.
+- A radio station saved on a server that is known not to support internet radio is refused at once and nothing is saved. Otherwise the change waits and says why, instead of waiting for ever without a word.
+- A radio change is no longer refused because the server, or a proxy in front of it, gave an unclear answer. The change waits, shows why, and is sent when the server answers normally.
+- Tapping Save twice quickly in the radio station dialog no longer adds the station twice.
 
 ## [4.33.0] - 2026-12-12
 

@@ -7,7 +7,7 @@ import androidx.media3.exoplayer.scheduler.Requirements
 /**
  * What the network must be for a download to run. Media3's own network requirements are not used:
  * `NETWORK` and `NETWORK_UNMETERED` both need a validated network (`NET_CAPABILITY_VALIDATED`,
- * checked in `Requirements.getNotMetNetworkRequirements` of Media3 1.9.2), and a LAN-only Wi-Fi
+ * checked in `Requirements.getNotMetNetworkRequirements` of Media3 1.11.1), and a LAN-only Wi-Fi
  * (the server on the LAN, no internet) is never validated, so a download would wait there while
  * streaming works. WorkManager's `NetworkType.CONNECTED` and `UNMETERED` have the same condition
  * (OTH-07).

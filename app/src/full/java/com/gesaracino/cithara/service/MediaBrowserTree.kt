@@ -622,7 +622,7 @@ object MediaBrowserTree {
             ConstantsAA.STARRED_ALBUMS_ID -> automotiveRepository.getStarredAlbums(ConstantsAA.ALBUM_ID)
             ConstantsAA.STARRED_ARTISTS_ID -> automotiveRepository.getStarredArtists(ConstantsAA.ARTIST_ID)
             ConstantsAA.RANDOM_ID -> automotiveRepository.getRandomSongs(ConstantsAA.MAX_SHUFFLE_ITEMS)
-            ConstantsAA.GENRES_ID -> automotiveRepository.getGenres(ConstantsAA.GENRES_ID)
+            ConstantsAA.GENRES_ID -> automotiveRepository.getGenresForBrowsing(ConstantsAA.GENRES_ID)
 
             ConstantsAA.ARTISTS_BY_ALBUMS_ID -> automotiveRepository.getAlbums(
                 ConstantsAA.ALBUM_ID,
@@ -634,7 +634,7 @@ object MediaBrowserTree {
                     val shuffle = Preferences.isAndroidAutoShuffleGenreSongsEnabled()
                     // If the user doesn't want random songs, it's likely it's for perusing them, so provide as many as possible
                     val count = if (shuffle) ConstantsAA.MAX_SHUFFLE_ITEMS else ConstantsAA.MAX_ITEMS
-                    return automotiveRepository.getSongsByGenre(id.removePrefix(ConstantsAA.GENRES_ID), count, shuffle)
+                    return automotiveRepository.getSongsByGenreForBrowsing(id.removePrefix(ConstantsAA.GENRES_ID), count, shuffle)
                 }
 
                 if (id.startsWith(ConstantsAA.PLAYLIST_ID)) {

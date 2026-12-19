@@ -36,6 +36,8 @@ class RadioViewModelTest {
     private class PendingRequest(
         private val answered: Consumer<List<InternetRadioStation>>,
         private val outcome: Consumer<Boolean>,
+        /** Asked by the person (a pull or a long press), not by the tab. */
+        val manual: Boolean = false,
     ) {
         /** The server answered with these stations (the repository adds the ones of the device). */
         fun answer(vararg names: String) {
@@ -62,6 +64,15 @@ class RadioViewModelTest {
             )
             null
         }.`when`(repo).getInternetRadioStations(any(), any())
+        doAnswer { invocation ->
+            @Suppress("UNCHECKED_CAST")
+            requests += PendingRequest(
+                invocation.arguments[0] as Consumer<List<InternetRadioStation>>,
+                invocation.arguments[1] as Consumer<Boolean>,
+                manual = true,
+            )
+            null
+        }.`when`(repo).refreshInternetRadioStations(any(), any())
     }
     private val offline = MutableLiveData(false)
     private var reconnectsAtStart = 0L
@@ -504,6 +515,26 @@ class RadioViewModelTest {
         prepares.removeAt(0).accept(true)
         requests[1].fail()
         assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED), results)
+    }
+
+    @Test
+    fun onlyThePersonsPullAndLongPressAskManually() {
+        viewModel.loadInternetRadioStations()
+        assertEquals(listOf(false), requests.map { it.manual })
+        requests[0].answer("a")
+
+        // The long press (and the pull without a result): manual.
+        viewModel.refreshInternetRadioStations()
+        // The reload after an edit is automatic.
+        viewModel.reloadInternetRadioStations()
+        requests[1].answer("a")
+        requests[2].answer("a")
+        assertEquals(listOf(false, true, false), requests.map { it.manual })
+
+        // The pull that reports: manual too.
+        reporting.refreshInternetRadioStations { }
+        prepares.removeAt(0).accept(true)
+        assertEquals(true, requests.last().manual)
     }
 
     @Test

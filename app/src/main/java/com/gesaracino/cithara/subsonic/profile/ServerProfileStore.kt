@@ -71,6 +71,9 @@ class ServerProfileStore @JvmOverloads constructor(
                 StoredUnsupported(it.value.learntAt, it.value.serverVersion)
             },
             refreshedAt = profile.refreshedAt,
+            supportedOperations = profile.supportedOperations.mapValues {
+                StoredSupported(it.value.learntAt, it.value.serverVersion)
+            },
         )
     )
 
@@ -98,6 +101,13 @@ class ServerProfileStore @JvmOverloads constructor(
                 }
             },
             refreshedAt = stored.refreshedAt ?: 0L,
+            supportedOperations = buildMap {
+                for ((operation, record) in stored.supportedOperations.orEmpty()) {
+                    // A record without its time is not proof: leave it out.
+                    val learntAt = record?.learntAt ?: continue
+                    if (operation.isNotBlank()) put(operation, SupportedOperation(learntAt, record.serverVersion))
+                }
+            },
         )
     }
 
@@ -116,6 +126,14 @@ class ServerProfileStore @JvmOverloads constructor(
         val extensions: Map<String, List<Int?>?>? = null,
         val unsupportedOperations: Map<String, StoredUnsupported?>? = null,
         val refreshedAt: Long? = null,
+        // Added later: a JSON written before it has none, and older code ignores it.
+        val supportedOperations: Map<String, StoredSupported?>? = null,
+    )
+
+    @Keep
+    private class StoredSupported(
+        val learntAt: Long? = null,
+        val serverVersion: String? = null,
     )
 
     @Keep

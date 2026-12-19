@@ -635,7 +635,8 @@ public class PlayerControllerFragment extends Fragment {
                     : actual);
         }
 
-        if (Objects.equals(browser.getMediaMetadata().extras.getString("type"), Constants.MEDIA_TYPE_RADIO)) {
+        Bundle extras = browser.getMediaMetadata().extras;
+        if (extras != null && Objects.equals(extras.getString("type"), Constants.MEDIA_TYPE_RADIO)) {
             formatBitrate = PlayerFormatLabel.bitrate(format.bitrate / 1000);
         } else if (format.bitrate != Format.NO_VALUE && format.bitrate > 0) {
             if (transcoded) {

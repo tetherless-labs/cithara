@@ -36,8 +36,21 @@
 #      Compose leaves a network that another container still uses and says so.
 # "all": aux is started and stopped with each server (the same steps again).
 #
+# Expected-results guard: a skipped case does not fail Gradle, so after
+# collecting, expected_results.py compares the run's JUnit XML and skip ledger
+# with the reviewed list expected-results/<label>.tsv (mode exclusive when
+# CITHARA_IT_EXCLUSIVE=true, else shared). A skip that the list does not name,
+# a changed skip category, an open finding that fails differently and a listed
+# case that is missing from the results fail the run, with their own reason
+# (distinct from a test failure and from an infrastructure failure). The label is
+# the results folder name; Ampache with AMPACHE_TRANSCODE=1 uses ampache-transcode
+# (its results folder is still "ampache"). Without a list the five plain servers
+# fail ("no expected-results list"); a variant only warns "not checked". The
+# list is written from a reviewed run with expected_results.py write (README).
+#
 # Results: results/<YYYY-MM-DD>/<server>/ (git-ignored) holds
 #   skip-ledger.tsv   every skipped and open-finding case, with category and reason
+#                     (an open finding that failed: "expected failure (F-xx): <Exception>: <message>")
 #   junit/*.xml       the JUnit XML of the gate
 #   html/             the Gradle HTML report (open html/index.html)
 #   gradle.log        the Gradle output of the run
@@ -51,7 +64,8 @@
 #
 # Exit status: 0 every server passed; 1 a failure that is not an open finding
 # (a test failed, the server never became ready, a step failed, or collect.sh's
-# leak check failed; on a leak the copied reports are deleted too); 2 usage or
+# leak check failed; on a leak the copied reports are deleted too; or the
+# expected-results guard failed); 2 usage or
 # configuration error (nothing was started). Open findings never fail the run:
 # the suites record an expected failure in the ledger, and Gradle exits 0.
 #
@@ -95,6 +109,11 @@ Servers: ${RUNNABLE_SERVERS}, all (the five, one after another)
   --keep     do not stop the server and aux afterwards (one server only)
   --record   pass -PserverRecord=true: the suites may write recordings
   -h, --help this text
+
+After Gradle, the run is compared with the reviewed list
+expected-results/<label>.tsv (mode exclusive when CITHARA_IT_EXCLUSIVE=true,
+else shared): an unexpected skip, a changed skip category, an open finding that
+fails differently or a missing case fails the run (see expected_results.py).
 
 Exit status: 0 passed, 1 a failure that is not an open finding, 2 usage or
 configuration error. Run dataset/generate.sh once first. NEXTCLOUD_VARIANT is
@@ -245,6 +264,53 @@ remove_reports() {
   rm -rf -- "$1/junit" "$1/html" "$1/skip-ledger.tsv" "$1/gradle.log"
 }
 
+# expected_check <server> <label> <results folder>: the expected-results guard.
+# Prints its findings (case names and categories only) and sets CHECK_RESULT to a
+# line for the summary and CHECK_FAILED to 1 when the run must fail.
+CHECK_RESULT=""
+CHECK_FAILED=0
+CHECK_OUTPUT="" # what the check printed (case names and categories only)
+expected_check() {
+  local server="$1" label="$2" dir="$3" mode="shared" list status=0
+  CHECK_RESULT=""
+  CHECK_FAILED=0
+  CHECK_OUTPUT=""
+  if [ "${CITHARA_IT_EXCLUSIVE:-}" = "true" ]; then
+    mode="exclusive"
+  fi
+  list="$HERE/expected-results/$label.tsv"
+  if [ ! -f "$list" ]; then
+    if [ "$label" = "$server" ]; then
+      CHECK_RESULT="FAIL (no expected-results list for $label: expected-results/$label.tsv)"
+      CHECK_FAILED=1
+    else
+      CHECK_RESULT="not checked (no expected-results list for the variant $label)"
+      echo "warning: expected-results/$label.tsv does not exist: this variant run is not checked for unexpected skips" >&2
+    fi
+    return 0
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    CHECK_RESULT="FAIL (python3 is not installed: the expected-results check could not run)"
+    CHECK_FAILED=1
+    return 0
+  fi
+  echo
+  note "== expected results: $label, mode $mode"
+  CHECK_OUTPUT="$(python3 "$HERE/expected_results.py" check "$dir" "$label" "$mode" 2>&1)" || status=$?
+  printf '%s\n' "$CHECK_OUTPUT"
+  case "$status" in
+    0) CHECK_RESULT="passed ($label, mode $mode)" ;;
+    1)
+      CHECK_RESULT="FAIL (unexpected skips or missing cases, $label, mode $mode: see the lines above)"
+      CHECK_FAILED=1
+      ;;
+    *)
+      CHECK_RESULT="FAIL (the check could not run, exit $status)"
+      CHECK_FAILED=1
+      ;;
+  esac
+}
+
 # run_server <server>: the whole sequence. Returns 0 when the server passed.
 # The reason of a failure is left in FAIL_REASON.
 FAIL_REASON=""
@@ -252,6 +318,8 @@ run_server() {
   local server="$1" folder_name date dir gradle_args gradle_status=0 start="$SECONDS"
   local results_src reports_src ok=1 ledger_src aux_dir
   FAIL_REASON=""
+  CHECK_FAILED=0
+  CHECK_OUTPUT=""
   folder_name="$server"
   if [ "$server" = "nextcloud" ] && [ -n "${NEXTCLOUD_VARIANT:-}" ]; then
     folder_name="nextcloud-${NEXTCLOUD_VARIANT}"
@@ -372,6 +440,25 @@ run_server() {
     note "$FAIL_REASON"
   fi
 
+  # The expected-results guard: only on reports that were kept (no leak), and
+  # only when there is a result to compare (a run that stopped before Gradle has
+  # none: its own reason is already set). Gradle's failure keeps its reason.
+  local check_label="$folder_name" check_line="not run"
+  if [ "$server" = "ampache" ] && [ "${AMPACHE_TRANSCODE:-}" = "1" ]; then
+    check_label="ampache-transcode"
+  fi
+  if [ "$ok" -eq 1 ] && [ -d "$dir/junit" ]; then
+    expected_check "$server" "$check_label" "$dir"
+    check_line="$CHECK_RESULT"
+    if [ "$CHECK_FAILED" -eq 1 ] && [ -z "$FAIL_REASON" ]; then
+      case "$CHECK_RESULT" in
+        "FAIL (no expected-results list"*) FAIL_REASON="no expected-results list for $check_label" ;;
+        "FAIL (unexpected skips"*) FAIL_REASON="expected-results check failed: unexpected skips or missing cases (see above)" ;;
+        *) FAIL_REASON="expected-results check failed: ${CHECK_RESULT#FAIL (}"; FAIL_REASON="${FAIL_REASON%)}" ;;
+      esac
+    fi
+  fi
+
   if [ "$KEEP" -eq 0 ]; then
     # aux first, then the server (stop_stack); a down.sh failure is a warning.
     stop_stack
@@ -391,6 +478,11 @@ run_server() {
     fi
   else
     echo "  (reports deleted: see above)"
+  fi
+  echo "  expected-results check: $check_line"
+  # The first problems again, so that the summary (the workflow shows only this block) names them.
+  if [ "$CHECK_FAILED" -eq 1 ] && [ "$ok" -eq 1 ]; then
+    printf '%s\n' "$CHECK_OUTPUT" | grep '^FAIL' | head -n 20 | sed 's/^/    /' || true
   fi
   echo "  elapsed: $((SECONDS - start)) s"
   echo "  results: $dir"

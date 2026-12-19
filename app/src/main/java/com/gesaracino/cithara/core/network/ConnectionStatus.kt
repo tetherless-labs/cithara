@@ -51,3 +51,7 @@ sealed interface ConnectionStatus {
     /** The server answers with a problem. Not offline. */
     data class ServerProblem(val problem: com.gesaracino.cithara.core.network.ServerProblem) : ConnectionStatus
 }
+
+/** Whether the status just left [ConnectionStatus.SignInNeeded] for another one (the sign-in problem is over). */
+fun leftSignInNeeded(previous: ConnectionStatus, current: ConnectionStatus): Boolean =
+    previous == ConnectionStatus.SignInNeeded && current != ConnectionStatus.SignInNeeded

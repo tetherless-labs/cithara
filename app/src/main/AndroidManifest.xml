@@ -45,7 +45,7 @@
 
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
-            android:resource="@drawable/ic_graphic_eq" />
+            android:resource="@drawable/ic_stat_cithara" />
 
         <activity android:name=".lan.LanPlaybackActivity" android:exported="false"
             android:theme="@style/AppTheme" />

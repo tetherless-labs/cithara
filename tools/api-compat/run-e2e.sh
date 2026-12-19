@@ -35,7 +35,10 @@
 #                     of the weekly CI job:
 #                     --annotation com.gesaracino.cithara.e2e.support.OfflineSuite
 #   --role <ROLE>     the account of the secrets file: ADMIN USER SPECIAL LIMITED
-#                     (default USER)
+#                     (default USER). The account's credentials and the role's own name
+#                     (instrumentation argument e2eRole; not a secret) reach the device:
+#                     cases that depend on what the account may do (radio writes on
+#                     Navidrome, Gonic and Ampache are administrator-only) read it
 #   --keep            do not stop the server afterwards (fresh mode)
 #   --reuse           use the running, READY server as it is (see above)
 #   --fault-proxy     start faultproxy/faultproxy.py for the run, with the server
@@ -157,7 +160,8 @@ Servers: ${RUNNABLE_SERVERS}
   --annotation <fqcn>  only the cases tagged with this annotation, among the tests of --package
                     (excludes --class); the offline subset:
                     com.gesaracino.cithara.e2e.support.OfflineSuite
-  --role <ROLE>     account of the secrets file: ${ROLES// /, } (default USER)
+  --role <ROLE>     account of the secrets file: ${ROLES// /, } (default USER); the role's
+                    name also reaches the device (instrumentation argument e2eRole)
   --keep            do not stop the server afterwards (fresh mode)
   --reuse           the server is already up and READY: skip up, init and down
   --fault-proxy     run faultproxy.py for the run, upstream = the server of the run
@@ -788,14 +792,14 @@ run_all() {
       annotation_args=("$P.annotation=$ANNOTATION")
     fi
     echo
-    note "== ./gradlew ${gradle_args[*]}  (ANDROID_SERIAL=$SERIAL, $selection_key=$selection_value${ANNOTATION:+, annotation=$ANNOTATION}, server=$SERVER, role=$ROLE; credentials as instrumentation arguments)"
+    note "== ./gradlew ${gradle_args[*]}  (ANDROID_SERIAL=$SERIAL, $selection_key=$selection_value${ANNOTATION:+, annotation=$ANNOTATION}, server=$SERVER, role=$ROLE; credentials and role as instrumentation arguments)"
     # Secrets travel as ORG_GRADLE_PROJECT_* environment variables, never as Gradle arguments.
     # The output is scrubbed before it is shown or saved; the status is Gradle's.
     set +e
     (
       cd "$REPO_ROOT" &&
         env "$P.$selection_key=$selection_value" "$P.serverIt=$SERVER" "$P.e2eServerUrl=$url" \
-          "$P.e2eUser=$user" "$P.e2eSecret=$secret" ${auth:+"$P.e2eAuth=$auth"} ${host_args[@]+"${host_args[@]}"} \
+          "$P.e2eUser=$user" "$P.e2eSecret=$secret" "$P.e2eRole=$ROLE" ${auth:+"$P.e2eAuth=$auth"} ${host_args[@]+"${host_args[@]}"} \
           ${annotation_args[@]+"${annotation_args[@]}"} \
           ./gradlew "${gradle_args[@]}" 2>&1
     ) | scrub | tee "$dir/gradle.log"

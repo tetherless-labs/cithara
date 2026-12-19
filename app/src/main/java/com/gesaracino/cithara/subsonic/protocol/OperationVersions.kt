@@ -119,6 +119,16 @@ object OperationVersions {
         return parts.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * Compares two versions per numeric component (see [parse]; a missing component counts as 0). Null when either one
+     * is null, blank or not readable.
+     */
+    internal fun compareVersions(a: String?, b: String?): Int? {
+        val left = parse(a) ?: return null
+        val right = parse(b) ?: return null
+        return compare(left, right)
+    }
+
     private fun compare(a: List<Int>, b: List<Int>): Int {
         for (i in 0 until maxOf(a.size, b.size)) {
             val c = a.getOrElse(i) { 0 }.compareTo(b.getOrElse(i) { 0 })

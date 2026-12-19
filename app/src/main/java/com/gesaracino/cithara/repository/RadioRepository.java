@@ -19,10 +19,14 @@ import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation;
 import com.gesaracino.cithara.subsonic.models.ResponseStatus;
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
-import com.gesaracino.cithara.subsonic.profile.Capabilities;
+import com.gesaracino.cithara.library.radio.RadioCapabilities;
+import com.gesaracino.cithara.library.radio.RadioOutbox;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier;
+import com.gesaracino.cithara.subsonic.capability.CapabilityState;
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
 import com.gesaracino.cithara.subsonic.profile.ServerPolicies;
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
 import com.gesaracino.cithara.util.RadioCoverArtDownloader;
 
 import java.util.ArrayList;
@@ -41,12 +45,21 @@ import retrofit2.Response;
 
 /**
  * Internet radio: the stations of the server, the writes to it, and the stations stored on the device.
- * A server that answered "not supported" to an operation (LMS: error 0 "Not implemented") is not asked
- * for it again until the record expires ({@link Capabilities}, EXT-004): the list then falls back to
- * what a failed call falls back to (the stations on the device), a write reports
- * {@link WriteResult.Kind#NOT_SUPPORTED}, and no request is sent. The stations stored on the device
- * ({@code source = 'local'}) need no server and are never affected. Screens do not change; only the
- * repeated requests stop.
+ *
+ * <p>What the server supports is decided by {@link OperationCapabilities} from conclusive evidence only. A request
+ * is skipped, and a change refused at save time, only when the server's reported API version predates the
+ * operation or its documentation says it lacks it. An answer that is not a success (an error of any code, 404, 410,
+ * 501, an authentication or permission refusal, a 5xx, no answer) is a failure of that one request: it is never
+ * remembered as "not supported", so the next request is sent again. Only a success is remembered, for the one
+ * operation. The list then falls back to the stations on the device, as any failed load does.
+ *
+ * <p>The automatic loads (opening the tab, a reconnect, a server change) skip the request while the list is known
+ * not to be supported. A manual refresh ({@link #refreshInternetRadioStations}) always sends it; when it succeeds
+ * the waiting radio changes that were backed off are made due at once.
+ *
+ * <p>A change is also refused at save time when the list is known not to be supported: the outbox delivers every
+ * queued radio change only after a fresh read of the station list, so such a change could never be delivered. The
+ * stations stored on the device ({@code source = 'local'}) need no server and are never affected.
  *
  * <p>SYNC-002: an ok answer without stations is the server's own empty list and empties its cache (see
  * {@link #getInternetRadioStations()}); the cache belongs to the server that was active; and where Ampache's
@@ -55,16 +68,16 @@ import retrofit2.Response;
  */
 public class RadioRepository {
     // The operation names as they go on the wire, the keys of the capability records.
-    private static final String OP_GET_INTERNET_RADIO_STATIONS = "getInternetRadioStations";
-    private static final String OP_CREATE_INTERNET_RADIO_STATION = "createInternetRadioStation";
-    private static final String OP_UPDATE_INTERNET_RADIO_STATION = "updateInternetRadioStation";
-    private static final String OP_DELETE_INTERNET_RADIO_STATION = "deleteInternetRadioStation";
+    private static final String OP_GET_INTERNET_RADIO_STATIONS = RadioCapabilities.LIST;
+    private static final String OP_CREATE_INTERNET_RADIO_STATION = RadioCapabilities.CREATE;
+    private static final String OP_UPDATE_INTERNET_RADIO_STATION = RadioCapabilities.UPDATE;
+    private static final String OP_DELETE_INTERNET_RADIO_STATION = RadioCapabilities.DELETE;
 
     /** What Ampache stores as "no home page" and accepts where an empty or missing one fails (SYNC-002). */
     private static final String BLANK_HOME_PAGE = " ";
 
     @Nullable
-    private Capabilities capabilities;
+    private OperationCapabilities capabilities;
 
     /** Where the profile of the active server is read for its rules; opened on first use, like the capabilities. */
     @Nullable
@@ -105,7 +118,7 @@ public class RadioRepository {
         this.durableSubmitter = com.gesaracino.cithara.library.radio.RadioOutboxBridge::submit;
     }
 
-    public RadioRepository(@NonNull Capabilities capabilities) {
+    public RadioRepository(@NonNull OperationCapabilities capabilities) {
         this();
         this.capabilities = capabilities;
     }
@@ -114,23 +127,23 @@ public class RadioRepository {
      * For tests: the profile store and the active server id are given. Both stand for what the production
      * constructors read (the profile store of the app and {@link ActiveServer#current()}).
      */
-    public RadioRepository(@NonNull Capabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId) {
+    public RadioRepository(@NonNull OperationCapabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId) {
         this(capabilities, profiles, activeServerId, LibraryGraph.INSTANCE.getServerChangeCounter());
     }
 
     @androidx.annotation.VisibleForTesting
-    RadioRepository(@NonNull Capabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId, @NonNull com.gesaracino.cithara.library.sync.ServerChangeCounter changes) {
+    RadioRepository(@NonNull OperationCapabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId, @NonNull com.gesaracino.cithara.library.sync.ServerChangeCounter changes) {
         this(capabilities, profiles, activeServerId, changes, RadioRepository::replaceCache);
     }
 
     @androidx.annotation.VisibleForTesting
-    RadioRepository(@NonNull Capabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId, @NonNull com.gesaracino.cithara.library.sync.ServerChangeCounter changes, @NonNull CacheWriter cacheWriter) {
+    RadioRepository(@NonNull OperationCapabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId, @NonNull com.gesaracino.cithara.library.sync.ServerChangeCounter changes, @NonNull CacheWriter cacheWriter) {
         this(capabilities, profiles, activeServerId, changes, cacheWriter,
                 com.gesaracino.cithara.library.radio.RadioOutboxBridge::submit);
     }
 
     @androidx.annotation.VisibleForTesting
-    RadioRepository(@NonNull Capabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId,
+    RadioRepository(@NonNull OperationCapabilities capabilities, @NonNull ServerProfileStore profiles, @NonNull Supplier<String> activeServerId,
                     @NonNull com.gesaracino.cithara.library.sync.ServerChangeCounter changes, @NonNull CacheWriter cacheWriter,
                     @NonNull DurableSubmitter durableSubmitter) {
         this.capabilities = capabilities;
@@ -163,15 +176,14 @@ public class RadioRepository {
     }
 
     /**
-     * The capabilities, opened on first use so that building the repository needs no profile store.
-     * Null when the store cannot be opened: then every operation is sent and none is recorded, as
-     * {@link Capabilities} itself does when it cannot read a profile.
+     * The capabilities of the active server, opened on first use so that building the repository needs no profile
+     * store. Null when the store cannot be opened: then every operation is sent and none is recorded.
      */
     @Nullable
-    private synchronized Capabilities capabilities() {
+    private synchronized OperationCapabilities capabilities() {
         if (capabilities == null) {
             try {
-                capabilities = new Capabilities();
+                capabilities = RadioCapabilities.forActiveServer();
             } catch (RuntimeException e) {
                 return null;
             }
@@ -179,17 +191,18 @@ public class RadioRepository {
         return capabilities;
     }
 
-    private boolean shouldCall(String operation) {
-        Capabilities c = capabilities();
-        return c == null || c.shouldCall(operation);
+    /** What is known of the operation for the active server; unknown when the capabilities cannot be opened. */
+    private CapabilityState stateOf(String operation) {
+        OperationCapabilities c = capabilities();
+        return c == null ? CapabilityState.UNKNOWN : c.state(operation);
     }
 
-    /** Hands the server's answer to the capability records; only "not supported" is recorded. */
-    private void record(String operation, Response<ApiResponse> response) {
-        Capabilities c = capabilities();
-        if (c != null) {
-            c.record(operation, ApiOutcomeClassifier.Companion.getDEFAULT().classify(response));
-        }
+    /** Hands the server's answer to the capabilities (only a success is stored) and returns what the answer proves. */
+    private AnswerEvidence record(String operation, Response<ApiResponse> response) {
+        AnswerEvidence evidence = AnswerEvidenceClassifier.INSTANCE.classify(response);
+        OperationCapabilities c = capabilities();
+        if (c != null) c.record(operation, evidence);
+        return evidence;
     }
 
     /**
@@ -200,8 +213,8 @@ public class RadioRepository {
      * - an ok answer with stations: the server's cached stations are replaced by them;
      * - an ok answer without any (the list absent, its array absent or empty: Navidrome, Gonic and Ampache omit
      *   them when the server has none): the server has none, the cached ones are removed and the tab is empty;
-     * - anything else (no network, an HTTP error, an answer that is not ok, an operation recorded as not
-     *   supported): the cache is kept and shown as it is, so the tab works offline.
+     * - anything else (no network, an HTTP error, an answer that is not ok, a list known not to be supported): the
+     *   cache is kept and shown as it is, so the tab works offline.
      *
      * The cache is kept per server: only the partition of the server that was active when the request was made is
      * read and replaced. Rows cached before schema 30 ({@code server_id = ''}, source subsonic) belong to no known
@@ -214,7 +227,7 @@ public class RadioRepository {
         final String serverId = cacheServerId();
         final long count = changes.current(serverId);
 
-        if (!shouldCall(OP_GET_INTERNET_RADIO_STATIONS)) {
+        if (stateOf(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
             // What a failed call gives: the stations of the device (and any cached ones).
             fallbackToCache(radioStation, serverId, count);
             return radioStation;
@@ -227,10 +240,10 @@ public class RadioRepository {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (changes.current(serverId) != count) return;
-                        if (!changes.deliverIfCurrent(serverId, count, () -> record(OP_GET_INTERNET_RADIO_STATIONS, response))) return;
-                        SubsonicResponse answer = response.isSuccessful() && response.body() != null
-                                ? response.body().getSubsonicResponse() : null;
-                        if (answer != null && ResponseStatus.OK.equals(answer.getStatus())) {
+                        final AnswerEvidence[] evidence = new AnswerEvidence[1];
+                        if (!changes.deliverIfCurrent(serverId, count, () -> evidence[0] = record(OP_GET_INTERNET_RADIO_STATIONS, response))) return;
+                        if (evidence[0] instanceof AnswerEvidence.Ok) {
+                            SubsonicResponse answer = response.body().getSubsonicResponse();
                             // An ok answer is the server's whole list: no list means no station.
                             List<InternetRadioStation> stations = new ArrayList<>();
                             if (answer.getInternetRadioStations() != null && answer.getInternetRadioStations().getInternetRadioStations() != null) {
@@ -262,9 +275,10 @@ public class RadioRepository {
      *       and reports {@code true}.</li>
      *   <li>An ok answer replaces the cached stations of the server, delivers them with the stations of the
      *       device by name (an empty list when there are none) and reports {@code false}.</li>
-     *   <li>A server that does not have the operation (an answer, or the record of an earlier one) is an
-     *       answer with nothing, never a failure: the cached stations and the ones of the device are
-     *       delivered as they are, and {@code false} is reported.</li>
+     *   <li>A list that is known not to be supported (the API version or the documentation of the server) is
+     *       not requested, and is an answer with nothing: the cached stations and the ones of the device are
+     *       delivered as they are, and {@code false} is reported. Any answer that is not ok, an error 0 or a 404
+     *       included, is a failure and is never remembered.</li>
      *   <li>An answer that arrives when another server is the active one is not shown (the cache of the
      *       server that was asked is still written) and reports {@code true}, like a failed load (D-10).</li>
      * </ul>
@@ -273,10 +287,24 @@ public class RadioRepository {
      * @param onOutcome called once: true if the load failed, false if the server answered
      */
     public void getInternetRadioStations(@NonNull Consumer<List<InternetRadioStation>> onAnswered, @NonNull Consumer<Boolean> onOutcome) {
+        load(false, onAnswered, onOutcome);
+    }
+
+    /**
+     * The manual refresh (pull, long press): as {@link #getInternetRadioStations(Consumer, Consumer)}, but the
+     * request is always sent, even for a list that is known not to be supported. An ok answer is remembered as
+     * supported and makes the waiting radio changes of the server that were backed off due at once; any failure
+     * changes no capability.
+     */
+    public void refreshInternetRadioStations(@NonNull Consumer<List<InternetRadioStation>> onAnswered, @NonNull Consumer<Boolean> onOutcome) {
+        load(true, onAnswered, onOutcome);
+    }
+
+    private void load(boolean manual, @NonNull Consumer<List<InternetRadioStation>> onAnswered, @NonNull Consumer<Boolean> onOutcome) {
         final String serverId = cacheServerId();
         final long count = changes.current(serverId);
 
-        if (!shouldCall(OP_GET_INTERNET_RADIO_STATIONS)) {
+        if (!manual && stateOf(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
             answerFromSaved(serverId, count, onAnswered, onOutcome);
             return;
         }
@@ -291,15 +319,16 @@ public class RadioRepository {
                             postToMain(() -> onOutcome.accept(true));
                             return;
                         }
-                        if (!changes.deliverIfCurrent(serverId, count, () -> record(OP_GET_INTERNET_RADIO_STATIONS, response))) {
+                        final AnswerEvidence[] evidence = new AnswerEvidence[1];
+                        if (!changes.deliverIfCurrent(serverId, count, () -> {
+                            evidence[0] = record(OP_GET_INTERNET_RADIO_STATIONS, response);
+                            if (manual && evidence[0] instanceof AnswerEvidence.Ok) releaseRadioRetries(serverId);
+                        })) {
                             postToMain(() -> onOutcome.accept(true));
                             return;
                         }
-                        if (LoadOutcome.isFailureUnlessNotSupported(response, null)) {
+                        if (!(evidence[0] instanceof AnswerEvidence.Ok)) {
                             postToMain(() -> onOutcome.accept(true));
-                        } else if (LoadOutcome.isFailure(response, null)) {
-                            // Not supported: an answer with nothing, what a recorded one gives.
-                            answerFromSaved(serverId, count, onAnswered, onOutcome);
                         } else {
                             SubsonicResponse answer = response.body().getSubsonicResponse();
                             // An ok answer is the server's whole list: no list means no station.
@@ -318,6 +347,29 @@ public class RadioRepository {
                     }
                 });
     }
+
+    /**
+     * The server answered the list: its backed-off radio changes are due now and the outbox is asked to work.
+     * Other kinds of change are left as they are.
+     */
+    @OptIn(markerClass = UnstableApi.class)
+    private void releaseRadioRetries(String serverId) {
+        if (serverId.isEmpty()) return;
+        executeInBackground(() -> {
+            try {
+                AppDatabase.getInstance().outboxDao().makeKindRetryDue(serverId, RadioOutbox.KIND, System.currentTimeMillis());
+                requestOutboxWork();
+            } catch (RuntimeException e) {
+                // The changes stay as they are: the next trigger of the outbox sends them.
+            }
+        });
+    }
+
+    @androidx.annotation.VisibleForTesting
+    void executeInBackground(Runnable work) { new Thread(work).start(); }
+
+    @androidx.annotation.VisibleForTesting
+    void requestOutboxWork() { LibraryGraph.INSTANCE.requestOutboxWork(); }
 
     /**
      * The stations the Radio tab shows before the server answers: the cached stations of the active server (the
@@ -410,9 +462,10 @@ public class RadioRepository {
 
     /**
      * The saved stations of the server (the rows cached before schema 30 stand in while it has none) and the ones
-     * of the device, by name. Reads the database: not for the main thread.
+     * of the device, by name, with the changes still waiting to be sent applied. Reads the database and sends no
+     * request: not for the main thread. Public for the car, which shows these stations when the server cannot be asked.
      */
-    private List<InternetRadioStation> savedStations(String serverId) {
+    public List<InternetRadioStation> savedStations(String serverId) {
         InternetRadioStationDao dao = AppDatabase.getInstance().internetRadioStationDao();
         Map<String, InternetRadioStationCache> byId = new LinkedHashMap<>();
         for (InternetRadioStationCache cache : dao.getAll(serverId)) {
@@ -575,7 +628,11 @@ public class RadioRepository {
 
     private void enqueueDurable(String operation, String action, String id, String name, String stream,
                                 String homepage, WriteListener listener) {
-        if (!shouldCall(operation)) {
+        // The outbox delivers every queued radio change only after a fresh read of the station list, so a change
+        // for a server whose list is known not to be supported could never be delivered: refuse it at once and
+        // spare a saved change that cannot succeed. An operation that is not known to be missing (unknown, or
+        // supported) is saved and queued, and a failure of the server is dealt with at delivery.
+        if (stateOf(operation) == CapabilityState.NOT_SUPPORTED || stateOf(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
             postToMain(() -> listener.onResult(new WriteResult(WriteResult.Kind.NOT_SUPPORTED, 0, null)));
             return;
         }

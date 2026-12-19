@@ -132,6 +132,7 @@ See [AGENTS.md](AGENTS.md) for the full toolchain, flavour, test, database-migra
 
 - [Offline-first architecture](docs/architecture/OFFLINE_FIRST.md)
 - [API client architecture](docs/architecture/API_CLIENT_ARCHITECTURE.md)
+- [Android Auto messages](docs/architecture/ANDROID_AUTO_MESSAGES.md)
 - [Changelog](CHANGELOG.md)
 
 ## Contributing

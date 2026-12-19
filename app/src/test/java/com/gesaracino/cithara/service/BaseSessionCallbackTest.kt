@@ -15,6 +15,8 @@ import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.MediaSession.ControllerInfo
+import com.gesaracino.cithara.core.network.ConnectionStatus
+import com.gesaracino.cithara.core.network.FailureCause
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.ui.feedback.OfflineNotice
@@ -623,7 +625,7 @@ class BaseSessionCallbackTest {
         val controller = mock<ControllerInfo>()
         val player = mock<Player>()
         whenever(context.getString(anyInt())).thenReturn("mock_string")
-        whenever(context.getString(R.string.session_instant_mix_busy)).thenReturn("busy message")
+        whenever(context.getString(R.string.bottom_sheet_generating_instant_mix)).thenReturn("busy message")
         whenever(session.player).thenReturn(player)
         val command = SessionCommand(action, mock<Bundle>())
 
@@ -633,7 +635,8 @@ class BaseSessionCallbackTest {
         try {
             withApp(lastMixAgoMs = lastMixAgoMs) {
                 mockConstruction(SessionCommand::class.java).use {
-                    val result = BaseSessionCallback(context, service)
+                    // no network: the offline notice is built at once, without a database read
+                    val result = BaseSessionCallback(context, service, isDeviceConnected = { false })
                         .onCustomCommand(session, controller, command, mock<Bundle>()).get()
                     assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
                 }
@@ -654,6 +657,7 @@ class BaseSessionCallbackTest {
         val error = argumentCaptor<SessionError>()
         verify(session).sendError(error.capture())
         assertEquals(SessionError.ERROR_IO, error.firstValue.code)
+        assertEquals("mock_string", error.firstValue.message)
         verify(session.player, never()).removeMediaItems(anyInt(), anyInt())
     }
 
@@ -697,6 +701,224 @@ class BaseSessionCallbackTest {
         )
         verify(service).onInstantMix(kAny(), anyOrNull())
         verify(session, never()).sendError(kAny<SessionError>())
+    }
+
+    /** The player button pressed offline, with the device [connected] or not, and the active server named [name]. */
+    private fun offlineMixNotice(
+        connected: Boolean,
+        name: String?,
+        status: ConnectionStatus = ConnectionStatus.Online
+    ): SessionError {
+        val context = App.getContext()
+        val service = mock<BaseMediaService>()
+        val session = mock<MediaSession>()
+        whenever(session.player).thenReturn(mock<Player>())
+        val command = SessionCommand(Constants.CUSTOM_COMMAND_INSTANT_MIX_ON, Bundle.EMPTY)
+        val lookups = mutableListOf<Runnable>()
+        val previousSource = OfflineNotice.offlineSource
+        OfflineNotice.offlineSource = { true }
+        try {
+            val callback = BaseSessionCallback(
+                context, service,
+                isDeviceConnected = { connected },
+                serverName = { name },
+                lookupExecutor = { lookups.add(it) },
+                mainExecutor = { it.run() },
+                connectionStatus = { status },
+            )
+            callback.onCustomCommand(session, mock<ControllerInfo>(), command, Bundle.EMPTY).get()
+        } finally {
+            OfflineNotice.offlineSource = previousSource
+        }
+        // the name is read off the session's thread: nothing is sent before that lookup ran
+        assertEquals(if (connected) 1 else 0, lookups.size)
+        if (connected) verify(session, never()).sendError(kAny<SessionError>())
+        lookups.forEach { it.run() }
+        val error = argumentCaptor<SessionError>()
+        verify(session).sendError(error.capture())
+        return error.firstValue
+    }
+
+    @Test
+    fun instantMixTap_offlineWithNoNetwork_saysNoConnection() {
+        val error = offlineMixNotice(connected = false, name = "Home")
+        assertEquals(SessionError.ERROR_IO, error.code)
+        assertEquals(App.getContext().getString(R.string.offline_sheet_network_title), error.message)
+    }
+
+    @Test
+    fun instantMixTap_offlineWithAnUnreachableServer_namesTheServer() {
+        val error = offlineMixNotice(connected = true, name = "Home")
+        assertEquals(SessionError.ERROR_IO, error.code)
+        assertEquals(App.getContext().getString(R.string.offline_sheet_server_title, "Home"), error.message)
+    }
+
+    @Test
+    fun instantMixTap_offlineWithAnUnreachableServerWithoutAName_saysTheServerIsNotAnswering() {
+        val error = offlineMixNotice(connected = true, name = null)
+        assertEquals(SessionError.ERROR_IO, error.code)
+        assertEquals(App.getContext().getString(R.string.offline_sheet_server_title_no_server), error.message)
+    }
+
+    private fun carServer(name: String, address: String) =
+        com.gesaracino.cithara.model.Server("id", name, "u", "p", address, 0L, false, null)
+
+    @Test
+    fun instantMixTap_offlineWithADerivedServerName_saysTheGenericTextWithoutTheAddress() {
+        for (address in listOf("https://music.example.invalid:4533", "http://192.0.2.10:4533", "https://[2001:db8::1]")) {
+            val derived = com.gesaracino.cithara.ui.server.ServerAddress.defaultName(address)
+            val error = offlineMixNotice(connected = true, name = CarServerName.of(carServer(derived, address)))
+            assertEquals(App.getContext().getString(R.string.offline_sheet_server_title_no_server), error.message)
+        }
+    }
+
+    @Test
+    fun instantMixTap_offlineWithAChosenServerName_keepsIt() {
+        val error = offlineMixNotice(
+            connected = true, name = CarServerName.of(carServer("Home music", "https://music.example.invalid:4533"))
+        )
+        assertEquals(App.getContext().getString(R.string.offline_sheet_server_title, "Home music"), error.message)
+    }
+
+    @Test
+    fun instantMixTap_offlineWithATlsFailure_saysTheTitleOfThePhonesSheet() {
+        val error = offlineMixNotice(
+            connected = true, name = "Home", status = ConnectionStatus.Unreachable(FailureCause.TLS)
+        )
+        assertEquals(App.getContext().getString(R.string.offline_sheet_tls_title, "Home"), error.message)
+    }
+
+    @Test
+    fun trialEnded_isBroadcastOnce_notPerController() {
+        val context = App.getContext()
+        val service = mock<BaseMediaService>()
+        val session = mock<MediaSession>()
+        val first = mock<ControllerInfo>()
+        val second = mock<ControllerInfo>()
+        whenever(session.connectedControllers).thenReturn(listOf(first, second))
+        BaseSessionCallback(context, service).tellTrialEndedToAll(session)
+        val error = argumentCaptor<SessionError>()
+        verify(session, times(1)).sendError(error.capture())
+        verify(session, never()).sendError(kAny<ControllerInfo>(), kAny<SessionError>())
+        assertEquals(SessionError.ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED, error.firstValue.code)
+        assertEquals(context.getString(R.string.session_trial_ended), error.firstValue.message)
+    }
+
+    // ─── A heart that cannot be saved is reported to the controller that asked ─────────────────
+
+    private fun media3Controller(): ControllerInfo = mock<ControllerInfo>().also {
+        whenever(it.controllerVersion).thenReturn(1)
+    }
+
+    private fun platformController(): ControllerInfo = mock<ControllerInfo>().also {
+        whenever(it.controllerVersion).thenReturn(ControllerInfo.LEGACY_CONTROLLER_VERSION)
+    }
+
+    private fun rate(
+        saved: Boolean,
+        controller: ControllerInfo = media3Controller(),
+        notificationController: ControllerInfo? = null,
+    ): Pair<MediaSession, ControllerInfo> {
+        val context = App.getContext()
+        val session = mock<MediaSession>()
+        whenever(session.mediaNotificationControllerInfo).thenReturn(notificationController)
+        whenever(session.player).thenReturn(mock<Player>())
+        mockConstruction(com.gesaracino.cithara.repository.FavoriteRepository::class.java) { repository, _ ->
+            whenever(repository.enqueue(anyOrNull(), anyOrNull(), anyOrNull(), kAny(), kAny())).thenAnswer {
+                it.getArgument<java.util.function.Consumer<Boolean>>(4).accept(saved)
+            }
+        }.use {
+            val result = BaseSessionCallback(context, mock<BaseMediaService>())
+                .onSetRating(session, controller, "song1", HeartRating(true)).get()
+            // the result is unchanged by the notice
+            assertEquals(if (saved) SessionResult.RESULT_SUCCESS else SessionError.ERROR_UNKNOWN, result.resultCode)
+        }
+        return session to controller
+    }
+
+    @Test
+    fun aHeartThatCannotBeSaved_tellsTheRequestingControllerOnly() {
+        val (session, controller) = rate(saved = false)
+        val error = argumentCaptor<SessionError>()
+        verify(session, times(1)).sendError(eq(controller), error.capture())
+        verify(session, never()).sendError(kAny<SessionError>())
+        assertEquals(SessionError.ERROR_UNKNOWN, error.firstValue.code)
+        assertEquals(App.getContext().getString(R.string.favorite_save_failure), error.firstValue.message)
+    }
+
+    @Test
+    fun aHeartThatCannotBeSaved_forAPlatformController_goesToTheNotificationControllerOnce() {
+        val platform = platformController()
+        val notification = media3Controller()
+        val (session, _) = rate(saved = false, controller = platform, notificationController = notification)
+        val error = argumentCaptor<SessionError>()
+        verify(session, times(1)).sendError(eq(notification), error.capture())
+        verify(session, never()).sendError(eq(platform), kAny<SessionError>())
+        verify(session, never()).sendError(kAny<SessionError>())
+        assertEquals(SessionError.ERROR_UNKNOWN, error.firstValue.code)
+        assertEquals(App.getContext().getString(R.string.favorite_save_failure), error.firstValue.message)
+    }
+
+    @Test
+    fun aHeartThatIsSaved_sendsNoNotice() {
+        val (session, _) = rate(saved = true)
+        verify(session, never()).sendError(kAny<SessionError>())
+        verify(session, never()).sendError(kAny<ControllerInfo>(), kAny<SessionError>())
+    }
+
+    // ─── A refused Play tells the controller that asked (trial ended) ──────────────────────────
+
+    private fun refusePlay(
+        playbackAllowed: Boolean,
+        controller: ControllerInfo,
+        notificationController: ControllerInfo? = null,
+    ): Pair<MediaSession, Int> {
+        val session = mock<MediaSession>()
+        whenever(session.mediaNotificationControllerInfo).thenReturn(notificationController)
+        whenever(session.player).thenReturn(mock<Player>())
+        val result = mockStatic(com.gesaracino.cithara.util.AppAccess::class.java).use { access ->
+            access.`when`<Boolean> { com.gesaracino.cithara.util.AppAccess.isPlaybackAllowed() }
+                .thenReturn(playbackAllowed)
+            BaseSessionCallback(App.getContext(), mock<BaseMediaService>())
+                .onPlayerCommandRequest(session, controller, Player.COMMAND_PLAY_PAUSE)
+        }
+        return session to result
+    }
+
+    @Test
+    fun aRefusedPlay_tellsTheMedia3ControllerThatAskedOnce() {
+        val controller = media3Controller()
+        val (session, result) = refusePlay(playbackAllowed = false, controller = controller)
+        assertEquals(SessionResult.RESULT_ERROR_PERMISSION_DENIED, result)
+        val error = argumentCaptor<SessionError>()
+        verify(session, times(1)).sendError(eq(controller), error.capture())
+        verify(session, never()).sendError(kAny<SessionError>())
+        assertEquals(SessionError.ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED, error.firstValue.code)
+        assertEquals(App.getContext().getString(R.string.session_trial_ended), error.firstValue.message)
+    }
+
+    @Test
+    fun aRefusedPlay_fromAPlatformController_goesToTheNotificationControllerOnce() {
+        val platform = platformController()
+        val notification = media3Controller()
+        val (session, result) = refusePlay(
+            playbackAllowed = false, controller = platform, notificationController = notification
+        )
+        assertEquals(SessionResult.RESULT_ERROR_PERMISSION_DENIED, result)
+        val error = argumentCaptor<SessionError>()
+        verify(session, times(1)).sendError(eq(notification), error.capture())
+        verify(session, never()).sendError(eq(platform), kAny<SessionError>())
+        verify(session, never()).sendError(kAny<SessionError>())
+        assertEquals(SessionError.ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED, error.firstValue.code)
+        assertEquals(App.getContext().getString(R.string.session_trial_ended), error.firstValue.message)
+    }
+
+    @Test
+    fun aPlayThatIsAllowed_succeedsAndSendsNoNotice() {
+        val (session, result) = refusePlay(playbackAllowed = true, controller = media3Controller())
+        assertEquals(SessionResult.RESULT_SUCCESS, result)
+        verify(session, never()).sendError(kAny<SessionError>())
+        verify(session, never()).sendError(kAny<ControllerInfo>(), kAny<SessionError>())
     }
 
     @Test

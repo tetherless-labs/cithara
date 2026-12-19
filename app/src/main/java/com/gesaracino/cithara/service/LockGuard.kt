@@ -16,8 +16,8 @@ object LockGuard {
 }
 
 /**
- * Pauses [player] when it starts playing while the trial is over, then calls [onRefused] so the car and
- * the app are told. [isAllowed] is read on every event, so buying the unlock takes effect at once.
+ * Pauses [player] when it starts playing while the trial is over, then calls [onRefused] so the
+ * controllers and the app are told. [isAllowed] is read on every event, so buying the unlock takes effect at once.
  */
 class LockGuardListener(
     private val player: Player,

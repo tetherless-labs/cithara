@@ -617,7 +617,9 @@ public class MappingUtil {
      * The download of an episode is a song download of the episode's stream id: the id the server
      * streams and downloads it by. Title, artist and album are the ones the download folder is
      * searched by ({@code ExternalAudioReader.getUri(PodcastEpisode)}). Null when the episode has no
-     * stream id (it is not downloaded on the server yet).
+     * stream id (it is not downloaded on the server yet). The download's date is the episode's publish
+     * date (its created date when the server sends none), so the car's list of downloaded episodes can
+     * show the newest first.
      */
     public static Child episodeToChild(PodcastEpisode episode) {
         if (episode == null || episode.getStreamId() == null || episode.getStreamId().trim().isEmpty()) {
@@ -634,7 +636,7 @@ public class MappingUtil {
         child.setSuffix(episode.getSuffix());
         child.setContentType(episode.getContentType());
         child.setYear(episode.getYear());
-        child.setCreated(episode.getCreated());
+        child.setCreated(episode.getPublishDate() != null ? episode.getPublishDate() : episode.getCreated());
         child.setParentId(episode.getChannelId() != null ? episode.getChannelId() : episode.getParentId());
         child.setType(Constants.MEDIA_TYPE_PODCAST);
         child.setDir(false);

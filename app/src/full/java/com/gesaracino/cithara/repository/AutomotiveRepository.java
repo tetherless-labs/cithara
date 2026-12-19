@@ -44,6 +44,11 @@ import com.gesaracino.cithara.subsonic.models.Playlist;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
 import com.gesaracino.cithara.subsonic.models.Genre;
+import com.gesaracino.cithara.library.radio.RadioCapabilities;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier;
+import com.gesaracino.cithara.subsonic.capability.CapabilityState;
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
 import com.gesaracino.cithara.subsonic.profile.Capabilities;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
@@ -86,15 +91,19 @@ public class AutomotiveRepository {
     private static final String TAG = "AutomotiveRepository";
 
     // The operation names as they go on the wire: the keys of the capability records, the same as the
-    // phone repositories use (PodcastRepository, RadioRepository), so one record serves both.
+    // phone repositories use (PodcastRepository), so one record serves both.
     private static final String OP_GET_NEWEST_PODCASTS = "getNewestPodcasts";
-    private static final String OP_GET_INTERNET_RADIO_STATIONS = "getInternetRadioStations";
+    private static final String OP_GET_INTERNET_RADIO_STATIONS = RadioCapabilities.LIST;
 
     public final InstantMixBuilder instantMixBuilder = new InstantMixBuilder(this);
     public final MadeForYouBuilder madeForYouBuilder = new MadeForYouBuilder(this);
 
     @Nullable
     private Capabilities capabilities;
+
+    /** What is known of internet radio on the active server, by the phone's rules; opened on first use. */
+    @Nullable
+    private OperationCapabilities radioCapabilities;
 
     /** What the phone has saved of the active server's library: the car's answer while the server cannot be asked. */
     @NonNull
@@ -113,8 +122,18 @@ public class AutomotiveRepository {
         this(capabilities, new RoomCarSavedLibrary(), AutomotiveRepository::isOfflineNow);
     }
 
+    public AutomotiveRepository(@NonNull Capabilities capabilities, @NonNull OperationCapabilities radioCapabilities) {
+        this(capabilities, radioCapabilities, new RoomCarSavedLibrary(), AutomotiveRepository::isOfflineNow);
+    }
+
     public AutomotiveRepository(@Nullable Capabilities capabilities, @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline) {
+        this(capabilities, null, savedLibrary, offline);
+    }
+
+    public AutomotiveRepository(@Nullable Capabilities capabilities, @Nullable OperationCapabilities radioCapabilities,
+                                @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline) {
         this.capabilities = capabilities;
+        this.radioCapabilities = radioCapabilities;
         this.savedLibrary = savedLibrary;
         this.offline = offline;
     }
@@ -446,6 +465,19 @@ public class AutomotiveRepository {
         return capabilities;
     }
 
+    /** The radio capabilities of the active server; null when the profile store cannot be opened (the list is then asked). */
+    @Nullable
+    private synchronized OperationCapabilities radioCapabilities() {
+        if (radioCapabilities == null) {
+            try {
+                radioCapabilities = RadioCapabilities.forActiveServer();
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        return radioCapabilities;
+    }
+
     /** False when the active server is recorded as not supporting [operation] (EXT-003, EXT-004). */
     private boolean shouldCall(String operation) {
         Capabilities c = capabilities();
@@ -545,6 +577,28 @@ public class AutomotiveRepository {
                 .build();
     }
 
+    /**
+     * What marks a song row of a folder as a song of the library, so the car can show whether it is on the
+     * phone: its id and its kind, as the rest of the app tells the kinds apart (a podcast episode is a
+     * podcast, anything else is music), except that a video is not music. No parent: a tap on the row
+     * builds its queue as it did without these extras.
+     */
+    private static Bundle folderSongExtras(Child child) {
+        String type = child.getType();
+        String mediaType;
+        if (Constants.MEDIA_TYPE_PODCAST.equals(type) || "podcastepisode".equals(type)) {
+            mediaType = Constants.MEDIA_TYPE_PODCAST;
+        } else if (child.isVideo() || "video".equals(type)) {
+            mediaType = "video";
+        } else {
+            mediaType = Constants.MEDIA_TYPE_MUSIC;
+        }
+        Bundle extras = new Bundle();
+        extras.putString("id", child.getId());
+        extras.putString("type", mediaType);
+        return extras;
+    }
+
     private static SubsonicResponse getSubsonicResponseOrNull(Response<ApiResponse> response) {
         try {
             return response.body() != null ? response.body().getSubsonicResponse() : null;
@@ -555,11 +609,26 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getAlbums(String prefix, String type, int size) {
-        // Only the two alphabetical lists are the catalogue the phone saves
-        if (!"alphabeticalByName".equals(type) && !"alphabeticalByArtist".equals(type)) {
-            return getAlbumsFromServer(prefix, type, size);
+        // The two alphabetical lists are the catalogue the phone saves; the Home lists are saved as they were
+        if ("alphabeticalByName".equals(type) || "alphabeticalByArtist".equals(type)) {
+            return savedOrServer(() -> savedAlbumItems(prefix, type, size), () -> getAlbumsFromServer(prefix, type, size));
         }
-        return savedOrServer(() -> savedAlbumItems(prefix, type, size), () -> getAlbumsFromServer(prefix, type, size));
+        if ("recent".equals(type) || "frequent".equals(type) || "newest".equals(type)) {
+            return savedOrServer(() -> savedAlbumListItems(prefix, type, size), () -> getAlbumsFromServer(prefix, type, size));
+        }
+        return getAlbumsFromServer(prefix, type, size);
+    }
+
+    /** The saved Home list [type] ("recent", "frequent" or "newest") in the order it was saved, like the server's answer. */
+    private List<MediaItem> savedAlbumListItems(String prefix, String type, int size) {
+        String server = savedServer();
+        if (server == null) return new ArrayList<>();
+        List<AlbumID3> albums = savedLibrary.albumList(server, type);
+        List<MediaItem> items = new ArrayList<>();
+        for (AlbumID3 album : albums.subList(0, Math.min(Math.min(size, ConstantsAA.MAX_ITEMS), albums.size()))) {
+            items.add(createAlbum(album.getName(), album.getArtist(), album.getGenre(), prefix + album.getId(), false, album.getCoverArtId(), null));
+        }
+        return items;
     }
 
     private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getAlbumsFromServer(String prefix, String type, int size) {
@@ -1039,6 +1108,7 @@ public class AutomotiveRepository {
                                             .setIsPlayable(true)
                                             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                                             .setArtworkUri(artworkUri)
+                                            .setExtras(folderSongExtras(song))
                                             .build();
 
                                     MediaItem mediaItem = new MediaItem.Builder()
@@ -1094,6 +1164,7 @@ public class AutomotiveRepository {
                                         .setIsPlayable(!child.isDir())
                                         .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
                                         .setArtworkUri(artworkUri)
+                                        .setExtras(child.isDir() ? null : folderSongExtras(child))
                                         .build();
 
                                 MediaItem mediaItem = new MediaItem.Builder()
@@ -1183,15 +1254,34 @@ public class AutomotiveRepository {
         return listenableFuture;
     }
 
+    /**
+     * The car's Podcast node: the server's newest episodes online; the episodes downloaded to the phone while the
+     * server cannot be asked or when the request fails. The car cannot dim rows as the phone does, so the episodes
+     * that are not on the phone are left out rather than listed and unplayable.
+     */
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getNewestPodcastEpisodes(int count) {
-        final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
-
         // A server that said "not supported" is not asked again: the node is empty, as the phone's list is
         // (no request, and never an error screen). The node itself stays in the tree.
         if (!shouldCall(OP_GET_NEWEST_PODCASTS)) {
-            listenableFuture.set(LibraryResult.ofItemList(ImmutableList.of(), null));
-            return listenableFuture;
+            final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> empty = SettableFuture.create();
+            empty.set(LibraryResult.ofItemList(ImmutableList.of(), null));
+            return empty;
         }
+
+        return savedOrServer(() -> savedPodcastEpisodeItems(count), () -> getNewestPodcastEpisodesFromServer(count));
+    }
+
+    private List<MediaItem> savedPodcastEpisodeItems(int count) {
+        String server = savedServer();
+        if (server == null) return new ArrayList<>();
+        List<Child> episodes = new ArrayList<>(savedLibrary.podcastEpisodes(server));
+        episodes = new ArrayList<>(episodes.subList(0, Math.min(count, episodes.size())));
+        setChildrenMetadata(episodes);
+        return MappingUtil.mapMediaItems(episodes, ConstantsAA.QUEUE_CACHED_SOURCE);
+    }
+
+    private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getNewestPodcastEpisodesFromServer(int count) {
+        final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
                 .getPodcastClient()
@@ -1248,13 +1338,38 @@ public class AutomotiveRepository {
         return listenableFuture;
     }
 
+    /**
+     * The radio stations, by the phone's rule: an ok answer lists the server's stations with the ones stored
+     * on the device; any other answer, and a server whose API version predates the call, lists what is saved
+     * (an empty saved list is an empty list). A refused sign-in is not covered by what is saved: it goes on as
+     * the error, and so does a failed answer when nothing is saved ({@link #savedOrServer}).
+     */
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInternetRadioStations() {
+        return savedOrServer(this::savedRadioItems, this::getInternetRadioStationsFromServer);
+    }
+
+    /** The phone's saved stations (the server's and the phone-only ones), by name. Recorded so a tapped station resolves. */
+    private List<MediaItem> savedRadioItems() {
+        // No active server reads the partition the phone uses for it ("" as in RadioRepository): the stations
+        // stored on the device need no server.
+        String server = savedServer();
+        List<InternetRadioStation> stations = savedLibrary.radioStations(server == null ? "" : server);
+        List<MediaItem> items = new ArrayList<>();
+        for (InternetRadioStation station : stations) {
+            items.add(MappingUtil.mapInternetRadioStation(station));
+        }
+        setInternetRadioStationsMetadata(stations);
+        return items;
+    }
+
+    private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInternetRadioStationsFromServer() {
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
-        // A server that said "not supported" is not asked again: the node lists the stations stored on the
-        // device (they need no server) and nothing else, as it does for any answer without a list.
-        if (!shouldCall(OP_GET_INTERNET_RADIO_STATIONS)) {
-            listLocalAndServerStations(listenableFuture, new ArrayList<>());
+        // The list is not asked only where the server's documented API version (or documentation) says it has none:
+        // the node lists what is saved, as the phone does. An answer that merely looks like it is never remembered.
+        OperationCapabilities radio = radioCapabilities();
+        if (radio != null && radio.state(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
+            listenableFuture.setFuture(runSaved(this::savedRadioItems));
             return listenableFuture;
         }
 
@@ -1264,15 +1379,38 @@ public class AutomotiveRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        record(OP_GET_INTERNET_RADIO_STATIONS, response);
+                        // Only an ok answer is remembered, as supported.
+                        AnswerEvidence evidence = AnswerEvidenceClassifier.INSTANCE.classify(response);
+                        if (radio != null) {
+                            radio.record(OP_GET_INTERNET_RADIO_STATIONS, evidence);
+                        }
 
-                        // Server radios are optional here: a server with no stations omits the list (an empty
-                        // list is an empty node, not an error: F-24), but the user's locally-added radios must
-                        // still appear. Collect whatever the server returned (possibly none); the local
-                        // stations are always merged in below. See #810.
+                        SessionError error = ResponseClassifier.classify(response);
+                        if (error != null) {
+                            // The server did not serve the list (a server error, a missing route, an HTTP 5xx, 408 or 429, a malformed
+                            // answer, "not found"): what is saved stands in for it, an empty list when nothing is saved, never an error.
+                            if (AnswerEvidenceClassifier.INSTANCE.isServerFailure(evidence)) {
+                                listenableFuture.setFuture(runSaved(AutomotiveRepository.this::savedRadioItems));
+                                return;
+                            }
+                            // Not an ok answer. A refused sign-in lists what is saved, as the phone does, and is
+                            // the sign-in error only when nothing is saved. Any other failure goes on as the error, and
+                            // savedOrServer answers with what is saved, if any.
+                            if (error.code == SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED) {
+                                listenableFuture.setFuture(orSaved(
+                                        AutomotiveRepository.this::savedRadioItems, LibraryResult.ofError(error), null));
+                            } else {
+                                listenableFuture.set(LibraryResult.ofError(error));
+                            }
+                            return;
+                        }
+
+                        // An ok answer is the server's whole list: a server with no stations omits the list (an
+                        // empty list is an empty node, not an error: F-24), but the user's locally-added radios
+                        // must still appear, so the local stations are always merged in below. See #810.
                         final List<InternetRadioStation> serverStations = new ArrayList<>();
                         SubsonicResponse subsonicResponse = getSubsonicResponseOrNull(response);
-                        if (response.isSuccessful() && subsonicResponse != null && subsonicResponse.getInternetRadioStations() != null && subsonicResponse.getInternetRadioStations().getInternetRadioStations() != null) {
+                        if (subsonicResponse != null && subsonicResponse.getInternetRadioStations() != null && subsonicResponse.getInternetRadioStations().getInternetRadioStations() != null) {
                             serverStations.addAll(subsonicResponse.getInternetRadioStations().getInternetRadioStations());
                         }
 
@@ -1281,7 +1419,18 @@ public class AutomotiveRepository {
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        listenableFuture.setException(t);
+                        // A malformed answer (an unreadable body) is a server failure too: saved stations, never an error.
+                        boolean serverFailure;
+                        try {
+                            serverFailure = AnswerEvidenceClassifier.INSTANCE.isServerFailure(AnswerEvidenceClassifier.INSTANCE.classify(t));
+                        } catch (RuntimeException | Error e) {
+                            serverFailure = false;
+                        }
+                        if (serverFailure) {
+                            listenableFuture.setFuture(runSaved(AutomotiveRepository.this::savedRadioItems));
+                        } else {
+                            listenableFuture.setException(t);
+                        }
                     }
                 });
 
@@ -1800,7 +1949,8 @@ public class AutomotiveRepository {
                                             if (response.isSuccessful()
                                                     && response.body() != null
                                                     && response.body().getSubsonicResponse().getAlbum() != null
-                                                    && response.body().getSubsonicResponse().getAlbum().getSongs() != null) {
+                                                    && response.body().getSubsonicResponse().getAlbum().getSongs() != null
+                                                    && !response.body().getSubsonicResponse().getAlbum().getSongs().isEmpty()) {
 
                                                 List<Child> songs = response.body().getSubsonicResponse().getAlbum().getSongs();
                                                 Child firstTrack = pickOpener(songs, random);
@@ -1855,7 +2005,8 @@ public class AutomotiveRepository {
                         if (response.isSuccessful()
                                 && response.body() != null
                                 && response.body().getSubsonicResponse().getRandomSongs() != null
-                                && response.body().getSubsonicResponse().getRandomSongs().getSongs() != null) {
+                                && response.body().getSubsonicResponse().getRandomSongs().getSongs() != null
+                                && !response.body().getSubsonicResponse().getRandomSongs().getSongs().isEmpty()) {
 
                             List<Child> songs = response.body().getSubsonicResponse().getRandomSongs().getSongs();
                             Child firstTrack = songs.get(0);
@@ -2036,6 +2187,61 @@ public class AutomotiveRepository {
         thread.start();
     }
 
+    private static MediaItem createGenre(String name, String prefix) {
+        MediaMetadata mediaMetadata = new MediaMetadata.Builder()
+                .setTitle(name)
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                .build();
+
+        return new MediaItem.Builder()
+                .setMediaId(prefix + name)
+                .setMediaMetadata(mediaMetadata)
+                .setUri("")
+                .build();
+    }
+
+    /**
+     * The genres for the car's browser: the server's list online, the saved genres while the server cannot be
+     * asked or when the request fails. Voice keeps calling [getGenres], which only asks the server.
+     */
+    public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getGenresForBrowsing(String prefix) {
+        return savedOrServer(() -> savedGenreItems(prefix), () -> getGenres(prefix));
+    }
+
+    private List<MediaItem> savedGenreItems(String prefix) {
+        String server = savedServer();
+        if (server == null) return new ArrayList<>();
+        List<Genre> genres = new ArrayList<>(savedLibrary.genres(server));
+        genres.sort((g1, g2) -> nameOf(g1.getGenre()).compareToIgnoreCase(nameOf(g2.getGenre())));
+        List<MediaItem> items = new ArrayList<>();
+        for (Genre genre : genres) {
+            String name = genre.getGenre();
+            if (name == null || name.trim().isEmpty()) continue;
+            items.add(createGenre(name, prefix));
+        }
+        return items;
+    }
+
+    /**
+     * A genre's songs for the car's browser: the server's answer online, the genre's downloaded songs while the
+     * server cannot be asked or when the request fails. Voice keeps calling [getSongsByGenre], which only asks
+     * the server.
+     */
+    public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getSongsByGenreForBrowsing(String genre, int count, boolean shuffle) {
+        return savedOrServer(() -> savedGenreSongItems(genre, shuffle), () -> getSongsByGenre(genre, count, shuffle));
+    }
+
+    private List<MediaItem> savedGenreSongItems(String genre, boolean shuffle) {
+        String server = savedServer();
+        if (server == null) return new ArrayList<>();
+        List<Child> songs = new ArrayList<>(savedLibrary.genreSongs(server, genre));
+        songs = cutSongs(songs, shuffle);
+        setChildrenMetadata(songs);
+        return MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
+    }
+
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getGenres(String prefix) {
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
@@ -2058,20 +2264,7 @@ public class AutomotiveRepository {
                             List<MediaItem> mediaItems = new ArrayList<>();
 
                             for (Genre genre : genres) {
-                                MediaMetadata mediaMetadata = new MediaMetadata.Builder()
-                                        .setTitle(genre.getGenre())
-                                        .setIsBrowsable(true)
-                                        .setIsPlayable(false)
-                                        .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
-                                        .build();
-
-                                MediaItem mediaItem = new MediaItem.Builder()
-                                        .setMediaId(prefix + genre.getGenre())
-                                        .setMediaMetadata(mediaMetadata)
-                                        .setUri("")
-                                        .build();
-
-                                mediaItems.add(mediaItem);
+                                mediaItems.add(createGenre(genre.getGenre(), prefix));
                             }
 
                             LibraryResult<ImmutableList<MediaItem>> libraryResult = LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null);

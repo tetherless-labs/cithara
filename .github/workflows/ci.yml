@@ -52,6 +52,14 @@ jobs:
           # Read-only cache when the pull request comes from another repository
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
 
+      # Self-test of the Media3 contract report script (tools/ci/media3-contract-report.py, run below). It needs no
+      # Gradle and no build, and it blocks: a broken report script would hide or invent upstream-defect warnings.
+      # -B keeps __pycache__ out of the working tree.
+      - name: Media3 contract report self-test
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest tools/ci/test_media3_contract_report.py
+
       - name: Run checks and tests
         run: |
           set -euo pipefail
@@ -62,6 +70,13 @@ jobs:
         uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6
         with:
           paths: '**/build/test-results/**/*.xml'
+
+      # Reports, for the Media3 contract tests (package ...media3contract), the known upstream defects (skipped, with
+      # the defect named), unexpected passes and passes on unlisted Media3 versions. It never fails the job: the
+      # test task is what blocks.
+      - name: Media3 contract report
+        if: always()
+        run: python3 tools/ci/media3-contract-report.py
 
       # app/build/reports/ holds the unit test reports (tests/) and the lint reports.
       - name: Upload test and lint reports

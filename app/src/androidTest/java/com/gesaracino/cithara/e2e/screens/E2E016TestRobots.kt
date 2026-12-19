@@ -252,6 +252,80 @@ internal class RadioTabRobot {
         return row.findObject(Ui.id("internet_radio_station_subtitle_text_view"))?.text.orEmpty()
     }
 
+    /**
+     * True when the row of this station says that a change of it is not on the server yet: its subtitle is the stream
+     * address followed by a pending status (waiting to sync, couldn't save, needs attention, waiting for sign-in, or a
+     * deletion waiting). A row that shows the server's station has the stream address alone.
+     */
+    fun isPending(name: String): Boolean = pendingStatusOf(name) != null
+
+    /** True when the row of this station shows the card of a change that the server refused (title of `radio_refused_title`). */
+    fun isRefusedCardShown(name: String): Boolean =
+        rowOf(name).findObject(Ui.id("action_message_title", Ui.string(R.string.radio_refused_title))) != null
+
+    /** True when the row of this station shows the card of a change that the server refused because the account may not write radio (title of `radio_not_allowed_title`). */
+    fun isNotAllowedCardShown(name: String): Boolean =
+        rowOf(name).findObject(Ui.id("action_message_title", Ui.string(R.string.radio_not_allowed_title))) != null
+
+    /** True when the row's card carries the message of a refusal after sending (`radio_not_allowed_after_message`). */
+    fun isNotAllowedAfterMessageShown(name: String): Boolean =
+        rowOf(name).findObject(Ui.id("action_message_description", Ui.string(R.string.radio_not_allowed_after_message))) != null
+
+    /** True when the row's card offers Discard (`radio_discard_change`) as its first button. */
+    fun isDiscardOffered(name: String): Boolean =
+        rowOf(name).findObject(Ui.id("action_message_primary"))?.text == Ui.string(R.string.radio_discard_change)
+
+    /** True when the row's card offers "Keep on this device" (`radio_keep_on_device`) as its second button. */
+    fun isKeepOffered(name: String): Boolean =
+        rowOf(name).findObject(Ui.id("action_message_secondary"))?.text == Ui.string(R.string.radio_keep_on_device)
+
+    /** The line over the list (`internet_radio_station_notice_text_view`), or null while it is not shown. */
+    fun noticeText(): String? = Ui.device.findObject(Ui.id("internet_radio_station_notice_text_view"))?.text
+
+    /** True when the notice over the saved stations is the calm one of a list that did not load (`radio_list_unavailable_saved_only`). */
+    fun isCalmNoticeShown(): Boolean = noticeText() == Ui.string(R.string.radio_list_unavailable_saved_only)
+
+    /** True when the tab says the update failed (`section_update_failed`), as the notice over the list or as the centred message. */
+    fun isUpdateFailedShown(): Boolean {
+        val text = Ui.string(R.string.section_update_failed)
+        return noticeText() == text || Ui.device.findObject(Ui.id("internet_radio_station_message_text_view"))?.text == text
+    }
+
+    /** Taps "Keep on this device" on the card of this station's row. */
+    fun keepOnDeviceFromCard(name: String) {
+        retry("the Keep on this device button of the station's card") {
+            val button = rowOf(name).findObject(Ui.id("action_message_secondary", Ui.string(R.string.radio_keep_on_device)))
+                ?: Ui.fail("the card of the radio station has no Keep on this device button")
+            button.click()
+        }
+    }
+
+    /** True when the row of this station shows the "Local" badge (a station of the device). */
+    fun hasLocalBadge(name: String): Boolean = rowOf(name).hasObject(Ui.id("internet_radio_station_local_badge"))
+
+    /** True when the row of this station shows the card of a conflict (a saved edit that the server's change overtook). */
+    fun isConflictCardShown(name: String): Boolean =
+        rowOf(name).findObject(Ui.id("action_message_title", Ui.string(R.string.radio_pending_conflict))) != null
+
+    /** The status a pending row's subtitle ends with (`radio_pending_failed`: "Couldn't save"), or null for no pending status. */
+    fun pendingStatusOf(name: String): String? {
+        val subtitle = subtitleOf(name)
+        return PENDING_STATUSES.map { Ui.string(it) }.firstOrNull { subtitle.endsWith(it) }
+    }
+
+    /** Taps Discard ("Discard my edit" on a conflict card, "Discard" on the others) on the card of this station's row (the card of a refused or conflicting change). */
+    fun discardFromCard(name: String) {
+        retry("the Discard button of the station's card") {
+            val button = rowOf(name).findObject(Ui.id("action_message_primary"))
+                ?: Ui.fail("the row of the radio station has no card button")
+            // "Discard my edit" on the conflict card, "Discard" on every other card.
+            check(button.text == Ui.string(R.string.radio_conflict_discard) || button.text == Ui.string(R.string.radio_discard_change)) {
+                "the card's first button is not Discard"
+            }
+            button.click()
+        }
+    }
+
     /** True when the row of this station shows the cover view. */
     fun showsCover(name: String): Boolean = rowOf(name).hasObject(Ui.id("internet_radio_station_cover_image_view"))
 
@@ -282,6 +356,18 @@ internal class RadioTabRobot {
 
     private companion object {
         const val ROW_DEPTH = 3
+
+        /** The statuses a pending row's subtitle can end with (`InternetRadioStationAdapter`). */
+        val PENDING_STATUSES = listOf(
+            R.string.radio_pending_waiting,
+            R.string.radio_pending_failed,
+            R.string.radio_pending_attention,
+            R.string.radio_pending_delete,
+            R.string.sign_in_needed_waiting,
+            R.string.radio_pending_not_supported,
+            R.string.radio_pending_not_allowed,
+            R.string.radio_pending_server_problem,
+        )
     }
 }
 

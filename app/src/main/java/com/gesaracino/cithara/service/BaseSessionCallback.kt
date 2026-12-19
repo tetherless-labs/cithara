@@ -27,6 +27,9 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.R
+import com.gesaracino.cithara.core.network.ConnectionStatus
+import com.gesaracino.cithara.core.network.NetworkGraph
+import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.ui.feedback.OfflineNotice
 import com.gesaracino.cithara.library.favorites.FavoriteOutcomePolicy
 import com.gesaracino.cithara.library.favorites.SavedFavorite
@@ -101,7 +104,22 @@ open class BaseSessionCallback(
     private val savedQueue: SavedQueueSource = SavedQueueSource.production(),
     /** Where the saved queue is read and mapped: off the session's thread, as it blocks. */
     private val resumptionExecutor: Executor = defaultResumptionExecutor,
+    /** Whether the device has a network: it decides the text of the notice for a mix refused offline. */
+    private val isDeviceConnected: () -> Boolean = { NetworkGraph.offlineMode.isDeviceConnected() },
+    /** The active server's name, or null. Reads the database, so it runs on [lookupExecutor]. */
+    private val serverName: () -> String? = {
+        CarServerName.active()
+    },
+    /** Where [serverName] runs: off the session's thread. */
+    private val lookupExecutor: Executor = defaultResumptionExecutor,
+    /** Where a notice built off the session's thread is sent: the session's application thread. */
+    private val mainExecutor: Executor = Executor { command -> Handler(Looper.getMainLooper()).post(command) },
+    /** The connection status, read when the text of a server notice is built: it picks the words, nothing else. */
+    private val connectionStatus: () -> ConnectionStatus = { NetworkGraph.offlineMode.currentStatus() },
 ) : MediaLibraryService.MediaLibrarySession.Callback {
+
+    /** The notices sent as session errors: texts and codes live in [SessionNotices]. */
+    private val notices = SessionNotices(context)
 
     // ─────────────────────────────────────────────────────────────
     // CommandButtons
@@ -473,7 +491,10 @@ open class BaseSessionCallback(
         return SessionResult.RESULT_ERROR_PERMISSION_DENIED
     }
 
-    /** One non-fatal session error the car and the notification can show. */
+    /**
+     * One non-fatal session error for the controller, plus the phone notification. Android Auto did not
+     * display it after a refused Play (head-unit check); the notification informs the person.
+     */
     @OptIn(UnstableApi::class)
     private fun tellTrialEnded(session: MediaSession, controller: MediaSession.ControllerInfo) {
         // The app's own screens get the unlock dialog; a car or another app only gets the error below.
@@ -485,28 +506,22 @@ open class BaseSessionCallback(
 
     /**
      * The safety net ([LockGuardListener]) has no requesting controller: playback started by a legacy
-     * car or voice request, continuous play or the LAN receiver. Every connected controller gets the
-     * error (so the car shows it), and the app's own screens get the unlock dialog.
+     * car or voice request, continuous play or the LAN receiver. The error is broadcast once so every
+     * controller gets one report (Android Auto did not display it in the head-unit check; the phone
+     * notification informs the person), and the app's own screens get the unlock dialog.
      */
     @OptIn(UnstableApi::class)
     fun tellTrialEndedToAll(session: MediaSession) {
         val controllers = runCatching { session.connectedControllers }.getOrDefault(emptyList())
         runCatching { LockedPrompt.requestFromPlayback(controllers.any { it.packageName == context.packageName }) }
         TrialEndedNotice.postIfNeeded(context)
-        controllers.forEach { sendTrialEndedError(session, it) }
+        // One report for the event: it is sent once to the session (a broadcast), not once per connected controller.
+        sendNotice(session, notices.trialEnded(), TAG)
     }
 
     @OptIn(UnstableApi::class)
     private fun sendTrialEndedError(session: MediaSession, controller: MediaSession.ControllerInfo) {
-        runCatching {
-            session.sendError(
-                controller,
-                SessionError(
-                    SessionError.ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED,
-                    context.getString(R.string.session_trial_ended)
-                )
-            )
-        }.onFailure { Log.w(TAG, "sendError failed: $it") }
+        sendNotice(session, controller, notices.trialEnded(), TAG)
     }
 
     @OptIn(UnstableApi::class)
@@ -718,6 +733,8 @@ open class BaseSessionCallback(
                 future.set(SessionResult(SessionResult.RESULT_SUCCESS))
             } else {
                 updateMediaNotificationCustomLayout(session)
+                // The requesting controller (a car) is told too; the phone app's controller has no error listener.
+                sendNotice(session, controller, notices.heartNotSaved(), TAG)
                 future.set(SessionResult(SessionError(SessionError.ERROR_UNKNOWN, context.getString(R.string.session_error_generic))))
             }
         }
@@ -827,32 +844,29 @@ open class BaseSessionCallback(
 
     /**
      * An instant-mix tap that was ignored (a mix is being fetched, or the last one was less than
-     * 10 s ago) is answered with a non-fatal message instead of silence; Android Auto shows it.
+     * 10 s ago) is answered with a non-fatal message (code INVALID_STATE) instead of silence.
      * Runs on the session's application thread, like [onCustomCommand].
      */
     @OptIn(UnstableApi::class)
     private fun tellInstantMixBusy(session: MediaSession) {
-        runCatching {
-            session.sendError(
-                SessionError(
-                    SessionError.ERROR_INVALID_STATE,
-                    context.getString(R.string.session_instant_mix_busy)
-                )
-            )
-        }.onFailure { Log.w(TAG, "sendError failed: $it") }
+        sendNotice(session, notices.mixBusy(), TAG)
     }
 
-    /** The instant-mix button pressed offline: one non-fatal session error with the offline sentence, no queue change. */
+    /**
+     * The instant-mix button pressed offline: one non-fatal session error, no queue change. It says "No
+     * connection" without a network and the server's title otherwise, like the browse rows do.
+     */
     @OptIn(UnstableApi::class)
     private fun tellInstantMixOffline(session: MediaSession) {
-        runCatching {
-            session.sendError(
-                SessionError(
-                    SessionError.ERROR_IO,
-                    context.getString(R.string.action_needs_server_offline)
-                )
-            )
-        }.onFailure { Log.w(TAG, "sendError failed: $it") }
+        if (!isDeviceConnected()) {
+            sendNotice(session, notices.mixOffline(noNetwork = true, serverName = null), TAG)
+            return
+        }
+        // the name may come from the database: not on the session's thread
+        lookupExecutor.execute {
+            val name = runCatching { serverName() }.getOrNull()
+            mainExecutor.execute { sendNotice(session, notices.mixOffline(noNetwork = false, serverName = name, status = connectionStatus()), TAG) }
+        }
     }
 
     // ─────────────────────────────────────────────────────────────

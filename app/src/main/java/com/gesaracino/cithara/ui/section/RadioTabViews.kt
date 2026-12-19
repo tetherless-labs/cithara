@@ -2,6 +2,7 @@ package com.gesaracino.cithara.ui.section
 
 import android.view.View
 import android.widget.TextView
+import com.gesaracino.cithara.R
 
 /**
  * Applies a [SectionState] to the Radio tab: [ScreenViews] for the list, the message ("You're offline, and nothing is saved on your device yet",
@@ -13,6 +14,11 @@ import android.widget.TextView
  * | [SectionState.DATA], [SectionState.DATA_WITH_NOTICE], [SectionState.DATA_SAVED_ONLY] | shown | shown | - |
  * | [SectionState.EMPTY] (the server answered with no station, and none is on the device) | - | - | shown |
  * | any other | - | as [ScreenViews] says | - |
+ *
+ * A list that could not be loaded while the app is online is not an error here: [SectionState.DATA_WITH_NOTICE] shows the saved stations with
+ * "This server's radio stations aren't available right now. Showing the stations saved on this phone." and [SectionState.NOTICE_ONLY] (nothing
+ * saved) the message "This server's radio stations aren't available right now.", never "Couldn't update". The tab remembers nothing: the
+ * next visit or pull asks the server again. Offline, the offline states speak as before.
  *
  * The "Add station" button is not part of it: it stays in every state, so a station of the device can be
  * added offline. Java callers use `RadioTabViews.apply(...)`.
@@ -35,7 +41,17 @@ object RadioTabViews {
         message: TextView,
         notice: TextView,
     ) {
-        ScreenViews.apply(state, list, messageState, message, notice)
+        // The calm presentation of a failed list load: the saved-only notice, or the centred message, with the radio's own lines.
+        val shown = when (state) {
+            SectionState.DATA_WITH_NOTICE -> SectionState.DATA_SAVED_ONLY
+            SectionState.NOTICE_ONLY -> SectionState.EMPTY
+            else -> state
+        }
+        ScreenViews.apply(
+            shown, list, messageState, message, notice,
+            emptyText = if (state == SectionState.NOTICE_ONLY) R.string.radio_list_unavailable_nothing_saved else 0,
+            savedOnlyText = if (state == SectionState.DATA_WITH_NOTICE) R.string.radio_list_unavailable_saved_only else R.string.section_saved_only,
+        )
 
         val empty = state == SectionState.EMPTY
         // ScreenViews keeps the (empty) list for an empty answer: here the tab's empty state takes its place.

@@ -7,7 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.interfaces.ScanCallback
+import com.gesaracino.cithara.library.radio.RadioCapabilities
 import com.gesaracino.cithara.model.InternetRadioStationCache
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.repository.RadioRepository.WriteResult.Kind
 import com.gesaracino.cithara.subsonic.profile.Capabilities
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
@@ -31,11 +34,13 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 /**
- * EXT-004 (APP-CAP-001, F-09). After a server answered a radio, share or scan operation with "not
- * supported", [RadioRepository], [SharingRepository] and [ScanRepository] send no more requests for
- * it until the record expires (7 days) and give what a failed call gives. Runs the real Subsonic
- * client against a local mock server, so the assertions are on the request count of the server, over
- * a real [Capabilities] with an in-memory profile store.
+ * EXT-004 (APP-CAP-001, F-09). After a server answered a share or scan operation with "not
+ * supported", [SharingRepository] and [ScanRepository] send no more requests for it until the record
+ * expires (7 days) and give what a failed call gives. Radio is different: [RadioRepository] stops
+ * asking only when the API version says the operation is missing, and an answer that looks like "no
+ * radio" is asked again every time. Runs the real Subsonic client against a local mock server, so the
+ * assertions are on the request count of the server, over a real [Capabilities] (shares, scan) and a
+ * real [OperationCapabilities] (radio) with an in-memory profile store.
  *
  * The answers are inline JSON shaped like the evidence notes (docs/api/evidence, not in the
  * repository): LMS has no internet radio and no shares (server-lms.md lines 116 and 211-215: HTTP 200,
@@ -75,7 +80,7 @@ class RadioShareScanCapabilityTest {
         subsonic.signIn()
         store = ServerProfileStore(FakeSharedPreferences())
         capabilities = Capabilities(store, { active }, { now })
-        radio = RadioRepository(capabilities)
+        radio = RadioRepository(OperationCapabilities(store, { active }, { now }, RadioCapabilities.OPERATIONS))
         sharing = SharingRepository(capabilities)
         scan = ScanRepository(capabilities)
 
@@ -162,12 +167,6 @@ class RadioShareScanCapabilityTest {
         override fun onError(exception: Exception) {}
     }
 
-    // Radio writes are delivered by RadioOutbox, whose capability learning and transport
-    // behavior are covered by RadioOutboxTest and RadioTransportEvidenceTest.
-    private fun radioOps() = listOf(
-        Op("radio", "getInternetRadioStations") { radio.getInternetRadioStations() },
-    )
-
     private fun shareOps() = listOf(
         Op("sharing", "getShares") { sharing.getShares() },
         Op("sharing", "createShare") { sharing.createShare("al-1", "Album", null) },
@@ -180,7 +179,7 @@ class RadioShareScanCapabilityTest {
         Op("scan", "getScanStatus") { scan.getScanStatus(NoCallback()) },
     )
 
-    private fun allOps() = radioOps() + shareOps() + scanOps()
+    private fun allOps() = shareOps() + scanOps()
 
     /** One way a server says "not supported": enqueues the answer to [Op.name]. */
     private class Shape(val server: String, val enqueue: (RadioShareScanCapabilityTest, String) -> Unit)
@@ -224,13 +223,12 @@ class RadioShareScanCapabilityTest {
 
     @Test
     fun theOperationsAreRecordedOneByOne() {
-        // LMS has no radio and no shares but it does answer the scan: one answer says nothing about the others.
+        // LMS has no shares but it does answer the scan: one answer says nothing about the others.
         enqueueFailed(0, "Not implemented")
-        radio.getInternetRadioStations()
-        waitFor("getInternetRadioStations recorded") { !capabilities.shouldCall("getInternetRadioStations") }
+        sharing.getShares()
+        waitFor("getShares recorded") { !capabilities.shouldCall("getShares") }
 
-        for (name in listOf("createInternetRadioStation", "updateInternetRadioStation", "deleteInternetRadioStation",
-            "getShares", "createShare", "updateShare", "deleteShare", "startScan", "getScanStatus")) {
+        for (name in listOf("createShare", "updateShare", "deleteShare", "startScan", "getScanStatus")) {
             assertTrue(name, capabilities.shouldCall(name))
         }
         enqueueOk(""","scanStatus":{"scanning":false,"count":3}""")
@@ -242,38 +240,50 @@ class RadioShareScanCapabilityTest {
     // --- radio ---
 
     @Test
-    fun theLocalStationsAreListedWhenTheServersRadioIsRecordedAsMissing() {
+    fun theLocalStationsAreListedWhenTheServersApiPredatesRadio() {
         database.internetRadioStationDao().insert(InternetRadioStationCache(
             id = "local_1", name = "Jazz FM", streamUrl = "http://stream.example/jazz", source = InternetRadioStationCache.SOURCE_LOCAL))
         database.internetRadioStationDao().insert(InternetRadioStationCache(
             id = "local_2", name = "Blues FM", streamUrl = "http://stream.example/blues", source = InternetRadioStationCache.SOURCE_LOCAL))
+        store.put("srv-a", ServerProfile(apiVersion = "1.8.0"))
 
-        // LMS: the first call learns it, and gives the stations of the device as a failed call does.
-        enqueueFailed(0, "Not implemented")
+        // The documented API version says there is no radio: nothing is sent, and the device's stations are listed by name.
         val first = radio.getInternetRadioStations()
         waitFor("the local stations of the first call") { first.value?.size == 2 }
-        waitFor("recorded") { !capabilities.shouldCall("getInternetRadioStations") }
-
-        // Then nothing is sent, and the device's stations are still there, sorted by name.
         val second = radio.getInternetRadioStations()
         waitFor("the local stations of the second call") { second.value?.size == 2 }
 
         assertEquals(listOf("Blues FM", "Jazz FM"), first.value!!.map { it.name })
         assertEquals(listOf("Blues FM", "Jazz FM"), second.value!!.map { it.name })
         assertEquals(listOf("local", "local"), second.value!!.map { it.source })
-        assertRequests(1)
+        assertRequests(0)
     }
 
     @Test
     fun withNoLocalStationTheListStaysEmptyAsAFailureGivesIt() {
-        enqueueFailed(0, "Not implemented")
+        store.put("srv-a", ServerProfile(apiVersion = "1.8.0"))
         val first = radio.getInternetRadioStations()
-        waitFor("recorded") { !capabilities.shouldCall("getInternetRadioStations") }
         val second = radio.getInternetRadioStations()
-        assertRequests(1)
+        assertRequests(0)
 
         assertEquals(emptyList<Any>(), first.value)
         assertEquals(emptyList<Any>(), second.value)
+    }
+
+    @Test
+    fun anAnswerThatLooksLikeNoRadioIsAskedAgainEveryTimeAndRemembersNothing() {
+        for (shape in shapes) {
+            active = "srv-${shape.server}"
+            val before = mock.requestCount
+            repeat(2) {
+                shape.enqueue(this, "getInternetRadioStations")
+                radio.getInternetRadioStations()
+            }
+            waitFor("both requests of ${shape.server}") { mock.requestCount == before + 2 }
+            assertRequests(before + 2)
+            val profile = store.get(active!!)
+            assertTrue(shape.server, profile.unsupportedOperations.isEmpty() && profile.supportedOperations.isEmpty())
+        }
     }
 
     @Test
@@ -292,14 +302,15 @@ class RadioShareScanCapabilityTest {
     }
 
     @Test
-    fun recordedUnsupportedRadioWritesAreRejectedWithoutDispatch() {
+    fun radioWritesOfAnApiThatPredatesThemAreRejectedWithoutDispatch() {
+        // The list exists since 1.9.0, the writes since 1.16.0.
+        store.put("srv-a", ServerProfile(apiVersion = "1.15.0"))
         val writes = listOf<Pair<String, (RadioRepository.WriteListener) -> Unit>>(
             "createInternetRadioStation" to { l -> radio.createInternetRadioStation("Jazz", "http://s", "http://h", l) },
             "updateInternetRadioStation" to { l -> radio.updateInternetRadioStation("r1", "Jazz", "http://s", "http://h", l) },
             "deleteInternetRadioStation" to { l -> radio.deleteInternetRadioStation("r1", l) },
         )
         for ((name, write) in writes) {
-            capabilities.record(name, com.gesaracino.cithara.subsonic.protocol.ApiOutcome.NotSupported)
             val result = mutableListOf<RadioRepository.WriteResult>()
             write { result += it }
             waitFor("$name refused") { result.isNotEmpty() }
@@ -310,7 +321,7 @@ class RadioShareScanCapabilityTest {
 
     @Test
     fun aSkippedRadioWriteStillAnswersAfterTheCallerReturns() {
-        capabilities.record("deleteInternetRadioStation", com.gesaracino.cithara.subsonic.protocol.ApiOutcome.NotSupported)
+        store.put("srv-a", ServerProfile(apiVersion = "1.15.0"))
         val result = mutableListOf<RadioRepository.WriteResult>()
         radio.deleteInternetRadioStation("r1") { result += it }
         assertTrue(result.isEmpty())

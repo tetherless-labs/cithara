@@ -54,6 +54,7 @@ import com.gesaracino.cithara.upnp.UpnpPlayer
 import com.gesaracino.cithara.upnp.UpnpRouteProvider
 import com.gesaracino.cithara.upnp.UpnpRoutesGate
 import com.gesaracino.cithara.ui.activity.MainActivity
+import com.gesaracino.cithara.ui.feedback.PlaybackFailureText
 import com.gesaracino.cithara.util.*
 import com.gesaracino.cithara.util.SleepTimerManager
 import com.gesaracino.cithara.widget.ScreenWatcher
@@ -90,8 +91,47 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         var activeBrowserCount = 0
     }
 
+    /** The notices sent as session errors: texts and codes live in [SessionNotices]. */
+    private val notices by lazy { SessionNotices(this) }
+
     protected lateinit var exoplayer: ExoPlayer
     protected lateinit var mediaLibrarySession: MediaLibrarySession
+
+    /** The player the service drives: ExoPlayer, Cast or UPnP. The session holds [wrap] of it, never this one. */
+    private lateinit var currentPlayer: Player
+
+    /**
+     * The session's current player, unwrapped. Every identity or type check of the service (`=== exoplayer`,
+     * `is UpnpPlayer`) and every call that is the service's own reads this, never the session's own player,
+     * which is the [CarErrorTextPlayer] around it.
+     */
+    protected val sessionPlayer: Player get() = currentPlayer
+
+    // One wrapper per player, so a listener added and removed through the session's player meets the same object.
+    private val sessionWrappers = java.util.IdentityHashMap<Player, CarErrorTextPlayer>()
+
+    /** The player the session is given for [player]: its error carries the sentence the phone shows. */
+    private fun wrap(player: Player): CarErrorTextPlayer =
+        sessionWrappers.getOrPut(player) { CarErrorTextPlayer(player, ::genericFailureText, ::failureText) }
+
+    /**
+     * Releases a UPnP player and drops its wrapper, whose listener on it the release removed. The ExoPlayer's and the
+     * Cast player's wrappers are kept for the service's life: both players live as long.
+     */
+    private fun releaseUpnpPlayer(player: UpnpPlayer) {
+        player.release()
+        sessionWrappers.remove(player)
+    }
+
+    /** The sentence for a failure whose own sentence could not be built: the phone's one for an unclassified failure. */
+    private fun genericFailureText(): String = PlaybackFailureText.text(this, PlaybackFailureReason.OTHER, null)
+
+    private fun failureText(error: PlaybackException): String =
+        PlaybackFailureText.text(
+            this,
+            PlaybackFailure.reasonOf(error, deviceOnline()),
+            PlaybackFailure.subsonicCodeOf(error)
+        )
     protected var sessionCallback: MediaLibrarySession.Callback? = null
     private var upnpRouteProvider: UpnpRouteProvider? = null
     private var upnpPlayer: UpnpPlayer? = null
@@ -119,7 +159,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private val nowPlayingGate = NowPlayingGate()
     private val resumeSaveRunnable = object : Runnable {
         override fun run() {
-            val player = mediaLibrarySession.player
+            val player = sessionPlayer
             if (!player.isPlaying) {
                 resumeSaveScheduled = false
                 return
@@ -135,7 +175,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     // The widget's clock: only the times and the progress, and only while it can be seen.
     private val widgetTickRunnable = object : Runnable {
         override fun run() {
-            val player = mediaLibrarySession.player
+            val player = sessionPlayer
             if (!WidgetTickPolicy.shouldTick(player.isPlaying, WidgetUpdateManager.hasWidgets(this@BaseMediaService), screenInteractive)) {
                 widgetTickScheduled = false
                 return
@@ -165,7 +205,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         canSave = { !serviceDestroyed && Preferences.isSyncronizationEnabled() && hasPlayedSinceRestore },
         save = { saveQueueNow() },
         afterTimerSave = {
-            if (mediaLibrarySession.player.isPlaying) queueSaves.schedule(Constants.QUEUE_SYNC_INTERVAL_MS)
+            if (sessionPlayer.isPlaying) queueSaves.schedule(Constants.QUEUE_SYNC_INTERVAL_MS)
         },
     )
     private val binder = LocalBinder()
@@ -213,7 +253,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     // Registered while the service lives (see QueueRemapSignals); the edit runs in another activity of the same process.
     private val credentialsChangedSignal = Runnable {
-        widgetUpdateHandler.post { if (!serviceDestroyed) refreshQueueCredentials(mediaLibrarySession.player) }
+        widgetUpdateHandler.post { if (!serviceDestroyed) refreshQueueCredentials(sessionPlayer) }
     }
 
     fun updateMediaItems(player: Player, map: (MediaItem) -> MediaItem = { MappingUtil.mapMediaItem(it) }) {
@@ -285,7 +325,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     // One re-map for a burst of events (an album's downloads complete one after the other).
     private val remapStoredRunnable = Runnable {
-        if (!serviceDestroyed) remapStoredItems(mediaLibrarySession.player)
+        if (!serviceDestroyed) remapStoredItems(sessionPlayer)
     }
     // Its thread starts with the first task.
     private val remapExecutor = Executors.newSingleThreadExecutor()
@@ -352,7 +392,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     private fun applyStoredRemap(player: Player, proposals: List<RemapProposal>, mapped: Map<Int, MediaItem>) {
         // The queue may have changed during the lookups.
-        if (serviceDestroyed || player !== mediaLibrarySession.player) return
+        if (serviceDestroyed || player !== sessionPlayer) return
         val live = proposals.filter { p ->
             p.index < player.mediaItemCount && player.getMediaItemAt(p.index).let {
                 it.mediaId == p.mediaId && it.requestMetadata.mediaUri?.toString() == p.oldUri
@@ -391,7 +431,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     // MediaManager.QueueTarget: null once the service is destroyed, so a queue edit that
     // arrives after that is dropped instead of reaching a released player.
-    override fun livePlayer(): Player? = if (serviceDestroyed) null else mediaLibrarySession.player
+    override fun livePlayer(): Player? = if (serviceDestroyed) null else sessionPlayer
 
     // "Play next" under shuffle: items are inserted at current+1 on the timeline, and the
     // service splices them into shuffle position current+1. Inserts land asynchronously,
@@ -664,7 +704,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private fun reportConnectivityFailure(mediaId: String) {
         val reason = if (deviceOnline()) PlaybackFailureReason.SERVER_STOPPED else PlaybackFailureReason.NO_CONNECTION
         PlaybackFailureNotices.report(mediaId, reason, null)
-        showStopNotice(getString(R.string.playback_stopped_offline_this_song))
+        showStopNotice(notices.playbackStoppedText(), notices.playbackFailed(PlaybackFailureText.text(this, reason, null)))
     }
 
     /**
@@ -697,10 +737,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private val offlineNotice = PlaybackNotice()
 
     /** One line for the notification and the cars (a session error carries it to every controller). */
-    private fun sendPlaybackNotice(message: String) {
-        runCatching {
-            mediaLibrarySession.sendError(SessionError(SessionError.ERROR_IO, message))
-        }.onFailure { Log.w(TAG, "sendError failed: $it") }
+    private fun sendPlaybackNotice(error: SessionError) {
+        // A notice may follow a raw stop() in the same message: ask the session's wrapper to read the player again
+        // before the notice (invalidateState, documented for changes independent of Player method calls). The notice
+        // does not depend on when that is observed: it is a session error, not a player state.
+        sessionWrappers[currentPlayer]?.refresh()
+        sendNotice(mediaLibrarySession, error, TAG)
     }
 
     /**
@@ -708,8 +750,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
      * changes ([clearStopNotice]). The session is left without a custom error state, which would block every
      * controller's player commands.
      */
-    private fun showStopNotice(message: String) {
-        sendPlaybackNotice(message)
+    private fun showStopNotice(message: String, sessionNotice: SessionError) {
+        sendPlaybackNotice(sessionNotice)
         offlineNotice.showStop(message)
         runCatching { triggerNotificationUpdate() }
     }
@@ -1155,17 +1197,17 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private fun initializeSleepTimer() {
         SleepTimerManager.getInstance().setServiceActionListener(object : SleepTimerManager.ServiceActionListener {
             override fun onTick(expired: Boolean) {
-                if (expired) SleepTimerManager.getInstance().startFadeOutThenPause(mediaLibrarySession.player)
+                if (expired) SleepTimerManager.getInstance().startFadeOutThenPause(sessionPlayer)
             }
             override fun onEndOfTrackArmed() {
-                SleepTimerManager.getInstance().armEndOfTrackFadePoller(mediaLibrarySession.player)
+                SleepTimerManager.getInstance().armEndOfTrackFadePoller(sessionPlayer)
             }
         })
         // If end-of-track was already armed when the service restarted (state
         // restored from SharedPreferences), re-arm the poller against the live player.
         if (SleepTimerManager.getInstance().isActive &&
                 SleepTimerManager.getInstance().isEndOfTrack) {
-            SleepTimerManager.getInstance().armEndOfTrackFadePoller(mediaLibrarySession.player)
+            SleepTimerManager.getInstance().armEndOfTrackFadePoller(sessionPlayer)
         }
     }
 
@@ -1179,11 +1221,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             currentMediaItem,
             this,
             {
-                runCatching {
-                    session.sendError(
-                        SessionError(SessionError.ERROR_UNKNOWN, getString(R.string.session_error_generic))
-                    )
-                }.onFailure { Log.w(TAG, "sendError failed: $it") }
+                sendNotice(session, notices.mixFailed(), TAG)
             },
             { Handler(Looper.getMainLooper()).post { onComplete?.run() } },
         )
@@ -1204,8 +1242,11 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             newPlayer.playWhenReady = isPlaying
             newPlayer.prepare()
         }
-        mediaLibrarySession.player = newPlayer
-        (sessionCallback as? BaseSessionCallback)?.handlePlayerChanged(oldPlayer, newPlayer)
+        currentPlayer = newPlayer
+        // The callback's listener was added through the session's player, so it is moved through the wrappers.
+        handOverSession(
+            mediaLibrarySession, oldPlayer?.let(::wrap), wrap(newPlayer),
+        ) { from, to -> (sessionCallback as? BaseSessionCallback)?.handlePlayerChanged(from, to) }
         // The widget's tick follows the session's player, which just changed.
         reevaluateWidgetTick()
     }
@@ -1220,9 +1261,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 val player = UpnpPlayer(controlPoint, device, mainLooper, context = this@BaseMediaService)
                 upnpPlayer = player
                 initializePlayerListener(player)
-                setPlayer(mediaLibrarySession.player, player)
+                setPlayer(sessionPlayer, player)
                 // The unselect that follows names the old renderer, so it is released here.
-                previous?.release()
+                previous?.let(::releaseUpnpPlayer)
             }
 
             override fun onRendererUnselected(device: UpnpDevice) {
@@ -1232,7 +1273,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 setPlayer(player, exoplayer)
                 // Paused, as when Bluetooth headphones drop, so ending the cast does not start the phone's speaker.
                 exoplayer.playWhenReady = false
-                player.release()
+                releaseUpnpPlayer(player)
             }
         }
         MediaRouter.getInstance(this).addProvider(provider)
@@ -1260,7 +1301,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     private val replayGainListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (PlayerSettingKeys.changesGain(key) && ::exoplayer.isInitialized) {
             try {
-                ReplayGainUtil.refreshAfterSettingChange(mediaLibrarySession.player)
+                ReplayGainUtil.refreshAfterSettingChange(sessionPlayer)
             } catch (t: Throwable) {
                 Log.w(TAG, "ReplayGain refresh failed: $t")
             }
@@ -1320,7 +1361,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         }
         upnpRouteProvider = null
         // Left playing on the renderer otherwise, with nothing left to control it.
-        upnpPlayer?.release()
+        upnpPlayer?.let(::releaseUpnpPlayer)
         upnpPlayer = null
     }
 
@@ -1333,7 +1374,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaLibrarySession.player
+        val player = sessionPlayer
 
         if (!player.playWhenReady || player.mediaItemCount == 0) {
             // App swiped away while paused - write the final position so the resume
@@ -1379,9 +1420,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             // Rebuilds the buttons with the new labels; Media3 rebuilds the notification from them.
             if (changed) (sessionCallback as? BaseSessionCallback)?.refreshCustomLayout()
             // The widget's placeholder texts follow the new language now, not at the next track change.
-            updateWidget(mediaLibrarySession.player)
+            updateWidget(sessionPlayer)
         }
-        restorePlayerFromQueue(mediaLibrarySession.player)
+        restorePlayerFromQueue(sessionPlayer)
         applySkipSilence()
     }
 
@@ -1487,6 +1528,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     private fun initializeMediaLibrarySession(player: Player) {
         Log.d(TAG, "initializeMediaLibrarySession")
+        currentPlayer = player
         val sessionIntent = Intent(this, MainActivity::class.java).apply {
             action = Constants.ACTION_OPEN_NOW_PLAYING
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -1504,10 +1546,11 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         val callback = getMediaLibrarySessionCallback()
         sessionCallback = callback
         mediaLibrarySession =
-            MediaLibrarySession.Builder(this, player, callback)
+            MediaLibrarySession.Builder(this, wrap(player), callback)
                 .setSessionActivity(sessionActivityPendingIntent)
-                // A library error with code -102 (sign in needed) reaches Android Auto as a full error
-                // screen with the "Open Cithara" button, not as a toast
+                // A library error with code -102 (sign in needed) is replicated as the fatal sign-in
+                // state: Android Auto shows the sign-in sentence on the playback screen and its own "No items"
+                // on the browse screen; it does not draw the "Open Cithara" button (head-unit check)
                 .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
                 .setPeriodicPositionUpdateEnabled(false)
                 .setBitmapLoader(bitmapLoader)
@@ -1530,7 +1573,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 }
             }
         }
-        updateMediaItems(mediaLibrarySession.player)
+        updateMediaItems(sessionPlayer)
         // The app's offline state, and the completions of downloads.
         QueueRemapSignals.register(downloadCompletedSignal)
         QueueRemapSignals.registerCredentials(credentialsChangedSignal)
@@ -1604,7 +1647,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     }
 
     private fun saveQueueNow() {
-        val player = mediaLibrarySession.player
+        val player = sessionPlayer
         player.currentMediaItem?.mediaId?.let { id ->
             QueueRepository().savePlayQueueToServer(id, player.currentPosition)
         }
@@ -1642,7 +1685,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
      */
     private fun reevaluateWidgetTick() {
         if (serviceDestroyed || !::mediaLibrarySession.isInitialized) return
-        val playing = mediaLibrarySession.player.isPlaying
+        val playing = sessionPlayer.isPlaying
         val hasWidgets = WidgetUpdateManager.hasWidgets(this)
         // Starting the watcher reports the screen state at once, which may call back in here.
         if (WidgetTickPolicy.shouldWatchScreen(playing, hasWidgets)) screenWatcher.start() else screenWatcher.stop()
@@ -1653,12 +1696,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         if (serviceDestroyed || interactive == screenInteractive) return
         screenInteractive = interactive
         // The widget did not move while the screen was off: one full update, then the ticks.
-        if (interactive && ::mediaLibrarySession.isInitialized) updateWidget(mediaLibrarySession.player)
+        if (interactive && ::mediaLibrarySession.isInitialized) updateWidget(sessionPlayer)
         reevaluateWidgetTick()
     }
 
     private fun scheduleRadioHeaderChecks() {
-        val player = mediaLibrarySession.player
+        val player = sessionPlayer
         val currentItem = player.currentMediaItem ?: return
         val mediaType = currentItem.mediaMetadata.extras?.getString("type")
         if (mediaType != Constants.MEDIA_TYPE_RADIO) return
@@ -1684,7 +1727,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     }
 
     private fun checkRadioHttpHeaders() {
-        val player = mediaLibrarySession.player
+        val player = sessionPlayer
         val currentItem = player.currentMediaItem ?: return
         val extras = currentItem.mediaMetadata.extras
         val mediaType = extras?.getString("type")
@@ -1842,7 +1885,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         private var lastHandle: Long? = null
 
         private fun restartIfFailed() {
-            val player = mediaLibrarySession.player
+            val player = sessionPlayer
             if (player === exoplayer) recovery.onNetworkChanged(player)
         }
 
@@ -1870,8 +1913,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
             widgetUpdateHandler.post {
                 if (serviceDestroyed) return@post
-                if (resolvable) updateMediaItems(mediaLibrarySession.player)
-                QueuePreloader.preload(this@BaseMediaService, mediaLibrarySession.player)
+                if (resolvable) updateMediaItems(sessionPlayer)
+                QueuePreloader.preload(this@BaseMediaService, sessionPlayer)
             }
         }
     }

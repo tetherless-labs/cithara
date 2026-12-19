@@ -287,4 +287,203 @@ class LiveRouteSelfTest {
         assertTrue(failure is AssertionError)
         assertEquals("the case's own failure", failure!!.message)
     }
+
+    // ---- fault injection (INTEG-027: off by default, named when on) ---------------------------------------------
+
+    private val okEnvelope = """{"subsonic-response":{"status":"ok","version":"1.16.1"}}"""
+
+    @Test
+    fun refusedConnectionsReachNothingAndTheRouteListensAgainOnTheSamePort() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                assertEquals(200, route.get("ping", listOf("f" to "json")).status)
+                route.refuseConnections()
+                val refused = try {
+                    route.get("ping", listOf("f" to "json"))
+                    null
+                } catch (e: java.io.IOException) {
+                    e
+                }
+                assertNotNull("a request was answered while connections were refused", refused)
+                assertEquals("nothing reached the live server", 1, fake.requestCount)
+                route.acceptConnections()
+                assertEquals(200, route.get("ping", listOf("f" to "json")).status)
+                assertEquals("both answered requests are counted, the refused one is not", 2, route.requestCount)
+                assertEquals(2, route.takeRequests().size)
+            }
+            assertEquals(null, failure)
+            assertEquals(2, fake.requestCount)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun aReplacedAnswerIsForwardedToTheLiveServerAndTheClientGetsAGatewayErrorWithoutAnEnvelope() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                route.replaceAnswers(setOf("createInternetRadioStation"), times = 1)
+                val other = route.get("ping", listOf("f" to "json"))
+                assertEquals("another operation is not touched", 200, other.status)
+                val lost = route.get("createInternetRadioStation", listOf("f" to "json"))
+                assertEquals(504, lost.status)
+                assertFalse("the replacement holds no Subsonic envelope", lost.body.contains("subsonic-response"))
+                assertEquals("the live server applied it", 2, fake.requestCount)
+                assertEquals(1, route.replacedAnswers)
+                val again = route.get("createInternetRadioStation", listOf("f" to "json"))
+                assertEquals("only the first one was replaced", 200, again.status)
+                assertEquals(1, route.replacedAnswers)
+                route.clearFaults()
+                route.recorder.assertNoProblems()
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun withoutAFaultTheRouteReplacesNothing() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                repeat(3) { assertEquals(200, route.get("createInternetRadioStation", listOf("f" to "json")).status) }
+                assertEquals(0, route.replacedAnswers)
+                assertEquals(3, route.requestCount)
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun aHeldAnswerIsForwardedAtOnceAndReachesTheClientOnlyAfterTheRelease() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                route.holdAnswers(setOf("createInternetRadioStation"))
+                val status = java.util.concurrent.atomic.AtomicInteger(-1)
+                val caller = Thread { status.set(route.get("createInternetRadioStation", listOf("f" to "json")).status) }
+                caller.start()
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                while (route.heldAnswers < 1 && System.nanoTime() < deadline) Thread.sleep(10)
+                assertEquals("the answer is being held", 1, route.heldAnswers)
+                assertEquals("the live server already got the request", 1, fake.requestCount)
+                assertEquals("another operation is not held", 200, route.get("ping", listOf("f" to "json")).status)
+                assertEquals("the client has no answer yet", -1, status.get())
+                route.releaseAnswers()
+                caller.join(10_000)
+                assertEquals("the client got the live answer after the release", 200, status.get())
+                assertEquals("a request after the release is not held", 200, route.get("createInternetRadioStation", listOf("f" to "json")).status)
+                assertEquals("the count of held answers is kept", 1, route.heldAnswers)
+                route.clearFaults()
+                route.recorder.assertNoProblems()
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun clearingTheFaultsAlsoReleasesAHeldAnswer() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                route.holdAnswers(setOf("createInternetRadioStation"))
+                val status = java.util.concurrent.atomic.AtomicInteger(-1)
+                val caller = Thread { status.set(route.get("createInternetRadioStation", listOf("f" to "json")).status) }
+                caller.start()
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                while (route.heldAnswers < 1 && System.nanoTime() < deadline) Thread.sleep(10)
+                route.clearFaults()
+                caller.join(10_000)
+                assertEquals(200, status.get())
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun anInjectedAnswerIsGivenInsteadOfTheLiveOneAndTheLiveServerNeverSeesTheRequest() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                route.answerWith(setOf("getInternetRadioStations"), 404, "text/plain", "404 page not found")
+                val other = route.get("ping", listOf("f" to "json"))
+                assertEquals("another operation is forwarded", 200, other.status)
+                assertEquals(1, fake.requestCount)
+                repeat(2) {
+                    val injected = route.get("getInternetRadioStations", listOf("f" to "json"))
+                    assertEquals(404, injected.status)
+                    assertEquals("text/plain", injected.contentType?.substringBefore(';'))
+                    assertEquals("404 page not found", injected.body)
+                }
+                assertEquals("the live server saw only the ping", 1, fake.requestCount)
+                assertEquals("the route counts what reached it", 3, route.requestCount)
+                assertEquals(2, route.injectedAnswers)
+                assertEquals("the other fault counters are untouched", 0, route.replacedAnswers)
+                route.recorder.assertNoProblems()
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun anInjectedAnswerWithoutABodyOrAContentTypeHasNeitherAndOnlyTheGivenNumberOfThemIsGiven() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                route.answerWith(setOf("getInternetRadioStations"), 501, null, "", times = 1)
+                val injected = route.get("getInternetRadioStations", listOf("f" to "json"))
+                assertEquals(501, injected.status)
+                assertEquals("no body", 0, injected.bytes.size)
+                assertEquals("no content type", null, injected.contentType)
+                assertEquals("nothing reached the live server", 0, fake.requestCount)
+                val next = route.get("getInternetRadioStations", listOf("f" to "json"))
+                assertEquals("after the given number the live answer is used", 200, next.status)
+                assertEquals(1, fake.requestCount)
+                assertEquals(1, route.injectedAnswers)
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
+
+    @Test
+    fun anInjectedJsonErrorIsReadByTheClientAndClearingTheFaultsRestoresForwarding() {
+        val fake = fakeLive { MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(okEnvelope).build() }
+        try {
+            val route = LiveRoute(sut, liveBaseUrl = addressOf(fake), recording = false, withLedger = false)
+            val failure = runRoute(route) {
+                val body = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":0,"message":"Error creating response."}}}"""
+                route.answerWith(setOf("getInternetRadioStations"), 200, "application/json", body)
+                val injected = route.get("getInternetRadioStations", listOf("f" to "json"))
+                assertEquals(200, injected.status)
+                assertEquals(body, injected.body)
+                route.clearFaults()
+                assertEquals("forwarded again", okEnvelope, route.get("getInternetRadioStations", listOf("f" to "json")).body)
+                assertEquals("the count of injected answers is kept", 1, route.injectedAnswers)
+                assertEquals(1, fake.requestCount)
+            }
+            assertEquals(null, failure)
+        } finally {
+            fake.shutdown()
+        }
+    }
 }

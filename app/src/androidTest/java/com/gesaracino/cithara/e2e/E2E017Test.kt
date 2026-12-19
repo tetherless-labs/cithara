@@ -513,7 +513,7 @@ class E2E017Test {
     /**
      * FEAT-SET-08 (TC-SET-08-E): Settings > Home and lists > Sections shown has three switches, "Show podcast", "Show radio"
      * and "Show music directories", all on. On, Home has its Podcast and Radio tabs and asks for what they show
-     * (`getPodcasts` or `getNewestPodcasts`, `getInternetRadioStations`: a server without the operation is asked once, and
+     * (`getPodcasts` or `getNewestPodcasts`, `getInternetRadioStations`: a server without the operation is asked again at each visit, and
      * says so); Library has its Music folders section. Off, Home is built without the tabs and sends none of those
      * requests, and Library has no Music folders section. A tab comes back with its switch.
      */

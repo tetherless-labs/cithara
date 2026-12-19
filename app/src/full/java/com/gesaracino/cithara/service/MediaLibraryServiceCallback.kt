@@ -114,9 +114,12 @@ class MediaLibrarySessionCallback(
      * that fails, by exception or by error, becomes the message row. An empty list and a list are
      * returned as they are. The message row is not a source of a queue, so it never reaches the cache.
      *
-     * With no network, or the server marked unreachable, what the saved library answers
-     * ([savedServes]) is asked of the repository, which sends no request; the message row stands in
-     * only when nothing is saved (OUX-3.05).
+     * With no network, or the server marked unreachable, what the saved library answers, and the
+     * folders the phone's HTTP cache holds ([savedServes]), are asked of the repository, which sends
+     * no request. The message row stands in when nothing comes back: an empty list, an error or an
+     * exception all mean nothing is saved or cached, so it says no connection with no network and
+     * that the server does not answer when only the server is away. Online, a failed request is the
+     * server's failure as before.
      */
     private fun guarded(
         needsServer: Boolean,
@@ -125,6 +128,8 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val before = fallback.beforeRequest(needsServer, savedServes)
         substitute(before)?.let { return it }
+
+        val letThrough = before == CarBrowseFallback.Verdict.SAVED_LIBRARY
 
         val future = try {
             request()
@@ -137,7 +142,8 @@ class MediaLibrarySessionCallback(
             Throwable::class.java,
             { t ->
                 Log.w(TAG, "Request failed: ${t?.message}")
-                substitute(fallback.afterFailure(needsServer)) ?: Futures.immediateFailedFuture(t)
+                val verdict = if (letThrough) fallback.whenSavedIsEmpty() else fallback.afterFailure(needsServer)
+                substitute(verdict) ?: Futures.immediateFailedFuture(t)
             },
             MoreExecutors.directExecutor()
         )
@@ -145,8 +151,8 @@ class MediaLibrarySessionCallback(
         return Futures.transformAsync(
             recovered,
             { result ->
-                // nothing saved: the message row opens Downloads, a blank screen would not
-                val nothingSaved = before == CarBrowseFallback.Verdict.SAVED_LIBRARY && isEmptyList(result)
+                // nothing saved or cached (empty, or an error): the message row opens Downloads, a blank screen would not
+                val nothingSaved = letThrough && (isEmptyList(result) || result.resultCode != LibraryResult.RESULT_SUCCESS)
                 val verdict = if (nothingSaved) fallback.whenSavedIsEmpty() else fallback.afterResult(needsServer, result)
                 substitute(verdict) ?: Futures.immediateFuture(result)
             },
@@ -173,7 +179,7 @@ class MediaLibrarySessionCallback(
                     Callable { runCatching { carInputs.serverName() }.getOrNull() },
                     carInputs.executor
                 ),
-                { name -> carMessages.messageRow(noNetwork = false, serverName = name) },
+                { name -> carMessages.messageRow(noNetwork = false, serverName = name, status = carInputs.connectionStatus()) },
                 MoreExecutors.directExecutor()
             )
     }
@@ -212,7 +218,7 @@ class MediaLibrarySessionCallback(
             )
         }
 
-        val futureQueue = resolveQueueForItem(firstItem, mediaItems)
+        val futureQueue = resolveQueueForItem(mediaSession, firstItem, mediaItems)
 
         return Futures.transform(
             futureQueue,
@@ -272,7 +278,7 @@ class MediaLibrarySessionCallback(
             )
         }
 
-        return resolveQueueForItem(firstItem, mediaItems)
+        return resolveQueueForItem(mediaSession, firstItem, mediaItems)
     }
 
     private fun isRadio(item: MediaItem): Boolean {
@@ -305,7 +311,15 @@ class MediaLibrarySessionCallback(
         )
     }
 
+    /**
+     * The queue a tapped item stands for. A mix started from the car (Made for you, an artist's
+     * instant mix) needs the server: with no network, or the server marked unreachable, no request
+     * is sent and the future fails; a request that fails (an exception, or an error answer other
+     * than an unknown id) fails it too. Media3 ignores a failed request, so what is playing keeps
+     * playing and no queue is saved, and the driver is told why once ([tellAboutServerFailure]).
+     */
     private fun resolveQueueForItem(
+        mediaSession: MediaSession,
         firstItem: MediaItem,
         mediaItems: List<MediaItem>
     ): ListenableFuture<List<MediaItem>> {
@@ -329,14 +343,7 @@ class MediaLibrarySessionCallback(
                 val artistId = withoutPrefix.substringAfter("]")
                 val count = countStr.toIntOrNull() ?: ConstantsAA.NUMBER_OF_TRACKS_IN_SMALL_MIX
 
-                // connect handle
-                MediaServiceExtensionRegistry.handler = TracksChangedExtension(automotiveRepository)
-
-                Futures.transform(
-                    automotiveRepository.getInstantMix(artistId, count),
-                    { it.value ?: emptyList() },
-                    MoreExecutors.directExecutor()
-                )
+                resolveMix(mediaSession) { automotiveRepository.getInstantMix(artistId, count) }
             }
 
             firstItem.mediaId.startsWith(ConstantsAA.MADE_FOR_YOU_SOURCE) -> {
@@ -347,14 +354,7 @@ class MediaLibrarySessionCallback(
                 val mixType = withoutPrefix.substringAfter("]")
                 val count = countStr.toIntOrNull() ?: ConstantsAA.NUMBER_OF_TRACKS_IN_SMALL_MIX
 
-                // connect handle
-                MediaServiceExtensionRegistry.handler = TracksChangedExtension(automotiveRepository)
-
-                Futures.transform(
-                    automotiveRepository.getMadeForYou(mixType, count),
-                    { it.value ?: emptyList() },
-                    MoreExecutors.directExecutor()
-                )
+                resolveMix(mediaSession) { automotiveRepository.getMadeForYou(mixType, count) }
             }
 
             else -> {
@@ -406,6 +406,39 @@ class MediaLibrarySessionCallback(
             },
             MoreExecutors.directExecutor()
         )
+    }
+
+    /**
+     * The items of a mix, asked of the server with [request]. Offline: no request, no extender, a
+     * failed future. Otherwise the answer is mapped like [itemsOf] does (an unknown id is an empty
+     * list), and whatever fails tells the driver, once.
+     */
+    private fun resolveMix(
+        mediaSession: MediaSession,
+        request: () -> ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>
+    ): ListenableFuture<List<MediaItem>> {
+        val resolved: ListenableFuture<List<MediaItem>> = try {
+            if (carInputs.isOffline()) {
+                Futures.immediateFailedFuture(VoiceQueryFailure(VoiceFailureReason.SERVER))
+            } else {
+                // connect handle
+                MediaServiceExtensionRegistry.handler = TracksChangedExtension(automotiveRepository)
+                itemsOf(request())
+            }
+        } catch (e: Exception) {
+            Futures.immediateFailedFuture(e)
+        }
+        Futures.addCallback(resolved, object : FutureCallback<List<MediaItem>> {
+            override fun onSuccess(result: List<MediaItem>?) = Unit
+
+            override fun onFailure(t: Throwable) {
+                if (t is CancellationException) return
+                Log.w(TAG, "Mix failed: $t")
+                val signedOut = (t as? VoiceQueryFailure)?.reason == VoiceFailureReason.SIGNED_OUT
+                if (signedOut) tellAboutSignIn(mediaSession) else tellAboutMixFailure(mediaSession)
+            }
+        }, MoreExecutors.directExecutor())
+        return resolved
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -674,31 +707,60 @@ class MediaLibrarySessionCallback(
         runCatching {
             when (reason) {
                 VoiceFailureReason.NOTHING_FOUND ->
-                    // "Nothing found for “”" says nothing: an empty library has no message
+                    // "No results for “”" says nothing: an empty query has no message
                     if (query.isNotEmpty()) sendError(mediaSession, carMessages.nothingFound(query))
 
-                VoiceFailureReason.SIGNED_OUT ->
-                    carMessages.signIn(carInputs.openAppIntent()).sessionError?.let { sendError(mediaSession, it) }
+                VoiceFailureReason.SIGNED_OUT -> tellAboutSignIn(mediaSession)
 
-                VoiceFailureReason.SERVER ->
-                    if (!carInputs.isDeviceConnected()) {
-                        sendError(mediaSession, carMessages.serverUnavailable(noNetwork = true, serverName = null))
-                    } else {
-                        // the name may come from the database: not on the thread that completed the request
-                        carInputs.executor.execute {
-                            runCatching {
-                                val name = runCatching { carInputs.serverName() }.getOrNull()
-                                sendError(mediaSession, carMessages.serverUnavailable(noNetwork = false, serverName = name))
-                            }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
-                        }
-                    }
+                VoiceFailureReason.SERVER -> tellAboutServerFailure(mediaSession)
+            }
+        }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
+    }
+
+    /**
+     * The sign-in notice, with the action that opens the app. Shared by voice queries and mixes: the code is
+     * AUTHENTICATION_EXPIRED, as for the browse sign-in state (see [SessionNotices.signIn]); sent non-fatal; observed on the head unit
+     * (Android Auto 18.1), not documented: it is not displayed.
+     */
+    private fun tellAboutSignIn(mediaSession: MediaSession) {
+        runCatching {
+            sendError(mediaSession, carMessages.mixSignIn(carInputs.openAppIntent()))
+        }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
+    }
+
+    /**
+     * A mix that failed: "No connection" without a network, the server's title when the server is marked
+     * unreachable, otherwise the mix wording the instant-mix button uses.
+     */
+    private fun tellAboutMixFailure(mediaSession: MediaSession) {
+        if (!carInputs.isDeviceConnected() || carInputs.isServerUnreachable()) {
+            tellAboutServerFailure(mediaSession)
+        } else {
+            runCatching { sendError(mediaSession, carMessages.mixFailed()) }
+                .onFailure { Log.w(TAG, "Could not tell the driver: $it") }
+        }
+    }
+
+    /** "No network", or the server's name when the device is connected. Shared by voice queries and mixes. */
+    private fun tellAboutServerFailure(mediaSession: MediaSession) {
+        runCatching {
+            if (!carInputs.isDeviceConnected()) {
+                sendError(mediaSession, carMessages.serverUnavailable(noNetwork = true, serverName = null))
+            } else {
+                // the name may come from the database: not on the thread that completed the request
+                carInputs.executor.execute {
+                    runCatching {
+                        val name = runCatching { carInputs.serverName() }.getOrNull()
+                        sendError(mediaSession, carMessages.serverUnavailable(noNetwork = false, serverName = name, status = carInputs.connectionStatus()))
+                    }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
+                }
             }
         }.onFailure { Log.w(TAG, "Could not tell the driver: $it") }
     }
 
     private fun sendError(mediaSession: MediaSession, error: SessionError) {
         carInputs.mainExecutor.execute {
-            runCatching { mediaSession.sendError(error) }.onFailure { Log.w(TAG, "sendError failed: $it") }
+            sendNotice(mediaSession, error, TAG)
         }
     }
 
@@ -783,26 +845,47 @@ class MediaLibrarySessionCallback(
     /** The downloaded songs that match [query]; the message row when there are none. */
     private fun searchSaved(query: String): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val saved = runCatching { automotiveRepository.searchSaved(query) }.getOrNull()
-            ?: Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), null))
+            ?: Futures.immediateFailedFuture(IllegalStateException("Offline search did not start"))
         val answered = Futures.catching(
             saved,
             Throwable::class.java,
             { t ->
                 Log.w(TAG, "Offline search failed: ${t?.message}")
-                LibraryResult.ofItemList(ImmutableList.of<MediaItem>(), null)
+                LibraryResult.ofError<ImmutableList<MediaItem>>(SessionError.ERROR_UNKNOWN)
             },
             MoreExecutors.directExecutor()
         )
         return Futures.transformAsync(
             answered,
             { result ->
-                if (isEmptyList(result) || result.resultCode != LibraryResult.RESULT_SUCCESS) {
-                    substitute(fallback.whenSavedIsEmpty())!!
-                } else {
+                when {
+                    // the search ran and found nothing: the phone's search heading
+                    result.resultCode == LibraryResult.RESULT_SUCCESS && isEmptyList(result) -> noMatchRow()
+                    // the search did not run: it says nothing about matches, so the status title, as before
+                    result.resultCode != LibraryResult.RESULT_SUCCESS ->
+                        substitute(fallback.whenSavedIsEmpty()) ?: noMatchRow()
                     // every match is a download: the marks say so
-                    markDownloads(Futures.immediateFuture(result))
+                    else -> markDownloads(Futures.immediateFuture(result))
                 }
             },
+            MoreExecutors.directExecutor()
+        )
+    }
+
+    /** The message row of an offline search that matched nothing: its heading is the phone's search text. */
+    private fun noMatchRow(): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        if (fallback.whenSavedIsEmpty() == CarBrowseFallback.Verdict.NO_NETWORK) {
+            return Futures.immediateFuture(
+                carMessages.messageRow(carMessages.noMatchHeading(noNetwork = true, serverName = null))
+            )
+        }
+        // the name may come from the database: not on the thread that completed the request
+        return Futures.transform(
+            Futures.submit(
+                Callable { runCatching { carInputs.serverName() }.getOrNull() },
+                carInputs.executor
+            ),
+            { name -> carMessages.messageRow(carMessages.noMatchHeading(noNetwork = false, serverName = name)) },
             MoreExecutors.directExecutor()
         )
     }

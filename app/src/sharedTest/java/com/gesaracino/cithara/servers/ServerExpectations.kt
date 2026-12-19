@@ -58,6 +58,9 @@ data class DatasetCounts(
  * @property unsettledAlbumCases ids of the dataset's cases whose effect on the album count is not
  * documented yet; the recording run settles them (the count may then differ from the documented one)
  * @property unsettledSongCases the same for the song count
+ * @property radioWriters the account roles that may create, update and delete radio stations, with the evidence in the comment of each server below. A role that is not listed
+ * is refused by the server. Empty for a server without radio. A real run that contradicts this is a failing case; the
+ * set is corrected only with evidence, never to make a case pass.
  */
 class ServerExpectation internal constructor(
     val name: String,
@@ -73,12 +76,16 @@ class ServerExpectation internal constructor(
     val songDelta: Int,
     val unsettledAlbumCases: Set<String>,
     val unsettledSongCases: Set<String>,
+    val radioWriters: Set<AccountRole> = emptySet(),
 ) {
     /** False when the matrix says the server has no handler for [operation] (`getPodcasts.view` is `getPodcasts`). */
     fun supportsOperation(operation: String): Boolean = operation.removeSuffix(".view") !in unsupportedOperations
 
     /** True when the server declares the OpenSubsonic extension [extension] (the name is case sensitive). */
     fun declaresExtension(extension: String): Boolean = extension in extensions
+
+    /** True when an account of [role] may create, update and delete radio stations on this server (see [radioWriters]). */
+    fun mayWriteRadio(role: AccountRole): Boolean = role in radioWriters
 
     /** True when `init.sh` creates the account [role] on this server. */
     fun hasAccount(role: AccountRole): Boolean = role in accounts
@@ -135,6 +142,8 @@ object ServerExpectations {
         songDelta = 0,
         unsettledAlbumCases = setOf("t-noalbum-01"),
         unsettledSongCases = UNSETTLED_FORMATS,
+        // Radio: none. Every radio operation is "not supported" (matrix; INTEG-026 aServerWithoutRadioAnswersNotSupportedOnEveryRadioOperation).
+        radioWriters = emptySet(),
     )
 
     val NAVIDROME = ServerExpectation(
@@ -157,6 +166,9 @@ object ServerExpectations {
         songDelta = 0,
         unsettledAlbumCases = setOf("al-comp-bare", "t-noalbum-01"),
         unsettledSongCases = UNSETTLED_FORMATS,
+        // Radio writes: administrator only. An ordinary (USER) and the SPECIAL account get Subsonic error 50 on a create
+        // (an end-to-end run of E2E016, and the real-server run of 2026-12-16 with a raw createInternetRadioStation per role).
+        radioWriters = setOf(AccountRole.ADMIN),
     )
 
     val GONIC = ServerExpectation(
@@ -173,6 +185,9 @@ object ServerExpectations {
         songDelta = 0,
         unsettledAlbumCases = setOf("al-single", "t-noalbum-01"),
         unsettledSongCases = UNSETTLED_FORMATS,
+        // Radio writes: administrator only. USER, SPECIAL and LIMITED get Subsonic error 50 on a create (real-server run of
+        // 2026-12-16, a raw createInternetRadioStation per role, status failed, error 50).
+        radioWriters = setOf(AccountRole.ADMIN),
     )
 
     val AMPACHE = ServerExpectation(
@@ -194,6 +209,9 @@ object ServerExpectations {
         songDelta = 0,
         unsettledAlbumCases = setOf("al-comp-noaa", "al-comp-bare", "t-noalbum-01"),
         unsettledSongCases = UNSETTLED_FORMATS,
+        // Radio writes: administrator only (access level 75). USER, SPECIAL and LIMITED get Subsonic error 50 on a create
+        // (real-server run of 2026-12-16, a raw createInternetRadioStation per role, status failed, error 50).
+        radioWriters = setOf(AccountRole.ADMIN),
     )
 
     val NEXTCLOUD = ServerExpectation(
@@ -213,6 +231,9 @@ object ServerExpectations {
         songDelta = 0,
         unsettledAlbumCases = setOf("t-noalbum-01"),
         unsettledSongCases = UNSETTLED_FORMATS,
+        // Radio writes: every user. Stations are per user in Nextcloud Music; both ADMIN and USER got ok on a create
+        // (real-server run of 2026-12-16, a raw createInternetRadioStation per role).
+        radioWriters = setOf(AccountRole.ADMIN, AccountRole.USER),
     )
 
     /** Every server, in the gate's order. */

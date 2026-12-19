@@ -441,6 +441,7 @@ class SupportSelfTest {
 
     @Test
     fun aFailingOpenFindingCaseIsRecordedAsExpectedAndDoesNotFail() {
+        ServerUnderTest.parse("navidrome", "http://127.0.0.1:4601", secretsText("USER_USER='u'", "USER_SECRET='$fakeSecret'"))
         val file = ledgerFile()
 
         val failure = run(rule(file), describe(Annotated::class.java, "finding")) {
@@ -448,8 +449,32 @@ class SupportSelfTest {
         }
 
         assertNull("an expected failure must not fail the run", failure)
-        assertEquals(listOf(listOf("support.SupportSelfTest\$Annotated.finding", "selftest", "open finding", "expected failure (F-90)")), rows(file))
-        assertFalse("the failure message is not kept", file.readText().contains("answered"))
+        assertEquals(
+            listOf(listOf("support.SupportSelfTest\$Annotated.finding", "selftest", "open finding", "expected failure (F-90): AssertionError: the server answered something with <redacted> in it")),
+            rows(file),
+        )
+        assertFalse("the ledger holds a secret", file.readText().contains(fakeSecret))
+    }
+
+    @Test
+    fun theSignatureOfAnExpectedFailureHoldsNoUrlQueryOrSecondLineAndIsBounded() {
+        ServerUnderTest.parse("navidrome", "http://127.0.0.1:4601", secretsText("USER_USER='u'", "USER_SECRET='$fakeSecret'"))
+        val file = ledgerFile()
+        val ledger = rule(file)
+        val description = describe(Annotated::class.java, "finding")
+
+        assertNull(run(ledger, description) { throw java.io.IOException("GET http://127.0.0.1:4601/rest/ping.view?u=bob&t=abc failed\nsecond line") })
+        assertNull(run(ledger, description) { throw IllegalStateException("bad /rest/x?p=$fakeSecret&s=1 now") })
+        assertNull(run(ledger, description) { throw IllegalStateException("x".repeat(400)) })
+        assertNull(run(ledger, description) { throw IllegalStateException() })
+
+        val reasons = rows(file).map { it[3] }
+        assertEquals("expected failure (F-90): IOException: GET <url> failed", reasons[0])
+        assertEquals("expected failure (F-90): IllegalStateException: bad /rest/x<query> now", reasons[1])
+        assertEquals("expected failure (F-90): IllegalStateException: " + "x".repeat(160 - "IllegalStateException: ".length), reasons[2])
+        assertEquals("expected failure (F-90): IllegalStateException", reasons[3])
+        assertFalse(file.readText().contains(fakeSecret) || file.readText().contains("second line") || file.readText().contains("t=abc"))
+        assertEquals("header and four rows", 5, file.readLines().size)
     }
 
     @Test
@@ -461,7 +486,8 @@ class SupportSelfTest {
         assertNull(run(ledger, description) { throw IllegalStateException("not an assertion") })
         assertNull(run(ledger, description) { throw java.io.IOException("connection refused") })
 
-        assertEquals(2, rows(file).count { it[3] == "expected failure (F-90)" })
+        assertEquals(2, rows(file).count { it[3].startsWith("expected failure (F-90): ") })
+        assertEquals(listOf("IllegalStateException: not an assertion", "IOException: connection refused"), rows(file).map { it[3].substringAfter("): ") })
     }
 
     @Test
@@ -495,7 +521,7 @@ class SupportSelfTest {
         assertNull(run(ledger, describe(AnnotatedClass::class.java, "any")) { throw AssertionError("x") })
         assertNull(run(ledger, describe(AnnotatedClass::class.java, "override")) { throw AssertionError("x") })
 
-        assertEquals(listOf("expected failure (F-91)", "expected failure (F-92)"), rows(file).map { it[3] })
+        assertEquals(listOf("expected failure (F-91): AssertionError: x", "expected failure (F-92): AssertionError: x"), rows(file).map { it[3] })
     }
 
     @Test

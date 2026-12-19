@@ -82,6 +82,7 @@
     <string name="pending_change_kind_bookmark">Segnalibro</string>
     <string name="pending_change_kind_queue">Coda di riproduzione</string>
     <string name="pending_change_state_waiting">In attesa</string>
+    <string name="pending_change_state_server_problem">Problema del server, riproverò</string>
     <string name="pending_change_state_sign_in">Serve l\'accesso</string>
     <string name="pending_change_state_refused">Non accettata dal server</string>
     <string name="pending_change_state_uncertain">Non confermata</string>
@@ -1219,17 +1220,15 @@
     <string name="aa_by_app">Creato da Cithara</string>
     <string name="aa_root_folder">Cartella principale</string>
     <string name="aa_downloads_still_work">I brani scaricati funzionano ancora</string>
-    <string name="aa_sign_in_message">Accedi a Cithara sul telefono</string>
+    <string name="aa_sign_in_message">Accedi a Cithara sul telefono quando puoi farlo in sicurezza</string>
     <string name="aa_open_app_action">Apri Cithara</string>
-    <string name="aa_voice_nothing_found">Nessun risultato per “%1$s”</string>
     <!-- Buttons shown by the car screen, the lock screen and the media notification -->
     <string name="session_instant_mix_start">Avvia mix istantaneo</string>
     <string name="session_instant_mix_stop">Ferma mix istantaneo</string>
-    <string name="session_instant_mix_busy">Il mix istantaneo sta arrivando. Riprova tra qualche secondo.</string>
     <string name="session_play_pause">Riproduci/Pausa</string>
     <string name="session_error_server_refused">Il server ha rifiutato la modifica</string>
     <string name="session_error_generic">Si è verificato un errore</string>
-    <string name="session_trial_ended">La prova di Cithara è terminata. Apri Cithara sul telefono per sbloccare l\'app.</string>
+    <string name="session_trial_ended">Prova terminata. Sblocca Cithara sul telefono quando puoi farlo in sicurezza.</string>
 
     <!-- Text that used to be written in the code -->
     <string name="album_count_info">Numero di album: %1$d</string>
@@ -1412,7 +1411,7 @@
     <string name="podcast_release_unknown_duration">Durata sconosciuta</string>
     <string name="radio_editor_dialog_added">Stazione radio aggiunta</string>
     <string name="radio_editor_dialog_updated">Stazione radio aggiornata</string>
-    <string name="radio_dialog_not_supported_snackbar">La gestione delle radio su internet non è supportata da questo server.</string>
+    <string name="radio_editor_dialog_deleted">Stazione radio eliminata</string>
     <string name="radio_editor_source_label">Salva in</string>
     <string name="radio_editor_source_server">Server</string>
     <string name="radio_editor_source_local">Locale</string>
@@ -1589,7 +1588,33 @@
     <string name="radio_conflict_message">La modifica salvata è conservata su questo dispositivo. Rivedila prima di riprovare.</string>
     <string name="radio_refused_title">Impossibile salvare la stazione</string>
     <string name="radio_refused_message">Il server non ha accettato questa modifica. Scartala per vedere la versione del server.</string>
+    <string name="radio_pending_not_supported">Non supportata da questo server</string>
+    <string name="radio_pending_not_allowed">Non consentita per il tuo account</string>
+    <string name="radio_pending_server_problem">Il server non risponde, riproverò</string>
+    <string name="radio_not_supported_title">Stazioni radio non supportate</string>
+    <string name="radio_not_supported_message">Questo server non supporta le stazioni radio su internet. Non è stato inviato nulla.</string>
+    <string name="radio_not_allowed_title">Gestione delle stazioni non consentita</string>
+    <string name="radio_not_allowed_before_message">Il tuo account non può gestire le stazioni radio su questo server. Non è stato inviato nulla.</string>
+    <string name="radio_not_allowed_after_message">Il server non ha consentito questa modifica: il tuo account non può gestire le stazioni radio.</string>
+    <string name="radio_sign_in_title">Accesso richiesto</string>
+    <string name="radio_sign_in_message">Questa stazione verrà inviata dopo l’accesso. In alternativa puoi tenerla su questo dispositivo.</string>
+    <string name="radio_sign_in_change_message">Questa modifica verrà inviata dopo l’accesso.</string>
+    <string name="radio_server_problem_title">Il server non risponde normalmente</string>
+    <string name="radio_server_problem_message">Questa modifica non è ancora stata consegnata perché il server non risponde normalmente. L’app riproverà.</string>
+    <string name="radio_keep_on_device">Tieni su questo dispositivo</string>
+    <string name="radio_kept_on_device">Stazione tenuta su questo dispositivo</string>
+    <string name="radio_keep_failed">Impossibile tenere la stazione su questo dispositivo. Potrebbe essere cambiata.</string>
+    <string name="radio_dialog_not_supported_add">Questo server non supporta le stazioni radio su internet. Scegli “Salva in: Locale” per tenere la stazione su questo dispositivo.</string>
+    <string name="radio_dialog_not_supported_edit">Questo server non supporta le stazioni radio su internet.</string>
+    <string name="radio_list_unavailable_saved_only">Le stazioni radio di questo server non sono disponibili al momento. Vengono mostrate le stazioni salvate su questo telefono.</string>
+    <string name="radio_list_unavailable_nothing_saved">Le stazioni radio di questo server non sono disponibili al momento.</string>
+    <string name="pending_change_state_not_supported">Non supportata dal server</string>
+    <string name="pending_change_state_not_allowed">Non consentita per questo account</string>
     <string name="radio_conflict_discard">Scarta la mia modifica</string>
+    <string name="radio_discard_change">Scarta</string>
+    <string name="radio_not_saved_message_new">Non è stato possibile salvare questa modifica sul server. Tieni la stazione su questo dispositivo oppure scarta la modifica.</string>
+    <string name="radio_not_saved_message">Non è stato possibile salvare questa modifica sul server. Scartala per vedere la versione del server.</string>
+    <string name="pending_change_state_not_saved">Impossibile salvare</string>
     <string name="radio_conflict_discard_failed">Impossibile scartare la modifica. Riprova.</string>
     <string name="radio_pending_subtitle">%1$s · %2$s</string>
     <string name="radio_candidate_title">Conferma la stazione corrispondente</string>

@@ -60,6 +60,15 @@ public interface DownloadDao {
     @Query("SELECT * FROM download WHERE server_id = :serverId AND genre = :genre COLLATE NOCASE AND download_state = 1 AND (type IS NULL OR type NOT IN ('podcast', 'podcastepisode')) ORDER BY album, album_id, disc_number, track, title")
     List<Download> getCompletedByGenreSync(String serverId, String genre);
 
+    /**
+     * The completed podcast episode downloads of one server, newest first by publish date (the created
+     * date when the server sends none). An episode download is the episode's stream id saved with the
+     * episode's own type and date: an episode without a date comes last,
+     * and ties are by title then id so the order never changes between reads.
+     */
+    @Query("SELECT * FROM download WHERE server_id = :serverId AND download_state = 1 AND type IN ('podcast', 'podcastepisode') ORDER BY created DESC, title, id")
+    List<Download> getCompletedEpisodesSync(String serverId);
+
     /** The completed songs whose year is in [fromYear, toYear], either bound inclusive. */
     @Query("SELECT * FROM download WHERE server_id = :serverId AND year BETWEEN :fromYear AND :toYear AND download_state = 1 AND (type IS NULL OR type NOT IN ('podcast', 'podcastepisode')) ORDER BY year, album, album_id, disc_number, track, title")
     List<Download> getCompletedByYearRangeSync(String serverId, int fromYear, int toYear);

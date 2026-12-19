@@ -6,10 +6,17 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Condition
+import androidx.test.uiautomator.UiDevice
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.LibraryGraph
+import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.radio.RadioOutbox
+import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.e2e.screens.AlbumMenuRobot
 import com.gesaracino.cithara.e2e.screens.AlbumRobot
 import com.gesaracino.cithara.e2e.screens.BottomBar
@@ -44,6 +51,7 @@ import com.gesaracino.cithara.e2e.support.PlaybackProbe
 import com.gesaracino.cithara.e2e.support.Provisioner
 import com.gesaracino.cithara.e2e.support.StateReset
 import com.gesaracino.cithara.e2e.support.reportE2e
+import com.gesaracino.cithara.servers.AccountRole
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
 import com.gesaracino.cithara.subsonic.models.PodcastChannel
@@ -72,11 +80,17 @@ import retrofit2.Call
  * feature that the inventory marks automatable (`TC-xxx-nn-E`); the test of FEAT-XXX-nn is named
  * after what it checks, and its KDoc names the feature.
  *
- * **Run it as the administrator** (`run-e2e.sh <server> <serial> --reuse --class
- * com.gesaracino.cithara.e2e.E2E016Test --role ADMIN`): radio writes and podcast management need the
- * administrator on Navidrome, Gonic and Ampache (Nextcloud Music and LMS likewise for podcasts). With
- * another account the cases that write skip with `needs configuration`. Opt-in like every end-to-end
- * class ([E2eRule]).
+ * **Run it as the administrator and as an ordinary account** (`run-e2e.sh <server> <serial> --reuse --class
+ * com.gesaracino.cithara.e2e.E2E016Test --role ADMIN`, and `--role USER`): radio writes and podcast management
+ * need the administrator on Navidrome, Gonic and Ampache (Nextcloud Music and LMS likewise for podcasts). The run's
+ * role reaches the device as the instrumentation argument `e2eRole` ([E2eConfig.role]) and the radio cases are
+ * role-aware: where the role may write radio stations
+ * (`ServerExpectation.mayWriteRadio`) the add, edit and delete cases verify the success scenario (the server
+ * holds the change, the row is reconciled, no `radio-write` outbox row is left); where it may not, the add is
+ * verified as a refusal ([aStationAddedByAnAccountWithoutRadioRightsIsRefused]) and the cases that need a station
+ * put on the server by the case itself are `not applicable` (the fixture would only get error 50), never
+ * `needs configuration`. With another account the podcast cases that write skip with `needs configuration`.
+ * Opt-in like every end-to-end class ([E2eRule]).
  *
  * **Shared servers.** Everything a case creates is named `e2e-e016-<random>` (stations, playlists,
  * share descriptions) or is a channel of the local feed with a `?run=e2e-e016-<random>` address, and
@@ -278,11 +292,13 @@ class E2E016Test {
     /**
      * FEAT-RAD-01 (TC-RAD-01-E): the Radio tab lists the server's stations with their stream address, and a pull to
      * refresh brings in a station added since. Two stations of the case's own are put on the server through the app's
-     * client; the tab must show both.
+     * client; the tab must show both. Needs an account that may write radio stations (ADMIN on Navidrome, Gonic and
+     * Ampache): another role is `not applicable` before the fixture is tried.
      */
     @Test
     fun radioTabListsTheServersStations() {
         e2e.config.assumeOperationSupported("getInternetRadioStations")
+        requireRadioFixtureRole()
         provisioning.signIn(e2e.config)
         val run = runId()
         val first = serverStation(run, "-a")
@@ -299,14 +315,15 @@ class E2E016Test {
     /**
      * FEAT-RAD-02 (TC-RAD-02-E): a tap on a station plays its stream. The stream is the local Icecast mount of the aux
      * services; the player shows the station's name, and the position advances (the probe of E2E-003). A server with no
-     * radio (LMS) plays a phone-only station of the same stream: playback never asks the server.
+     * radio (LMS), or an account that may not write radio stations on its server (a USER on Navidrome, Gonic or Ampache),
+     * plays a phone-only station of the same stream: playback never asks the server. Runs under every role.
      */
     @Test
     fun aStationPlaysItsStream() {
         requireAux(RADIO_PORT, "/test.ogg")
         provisioning.signIn(e2e.config)
         val name = runId()
-        val serverSide = e2e.config.server.supportsOperation("createInternetRadioStation")
+        val serverSide = e2e.config.server.supportsOperation("createInternetRadioStation") && mayWriteRadio
         if (serverSide) serverStation(name, "")
         launchApp()
         val tab = RadioTabRobot().open()
@@ -322,11 +339,16 @@ class E2E016Test {
 
     /**
      * FEAT-RAD-03 (TC-RAD-03-E): "Add station": name, stream address and home page filled in the editor and saved; the
-     * station is in the tab, and the server holds it with the address and the home page as typed.
+     * station is in the tab at once (a saved but unsent change, shown as pending), then the server holds it with the
+     * address and the home page as typed (waited for, [SERVER_WRITE_MS]), and the app reconciles: the row shows no
+     * pending status or card and the app's outbox holds no `radio-write` row. The success scenario: it runs when the run's
+     * role may write radio stations on the server; otherwise it is `not applicable` and
+     * [aStationAddedByAnAccountWithoutRadioRightsIsRefused] covers the role (`--role ADMIN` runs this one).
      */
     @Test
     fun aStationIsAddedFromTheEditor() {
         e2e.config.assumeOperationSupported("createInternetRadioStation")
+        requireRadioWriter("the add of a station that the server accepts")
         provisioning.signIn(e2e.config)
         val name = runId()
         cleanups += { deleteStationsNamed(name) }
@@ -337,21 +359,24 @@ class E2E016Test {
         editor.save()
         editor.waitForClosed()
         tab.waitForStation(name)
-        val station = api.stations().firstOrNull { it.name == name }
-        assertNotNull("the server does not list the station that was added", station)
-        assertEquals("streamUrl", RADIO_STREAM, station!!.streamUrl)
+        val station = awaitServerStation("the server to list the station that was added") { it.name == name }
+        assertEquals("streamUrl", RADIO_STREAM, station.streamUrl)
         assertEquals("homePageUrl", RADIO_HOME, station.homePageUrl)
+        awaitReconciled(tab, name)
         step("radio add")
     }
 
     /**
      * FEAT-RAD-03, no home page (TC-RAD-03-E, F-19): the home page is optional: the app sends none when the field is
      * empty, and where the server fails a station without one (Ampache, error 0) it sends a single space, which that
-     * server stores as an empty home page (SYNC-002). Runs on every server that has the operation.
+     * server stores as an empty home page (SYNC-002). Success scenario, like [aStationIsAddedFromTheEditor]: it runs on
+     * every server that has the operation when the run's role may write radio stations (the server lists the station,
+     * waited for; the row is reconciled; no outbox row is left), and is `not applicable` otherwise.
      */
     @Test
     fun aStationWithoutAHomePageIsAdded() {
         e2e.config.assumeOperationSupported("createInternetRadioStation")
+        requireRadioWriter("the add of a station without a home page that the server accepts")
         addStationWithoutHomePage()
     }
 
@@ -375,16 +400,167 @@ class E2E016Test {
         editor.save()
         editor.waitForClosed(SAVE_TIMEOUT_MS)
         tab.waitForStation(name)
-        assertNotNull("the server does not list the station that was added", api.stations().firstOrNull { it.name == name })
+        awaitServerStation("the server to list the station that was added") { it.name == name }
+        awaitReconciled(tab, name)
+    }
+
+    /**
+     * The permission scenario of FEAT-RAD-03 (TC-RAD-03-E): an account that may not write radio stations (a USER,
+     * SPECIAL or LIMITED account on Navidrome, Gonic or Ampache, where the three writes are administrator-only: the
+     * server answers error 50) adds a station from the editor. The tab shows it at once as saved on the device; the
+     * server refuses, the outbox row ends `refused` and the row of the tab shows the not-allowed card ("Not allowed to
+     * manage stations", the message for a change the server refused, with Discard and Keep on this device); a further delivery request, made the way the app makes it, sends nothing and leaves the
+     * row `refused` with the same revision and attempts (no automatic retry); the server never lists the station; no
+     * success message was shown; Discard removes the station from the tab and the row from the outbox.
+     *
+     * Runs when the server has `createInternetRadioStation` and the run's role may not write radio stations. `not
+     * applicable` for a role that may (the add cases cover it; `--role ADMIN`), for a server where every account may
+     * (Nextcloud Music keeps per-user stations) and, through the operation, `unsupported` for a server with no radio (LMS).
+     */
+    @Test
+    fun aStationAddedByAnAccountWithoutRadioRightsIsRefused() {
+        e2e.config.assumeOperationSupported("createInternetRadioStation")
+        if (mayWriteRadio) {
+            val everyone = e2e.config.server.radioWriters.containsAll(AccountRole.entries)
+            E2eRule.skip(
+                E2eSkipCategory.NOT_APPLICABLE,
+                if (everyone) {
+                    "${e2e.config.server.displayName} lets every account write its own radio stations: no role is refused; the add cases cover it"
+                } else {
+                    "role ${e2e.config.role} may write radio stations on ${e2e.config.server.displayName}: the add cases cover it, and this case needs an account that may not (run with --role USER)"
+                },
+            )
+        }
+        provisioning.signIn(e2e.config)
+        val name = runId()
+        // The server must refuse; a station that exists anyway (an account that may write after all) is taken off at the end.
+        cleanups += { deleteStationsNamed(name) }
+        launchApp()
+        val tab = RadioTabRobot().open()
+        val editor = tab.openAddDialog()
+        editor.fill(name, RADIO_STREAM, RADIO_HOME)
+        editor.save()
+        editor.waitForClosed(SAVE_TIMEOUT_MS)
+        tab.waitForStation(name)
+        assertSuccessNotShown()
+
+        // The delivery ends in a refusal: the card on the row and the outbox row `refused`.
+        Ui.until("the not-allowed card on the station's row", SERVER_WRITE_MS) { tab.isNotAllowedCardShown(name) }
+        val refused = radioOutboxRows().single()
+        assertEquals("the state of the station's outbox row", OutboxProcessor.REFUSED, refused.state)
+        assertEquals("the row's status", Ui.string(R.string.radio_pending_not_allowed), tab.pendingStatusOf(name))
+        assertTrue("the card does not carry the message of a refusal after sending", tab.isNotAllowedAfterMessageShown(name))
+        assertTrue("the card does not offer Discard", tab.isDiscardOffered(name))
+        assertTrue("the card does not offer Keep on this device", tab.isKeepOffered(name))
+        assertSuccessNotShown()
+        assertTrue("the server lists a station that its account may not write", api.stations().none { it.name == name })
+
+        // Another delivery, asked for as the app asks for it (LibraryGraph.requestOutboxWork: on a start, on an account's
+        // sign-in, when offline mode ends): nothing is sent and the row stays as it was.
+        val window = RequestLog.mark()
+        LibraryGraph.requestOutboxWork()
+        val changed = remainsFor(RETRY_WATCH_MS) {
+            val row = radioOutboxRows().singleOrNull()
+            row != null && row.state == refused.state && row.revision == refused.revision && row.attempts == refused.attempts
+        }
+        assertTrue("the refused row changed after another delivery request (state, revision or attempts)", changed)
+        assertEquals("createInternetRadioStation requests after the refusal", 0, window.count("createInternetRadioStation"))
+        assertTrue("the not-allowed card went", tab.isNotAllowedCardShown(name))
+        assertTrue("the server lists the refused station", api.stations().none { it.name == name })
+        assertSuccessNotShown()
+
+        // Discard: the station leaves the tab and the outbox.
+        tab.discardFromCard(name)
+        tab.waitForStationGone(name)
+        Ui.until("the outbox to hold no radio write after Discard", RECONCILE_MS) { radioOutboxRows().isEmpty() }
+        assertTrue("the server lists the discarded station", api.stations().none { it.name == name })
+        step("radio add refused")
+    }
+
+    /**
+     * A new station that the server refused because the account may not write radio is kept on this device: the card's
+     * "Keep on this device" removes the outbox row, adds one station of the device (same name, stream address and home
+     * page; the row has the Local badge and no pending status), shows "Station kept on this device" and sends nothing
+     * to the server (it lists no such station, and a further delivery request sends no create request). Same
+     * preconditions as [aStationAddedByAnAccountWithoutRadioRightsIsRefused] (`--role USER`).
+     */
+    @Test
+    fun aRefusedNewStationIsKeptOnThisDevice() {
+        e2e.config.assumeOperationSupported("createInternetRadioStation")
+        if (mayWriteRadio) {
+            val everyone = e2e.config.server.radioWriters.containsAll(AccountRole.entries)
+            E2eRule.skip(
+                E2eSkipCategory.NOT_APPLICABLE,
+                if (everyone) {
+                    "${e2e.config.server.displayName} lets every account write its own radio stations: no role is refused; the add cases cover it"
+                } else {
+                    "role ${e2e.config.role} may write radio stations on ${e2e.config.server.displayName}: this case needs an account that may not (run with --role USER)"
+                },
+            )
+        }
+        provisioning.signIn(e2e.config)
+        val name = runId()
+        cleanups += { deleteStationsNamed(name) }
+        cleanups += { deleteLocalStationsNamed(name) }
+        launchApp()
+        val tab = RadioTabRobot().open()
+        val editor = tab.openAddDialog()
+        editor.fill(name, RADIO_STREAM, RADIO_HOME)
+        editor.save()
+        editor.waitForClosed(SAVE_TIMEOUT_MS)
+        tab.waitForStation(name)
+        Ui.until("the not-allowed card on the station's row", SERVER_WRITE_MS) { tab.isNotAllowedCardShown(name) }
+        assertEquals("the state of the station's outbox row", OutboxProcessor.REFUSED, radioOutboxRows().single().state)
+        assertTrue("the card does not offer Keep on this device", tab.isKeepOffered(name))
+
+        val window = RequestLog.mark()
+        tab.keepOnDeviceFromCard(name)
+        assertTrue("the app did not confirm that the station was kept on the device", Feedback.isShown(R.string.radio_kept_on_device, Ui.ACTION_TIMEOUT_MS))
+        Ui.until("the station's row to be a station of the device without a pending status or card", RECONCILE_MS) {
+            tab.hasLocalBadge(name) && !tab.isPending(name) && !tab.isNotAllowedCardShown(name)
+        }
+        Ui.until("the outbox to hold no radio write after Keep", RECONCILE_MS) { radioOutboxRows().isEmpty() }
+        val local = localStationsNamed(name)
+        assertEquals("the stations of the device with this name", 1, local.size)
+        assertEquals("the kept station's stream", RADIO_STREAM, local.single().streamUrl)
+        assertTrue("the server lists the station that was kept on the device", api.stations().none { it.name == name })
+
+        // A further delivery sends nothing: the change is gone.
+        LibraryGraph.requestOutboxWork()
+        Ui.device.waitForIdle(2_000)
+        assertTrue("the outbox held a radio write again after another delivery request", remainsFor(RETRY_WATCH_MS) { radioOutboxRows().isEmpty() })
+        assertEquals("createInternetRadioStation requests after Keep", 0, window.count("createInternetRadioStation"))
+        assertTrue("the server lists the station that was kept on the device", api.stations().none { it.name == name })
+
+        // The station of the device is taken off by the case's cleanup (the database), as the server fixtures are.
+        step("radio add refused, kept on the device")
+    }
+
+    private fun localStationsNamed(name: String) =
+        AppDatabase.getInstance().internetRadioStationDao().getLocal().filter { it.name == name }
+
+    private fun deleteLocalStationsNamed(name: String) {
+        val dao = AppDatabase.getInstance().internetRadioStationDao()
+        for (station in dao.getLocal().filter { it.name == name }) dao.deleteById(station.id)
+    }
+
+    /** No message of the editor said that the station was added or updated: with the durable outbox the editor only says that it is saved on the device. */
+    private fun assertSuccessNotShown() {
+        assertFalse("the app said the station was added", Feedback.isShown(R.string.radio_editor_dialog_added, Ui.GLANCE_TIMEOUT_MS))
+        assertFalse("the app said the station was updated", Feedback.isShown(R.string.radio_editor_dialog_updated, Ui.GLANCE_TIMEOUT_MS))
     }
 
     /**
      * FEAT-RAD-04 (TC-RAD-04-E): long-press a station: the editor opens with its fields; a new name saved changes the
-     * station on the server (same id) and in the tab, and the home page is kept.
+     * station in the tab at once (pending) and then on the server (same id; waited for, [SERVER_WRITE_MS]), the home page
+     * is kept, and the app reconciles: the row shows no pending status or card and the outbox holds no `radio-write`
+     * row. Needs an account that may write radio stations (the case puts its station on the server first): another role
+     * is `not applicable`.
      */
     @Test
     fun aStationIsEditedFromTheList() {
         e2e.config.assumeOperationSupported("updateInternetRadioStation")
+        requireRadioFixtureRole()
         provisioning.signIn(e2e.config)
         val name = runId()
         serverStation(name, "")
@@ -402,19 +578,22 @@ class E2E016Test {
         editor.waitForClosed(SAVE_TIMEOUT_MS)
         tab.waitForStation(renamed)
         tab.waitForStationGone(name)
-        val after = api.stations().firstOrNull { it.id == before.id }
-        assertEquals("the server's name", renamed, after?.name)
-        assertEquals("the server kept the home page", RADIO_HOME, after?.homePageUrl)
+        val after = awaitServerStation("the server to hold the new name") { it.id == before.id && it.name == renamed }
+        assertEquals("the server kept the home page", RADIO_HOME, after.homePageUrl)
+        awaitReconciled(tab, renamed)
         step("radio edit")
     }
 
     /**
-     * FEAT-RAD-05 (TC-RAD-05-E): the editor's Delete removes the station from the server and from the tab. A second
-     * station of the case keeps the list from being empty (the last station of a server is F-24's case, below).
+     * FEAT-RAD-05 (TC-RAD-05-E): the editor's Delete removes the station from the server and from the tab, and the app's
+     * outbox holds no `radio-write` row afterwards. A second station of the case keeps the list from being empty (the
+     * last station of a server is F-24's case, below). Needs an account that may write radio stations (the case puts
+     * its stations on the server first): another role is `not applicable`.
      */
     @Test
     fun aStationIsDeletedFromTheEditor() {
         e2e.config.assumeOperationSupported("deleteInternetRadioStation")
+        requireRadioFixtureRole()
         provisioning.signIn(e2e.config)
         val run = runId()
         val doomed = serverStation(run, "-delete")
@@ -425,6 +604,7 @@ class E2E016Test {
         tab.longPressStation(doomed)
         RadioEditorRobot().waitForShown().delete()
         Ui.until("the server to drop the station", Ui.ACTION_TIMEOUT_MS) { api.stations().none { it.name == doomed } }
+        Ui.until("the outbox to hold no radio write", RECONCILE_MS) { radioOutboxRows().isEmpty() }
         // The tab re-reads the list 1 s after the dialog closes; a server that applies the delete a moment later (Ampache)
         // is read too early and the tab keeps the station until the next refresh (inventory, FEAT-RAD-05). Whether the
         // tab dropped it by itself is measured; what is asserted is that a pull to refresh drops it.
@@ -442,7 +622,9 @@ class E2E016Test {
      * FEAT-RAD-05, the last station (TC-RAD-05-E, F-24): when the server has no other station, deleting the last one
      * must empty the tab. Runs on every server that has the operation (F-24 is fixed by SYNC-002: an ok answer without a
      * list is the server's empty list, which empties its cached stations; Navidrome, Gonic and Ampache send that answer);
-     * the case needs a server with no station of another run.
+     * the case needs a server with no station of another run. Needs an account that may write radio stations (the case
+     * puts its station on the server first): another role is `not applicable`. The outbox holds no `radio-write` row
+     * once the server has dropped the station.
      *
      * Not run here: "two servers' stations are not mixed after switching server". This class signs in to one server
      * ([Provisioner]); a second server is the same live server through its proxy port, which lists the same stations, so a
@@ -451,6 +633,7 @@ class E2E016Test {
     @Test
     fun deletingTheLastStationEmptiesTheTab() {
         e2e.config.assumeOperationSupported("deleteInternetRadioStation")
+        requireRadioFixtureRole()
         deleteTheLastStation()
     }
 
@@ -479,6 +662,7 @@ class E2E016Test {
         RadioEditorRobot().waitForShown().delete()
         // The server holds none now; the tab must not show the station any more.
         Ui.until("the server to hold no station", Ui.ACTION_TIMEOUT_MS) { api.stations().none { it.name == name } }
+        Ui.until("the outbox to hold no radio write", RECONCILE_MS) { radioOutboxRows().isEmpty() }
         // The shape of the answer (never its content): no node, a node without a list, or an empty list.
         val wire = api.call(api.client.internetRadioClient.getInternetRadioStations())
         val node = wire.body?.internetRadioStations
@@ -556,11 +740,13 @@ class E2E016Test {
     /**
      * FEAT-RAD-08 (TC-RAD-08-E): a station's row has its cover view, a cover when the server supplies one and the
      * placeholder when it does not. The row renders either way and the tab stays up; what the server sends is
-     * measured (`coverArt` sent or not).
+     * measured (`coverArt` sent or not). Needs an account that may write radio stations (the case puts its station on the
+     * server first): another role is `not applicable`.
      */
     @Test
     fun aStationsRowShowsItsCoverOrThePlaceholder() {
         e2e.config.assumeOperationSupported("getInternetRadioStations")
+        requireRadioFixtureRole()
         provisioning.signIn(e2e.config)
         val name = runId()
         serverStation(name, "")
@@ -583,28 +769,46 @@ class E2E016Test {
     }
 
     /**
-     * EXT-003 for radio (TC-RAD-01-E): a server with no radio (LMS: HTTP 404 or an error) is asked for the station list
-     * once, however often Home's Radio tab opens; the app then stops asking. Counted in the app's own request lines.
+     * EXT-003 for radio (TC-RAD-01-E): a server whose radio list answers with an error (LMS: error 0 "Not implemented")
+     * is asked again on every visit of Home's Radio tab: nothing negative is remembered for radio. Every visit sends the
+     * list request (counted in the app's own request lines; a first visit may send two, because the screen starts two
+     * loads), the tab still shows the stations saved on the device with the calm notice ("not available right now"), never
+     * "Couldn't update" (AC-029.3), and the server profile holds no `unsupportedOperations` entry and no
+     * `supportedOperations` entry for `getInternetRadioStations`.
      */
     @Test
-    fun aServerWithoutRadioIsAskedOnce() {
+    fun aServerWithoutTheRadioListIsAskedOnEveryVisitAndNothingIsRemembered() {
         if (e2e.config.server.supportsOperation("getInternetRadioStations")) {
             E2eRule.skip(E2eSkipCategory.NOT_APPLICABLE, "${e2e.config.server.displayName} has radio: the list is asked every time")
         }
         provisioning.signIn(e2e.config)
-        forgetUnsupported("getInternetRadioStations")
-        val window = RequestLog.mark()
+        val name = runId()
+        cleanups += { deleteLocalStationsNamed(name) }
         launchApp()
-        var first = 0
+        val tab = RadioTabRobot().open()
+        localStation(tab, name)
+        var previous = 0
         repeat(OPENS) { visit ->
-            HomeTabs.goHome()
-            RadioTabRobot().open()
-            Ui.device.waitForIdle(1_000)
+            // Every visit starts away from Home: the Radio tab is still open after adding the station, and reopening a tab
+            // that is already in front loads nothing, so visit 1 would send no request.
             BottomBar.select(com.gesaracino.cithara.e2e.screens.Tab.LIBRARY)
-            if (visit == 0) first = settledCount(window, "getInternetRadioStations")
+            val window = RequestLog.mark()
+            HomeTabs.goHome()
+            tab.open()
+            tab.waitForStation(name)
+            Ui.until("the calm notice over the saved stations", Ui.SCREEN_TIMEOUT_MS) { tab.isCalmNoticeShown() }
+            assertFalse("the tab says Couldn't update on visit ${visit + 1}", tab.isUpdateFailedShown())
+            val asked = settledCount(window, "getInternetRadioStations")
+            assertTrue("getInternetRadioStations was not asked on visit ${visit + 1}", asked >= 1)
+            assertTrue("getInternetRadioStations was asked $asked times on visit ${visit + 1}", asked <= 2)
+            if (asked == 2) reportE2e("e016", "$server getInternetRadioStations: visit ${visit + 1} sent two requests")
+            previous += asked
         }
-        assertNoRepeat("getInternetRadioStations", first, window.count("getInternetRadioStations"), "$OPENS visits of the Radio tab")
-        step("radio asked once")
+        assertTrue("getInternetRadioStations was asked $previous times over $OPENS visits", previous >= OPENS)
+        val profile = com.gesaracino.cithara.subsonic.profile.ServerProfileStore().get(provisioning.server!!.serverId)
+        assertFalse("the profile remembers getInternetRadioStations as unsupported", profile.unsupportedOperations.containsKey("getInternetRadioStations"))
+        assertFalse("the profile remembers getInternetRadioStations as supported", profile.supportedOperations.containsKey("getInternetRadioStations"))
+        step("radio asked on every visit")
     }
 
     /** The requests of [operation] in the window once the app has gone quiet (the answers of the first visit are in). */
@@ -651,6 +855,81 @@ class E2E016Test {
         while (SystemClock.elapsedRealtime() < deadline && runCatching { store.get(id).serverVersion }.getOrNull() == null) Thread.sleep(500)
         scenario?.close()
         scenario = null
+    }
+
+    // ---- radio roles, waits and the outbox
+
+    private val mayWriteRadio: Boolean get() = e2e.config.server.mayWriteRadio(e2e.config.role)
+
+    /**
+     * Skips the calling case as `not applicable` when the run's role may not write radio stations on this server: the case
+     * is a success scenario of a radio write. The permission scenario is [aStationAddedByAnAccountWithoutRadioRightsIsRefused].
+     */
+    private fun requireRadioWriter(what: String) {
+        if (!mayWriteRadio) {
+            E2eRule.skip(
+                E2eSkipCategory.NOT_APPLICABLE,
+                "role ${e2e.config.role} may not write radio stations on ${e2e.config.server.displayName}: $what is a success scenario " +
+                    "(aStationAddedByAnAccountWithoutRadioRightsIsRefused covers this role; run with --role ADMIN for this case)",
+            )
+        }
+    }
+
+    /**
+     * Skips the calling case as `not applicable`, before any fixture is tried, when it needs a station that the case puts on the
+     * server and the run's role may not write radio stations there. A server without the radio operations is not skipped here
+     * (the case's own `assumeOperationSupported` says `unsupported`); a real setup problem still ends as `needs configuration`
+     * in the fixture ([ServerApi.requireOk]).
+     */
+    private fun requireRadioFixtureRole() {
+        if (e2e.config.server.supportsOperation("createInternetRadioStation") && !mayWriteRadio) {
+            E2eRule.skip(
+                E2eSkipCategory.NOT_APPLICABLE,
+                "role ${e2e.config.role} may not write radio stations on ${e2e.config.server.displayName}: the case puts a station on the server first, " +
+                    "which only an account that may write can do (run with --role ADMIN)",
+            )
+        }
+    }
+
+    /** Waits (bounded by [SERVER_WRITE_MS]) until the server lists a station for which [match] holds, and returns it. */
+    private fun awaitServerStation(what: String, match: (InternetRadioStation) -> Boolean): InternetRadioStation {
+        var found: InternetRadioStation? = null
+        Ui.until(what, SERVER_WRITE_MS) {
+            found = api.stations().firstOrNull(match)
+            found != null
+        }
+        return found!!
+    }
+
+    /**
+     * The app has reconciled a radio write: the row of the tab shows the server's station (no pending status, no refused or
+     * conflict card) and the outbox holds no `radio-write` row. Both waits are bounded by [RECONCILE_MS].
+     */
+    private fun awaitReconciled(tab: RadioTabRobot, name: String) {
+        Ui.until("the station's row to show no pending status or card", RECONCILE_MS) {
+            !tab.isPending(name) && !tab.isRefusedCardShown(name) && !tab.isConflictCardShown(name)
+        }
+        Ui.until("the outbox to hold no radio write", RECONCILE_MS) { radioOutboxRows().isEmpty() }
+    }
+
+    /** The app's `radio-write` outbox rows of the active server, read off the main thread (the test thread). */
+    private fun radioOutboxRows(): List<OutboxEntry> {
+        val serverId = ActiveServer.current() ?: throw AssertionError("no server is active in the app")
+        return AppDatabase.getInstance().outboxDao().forKindSync(serverId, RadioOutbox.KIND)
+    }
+
+    /**
+     * Observes for [windowMs] that [holds] stays true: false when it was false at some moment of the window. A bounded
+     * observation of something that must not happen, not a synchronization.
+     */
+    private fun remainsFor(windowMs: Long, holds: () -> Boolean): Boolean {
+        val broke = Ui.device.wait(
+            object : Condition<UiDevice, Boolean?> {
+                override fun apply(device: UiDevice): Boolean? = runCatching(holds).getOrDefault(false).takeIf { !it }?.let { true }
+            },
+            windowMs,
+        )
+        return broke != true
     }
 
     // ---- radio fixtures
@@ -1682,6 +1961,15 @@ class E2E016Test {
         const val SECOND_EPISODE_S = 15L
         const val SAVE_TIMEOUT_MS = 15_000L
         const val GONE_TIMEOUT_MS = 12_000L
+
+        /** How long the server may take to hold a radio write that the app delivers from its outbox (read, write, read again). */
+        const val SERVER_WRITE_MS = 45_000L
+
+        /** How long the app may take, after the server holds the write, to show the server's station and empty its outbox. */
+        const val RECONCILE_MS = 30_000L
+
+        /** How long a refused row is watched after another delivery request: it must not be sent again. */
+        const val RETRY_WATCH_MS = 10_000L
         const val STABLE_WATCH_MS = 5_000L
 
         const val PLAY_GRACE_MS = 8_000L

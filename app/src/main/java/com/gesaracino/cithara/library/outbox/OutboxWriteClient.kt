@@ -9,6 +9,8 @@ import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.subsonic.RetrofitClient
 import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.subsonic.base.ApiResponse
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
@@ -55,8 +57,12 @@ sealed interface WriteResult {
     data class Uncertain(override val revision: String, override val code: String) : WriteResult
 }
 
-/** A fresh write answer may identify the resource that the server created. */
-data class PreparedWriteAnswer(val result: WriteResult, val createdPlaylistId: String? = null)
+/**
+ * A fresh write answer may identify the resource that the server created. [evidence] is what the same raw answer
+ * (or failure) proves about the server, for the features that decide on it; null when nothing was asked or the
+ * answer was not fresh. [result] is the same whether or not a feature reads it.
+ */
+data class PreparedWriteAnswer(val result: WriteResult, val createdPlaylistId: String? = null, val evidence: AnswerEvidence? = null)
 
 internal interface OutboxWriteService {
     @Headers("Cache-Control: no-cache, no-store")
@@ -99,11 +105,15 @@ class OutboxWriteClient internal constructor(
         },
     )
 
-    suspend fun send(serverId: String, revision: String, operation: WriteOperation, parameters: List<Pair<String, String>>): WriteResult {
+    suspend fun send(serverId: String, revision: String, operation: WriteOperation, parameters: List<Pair<String, String>>): WriteResult =
+        sendAnswer(serverId, revision, operation, parameters).result
+
+    /** [send], with the evidence of the answer next to the result. */
+    suspend fun sendAnswer(serverId: String, revision: String, operation: WriteOperation, parameters: List<Pair<String, String>>): PreparedWriteAnswer {
         require(serverId.isNotBlank() && revision.isNotBlank())
         require(parameters.none { (name, _) -> name.lowercase() in RESERVED }) { "Reserved protocol parameter" }
-        val client = clientForServer(serverId) ?: return WriteResult.Retryable(revision, "SERVER_UNAVAILABLE")
-        return sendPrepared(serverId, revision, operation, parameters, client)
+        val client = clientForServer(serverId) ?: return PreparedWriteAnswer(WriteResult.Retryable(revision, "SERVER_UNAVAILABLE"))
+        return sendPreparedAnswer(serverId, revision, operation, parameters, client)
     }
 
     /** Capture the immutable server client while the caller holds its identity fence. */
@@ -147,6 +157,7 @@ class OutboxWriteClient internal constructor(
             try {
                 val response = call.awaitResponse()
                 val raw = response.raw()
+                var evidence: AnswerEvidence? = null
                 // A cache hit or revalidated cached body cannot acknowledge a write.
                 val result = if (raw.networkResponse == null || raw.cacheResponse != null) {
                     WriteResult.Uncertain(revision, "NOT_NETWORK_FRESH")
@@ -154,13 +165,14 @@ class OutboxWriteClient internal constructor(
                     if (response.code() in 300..399) {
                         redirectOrigin(raw.request.url, raw.header("Location"))?.let { onAddressRedirect(serverId, it) }
                     }
+                    evidence = AnswerEvidenceClassifier.classify(response)
                     val outcome = ApiOutcomeClassifier().classify(response)
                     classify(revision, outcome, hasEnvelope = outcome is ApiOutcome.Http && holdsSubsonicEnvelope(response.errorBody()))
                 }
                 if (result is WriteResult.Confirmed) onWriteConfirmed(serverId)
                 val id = if (result is WriteResult.Confirmed && operation == WriteOperation.CREATE_PLAYLIST)
                     response.body()?.subsonicResponse?.playlist?.id?.takeIf { it.isNotBlank() } else null
-                PreparedWriteAnswer(result, id)
+                PreparedWriteAnswer(result, id, evidence)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -172,7 +184,7 @@ class OutboxWriteClient internal constructor(
                 } else {
                     classify(revision, outcome)
                 }
-                PreparedWriteAnswer(result)
+                PreparedWriteAnswer(result, evidence = AnswerEvidenceClassifier.classify(error))
             }
         }
     }

@@ -24,10 +24,10 @@ import com.gesaracino.cithara.util.PlaybackRecoveryPolicy.Verdict
  *   deadline, otherwise the driver gives up: it cancels the pending retry, marks the policy given up and calls
  *   [onGiveUp], which by default pauses and stops the player (stop() keeps the queue, the position and the
  *   error, and releases the loader, so a hung connection ends).
- * - The first retry is posted, never run inside the error callback: prepare() clears the error at
- *   once, so the session would publish the already prepared state and the screens would never see
- *   the first failure (they could not tell the retry from a first try). Posted, the session sends the
- *   error first, then the retry's own states.
+ * - The first retry is posted, never run inside the error callback, so the callback returns before the
+ *   player is prepared again. Nothing depends on anyone observing the transient error: the screens and the
+ *   failure notices work from the raw player and its eventual state, and a controller may never see an error
+ *   that the retry clears at once.
  * - There is one pending retry at a time. It is dropped when the wait closes (a pause, READY, a give-up),
  *   when the player leaves idle for any reason, on [reset] and [release]; it does nothing when [allowed]
  *   says no (the service is gone, or the user stopped the player). With no network none is scheduled; the

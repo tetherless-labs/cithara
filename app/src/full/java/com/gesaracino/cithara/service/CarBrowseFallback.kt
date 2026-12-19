@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.SessionError
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
+import com.gesaracino.cithara.core.network.ConnectionStatus
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.core.network.ProbeProfile
 import com.gesaracino.cithara.core.network.Reachability
@@ -45,6 +46,8 @@ class CarBrowseInputs(
     val isServerUnreachable: () -> Boolean = { false },
     /** Asks for one background check of the server, so the mark is lifted once it answers. Returns at once. */
     val recheckServer: () -> Unit = {},
+    /** The connection status, read when a server-failure text is built: it picks the words, never the verdict. */
+    val connectionStatus: () -> ConnectionStatus = { ConnectionStatus.Online },
 ) {
     /** Whether the server cannot be asked now: no network, or the server marked unreachable. */
     fun isOffline(): Boolean = !isDeviceConnected() || isServerUnreachable()
@@ -62,11 +65,12 @@ class CarBrowseInputs(
                 },
                 isDeviceConnected = { NetworkGraph.offlineMode.isDeviceConnected() },
                 serverName = {
-                    Preferences.getServerId()?.let { AppDatabase.getInstance().serverDao().getById(it)?.serverName }
+                    CarServerName.active()
                 },
                 openAppIntent = { openAppPendingIntent(appContext) },
                 executor = backgroundExecutor,
                 mainExecutor = { command -> mainHandler.post(command) },
+                connectionStatus = { NetworkGraph.offlineMode.currentStatus() },
                 isServerUnreachable = { NetworkGraph.serverReachability.state.value == Reachability.UNREACHABLE },
                 recheckServer = {
                     AppCoroutines.applicationScope.launch {
@@ -99,8 +103,9 @@ class CarBrowseInputs(
  * - Signed out, or the server refused the credentials: the sign-in screen, whatever was asked.
  * - No network, or the server marked unreachable (OUX-3.05): for what needs the server and has
  *   nothing saved on the phone, the message row at once, without calling the server. What is saved
- *   (see [servesSaved]) goes on to the repository, which answers from the saved library; the
- *   message row stands in only when nothing is saved. An unreachable server is also checked once in
+ *   (see [servesSaved]) goes on to the repository, which answers from the saved library, and the
+ *   folders go on to the phone's HTTP cache, which holds the levels opened before; the message row
+ *   stands in only when nothing is saved or cached. An unreachable server is also checked once in
  *   the background, because the mark is lifted only when the server answers.
  * - A request that failed: the message row.
  * - Anything else, an empty list included: unchanged.
@@ -190,7 +195,10 @@ class CarBrowseFallback(
         /** Whether browsing [parentId] asks the server. */
         fun needsServer(parentId: String): Boolean = parentId !in LOCAL_IDS
 
-        // Lists the phone saves: the catalogues, the playlists and the starred lists
+        // Lists the phone saves: the catalogues, the playlists, the starred lists, the Home lists
+        // (recently played, most played, recently added), the genres and the radio stations. Podcast is
+        // answered from the episodes downloaded to the phone: the car cannot dim rows the way the phone
+        // does, so the episodes that are not on the phone are not listed offline.
         private val SAVED_IDS = setOf(
             ConstantsAA.ALBUMS_ID,
             ConstantsAA.ARTISTS_BY_ALBUMS_ID,
@@ -199,12 +207,34 @@ class CarBrowseFallback(
             ConstantsAA.STARRED_TRACKS_ID,
             ConstantsAA.STARRED_ALBUMS_ID,
             ConstantsAA.STARRED_ARTISTS_ID,
+            ConstantsAA.LAST_PLAYED_ID,
+            ConstantsAA.MOST_PLAYED_ID,
+            ConstantsAA.RECENTLY_ADDED_ID,
+            ConstantsAA.GENRES_ID,
+            ConstantsAA.RADIO_ID,
+            ConstantsAA.PODCAST_ID,
         )
 
-        // The contents of one album, one artist or one playlist
-        private val SAVED_PREFIXES = listOf(ConstantsAA.ALBUM_ID, ConstantsAA.ARTIST_ID, ConstantsAA.PLAYLIST_ID)
+        // The contents of one album, one artist, one playlist or one genre (a genre's id is the genres id and its name).
+        // A genre's songs are its downloaded songs, the stand-in the phone's genre song list uses too.
+        private val SAVED_PREFIXES = listOf(ConstantsAA.ALBUM_ID, ConstantsAA.ARTIST_ID, ConstantsAA.PLAYLIST_ID, ConstantsAA.GENRES_ID)
 
-        /** Whether the repository can answer [parentId] from the saved library when the server cannot be asked. */
-        fun servesSaved(parentId: String): Boolean = parentId in SAVED_IDS || SAVED_PREFIXES.any { parentId.startsWith(it) }
+        // The folders: the list of music folders and the levels below it. Not in the saved library in
+        // Room: the phone's HTTP cache answers them (what the phone or the car opened before, at most
+        // 30 days old) and an answer it does not hold comes back as a failed request, with no request sent.
+        private val CACHED_IDS = setOf(ConstantsAA.FOLDER_ID)
+        private val CACHED_PREFIXES = listOf(ConstantsAA.FOLDER_ID, ConstantsAA.INDEX_ID, ConstantsAA.DIRECTORY_ID)
+
+        // Not served without the server: random songs and the mixes. A random pick and a mix come from the
+        // server, and nothing saved on the phone can stand in for them; the phone refuses its own shuffle of
+        // everything and its instant mix offline for the same reason.
+
+        /**
+         * Whether the repository can answer [parentId] without the server when it cannot be asked: from the
+         * saved library in Room, or, for the folders, from the phone's HTTP cache (what was opened before).
+         */
+        fun servesSaved(parentId: String): Boolean =
+            parentId in SAVED_IDS || SAVED_PREFIXES.any { parentId.startsWith(it) } ||
+                parentId in CACHED_IDS || CACHED_PREFIXES.any { parentId.startsWith(it) }
     }
 }

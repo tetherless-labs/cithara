@@ -26,6 +26,7 @@ app/libre/
 app/play/
 .agents/
 .kotlin
+__pycache__/
 # API compatibility test environment (tools/api-compat)
 tools/api-compat/.env
 tools/api-compat/.data/

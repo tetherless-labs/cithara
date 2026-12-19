@@ -16,7 +16,8 @@ import androidx.media3.session.SessionResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.util.concurrent.ListenableFuture
-import com.gesaracino.cithara.R
+import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.util.Preferences
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.util.Constants
 import org.junit.After
@@ -103,10 +104,21 @@ class InstantMixCommandOfflineTest {
         while (errors.isEmpty() && System.currentTimeMillis() < end) Thread.sleep(100)
         Thread.sleep(500) // a second error, if one were sent, arrives about now
         assertEquals("one session error", 1, errors.size)
-        assertEquals(context.getString(R.string.action_needs_server_offline), errors[0].message)
+        assertEquals(expectedNotice().message, errors[0].message)
+        assertEquals(expectedNotice().code, errors[0].code)
 
         assertEquals(listOf("current", "a", "b"), onMain { (0 until player!!.mediaItemCount).map { player!!.getMediaItemAt(it).mediaId } })
         assertEquals(0, onMain { player!!.currentMediaItemIndex })
+    }
+
+    /**
+     * The notice the catalogue gives for the harness's state: the device network, the active server's name (from the
+     * database, as the callback reads it) and the connection status the server being unreachable gives.
+     */
+    private fun expectedNotice(): SessionError {
+        val noNetwork = !NetworkGraph.offlineMode.isDeviceConnected()
+        val name = Preferences.getServerId()?.let { AppDatabase.getInstance().serverDao().getById(it)?.serverName }
+        return SessionNotices(context).mixOffline(noNetwork, name, NetworkGraph.offlineMode.currentStatus())
     }
 
     private fun pressInstantMix(): ListenableFuture<SessionResult> {

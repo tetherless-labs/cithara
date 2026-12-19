@@ -1,5 +1,7 @@
 package com.gesaracino.cithara.subsonic.profile
 
+import com.gesaracino.cithara.subsonic.protocol.OperationVersions
+
 /**
  * One documented server defect (or server demand) the client cannot detect from the server's
  * capabilities, with the evidence that justifies it. Rules are data: they say nothing about what a
@@ -40,6 +42,19 @@ data class ServerPolicyRule(
     val lastConfirmedDate: String? = null,
     /** The server version of the last confirmation, or null when never. */
     val lastConfirmedServerVersion: String? = null,
+    /**
+     * Operations the server's OFFICIAL documentation says it does not implement, by operation name.
+     * Empty for every other rule. A rule that lists operations must name the documentation page in
+     * [source]; what a server answers to an operation is not a reason to list it.
+     */
+    val documentedUnsupportedOperations: Set<String> = emptySet(),
+    /**
+     * With [documentedUnsupportedOperations]: the lowest server version (the `serverVersion` of `ping`) the
+     * documentation covers, inclusive; null for no lower limit. Compared per numeric component.
+     */
+    val documentedFromVersion: String? = null,
+    /** With [documentedUnsupportedOperations]: the highest server version the documentation covers, inclusive; null for no upper limit. */
+    val documentedUntilVersion: String? = null,
 )
 
 /**
@@ -52,9 +67,10 @@ data class ServerPolicyRule(
  *   `type`, or an unknown server never meets a workaround), or whose `type` is none of the rules'
  *   types. Type matching is exact (no trimming, no partial match) and ignores case.
  * - A rule that is not [ServerPolicyRule.confirmed] is **inactive by default**. A consumer that may
- *   act on source evidence alone must say so explicitly with `allowUnconfirmed = true`; nobody does
- *   today, and a source-audit test (`ServerPoliciesTest`) fails if any code outside this file does.
- *   A new use is a decision, taken by changing that test.
+ *   act on source evidence alone must say so explicitly with `allowUnconfirmed = true`; only
+ *   [documentsUnsupported] does today (a server's own documentation is its evidence), and a source-audit
+ *   test (`ServerPoliciesTest`) fails if any other code outside this file does. A new use is a decision,
+ *   taken by changing that test.
  * - A confirmed rule is active for every server version of its type; REL-001 re-checks the rules
  *   when a server version changes.
  *
@@ -362,6 +378,29 @@ object ServerPolicies {
         ),
     )
 
+    /**
+     * True when the official documentation of the server in [profile] says it does not implement
+     * [operation]: an active rule of that server type lists it in
+     * [ServerPolicyRule.documentedUnsupportedOperations], and the server's version is one the documentation covers
+     * ([ServerPolicyRule.documentedFromVersion] to [ServerPolicyRule.documentedUntilVersion]). A profile with no
+     * readable server version is not covered, so no declaration applies to it. False for an unknown type and for every
+     * operation no rule lists: no declaration is defined today, and the radio operations have none because no
+     * server's documentation says it lacks internet radio. [rules] is for tests.
+     */
+    @JvmOverloads
+    fun documentsUnsupported(profile: ServerProfile, operation: String, rules: List<ServerPolicyRule> = RULES): Boolean =
+        rules.any { rule ->
+            operation in rule.documentedUnsupportedOperations && isActive(rule, profile, allowUnconfirmed = true) &&
+                documentationCovers(rule, profile.serverVersion)
+        }
+
+    private fun documentationCovers(rule: ServerPolicyRule, serverVersion: String?): Boolean {
+        if (OperationVersions.parse(serverVersion) == null) return false
+        val aboveFrom = rule.documentedFromVersion?.let { (OperationVersions.compareVersions(serverVersion, it) ?: return false) >= 0 } ?: true
+        val belowUntil = rule.documentedUntilVersion?.let { (OperationVersions.compareVersions(serverVersion, it) ?: return false) <= 0 } ?: true
+        return aboveFrom && belowUntil
+    }
+
     /** The rule with this [id], or null when there is none. */
     fun byId(id: String): ServerPolicyRule? = RULES.firstOrNull { it.id == id }
 
@@ -382,7 +421,7 @@ object ServerPolicies {
      * True when [rule] applies to the server in [profile] and the caller may act on it: the type
      * matches and the rule is confirmed. An unconfirmed rule is active only when the consumer passes
      * `allowUnconfirmed = true`, that is, when it has decided that source evidence alone is enough
-     * for what it does (for example a hint text). The default is false and nobody passes true today.
+     * for what it does (for example a hint text). The default is false; only [documentsUnsupported] passes true today.
      */
     @JvmOverloads
     fun isActive(rule: ServerPolicyRule, profile: ServerProfile, allowUnconfirmed: Boolean = false): Boolean =

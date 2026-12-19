@@ -167,7 +167,13 @@ class SessionMediaItem() {
         starred = child.starred
         albumId = child.albumId
         artistId = child.artistId
-        type = Constants.MEDIA_TYPE_MUSIC
+        if (child.type == Constants.MEDIA_TYPE_PODCAST || child.type == "podcastepisode") {
+            // An episode download's id is its stream id; the podcast type keeps podcast-only playback behaviour.
+            type = Constants.MEDIA_TYPE_PODCAST
+            streamId = child.id
+        } else {
+            type = Constants.MEDIA_TYPE_MUSIC
+        }
         bookmarkPosition = child.bookmarkPosition
         originalWidth = child.originalWidth
         originalHeight = child.originalHeight

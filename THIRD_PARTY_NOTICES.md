@@ -69,12 +69,13 @@ These are the libraries declared in `app/build.gradle` (through `gradle/libs.ver
 | `com.github.bumptech.glide:glide` | 5.0.9 | BSD-2-Clause (POM: "Simplified BSD License") or Apache-2.0 | Full, Libre, Play |
 | `com.github.bumptech.glide:annotations` | 5.0.9 | BSD-2-Clause (POM: "Simplified BSD License") or Apache-2.0 | Full, Libre, Play |
 | `com.github.bumptech.glide:compose` | 1.0.0-beta10 | BSD-2-Clause (POM: "Simplified BSD License") or Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-session` | 1.9.2 | Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-common` | 1.9.2 | Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-exoplayer` | 1.9.2 | Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-ui` | 1.9.2 | Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-exoplayer-hls` | 1.9.2 | Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-datasource-okhttp` | 1.9.2 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-session` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-common` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-exoplayer` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-inspector` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-ui` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-exoplayer-hls` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
+| `androidx.media3:media3-datasource-okhttp` | 1.11.1 | Apache-2.0 | Full, Libre, Play |
 | `androidx.mediarouter:mediarouter` | 1.8.1 | Apache-2.0 | Full, Libre, Play |
 | `com.squareup.retrofit2:retrofit` | 2.11.0 | Apache-2.0 | Full, Libre, Play |
 | `com.squareup.retrofit2:converter-gson` | 2.11.0 | Apache-2.0 | Full, Libre, Play |
@@ -84,7 +85,7 @@ These are the libraries declared in `app/build.gradle` (through `gradle/libs.ver
 | `com.facebook.shimmer:shimmer` | 0.5.0 | BSD-2-Clause | Full, Libre, Play |
 | `org.jetbrains.kotlin:kotlin-metadata-jvm` | 2.3.21 | Apache-2.0 | Full, Libre, Play |
 | `com.github.skydoves:colorpickerview` | 2.4.0 | Apache-2.0 | Full, Libre, Play |
-| `androidx.media3:media3-cast` | 1.9.2 | Apache-2.0 | Full, Play |
+| `androidx.media3:media3-cast` | 1.11.1 | Apache-2.0 | Full, Play |
 | `com.android.billingclient:billing` | 9.1.0 | Android Software Development Kit License (Google terms) | Play |
 | `org.jetbrains.kotlin:kotlin-parcelize-runtime` | 2.3.21 | Apache-2.0 | Full, Libre, Play |
 

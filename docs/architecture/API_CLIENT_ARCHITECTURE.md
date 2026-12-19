@@ -67,6 +67,7 @@ flowchart TB
 | `S/auth/` | `SignInNegotiator`, `RetrofitSignInTransport`, `PasswordEncoding` | Sign-in and its fallback |
 | `S/protocol/` | `ApiOutcome`, `ApiOutcomeClassifier`, `OperationVersions`, `WriteTransport` | What an answer means; which operation exists in which API version; GET or form POST for long writes |
 | `S/profile/` | `ServerProfile`, `ServerProfileStore`, `ServerProfileRefresher`, `Capabilities`, `ServerPolicies` | What is known about each saved server |
+| `S/capability/` | `AnswerEvidenceClassifier`, `OperationCapabilities` | What a raw answer proves, and whether an operation is supported (internet radio) |
 | `S/media/` | `MediaUrlFactory`, `MediaResponseGuard`, `MediaAnswerCheck`, `TranscodeFormats` | Media URLs, and refusing an error sent in place of media |
 | `S/lyrics/` | `LyricsChoice` | Chooses the lyrics variant to show |
 | `S/utils/` | `CacheUtil`, `EmptyDateTypeAdapter`, `StringUtil` | HTTP cache rules, lenient dates, MD5 |
@@ -278,7 +279,7 @@ The API client has an OkHttp disk cache of 10 MB in the app's cache directory.
 
 | Rule | Detail |
 |---|---|
-| **When it answers** | Only when the phone has no network at all (`CacheUtil.isConnected()`, the connectivity snapshot, is false), or, for a plain GET of `STORED_READ_OPERATIONS` without `no-cache` or `no-store`, while the active server is marked UNREACHABLE (SCR-17). The request then becomes "cache only, up to 30 days old". If nothing is stored, OkHttp answers a synthetic 504. A cache answer never counts as the server answering |
+| **When it answers** | Only when the phone has no network at all (`CacheUtil.isConnected()`, the connectivity snapshot, is false), or, for a plain GET of `STORED_READ_OPERATIONS` without `no-cache` or `no-store`, while the active server is marked UNREACHABLE (SCR-17). The request then becomes "cache only, up to 30 days old". If nothing is stored, OkHttp answers a synthetic 504. Online, OkHttp also answers by itself from a copy the server called fresh (see Online freshness). An answer from the app's own cache never counts as the server answering |
 | **Only for network-only reads** | With a working network and an unreachable server every other read fails; the saved copies of the offline-first architecture cover it. Reachability that is still UNKNOWN sends the read to the network |
 | **Cache key** | The URL without `t`, `s`, `p` and `apiKey`. Stored answers hold no credential and survive a new sign-in or a new salt |
 | **Left alone** | `ping` and the media operations (`stream`, `download`, `getCoverArt`, `getAvatar`, `hls`, `getCaptions`) keep their whole URL and the stored pair |
@@ -364,17 +365,23 @@ flowchart TB
     REF --> STORE[("ServerProfileStore<br/>preferences file 'server_profiles',<br/>one JSON per server id")]
     ANS["An answer classified NotSupported"] --> CAP["Capabilities.record"]
     CAP --> STORE
+    RAW["A raw answer"] --> EV["AnswerEvidenceClassifier"]
+    EV -->|"only Ok is recorded"| OC["OperationCapabilities.record"]
+    OC --> STORE
 
     STORE --> Q1["OpenSubsonicExtensionsUtil.supports<br/>is this extension declared?"]
-    STORE --> Q2["Capabilities.shouldCall<br/>is it worth sending this operation?"]
+    STORE --> Q2["Capabilities.shouldCall<br/>is it worth sending this operation?<br/>(podcasts, shares, scan)"]
+    STORE --> Q2R["OperationCapabilities.state<br/>SUPPORTED, NOT_SUPPORTED or UNKNOWN<br/>(internet radio)"]
     STORE --> Q3["ServerPolicies.isActive<br/>does this server need a workaround?"]
     STORE --> Q4["TranscodeFormats.offered<br/>which formats can it produce?"]
     VERS["OperationVersions<br/>operation to the API version<br/>that introduced it"] --> Q2
+    VERS --> Q2R
+    DOC["ServerPolicies<br/>documented unsupported operations"] --> Q2R
 ```
 
 ### The profile
 
-`ServerProfile` is what the app has learnt from one saved server: `openSubsonic`, `type`, `serverVersion`, `apiVersion`, the extensions with their versions, the operations it refused as unsupported, and when it was last refreshed. An empty profile means "not OpenSubsonic, no extensions, nothing blocked".
+`ServerProfile` is what the app has learnt from one saved server: `openSubsonic`, `type`, `serverVersion`, `apiVersion`, the extensions with their versions, the operations it refused as unsupported (`unsupportedOperations`), the operations it has answered `ok` (`supportedOperations`, per server version) and when it was last refreshed. An empty profile means "not OpenSubsonic, no extensions, nothing blocked".
 
 - **Stored** per server id in its own preferences file, so the settings backup can never export it.
 - **Refreshed** by `ServerProfileRefresher`, started once per process by `LibraryRuntime`. One second after the active server changes it sends `ping` and, for an OpenSubsonic server, `getOpenSubsonicExtensions`. It is not on a timer.
@@ -390,7 +397,26 @@ flowchart TB
 | What did the answer teach? | `Capabilities.record(op, outcome)` | Only `NotSupported` is recorded. `forget(op)` lets a user's refresh try again |
 | Does this server need a workaround? | `ServerPolicies.isActive(ruleId, profile)` | Section below |
 
-`Capabilities` is used today by the podcast, radio, sharing and scan repositories.
+### Two ways to decide support
+
+| | `Capabilities` | `OperationCapabilities` |
+|---|---|---|
+| Used by | Podcasts (and the car's podcast nodes), shares, library scan | Internet radio: list, create, update and delete (`RadioCapabilities`; the radio tab, repository, outbox and the car's radio list) |
+| Learns from | `ApiOutcomeClassifier`, whose table reads a "not supported" shape | `AnswerEvidenceClassifier`, which reads the raw answer (status, Subsonic body, code) into categories and keeps no message |
+| A negative answer | Recorded for 7 days | Never stored |
+| Result | Call or do not call | `SUPPORTED`, `NOT_SUPPORTED` or `UNKNOWN` |
+
+`OperationCapabilities` exists because one status or code can mean several things: a 404 or 501 without a Subsonic body may be a proxy, error 0 is "something went wrong" on every server, error 70 may be a missing item. So a failed answer is never read as "not supported".
+
+| State | Established only by | Never by |
+|---|---|---|
+| `NOT_SUPPORTED` | The API version gate (`OperationVersions`), or a server's documentation, declared as `ServerPolicyRule.documentedUnsupportedOperations` and read by `ServerPolicies.documentsUnsupported`. A declaration must cite the server's official documentation and covers only that server type and the documented server versions (`documentedFromVersion` to `documentedUntilVersion`; an unknown server version is not covered). None is defined today: radio has none because no server's documentation says it lacks internet radio | A status, an error code or a message; one operation's answer for another |
+| `SUPPORTED` | An `ok` answer to that operation, stored in `ServerProfile.supportedOperations` under the server id and version (an additive field: an old profile loads with none; a record of another server version is dropped) | The API version |
+| `UNKNOWN` | Everything else | |
+
+Old `unsupportedOperations` records of the radio operations are ignored and removed. Evidence categories: `Ok`, `CacheOnly`, `NoRoute` (404, 410 or 501 without a Subsonic body), `HttpError` (any other failed status without one), `Authentication` (a 401 or 403 unless its Subsonic body carries error 50; error 40 to 44), `Authorization` (error 50, under any status), `MissingParameter` (10), `VersionMismatch` (20, 30), `NotFound` (70), `ServerError` (any other code, 0 included), `Malformed`, `Network`. A body code decides otherwise, under any status; 401 and 403 come first. How radio uses them: [`OFFLINE_FIRST.md` S10](OFFLINE_FIRST.md#s10-a-radio-change-and-an-unclear-server-answer).
+
+**Boundary.** Radio is the only feature on the evidence-based decision; podcasts, shares and library scan keep the 7-day record, whose rule can still read a failure as "not supported". This is partial adoption, not a decision that they need the old rule: a separate planned activity will move them.
 
 ### Server-specific behaviour lives in one place
 
@@ -549,7 +575,7 @@ These are facts about the current code, not proposals.
 5. **The API version is fixed.** Every request sends `v=1.16.1`; the server's own version is used only to skip operations it is too old for.
 6. **Credentials travel in the URL** of every GET, media URLs included. Only the three form POSTs keep them out of it.
 7. **The 60-second online cache rule is not installed.** The offline rule is; see section 6.
-8. **The HTTP cache answers only without a network, and for the network-only reads of `STORED_READ_OPERATIONS` while the server is marked unreachable.** It is separate from the saved copies in Room; every other read fails when the server alone is down.
+8. **The HTTP cache answers without a network, and for the network-only reads of `STORED_READ_OPERATIONS` while the server is marked unreachable.** Online it also answers a read from a copy the server called fresh. It is separate from the saved copies in Room; every other read fails when the server alone is down.
 9. **Several readers of an answer.** `ApiOutcome` is the single classifier, but `LoadOutcome`, `AssetLookup`, the cache-fallback helpers, `RemoteError` and direct `response.isSuccessful()` checks coexist with it. Many repository loads still stay silent on a failure.
 10. **Two "not supported" rules can be wrong**, and the code says so: a 404 with no Subsonic answer is also what a wrong address gives, and Ampache's "Error creating response." is also what an internal server fault gives.
 11. **Two styles of call.** Java callbacks on the main thread in the repositories, coroutines in the library layer. Only the second cancels its HTTP call.

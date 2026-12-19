@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.source.MediaPeriod
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -58,7 +59,7 @@ class TranscodingMediaSourceTest {
             item: MediaItem = MediaItem.Builder().setMediaId("song-1").build()
     ): TranscodingMediaSource {
         val source = TranscodingMediaSource(item, mock<DataSource.Factory>(), factory.mock)
-        source.prepareSource(mock<MediaSource.MediaSourceCaller>(), null, PlayerId.UNSET)
+        source.prepareSource(mock<MediaSource.MediaSourceCaller>(), PlayerId.UNSET, mock<BandwidthMeter>())
         return source
     }
 

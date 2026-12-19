@@ -9,8 +9,13 @@ import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.library.radio.RadioCapabilities
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
+import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.radio.RadioOutbox
+import kotlinx.coroutines.runBlocking
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.Dispatcher
@@ -72,7 +77,7 @@ class RadioReportingLoadTest {
         startServer()
         subsonic.signIn()
         store = ServerProfileStore(FakeSharedPreferences())
-        radio = RadioRepository(Capabilities(store, { active }, { 1_700_000_000_000L }), store) { active }
+        radio = RadioRepository(OperationCapabilities(store, { active }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS), store) { active }
 
         database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
         databaseBefore = appDatabase()
@@ -206,7 +211,7 @@ class RadioReportingLoadTest {
     fun savedReadQueuedOnMainIsDiscardedAfterChange() {
         val counter = ServerChangeCounter()
         val main = java.util.concurrent.LinkedBlockingQueue<Runnable>()
-        radio = object : RadioRepository(Capabilities(store, { active }, { 1_700_000_000_000L }), store, { active }, counter) {
+        radio = object : RadioRepository(OperationCapabilities(store, { active }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS), store, { active }, counter) {
             override fun postToMain(work: Runnable) { main.add(work) }
         }
         cache(SERVER_A, "old", "Old")
@@ -225,7 +230,7 @@ class RadioReportingLoadTest {
     fun queuedRadioWriteCannotRecreateRowsAfterPurge() {
         val counter = ServerChangeCounter()
         val writes = java.util.concurrent.LinkedBlockingQueue<Runnable>()
-        radio = object : RadioRepository(Capabilities(store, { active }, { 1_700_000_000_000L }), store, { active }, counter) {
+        radio = object : RadioRepository(OperationCapabilities(store, { active }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS), store, { active }, counter) {
             override fun executeCacheWrite(work: Runnable) { writes.add(work) }
         }
         enqueueStations(station("old", "Old"))
@@ -249,7 +254,7 @@ class RadioReportingLoadTest {
         val changed = CountDownLatch(1)
         val changeStarted = CountDownLatch(1)
         val writes = CopyOnWriteArrayList<String>()
-        radio = RadioRepository(Capabilities(store, { active }, { 1_700_000_000_000L }), store, { active }, counter) { server, stations ->
+        radio = RadioRepository(OperationCapabilities(store, { active }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS), store, { active }, counter) { server, stations ->
             writes += stations.single().id
             if (stations.single().id == "old") {
                 entered.countDown()
@@ -388,53 +393,139 @@ class RadioReportingLoadTest {
         }
     }
 
-    // ==== not supported ==================================================================================
+    // ==== an answer that looks like "not supported" =======================================================
 
     @Test
-    fun anOperationTheServerDoesNotHaveIsAnAnswerWithNothingAndNeverAFailure() {
+    fun anOperationTheServerDoesNotHaveIsAFailureAndNothingIsEmptied() {
         seedTwoServers()
         enqueueFailed(0, "Not implemented")
 
         val calls = load()
 
-        assertEquals("the saved and the device stations are what the tab shows", listOf(listOf("A one", "A two", "My own")), calls.answers)
-        assertEquals(listOf(false), calls.outcomes)
+        assertEquals(emptyList<List<String>>(), calls.answers)
+        assertEquals(listOf(true), calls.outcomes)
         assertEquals("nothing is emptied", listOf("subsonic:a1", "subsonic:a2"), rows(SERVER_A))
     }
 
     @Test
-    fun anHttp501IsAnAnswerWithNothing() {
+    fun anHttp501IsAFailure() {
         seedTwoServers()
         enqueueJson("", code = 501)
 
         val calls = load()
 
-        assertEquals(listOf(false), calls.outcomes)
-        assertEquals(listOf(listOf("A one", "A two", "My own")), calls.answers)
+        assertEquals(listOf(true), calls.outcomes)
+        assertEquals(emptyList<List<String>>(), calls.answers)
     }
 
     @Test
-    fun aServerRecordedAsNotSupportingTheListIsNotAskedAgainAndAnswersWithNothing() {
+    fun twoAutomaticLoadsAgainstAmpachesErrorZeroSendTwoRequestsReportFailureAndStoreNothing() {
         seedTwoServers()
-        enqueueFailed(0, "Not implemented")
-        load()
-        val sent = mock.requestCount
+        repeat(2) {
+            enqueueFailed(0, "Error creating response.")
+            val calls = load()
+            assertEquals(listOf(true), calls.outcomes)
+            assertEquals(emptyList<List<String>>(), calls.answers)
+        }
+
+        assertEquals(2, mock.requestCount)
+        assertTrue(store.get(SERVER_A).unsupportedOperations.isEmpty())
+        assertTrue(store.get(SERVER_A).supportedOperations.isEmpty())
+    }
+
+    @Test
+    fun aServerWhoseApiPredatesTheListIsNotAskedAndAnswersWithTheSavedStations() {
+        seedTwoServers()
+        store.put(SERVER_A, ServerProfile(apiVersion = "1.8.0"))
 
         val calls = load()
 
-        assertEquals("no request is sent", sent, mock.requestCount)
+        assertEquals("no request is sent", 0, mock.requestCount)
         assertEquals(listOf(listOf("A one", "A two", "My own")), calls.answers)
         assertEquals(listOf(false), calls.outcomes)
     }
 
     @Test
-    fun aNotSupportedServerWithNothingSavedAnswersWithAnEmptyList() {
-        enqueueFailed(0, "Not implemented")
+    fun aServerWhoseApiPredatesTheListWithNothingSavedAnswersWithAnEmptyList() {
+        store.put(SERVER_A, ServerProfile(apiVersion = "1.8.0"))
 
         val calls = load()
 
         assertEquals(listOf(emptyList<String>()), calls.answers)
         assertEquals(listOf(false), calls.outcomes)
+    }
+
+    // ==== the manual refresh =============================================================================
+
+    private val outboxWorkRequests = java.util.concurrent.atomic.AtomicInteger()
+
+    /** A repository whose background work runs at once and whose outbox work request is counted. */
+    private fun manualRadio() = object : RadioRepository(
+        OperationCapabilities(store, { active }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS), store, { active }) {
+        override fun executeInBackground(work: Runnable) = work.run()
+        override fun requestOutboxWork() { outboxWorkRequests.incrementAndGet() }
+    }.also { radio = it }
+
+    private fun refresh(): Calls {
+        val calls = Calls()
+        radio.refreshInternetRadioStations(
+            Consumer { list -> calls.answers += list.map { it.name.orEmpty() } },
+            Consumer { failed -> calls.outcomes += failed },
+        )
+        waitFor("the outcome of the refresh") { calls.outcomes.isNotEmpty() }
+        return calls
+    }
+
+    private fun queue(kind: String, key: String, state: String, nextAttemptAt: Long) = runBlocking {
+        database.outboxDao().put(OutboxEntry(SERVER_A, key, "rev-$key", kind, key, "{}", 1L, nextAttemptAt, 3, state))
+    }
+
+    private fun nextAttempt(key: String) = runBlocking { database.outboxDao().get(SERVER_A, key)!!.nextAttemptAt }
+
+    @Test
+    fun theManualRefreshAsksEvenWhereTheApiVersionSaysTheListIsMissing() {
+        seedTwoServers()
+        store.put(SERVER_A, ServerProfile(apiVersion = "1.8.0"))
+        manualRadio()
+        enqueueStations(station("a9", "Nine"))
+
+        val calls = refresh()
+
+        assertEquals(1, mock.requestCount)
+        assertEquals(listOf(false), calls.outcomes)
+        assertEquals(listOf(listOf("My own", "Nine")), calls.answers)
+        assertTrue("a success is remembered", store.get(SERVER_A).supportedOperations.containsKey(RadioCapabilities.LIST))
+    }
+
+    @Test
+    fun anOkManualRefreshMakesTheRadioChangesDueAndLeavesOtherKindsAlone() {
+        manualRadio()
+        queue(RadioOutbox.KIND, "radio:r1", "retry", 9_000_000_000_000L)
+        queue("rating", "rating:x", "retry", 9_000_000_000_000L)
+        queue(RadioOutbox.KIND, "radio:r2", "refused", 9_000_000_000_000L)
+        enqueueStations(station("a1", "A one"))
+
+        refresh()
+        waitFor("the radio change due") { nextAttempt("radio:r1") < 9_000_000_000_000L }
+
+        assertEquals(9_000_000_000_000L, nextAttempt("rating:x"))
+        assertEquals("only a backed-off change is made due", 9_000_000_000_000L, nextAttempt("radio:r2"))
+        waitFor("the outbox asked to work") { outboxWorkRequests.get() == 1 }
+    }
+
+    @Test
+    fun aFailedManualRefreshChangesNoCapabilityAndReleasesNothing() {
+        manualRadio()
+        queue(RadioOutbox.KIND, "radio:r1", "retry", 9_000_000_000_000L)
+        enqueueFailed(0, "Error creating response.")
+
+        val calls = refresh()
+
+        assertEquals(listOf(true), calls.outcomes)
+        assertTrue(store.get(SERVER_A).supportedOperations.isEmpty())
+        assertTrue(store.get(SERVER_A).unsupportedOperations.isEmpty())
+        assertEquals(9_000_000_000_000L, nextAttempt("radio:r1"))
+        assertEquals(0, outboxWorkRequests.get())
     }
 
     // ==== the server that was asked ======================================================================

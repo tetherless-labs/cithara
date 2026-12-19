@@ -394,10 +394,10 @@ public class RadioEditorDialog extends DialogFragment {
         radioEditorViewModel.getIsSuccess().observe(this, isSuccess -> {
             if (isSuccess != null && isSuccess) {
                 // The dialog closes right after, so the answer goes to the screen underneath it.
+                boolean pending = radioEditorViewModel.isWritePending();
+                int message = RadioEditorViewModel.successMessage(radioEditorViewModel.getLastChange(), pending);
                 ActionFeedback.show(requireActivity(),
-                    radioEditorViewModel.isWritePending() ? getString(OfflineNotice.queuedMessage(R.string.radio_pending_saved)) :
-                    (radioEditorViewModel.getRadioToEdit() == null ?
-                            App.getContext().getString(R.string.radio_editor_dialog_added) : App.getContext().getString(R.string.radio_editor_dialog_updated)));
+                    pending ? getString(OfflineNotice.queuedMessage(message)) : App.getContext().getString(message));
                 dismissDialog();
             }
         });

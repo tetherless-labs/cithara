@@ -498,10 +498,10 @@
     <string name="radio_editor_dialog_positive_button">Save</string>
     <string name="radio_editor_dialog_added">Radio station added</string>
     <string name="radio_editor_dialog_updated">Radio station updated</string>
+    <string name="radio_editor_dialog_deleted">Radio station deleted</string>
     <string name="radio_editor_dialog_title">Internet Radio Station</string>
     <string name="radio_station_info_empty_button">Hide tab</string>
     <string name="radio_station_info_empty_title">No stations yet</string>
-    <string name="radio_dialog_not_supported_snackbar">Internet radio management are not supported by this server.</string>
     <string name="radio_editor_source_label">Save to</string>
     <string name="radio_editor_source_server">Server</string>
     <string name="radio_editor_source_local">Local</string>
@@ -1156,6 +1156,7 @@
     <string name="pending_change_kind_bookmark">Bookmark</string>
     <string name="pending_change_kind_queue">Play queue</string>
     <string name="pending_change_state_waiting">Waiting</string>
+    <string name="pending_change_state_server_problem">Server problem, will retry</string>
     <string name="pending_change_state_sign_in">Needs sign-in</string>
     <string name="pending_change_state_refused">Not accepted by the server</string>
     <string name="pending_change_state_uncertain">Not confirmed</string>
@@ -1462,19 +1463,15 @@
     <string name="aa_root_folder">Root folder</string>
     <!-- Shown on the car screen when the server can't be reached or nobody is signed in -->
     <string name="aa_downloads_still_work">Downloads still work</string>
-    <string name="aa_sign_in_message">Sign in to Cithara on your phone</string>
+    <string name="aa_sign_in_message">Sign in to Cithara on your phone when it\'s safe</string>
     <string name="aa_open_app_action">Open Cithara</string>
-    <!-- Shown on the car screen when a voice command ("play ...") finds nothing; %1$s is what was asked for -->
-    <string name="aa_voice_nothing_found">Nothing found for “%1$s”</string>
     <string name="session_instant_mix_start">Start instant mix</string>
     <string name="session_instant_mix_stop">Stop instant mix</string>
-    <!-- Shown on the car screen when instant mix is tapped while a mix is being fetched or was just made -->
-    <string name="session_instant_mix_busy">Instant mix is on its way. Try again in a few seconds.</string>
     <string name="session_play_pause">Play/Pause</string>
     <string name="session_error_server_refused">The server refused the change</string>
     <string name="session_error_generic">An error has occurred</string>
-    <!-- Google Play edition only: shown by the car, notification and lock screen when play is refused after the trial -->
-    <string name="session_trial_ended">Your Cithara trial has ended. Open Cithara on your phone to unlock it.</string>
+    <!-- Google Play edition only: sent to the car and other controllers when play is refused after the trial. Android Auto does not display it after a refused Play (head-unit check); the phone's trial notification informs the person. -->
+    <string name="session_trial_ended">Trial ended. Unlock Cithara on your phone when it\'s safe.</string>
     <string name="album_count_info">Album count: %1$d</string>
     <string name="download_directory_picker_title">Set download folder</string>
     <string name="download_directory_picker_message">Choose a folder where downloaded songs will be stored.</string>
@@ -1587,7 +1584,33 @@
     <string name="radio_conflict_message">The saved edit is kept on this device. Review it before trying the change again.</string>
     <string name="radio_refused_title">Couldn’t save the station</string>
     <string name="radio_refused_message">The server didn’t accept this change. Discard it to see the server’s version.</string>
+    <string name="radio_pending_not_supported">Not supported by this server</string>
+    <string name="radio_pending_not_allowed">Not allowed for your account</string>
+    <string name="radio_pending_server_problem">Server isn’t answering, will try again</string>
+    <string name="radio_not_supported_title">Radio stations not supported</string>
+    <string name="radio_not_supported_message">This server does not support internet radio stations. Nothing was sent.</string>
+    <string name="radio_not_allowed_title">Not allowed to manage stations</string>
+    <string name="radio_not_allowed_before_message">Your account can’t manage radio stations on this server. Nothing was sent.</string>
+    <string name="radio_not_allowed_after_message">The server didn’t allow this change: your account can’t manage radio stations.</string>
+    <string name="radio_sign_in_title">Sign-in needed</string>
+    <string name="radio_sign_in_message">This station is sent after you sign in. You can keep it on this device instead.</string>
+    <string name="radio_sign_in_change_message">This change is sent after you sign in.</string>
+    <string name="radio_server_problem_title">Server not answering normally</string>
+    <string name="radio_server_problem_message">This change hasn’t been delivered yet because the server isn’t answering normally. The app will try again.</string>
+    <string name="radio_keep_on_device">Keep on this device</string>
+    <string name="radio_kept_on_device">Station kept on this device</string>
+    <string name="radio_keep_failed">Couldn’t keep the station on this device. It may have changed.</string>
+    <string name="radio_dialog_not_supported_add">This server does not support internet radio stations. Choose “Save to: Local” to keep the station on this device.</string>
+    <string name="radio_dialog_not_supported_edit">This server does not support internet radio stations.</string>
+    <string name="radio_list_unavailable_saved_only">This server’s radio stations aren’t available right now. Showing the stations saved on this phone.</string>
+    <string name="radio_list_unavailable_nothing_saved">This server’s radio stations aren’t available right now.</string>
+    <string name="pending_change_state_not_supported">Not supported by the server</string>
+    <string name="pending_change_state_not_allowed">Not allowed for this account</string>
     <string name="radio_conflict_discard">Discard my edit</string>
+    <string name="radio_discard_change">Discard</string>
+    <string name="radio_not_saved_message_new">This change couldn’t be saved on the server. Keep the station on this device or discard the change.</string>
+    <string name="radio_not_saved_message">This change couldn’t be saved on the server. Discard it to see the server’s version.</string>
+    <string name="pending_change_state_not_saved">Couldn’t be saved</string>
     <string name="radio_conflict_discard_failed">Couldn’t discard the edit. Try again.</string>
     <string name="radio_pending_subtitle">%1$s · %2$s</string>
     <string name="radio_candidate_title">Confirm matching station</string>

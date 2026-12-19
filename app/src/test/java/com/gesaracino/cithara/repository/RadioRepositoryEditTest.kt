@@ -21,9 +21,11 @@ import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.library.radio.RadioCapabilities
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
+import com.gesaracino.cithara.subsonic.profile.UnsupportedOperation
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.viewmodel.RadioEditorViewModel
 import kotlinx.coroutines.runBlocking
@@ -45,7 +47,7 @@ class RadioRepositoryEditTest {
     private val db = TestDatabases.inMemory(context)
     private val changes = ServerChangeCounter()
     private val profiles = ServerProfileStore(FakeSharedPreferences())
-    private val capabilities = Capabilities(profiles, { "a" }, { 1_700_000_000_000L })
+    private val capabilities = OperationCapabilities(profiles, { "a" }, { 1_700_000_000_000L }, RadioCapabilities.OPERATIONS)
     private var allowSave = true
     private var outcome: (String) -> WriteResult = { WriteResult.Confirmed(it) }
     private val calls = mutableListOf<Pair<WriteOperation, List<Pair<String, String>>>>()
@@ -56,7 +58,7 @@ class RadioRepositoryEditTest {
         if (operation == WriteOperation.CREATE_INTERNET_RADIO_STATION && outcome(revision) is WriteResult.Confirmed)
             remote = remote + RadioStationValue("created", "Name", "http://stream", "http://home")
         outcome(revision)
-    }, { _, _ -> true }, { _, _ -> }, { false })
+    }, { false }, { capabilities })
     private val repository = RadioRepository(capabilities, profiles, { "a" }, changes, { _, _ -> },
         { server, epoch, action, id, name, stream, home, done ->
             val result = runBlocking {
@@ -103,7 +105,8 @@ class RadioRepositoryEditTest {
     }
 
     @Test fun refusalAfterEnqueueIsPersistedAndDoesNotChangeTheForegroundAcknowledgement() {
-        outcome = { WriteResult.Refused(it, "NOT_SUPPORTED") }
+        // A write answer never decides that the operation is missing: this is an ordinary refusal of the change.
+        outcome = { WriteResult.Refused(it, "SUBSONIC_10") }
         val results = mutableListOf<RadioRepository.WriteResult>()
         repository.createInternetRadioStation("Name", "http://stream", "http://home") { results += it }
         flush()
@@ -116,11 +119,78 @@ class RadioRepositoryEditTest {
         val result = mutableListOf<RadioRepository.WriteResult>()
         repository.createInternetRadioStation("Name", "http://stream", "http://home") { result += it }
         assertEquals(RadioRepository.WriteResult.Kind.SERVER_ERROR_UNKNOWN, result.single().kind)
-        capabilities.record("deleteInternetRadioStation", ApiOutcome.NotSupported)
+        // The server's API version predates the radio writes (1.16.0): documented, so refused at once.
+        profiles.put("a", ServerProfile(apiVersion = "1.15.0"))
         repository.deleteInternetRadioStation("r1") { result += it }
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(RadioRepository.WriteResult.Kind.NOT_SUPPORTED, result.last().kind)
         assertTrue(rows().isEmpty()); assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aServerWithoutTheListRefusesCreateUpdateAndDeleteAtOnce() {
+        profiles.put("a", ServerProfile(apiVersion = "1.8.0"))
+        val results = mutableListOf<RadioRepository.WriteResult>()
+        repository.createInternetRadioStation("Name", "http://stream", "http://home") { results += it }
+        repository.updateInternetRadioStation("r1", "Name", "http://stream", "http://home") { results += it }
+        repository.deleteInternetRadioStation("r1") { results += it }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(List(3) { RadioRepository.WriteResult.Kind.NOT_SUPPORTED }, results.map { it.kind })
+        assertTrue(rows().isEmpty()); assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aLegacyRecordOfAMissingOperationNeverRefusesASave() {
+        val legacy = UnsupportedOperation(1_700_000_000_000L)
+        profiles.put("a", ServerProfile(unsupportedOperations = RadioCapabilities.OPERATIONS.associateWith { legacy }))
+        val results = mutableListOf<RadioRepository.WriteResult>()
+        repository.createInternetRadioStation("Name", "http://stream", "http://home") { results += it }
+        repository.updateInternetRadioStation("r1", "Name", "http://stream", "http://home") { results += it }
+        repository.deleteInternetRadioStation("r1") { results += it }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(List(3) { RadioRepository.WriteResult.Kind.PENDING }, results.map { it.kind })
+        assertTrue("the old records are dropped", profiles.get("a").unsupportedOperations.isEmpty())
+    }
+
+    @Test fun anAmpacheErrorZeroNeverRefusesASaveAndIsNeverRemembered() {
+        // The first change is delivered and answered with Ampache's generic error 0: unresolved, not "not supported".
+        outcome = { WriteResult.Uncertain(it, "SUBSONIC_0") }
+        val first = mutableListOf<RadioRepository.WriteResult>()
+        repository.updateInternetRadioStation("r1", "Name", "http://stream", "http://home") { first += it }
+        flush()
+        val second = mutableListOf<RadioRepository.WriteResult>()
+        repository.deleteInternetRadioStation("r1") { second += it }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(RadioRepository.WriteResult.Kind.PENDING, first.single().kind)
+        assertEquals(RadioRepository.WriteResult.Kind.PENDING, second.single().kind)
+        assertTrue(profiles.get("a").unsupportedOperations.isEmpty())
+    }
+
+    @Test fun withNothingRecordedTheWritesAreQueuedAsBefore() {
+        val results = mutableListOf<RadioRepository.WriteResult>()
+        repository.createInternetRadioStation("Name", "http://stream", "http://home") { results += it }
+        repository.updateInternetRadioStation("r1", "Name", "http://stream", "http://home") { results += it }
+        repository.deleteInternetRadioStation("r1") { results += it }
+        assertEquals(List(3) { RadioRepository.WriteResult.Kind.PENDING }, results.map { it.kind })
+        assertTrue(rows().isNotEmpty())
+    }
+
+    @Test fun theDialogMessageOnNotSupportedOffersLocalOnlyForANewStation() {
+        profiles.put("a", ServerProfile(apiVersion = "1.15.0"))
+        val add = RadioEditorViewModel(context, repository)
+        add.createRadio("Name", "http://stream", "http://home", null)
+        shadowOf(Looper.getMainLooper()).idle()
+        val addMessage = add.errorMessage.value!!
+        assertEquals(context.getString(R.string.radio_dialog_not_supported_add), addMessage)
+        assertTrue(addMessage, addMessage.contains(context.getString(R.string.radio_editor_source_label)) && addMessage.contains(context.getString(R.string.radio_editor_source_local)))
+        val edit = RadioEditorViewModel(context, repository)
+        mockStatic(ActiveServer::class.java).use { active ->
+            active.`when`<String?> { ActiveServer.current() }.thenReturn("a")
+            edit.setRadioToEdit(InternetRadioStation(id = "r1", ownerServerId = "a", ownerEpoch = com.gesaracino.cithara.library.LibraryGraph.serverChangeCounter.current("a")))
+            edit.updateRadio("Name", "http://stream", "http://home", null)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(context.getString(R.string.radio_dialog_not_supported_edit), edit.errorMessage.value)
+        assertFalse(edit.isWritePending)
+        assertTrue(rows().isEmpty())
     }
 
     @Test fun editorDistinguishesQueuedFromFailureAndKeepsLocalActionsLocal() {
@@ -131,10 +201,10 @@ class RadioRepositoryEditTest {
         viewModel.createRadio("Name", "http://stream", "http://home", null)
         assertEquals(false, viewModel.isSuccess.value); assertFalse(viewModel.isWritePending)
         assertEquals(context.getString(R.string.error_server_unknown), viewModel.errorMessage.value)
-        capabilities.record("createInternetRadioStation", ApiOutcome.NotSupported)
+        profiles.put("a", ServerProfile(apiVersion = "1.15.0"))
         viewModel.createRadio("Name", "http://stream", "http://home", null)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(context.getString(R.string.radio_dialog_not_supported_snackbar), viewModel.errorMessage.value)
+        assertEquals(context.getString(R.string.radio_dialog_not_supported_add), viewModel.errorMessage.value)
         assertFalse(viewModel.isWritePending)
         val local = mock(RadioRepository::class.java)
         `when`(local.isLocalStation("local_1")).thenReturn(true)

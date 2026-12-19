@@ -12,6 +12,8 @@ import com.gesaracino.cithara.testutil.subsonic.RecordingTarget
 import com.gesaracino.cithara.testutil.subsonic.Sanitizer
 import com.gesaracino.cithara.testutil.subsonic.Secrets
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.ConnectionPool
@@ -107,9 +109,24 @@ class LiveRoute(
     private val forwardingClient: OkHttpClient = forwardingClient(),
 ) : TestRule {
 
-    private val mock = MockWebServer()
+    private var mock = MockWebServer()
     private var dispatcher: RecordingDispatcher? = null
     private var mockBase: String? = null
+    private var mockPort = 0
+
+    /** One listener of the route and how many of its requests [takeRequests] has handed out (a refusal ends one and opens the next). */
+    private class Listener(val server: MockWebServer, var taken: Int = 0)
+
+    private val listeners = ArrayList<Listener>()
+    private var refusing = false
+
+    @Volatile
+    private var answerFault: AnswerFault? = null
+    private val replaced = java.util.concurrent.atomic.AtomicInteger()
+
+    @Volatile
+    private var injection: Injection? = null
+    private val injected = java.util.concurrent.atomic.AtomicInteger()
 
     /** The client rule of the route (connectivity, cache, log level); its base URL is the mock server's. */
     val clientRule: SubsonicClientRule = SubsonicClientRule({ baseUrl })
@@ -123,23 +140,163 @@ class LiveRoute(
         get() = checkNotNull(dispatcher) { "The route is not running: use it as a @Rule and call it from a case" }
 
     /** Requests that reached the mock server in this case, whatever they were. */
-    val requestCount: Int get() = mock.requestCount
-
-    private var requestsTaken = 0
+    val requestCount: Int get() = synchronized(listeners) { listeners.sumOf { it.server.requestCount } }
 
     /**
      * The requests that reached the route since the last call (or the start of the case), oldest first, as the
      * client or [get] sent them: for `RequestAssertions.of(request)` on what Cithara put on the wire. A request
      * line carries the credentials: never put one in a message.
      */
-    fun takeRequests(): List<RecordedRequest> {
-        val total = mock.requestCount
-        val taken = List(total - requestsTaken) {
-            mock.takeRequest(5, TimeUnit.SECONDS) ?: throw AssertionError("a request was counted but not recorded")
+    fun takeRequests(): List<RecordedRequest> = synchronized(listeners) {
+        val taken = ArrayList<RecordedRequest>()
+        for (listener in listeners) {
+            val total = listener.server.requestCount
+            repeat(total - listener.taken) {
+                taken += listener.server.takeRequest(5, TimeUnit.SECONDS) ?: throw AssertionError("a request was counted but not recorded")
+            }
+            listener.taken = total
         }
-        requestsTaken = total
-        return taken
+        taken
     }
+
+    // ---- fault injection (INTEG-027 and later; off unless a case switches it on) ---------------------------------
+
+    /**
+     * Fault: connections are refused. The route stops listening on its port, so a request is refused by the
+     * operating system and **nothing reaches the live server** (the client's failure happens before it dispatches
+     * anything). [acceptConnections] listens on the same port again. Requests refused while the route is down are
+     * not counted: they never reached it.
+     */
+    fun refuseConnections() {
+        check(!refusing) { "connections are already refused" }
+        refusing = true
+        mock.shutdown()
+    }
+
+    /** Ends [refuseConnections]: the route listens on its port again, with the same dispatcher. */
+    fun acceptConnections() {
+        check(refusing) { "connections are not refused" }
+        val next = MockWebServer()
+        next.dispatcher = mock.dispatcher
+        next.start(InetAddress.getByName("127.0.0.1"), mockPort)
+        synchronized(listeners) { listeners += Listener(next) }
+        mock = next
+        refusing = false
+    }
+
+    /**
+     * Fault: the live server answers, the client does not get its answer. For each request of one of [operations]
+     * (wire names), up to [times] of them, the route forwards it to the live server (which applies it) and then
+     * hands the client an HTTP [status] with a short plain-text body and no Subsonic envelope, as a gateway that
+     * timed out does. The recorder still records what the live server really answered. [clearFaults] ends it.
+     */
+    @JvmOverloads
+    fun replaceAnswers(operations: Set<String>, times: Int = Int.MAX_VALUE, status: Int = 504) {
+        require(operations.isNotEmpty() && times > 0 && status in 400..599)
+        answerFault = AnswerFault(operations, status, java.util.concurrent.atomic.AtomicInteger(times))
+        installFaultDispatcher()
+    }
+
+    /**
+     * Fault: the route answers for the live server. For each request of one of [operations] (wire names), up to
+     * [times] of them, the route does NOT forward it: the live server never sees it, and the client gets the given
+     * HTTP [status] with [body] and, when [contentType] is not null, that `Content-Type`. It stands for a reverse
+     * proxy or gateway in front of the server, or for a server-side failure shape (a 404 page, a 502, an error 0
+     * body). Requests of other operations are forwarded as usual. [injectedAnswers] counts the answers given;
+     * [clearFaults] ends it.
+     */
+    @JvmOverloads
+    fun answerWith(operations: Set<String>, status: Int, contentType: String?, body: String, times: Int = Int.MAX_VALUE) {
+        require(operations.isNotEmpty() && times > 0 && status in 100..599)
+        injection = Injection(operations, status, contentType, body, java.util.concurrent.atomic.AtomicInteger(times))
+        installFaultDispatcher()
+    }
+
+    /** How many answers [answerWith] has given in this case. */
+    val injectedAnswers: Int get() = injected.get()
+
+    /**
+     * Fault: the answer is late. Each request of one of [operations] (wire names) is forwarded to the live server at
+     * once (which applies it) and its answer is then held back from the client until [releaseAnswers] (or [clearFaults],
+     * or [maxHoldSeconds], whichever comes first). While it is held the client's call, and so the delivery pass that
+     * made it, is still running: a case can act in that window. Off unless a case calls it. [heldAnswers] counts the
+     * requests whose answer is being held (or was).
+     */
+    @JvmOverloads
+    fun holdAnswers(operations: Set<String>, maxHoldSeconds: Long = 45) {
+        require(operations.isNotEmpty() && maxHoldSeconds > 0)
+        hold = Hold(operations, maxHoldSeconds)
+        installFaultDispatcher()
+    }
+
+    /** How many answers [holdAnswers] has held so far in this case. */
+    val heldAnswers: Int get() = hold?.arrived?.get() ?: heldBeforeRelease
+
+    /** Lets the answers held by [holdAnswers] go to the client and ends the hold: later requests are answered at once. */
+    fun releaseAnswers() {
+        val current = hold ?: return
+        heldBeforeRelease = current.arrived.get()
+        hold = null
+        current.release.countDown()
+    }
+
+    @Volatile
+    private var heldBeforeRelease = 0
+
+    @Volatile
+    private var hold: Hold? = null
+
+    private class Hold(val operations: Set<String>, val maxSeconds: Long) {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val arrived = java.util.concurrent.atomic.AtomicInteger()
+    }
+
+    /** One dispatcher for the faults that act on the answer: it forwards, then replaces or holds the answer as asked. */
+    private fun installFaultDispatcher() {
+        val inner = recorder
+        mock.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val fault = answerFault
+                val operation = request.requestUrl?.pathSegments?.lastOrNull()
+                val stand = injection
+                if (stand != null && operation in stand.operations && stand.remaining.getAndDecrement() > 0) {
+                    injected.incrementAndGet()
+                    return MockResponse.Builder().code(stand.status).apply {
+                        if (stand.contentType != null) addHeader("Content-Type", stand.contentType)
+                    }.body(stand.body).build()
+                }
+                var answer: MockResponse? = null
+                if (fault != null && operation in fault.operations && fault.remaining.getAndDecrement() > 0) {
+                    inner.dispatch(request)
+                    replaced.incrementAndGet()
+                    answer = MockResponse.Builder().code(fault.status).addHeader("Content-Type", "text/plain").body("gateway timeout").build()
+                }
+                if (answer == null) answer = inner.dispatch(request)
+                val held = hold
+                if (held != null && operation in held.operations) {
+                    held.arrived.incrementAndGet()
+                    held.release.await(held.maxSeconds, TimeUnit.SECONDS)
+                }
+                return answer
+            }
+        }
+    }
+
+    /** How many answers [replaceAnswers] has replaced in this case. */
+    val replacedAnswers: Int get() = replaced.get()
+
+    /** Ends every fault: the route forwards and answers as it does by default. */
+    fun clearFaults() {
+        answerFault = null
+        injection = null
+        releaseAnswers()
+        if (refusing) acceptConnections()
+        dispatcher?.let { mock.dispatcher = it }
+    }
+
+    private class Injection(val operations: Set<String>, val status: Int, val contentType: String?, val body: String, val remaining: java.util.concurrent.atomic.AtomicInteger)
+
+    private class AnswerFault(val operations: Set<String>, val status: Int, val remaining: java.util.concurrent.atomic.AtomicInteger)
 
     /** The [Server] for [account] whose address is the route's. [legacy] defaults to the account's `_AUTH`. Do not print it. */
     @JvmOverloads
@@ -247,11 +404,14 @@ class LiveRoute(
         dispatcher = recorder
         mock.dispatcher = recorder
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
+        mockPort = mock.port
+        synchronized(listeners) { listeners += Listener(mock) }
         // The address is spelled out: the mock server's own host name may be "localhost".
         mockBase = withPathOf(live, "http://127.0.0.1:${mock.port}/".toHttpUrl())
     }
 
     private fun stop() {
+        releaseAnswers()
         reportUnnamed()
         try {
             mock.shutdown()

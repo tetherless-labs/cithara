@@ -55,12 +55,13 @@ data class PlayerFailure(
          * "no connection" against "the server stopped responding".
          */
         fun of(error: PlaybackException, deviceOnline: Boolean = NetworkGraph.offlineMode.isDeviceConnected()): PlayerFailure {
-            val subsonic = PlaybackFailure.subsonicCodeOf(error.message, error.cause?.message)
-            val http = PlaybackFailure.httpStatusOf(error.message, error.cause?.message)
+            // through PlaybackFailure: it reads the structured fields of an exposed error, never the sentence a wrapper put in message
+            val subsonic = PlaybackFailure.subsonicCodeOf(error)
+            val http = PlaybackFailure.httpStatusOf(error)
             return PlayerFailure(
                 code = error.errorCode,
                 codeName = error.errorCodeName,
-                reason = PlaybackFailure.reasonOf(error.errorCode, http, deviceOnline, subsonic),
+                reason = PlaybackFailure.reasonOf(error, deviceOnline),
                 httpStatus = http,
                 subsonicCode = subsonic,
             )

@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.core.network.Reachability
+import com.gesaracino.cithara.core.network.ServerCondition
 import com.gesaracino.cithara.core.network.ServerReachability
 import com.gesaracino.cithara.diagnostics.ServerLog
 import com.gesaracino.cithara.model.Server
@@ -170,7 +171,8 @@ class SubsonicClientRule(
      * 4. the static `App.subsonic` goes back to the instance from before the test (null for a fresh
      *    app), so it no longer points at the base URL;
      * 5. if [signIn] was used, `NetworkGraph.serverReachability` goes back to UNKNOWN with no
-     *    last-reached time, see [resetReachability];
+     *    last-reached time and to its initial `ServerCondition()` (no sign-in needed, no problem,
+     *    no cause), see [resetReachability];
      * 6. the connectivity shadow gets its previous capabilities back;
      * 7. the `okhttp3.OkHttpClient` logger level.
      */
@@ -257,6 +259,11 @@ class SubsonicClientRule(
      * its own private writer is called, `set(UNKNOWN)` (the state and the reconnect counter change
      * together there), and the time of the last answer is cleared. The seam that replaces this is
      * a `ServerReachability.reset()`.
+     *
+     * The condition (`signInNeeded`, `problem`, `cause`) is process-wide too: a 401 sets
+     * `signInNeeded` and a 502/503/504 sets `problem`, and later tests would read them through
+     * `OfflineNotice`. It goes back to `ServerCondition()` by writing the private `_condition`
+     * flow directly; `recordSignedIn()` is not used because it emits signals and runs callbacks.
      */
     private fun resetReachability() {
         val reachability = NetworkGraph.serverReachability
@@ -267,7 +274,16 @@ class SubsonicClientRule(
         type.getDeclaredField("lastReachedAtMillis")
             .apply { isAccessible = true }
             .set(reachability, null)
-        check(reachability.state.value == Reachability.UNKNOWN && reachability.lastReachedAtMillis == null) {
+        @Suppress("UNCHECKED_CAST")
+        val condition = type.getDeclaredField("_condition")
+            .apply { isAccessible = true }
+            .get(reachability) as kotlinx.coroutines.flow.MutableStateFlow<ServerCondition>
+        condition.value = ServerCondition()
+        check(
+            reachability.state.value == Reachability.UNKNOWN &&
+                reachability.lastReachedAtMillis == null &&
+                reachability.condition.value == ServerCondition()
+        ) {
             "The server reachability was not reset"
         }
     }

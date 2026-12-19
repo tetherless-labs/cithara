@@ -67,7 +67,7 @@ class RadioTransportEvidenceTest {
             var changes = ServerChangeCounter()
             val station = RadioStationValue("observed", "station", "https://stream.test", null)
             fun handler() = RadioOutbox(db, changes, { RadioRead.Fresh(if (applied.get() == 0) emptyList() else listOf(station)) },
-                network::send, { _, _ -> true }, { _, _ -> }, { false })
+                network::send, { false })
             var outbox = handler()
             val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
             OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")

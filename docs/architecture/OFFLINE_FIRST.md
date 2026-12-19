@@ -304,7 +304,7 @@ While the server is marked `UNREACHABLE`, requests go out only for these:
 - **Requests with no offline gate (G-01):**
   - the starred, album and artist detail passes, the playlist page, song lists and album notes;
   - the player's `getSong` and "Now playing";
-  - the LAN receiver and Android Auto mixes.
+  - the LAN receiver, and the requests that extend an Android Auto mix already playing.
 
 Network-only reads send nothing; they are answered from the HTTP cache ([§6.1](#61-read-strategies)).
 
@@ -324,7 +324,7 @@ Each end raises the reconnect count once.
 | **A. Observe Room and revalidate** | Home album lists and starred rows; Library catalogues and samples (albums, artists, genres, playlists); full starred lists; album and artist pages, album notes, artist info and top songs; Home playlists row; Android Auto saved library | Saved rows at once, then a pass if one is due | Saved rows; passes skip, with exceptions (G-01) |
 | **B. Snapshot, then request** | Playlist page, server radio stations, Discovery (reused for 1 h) | Saved snapshot, then the request; a success is saved | Saved snapshot |
 | **C. HTTP cache only** | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getShares`, `getPodcasts`, `getNewestPodcasts`, `getSimilarSongs(2)` | Network, with the server's cache headers | `only-if-cached`, at most 30 days stale, both with no network and with the server `UNREACHABLE` |
-| **D. Request with a local stand-in** | Song lists by genre, filter or decade (downloaded songs); an artist's "Show all songs" (saved top songs); Search (Room and downloads); an album or artist never fetched (its saved part); Home "Show all" lists (the saved preview); lyrics (saved lyrics) | Server answer, also an empty one | The stand-in. List pages label it `DATA_SAVED_ONLY`, "Showing what's saved on this phone". |
+| **D. Request with a local stand-in** | Song lists by genre, filter or decade (downloaded songs); Android Auto's genre songs and Podcast (downloads); an artist's "Show all songs" (saved top songs); Search (Room and downloads); an album or artist never fetched (its saved part); Home "Show all" lists (the saved preview); lyrics (saved lyrics) | Server answer, also an empty one | The stand-in. List pages label it `DATA_SAVED_ONLY`, "Showing what's saved on this phone". |
 | **E. Computed on the phone** | Your top songs, Flashback decades, Made for you and Best of rows, Downloads, local radio stations, pending changes | Same | Same |
 | **F. Network only** | Load queue, share creation, library scan, server-side podcast download, instant mix, continuous play, radio directory | Server | Refused or fails, with an offline text ([§10](#10-applicability-boundaries-and-gaps)) |
 
@@ -509,6 +509,12 @@ stateDiagram-v2
 
 These triggers request attempts; they do not guarantee delivery. Nothing polls to learn that a long gateway error has cleared.
 
+- **`favorite-outbox`** runs one worker at a time (`KEEP`). A request that arrives during a run makes the running worker go round again, within a bounded number of passes. At its third attempt a retry maps to success, and the waiting rows are left to the next trigger.
+- **`outbox-held-retry`** has its own unique name, so it never waits under the `KEEP` of `favorite-outbox`.
+- **The offline gate** reads `OfflineMode` when the work runs, never at app start.
+- **`gatewayCleared`** goes to `FavoriteOutboxProcessor.onGatewayCleared`, which keeps the likes' attempt counts. A like below its cap is due at once; an exhausted like is sent once (`sendOnce`) and keeps its count. So the wake-up's own ping, answered with a 2xx, cannot restart the attempts of a like whose writes alone get a gateway error.
+- **A 502, 503, 504, 429 or redirect** never takes the app offline, so no counted reconnect follows them. `gatewayCleared` covers the gateway case.
+
 ### 7.4 Retry and wake-up
 
 | Attempt that failed | 1 | 2 | 3 | 4 | 5 | 6+ |
@@ -529,7 +535,7 @@ flowchart TD
 
 - **Rows:** the wake-up covers about 45 minutes of retries (8 attempts). After that, a row waits in the list for a trigger in the [§7.3](#73-when-delivery-runs) table.
 - **Likes:** 8 attempts for transient failures and 3 for permanent ones (4xx, error 50, not supported). Their budgets are in memory. They reset at process start and on the triggers marked "Reset" in [§7.3](#73-when-delivery-runs).
-- **Uncertain play:** one retry, exactly 1 h after the play was queued (at once if that hour has passed), with the original `time`. A second uncertain answer is never retried. A duplicate play is the accepted risk; a lost play is not.
+- **Uncertain play:** one retry, exactly 1 h after the play was queued (at once if that hour has passed), with the original `time`. A second uncertain answer is never retried. A duplicate play is the accepted risk; a lost play is not. A wake-up that gets no answer leaves the held play for the next wake-up or trigger. A like with no row, or one already past due, sets no wake-up time.
 - **Playlist rows** do not take part in the wake-up or the postponement (G-07).
 
 ### 7.5 How an answer is classified
@@ -548,6 +554,7 @@ flowchart TD
 Features refine these results:
 - **Error 70 on a removal:** "not found" on a share revoke, podcast removal or bookmark deletion counts as done, after a fresh read for bookmarks.
 - **Radio create:** a `Retryable` result after dispatch becomes `Uncertain`.
+- **Radio:** support is decided by `OperationCapabilities`, from conclusive evidence only ([API client §8](API_CLIENT_ARCHITECTURE.md#8-knowing-the-server)). A change is refused for lack of support only when its operation or the list is `NOT_SUPPORTED`. A write answered with a Subsonic server error (error 0 included) or a 404, 410 or 501 without a Subsonic body is `Uncertain`, never "not supported". The delivery read is mapped in [S10](#s10-a-radio-change-and-an-unclear-server-answer).
 - **Playlists:** uncertain create and track writes become `conflict`.
 
 ### 7.6 Sign-in pause and resume
@@ -589,7 +596,7 @@ The process-start resume also runs once for the active server. Likes and legacy 
 | Share edit, revoke | Generic | Yes | Fresh read | A revoke supersedes an unsent edit. An edit conflict is stored as `refused` (G-18). | Yes |
 | Podcast add | Generic | No | Confirmed only by exactly one matching feed URL in a fresh complete list; otherwise it stays unresolved | — | No |
 | Podcast channel or episode removal | Generic | Yes (70 = done) | Fresh read | A channel removal supersedes its episodes' removals | Yes |
-| Radio create | Generic | No | Never sent again: **Use this match** / **Keep waiting** | Dependent edits wait for it | No |
+| Radio create | Generic | No | Never sent again: **Use this match** / **Keep waiting**. **Keep on this device** only while no attempt can have created the station ([S10](#s10-a-radio-change-and-an-unclear-server-answer)) | Dependent edits wait for it | No |
 | Radio edit, delete | Generic | Checked | Fresh read, compare | Changed on the server → card with **Discard my edit** | Yes |
 | Playlist create | Playlist | No | `conflict` | Temporary id; review of a same-name candidate | No |
 | Playlist name, visibility | Playlist | Yes | Fresh read | **Use server version** / **Apply my edit** | Yes |
@@ -603,7 +610,7 @@ The process-start resume also runs once for the active server. Likes and legacy 
 | The item itself | Heart, stars (`effective_rating`), playlist pending label, share and station drafts | Projections |
 | Notice when saved | Likes, ratings, playlists (`QueuedActionText.choose`): <ul><li>online: the success text, or nothing for likes and ratings;</li><li>offline or server problem: "saved on this device…";</li><li>sign-in needed: "…after you sign in again".</li></ul> Shares, podcasts and radio always use the pending text (G-12). | `M/ui/feedback/` |
 | Count | "Changes waiting to sync (N)" in the problem sheet and on the account card, for the active server, while N > 0. The sign-out, edit and delete confirmations use the same count. | `PendingChangesDao` |
-| List | One row per change: kind, item name (never an id or address), and its state: Waiting, Needs sign-in, Not accepted, Not confirmed, Conflict. **Retry** is offered only where it is safe ([§7.7](#77-fences-and-guarantees)). **Discard** reverts the projection. | `PendingChangeRules`, `PendingChangeActions` |
+| List | One row per change: kind, item name (never an id or address), and its state: Waiting, Needs sign-in, Not accepted, Not confirmed, Conflict. A radio change says more: "Not supported by the server", "Not allowed for this account", "Couldn’t be saved", or "Server problem, will retry" while it waits on a server problem (`RadioPendingPresentations`, [S10](#s10-a-radio-change-and-an-unclear-server-answer)). **Retry** is offered only where it is safe ([§7.7](#77-fences-and-guarantees)). **Discard** reverts the projection. | `PendingChangeRules`, `PendingChangeActions` |
 | App-wide messages | A refused rating, and a queue conflict with **Review**. Each is announced once per `serverId\|operationId\|revision`, one at a time, and only marked shown once on screen. | `AttentionPrompts`, `AttentionMessagePresenter` |
 | Inline cards | Playlist page, Player → Queue, radio list and editor | Owning screens |
 
@@ -612,7 +619,7 @@ The process-start resume also runs once for the active server. Likes and legacy 
 | Kind | Operations |
 | --- | --- |
 | Direct request, never queued | "Now playing" (`scrobble`, `submission=false`), `createShare`, `startScan` and `getScanStatus`, `downloadPodcastEpisode`. They are sent even while offline, and pick the offline text after the failure (G-09). |
-| Refused on the phone | <ul><li>a radio change on a server recorded as unsupported, or on another server's station;</li><li>a share edit while a revoke is queued;</li><li>a playlist edit while its deletion is queued;</li><li>an episode removal while its channel removal is queued;</li><li>Add to playlist when the online pre-read says the playlist is gone;</li><li>the track editor offline with no saved tracks.</li></ul> |
+| Refused on the phone | <ul><li>a radio change when the server is known not to support it (`NOT_SUPPORTED`: the API version predates the operation, or the server's documentation says so), or on another server's station;</li><li>a share edit while a revoke is queued;</li><li>a playlist edit while its deletion is queued;</li><li>an episode removal while its channel removal is queued;</li><li>Add to playlist when the online pre-read says the playlist is gone;</li><li>the track editor offline with no saved tracks.</li></ul> |
 | Phone only | Pins, local radio stations, downloads, settings. |
 
 ## 8. Playback and downloads
@@ -649,7 +656,7 @@ stateDiagram-v2
 | Playing, then an interruption | **Reconnecting**: the server may stay silent 12 s (`RECONNECT_BUDGET_MS`). Recovered: it plays. A copy of the song stored on the phone under another address: that copy plays (tried once). Otherwise it fails. | `PlaybackRecoveryPolicy`, `BaseMediaService.onConnectivityGiveUp` |
 | Retries inside a wait | After a recoverable error: waits of 0, 1, 2, 4 and 4 s, at most 5 per **episode**. A stream that played a few seconds and drops within 60 s (`HELD_MS`) keeps the count. A network change prepares a failed player at once, only while a wait is open. | `PlaybackRecovery` |
 | Failure | `pause()` and `stop()`; queue and position are kept. Nothing is prepared again until the user's Play or Retry, even when the network returns. Songs are never skipped. | `BaseMediaService.onConnectivityGiveUp` |
-| Where a failure is shown | The service publishes it (`PlaybackFailureNotices`); `MainActivity` shows the app's message bar for about 5 s, with Retry: "You're offline. Couldn't play this song." for a connectivity failure, else "Couldn't play this song." and the reason. The notification and Android Auto say "Playback stopped: this song isn't available offline." for a connectivity failure. The screens keep only the loading ring (`PlaybackStatusTracker`). | `PlaybackFailurePopup`, `PlaybackFailureText` |
+| Where a failure is shown | The service publishes it (`PlaybackFailureNotices`); `MainActivity` shows the app's message bar for about 5 s, with Retry: "You're offline. Couldn't play this song." for a connectivity failure, else "Couldn't play this song." and the reason. The notification says "Playback stopped: this song isn't available offline." for a connectivity failure. Android Auto shows the bar's sentence, without Retry ([Android Auto messages](ANDROID_AUTO_MESSAGES.md)). The screens keep only the loading ring (`PlaybackStatusTracker`). | `PlaybackFailurePopup`, `PlaybackFailureText`, `CarErrorTextPlayer` |
 | A download completes, the app goes offline, or the network is lost | Queued stream items of stored songs are re-addressed to the stored copy (500 ms debounce). | `QueueRemapPlan`, `BaseMediaService` |
 | Cast, UPnP, LAN receiver | None of the above (G-14) | — |
 
@@ -675,6 +682,24 @@ Media3 and WorkManager network requirements need a validated network, which a LA
 | Download completes | The player-size song and album covers are kept in Glide (not with Data saver). |
 
 A podcast episode is downloaded like a song, by its stream id with `type` = `podcast`, in both storages. Downloads are listed by the Downloads screen from Room, episodes included, with a "Waiting" group for queued rows. Folder downloads behave differently (G-15).
+
+**Implementation rules**
+
+- **Requirement or pause.** Design intent: Media3 schedules the job that restarts the download service after a process death only while the manager waits for a requirement and is not paused.
+  - So a wait that a requirement expresses (no usable network; "Download only on Wi-Fi" on a metered network) uses that requirement, with the manager resumed.
+  - Only a wait it cannot express (the server unreachable, sign-in needed) pauses.
+  - On the test AVD the restart came from the system restarting the download service; no `PlatformScheduler` job was seen ([§10.7](#107-not-verified)). A job's network constraint would need a validated network anyway.
+- **Order.** `DownloadGate.applyHold` pauses before it relaxes the requirement, and sets a requirement before it resumes.
+- **Re-evaluation.** `onServiceCreated` re-evaluates; `FolderDownloadWorker` checks the same and asks for a retry; the counted reconnect (`DownloadUtil.onReconnect`, from `LibraryRuntime`) lets them go. The folder works' constraints follow every change (`FolderDownloads.updateConstraints`), and a waiting wake posts no notification.
+- **Credentials.**
+  - `DownloaderManager` reports a refusal (`SignInSignals.onWriteNeedsAuthentication`), so "Sign in needed" shows and the gate holds the downloads.
+  - On `signInCleared` (an accepted sign-in, a saved server form), `DownloadUtil.refreshDownloadCredentials` rebuilds the queued downloads the gate held and re-sends the failed ones. The rebuild is `DownloaderManager.refreshQueuedCredentials`: same id, original `customCacheKey`, only addresses with stale credentials, idempotent.
+  - `retryFailed` rebuilds each request with `MediaUrlFactory.withCredentials` and keeps the first address as `customCacheKey`, because the player finds a downloaded song by that key (Media3 1.11.1 takes the new URI when an id is added again).
+  - It sends only failed entries that have a state-0 row of the server, and drops the others from Media3's index.
+- **Recording.** `DownloaderManager` attaches its own recording listener (completion, failure, restart, removal). So a manager built in a process where the service never ran, such as the retry work's, records its downloads too. The service's listener only posts notifications.
+- **Retry budget.**
+  - `download-retry` (`DownloadRetryWorker`) retries while `runAttemptCount` is below 5, about 16 minutes per chain. It is cancelled when the failed rows are re-sent or the server's downloads are deleted. A run with no failed rows succeeds.
+  - The runs are counted per server across chains (`Preferences.downloadRetryRuns`, not backed up, `DownloadRetryWork.MAX_RUNS` = 6). Once they are spent, no chain is scheduled until one of: the server's next successful download, a counted reconnect, or "Retry failed downloads" (`DownloadUtil.retryFailedDownloadsByUser`, off the main thread).
 
 ## 9. Design patterns
 
@@ -725,7 +750,7 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | Library samples, catalogues, genre filter | Full | Saved lists for the selected music folder | — |
 | Album and artist pages, artist info, top songs, album notes | Full | Saved. A never-fetched album shows its downloaded tracks; a never-fetched artist shows its saved albums. | A partial track list is never shown as the album (`AlbumDetail` D-3). Detail passes are not offline-gated (G-01). |
 | Playlist page | Full | Saved snapshot | The request is not offline-gated (G-01) |
-| Radio, server stations | Full | Saved list with pending changes overlaid | — |
+| Radio, server stations | Full | Saved list with pending changes overlaid; shown calmly as saved-only when the server's list cannot be loaded | — |
 | Discovery | Partial (by design) | Saved pick. A tap on a song (its instant mix) and "Shuffle all" are refused. | 1 h reuse: `DiscoverySection`. Refusals: "no saved copy to fall back on" (`ServerActions`, `HomeMixes`) |
 | Flashback | Partial (by design) | Decades from the saved catalogue; a decade's list falls back to downloads | Decades: the saved catalogue "works offline" (`AlbumRepository.getDecades`). List: downloads stand in by decision OUX-2.04 (`SavedSongsSource`). Why the list is not saved: not recorded. |
 | Made for you, Best of | Partial (by design) | Rows from saved favourites. Made for you needs the server to play; Best of plays saved top songs. | "No saved copy to fall back on" (`ServerActions`) |
@@ -763,7 +788,7 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | Downloads to a chosen folder | Partial (gap) | Files play | G-15 |
 | Streaming cache, queue pre-cache | Partial (gap) | Whole cached songs play. The pre-cache ignores offline mode. | G-05 |
 | Artwork | Partial (by design) | Cached covers; another cached size; the album cover in the player; a placeholder | Covers are cached as shown; a downloaded song keeps its covers (SCR-18, `DownloadArtwork`) |
-| Android Auto | Partial (gap) | Albums, artists, playlists, starred and their contents from Room; offline search and voice match downloads. Home lists, genres, radio, podcasts and folders show a message row; mixes fail. | G-13. Libre has no Android Auto. |
+| Android Auto | Partial (by design) | From Room: albums, artists, playlists, starred lists, the Home album lists, genres and radio stations (the phone's own included), and their contents; a genre lists its downloaded songs, Podcast the downloaded episodes, newest first. The same saved lists stand in when a request fails. Folders: the HTTP cache answer, at most 30 days old; a level not held shows the message row; folder songs carry the download mark. Search and voice match downloaded songs. Random songs show the message row. A mix sends no request and is refused with "No connection" or the server's status title ([Android Auto messages](ANDROID_AUTO_MESSAGES.md)); what was playing goes on. | Saved library and search by decision OUX-3.05; search returns downloaded songs, "all of which play from the phone" (`AutomotiveRepository.searchSaved`). A genre's songs: the phone's stand-in, OUX-2.04 (`CarBrowseFallback`). Podcast: the car cannot dim rows, so episodes not on the phone are left out (`AutomotiveRepository.getNewestPodcastEpisodes`). Folders: SCR-17 (`CacheUtil`). Random songs and mixes: nothing saved can stand in for them (`CarBrowseFallback`; "A mix needs the server", `BaseSessionCallback`). Separate defects: G-01, G-05. Libre has no Android Auto. |
 | Chromecast | Partial (gap) | The receiver fetches server URLs; no offline skip or recovery | G-14; Full and Play flavours only |
 | UPnP/DLNA | Partial (gap) | The renderer fetches the server stream URL; no offline rules | G-14 |
 | LAN remote control | Partial (gap) | The device link needs no music server. The receiver loads each song from its own server; any failure aborts the load. | G-14 |
@@ -789,7 +814,7 @@ These are observed in code. None is backed by a recorded decision.
 
 | ID | Gap | Consequence for the user | Evidence |
 | --- | --- | --- | --- |
-| G-01 | Some requests ignore offline mode:<ul><li>the starred, album-detail and artist-detail passes;</li><li>the playlist page, song lists and album notes;</li><li>the player's `getSong`;</li><li>"Now playing", the LAN receiver and Android Auto mixes.</li></ul> | <ul><li>Wasted requests and waits.</li><li>After the 1 h window, empty starred sections show the offline text instead of "No content", because the failed pass sets `lastError`.</li></ul> | `StarredRepository.kt` (`cachedItems`), `AlbumLibraryRepository.refreshAlbum`, `ArtistLibraryRepository.refreshArtist`, `BaseMediaService.kt` |
+| G-01 | Some requests ignore offline mode:<ul><li>the starred, album-detail and artist-detail passes;</li><li>the playlist page, song lists and album notes;</li><li>the player's `getSong`;</li><li>"Now playing", the LAN receiver, and the requests that extend an Android Auto mix already playing.</li></ul> | <ul><li>Wasted requests and waits.</li><li>After the 1 h window, empty starred sections show the offline text instead of "No content", because the failed pass sets `lastError`.</li></ul> | `StarredRepository.kt` (`cachedItems`), `AlbumLibraryRepository.refreshAlbum`, `ArtistLibraryRepository.refreshArtist`, `BaseMediaService.kt`, `F/service/TracksChangedExtension.kt` |
 | G-03 | An offline start stores an empty server profile for the whole session; there is no reconnect hook. | Until a server change or sign-in: no song lyrics by id, no artist top songs by id, no transcode-offset seeking. | `M/subsonic/profile/ServerProfileRefresher.kt` |
 | G-04 | `ServerChangeCounter.changed()` has no production caller, so every `ServerChangeGate.changed()` returns false. `ReconnectRevalidator.onServerChanged` has no caller either. | The "server changed" reloads of Home, the pages, Radio and the catalogues never run. The impact depends on whether a switch recreates the ViewModels (not verified). | `M/library/sync/ServerChangeCounter.kt`, `M/ui/section/ServerChangeGate.kt` |
 | G-05 | Connectivity checks outside the shared snapshot:<ul><li>`QueuePreloader` (`activeNetwork != null`);</li><li>`isActiveNetworkMetered` in the Home starred-download row and the download notification;</li><li>`MusicUtil.getActiveTransport`;</li><li>`CarBrowseFallback`, which composes its own offline state.</li></ul> | <ul><li>Two definitions of "metered".</li><li>The pre-cache tries while the server is away.</li></ul> | AGENTS.md "UI and offline-state rules" acknowledges the first three |
@@ -800,7 +825,6 @@ These are observed in code. None is backed by a recorded decision.
 | G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against AGENTS.md. | `SearchFragment.java` |
 | G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
 | G-12 | Shares, podcasts and radio always show the pending text, even online. | "Waiting to sync" when the change is about to be sent. | `OfflineNotice.queuedMessage` callers |
-| G-13 | Android Auto offline shows less than the phone, which has Room copies of Home lists, genres and radio. Even device-only stations are hidden. Mixes fail through an exception. | Fewer items in the car while offline. | `F/service/CarBrowseFallback.kt`, `F/service/MediaLibraryServiceCallback.kt` |
 | G-14 | Cast, UPnP and the LAN receiver get none of the offline playback rules. The LAN receiver has no saved fallback. | Playback on these devices stops on the first failure. | `BaseMediaService.kt`, `M/lan/LanReceiverService.kt` |
 | G-15 | Folder downloads:<ul><li>no "Waiting" row;</li><li>a 4xx is final;</li><li>no "Sign in needed";</li><li>not retried by `download-retry` or a reconnect;</li><li>files are matched across servers by artist, title and album.</li></ul> | Less recovery than app-storage downloads. A file can play for another server's matching song. | `M/util/FolderDownloadWorker.kt`, `M/util/MappingUtil.java` |
 | G-17 | `ServerProblem.NotSubsonic` is defined and has a text, but is never set. | None today. | `M/core/network/ConnectionStatus.kt` |
@@ -828,7 +852,7 @@ These were checked by reading source code only; nothing was run.
   - offline playback of radio streams. Downloaded podcast episodes were checked on an emulator: in the app's storage by `E2E016Test#aDownloadedEpisodePlaysOffline`, in a chosen download folder by hand;
   - the LAN sender side;
   - whether library clients answer from the HTTP cache when the phone has no network.
-- **Device behaviour:** the Media3 service restart after a process death is the stated intent in AGENTS.md. The device check saw the system restart the service rather than a scheduler job.
+- **Device behaviour:** the Media3 service restart after a process death is the stated design intent ([§8.2](#82-downloads)). The device check saw the system restart the service rather than a scheduler job.
 
 ## 11. End-to-end scenarios
 
@@ -1158,6 +1182,55 @@ sequenceDiagram
 The passes skip, and the music folders come from the HTTP cache ([§6.1](#61-read-strategies)).
 
 **Recovery:** when the phone joins the home Wi-Fi, the network-change probe finds the server after 1.5 s. The app is back online and S6 follows.
+
+### S10. A radio change and an unclear server answer
+
+**Goal:** the user adds a radio station. The server, or a proxy in front of it, answers the station list with something that is not a normal list.
+
+**Patterns:** Outbox (generic kind), evidence-based capability ([API client §8](API_CLIENT_ARCHITECTURE.md#8-knowing-the-server)), fresh read before a write, Adapter (`RadioOutboxBridge`).
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant RR as RadioRepository
+    participant OB as RadioOutbox
+    participant Srv as Server
+    User->>RR: Save station
+    RR->>OB: refused only if NOT_SUPPORTED, else saved in outbox
+    OB->>Srv: getInternetRadioStations (fresh read)
+    Srv-->>OB: unclear answer
+    OB->>OB: row waits with a reason, nothing sent
+    alt User chooses Keep on this device
+        OB->>OB: local station added, row and mapping removed
+    else The list answers normally later
+        User->>RR: pull to refresh, or a trigger of 7.3
+        RR->>OB: waiting radio changes made due at once
+        OB->>Srv: createInternetRadioStation
+    end
+```
+
+| Answer to the list read | Row | What the station row says |
+| --- | --- | --- |
+| Normal list | Delivered | (see S4 and S6) |
+| Sign-in refused (401 or 403, error 40 to 44) | `auth` | Sign-in needed |
+| Error 50 (also under 401 or 403) | `refused`, reason permission, nothing sent | Not allowed |
+| No answer | `retry`, reason unreachable | Waiting to sync |
+| Any other bad answer (404, 410, 501, error 0, 5xx, not a Subsonic answer) | `retry`, reason server problem | "Server isn’t answering, will try again", with Discard and, for a new station, **Keep on this device** |
+| `NOT_SUPPORTED` before the read | `refused`, reason not supported | Not supported |
+
+- **Reasons** are kept in the row payload (`RadioDeliveryReason`), never a server message. A change that was never sent is never described as rejected by the server; a refusal after sending says "refused by the server".
+- **Write answers.** A dispatched write whose answer carries a Subsonic server error (any code but 10, 20, 30, 40 to 44, 50 and 70, under any HTTP status), or a missing route without a body, is `uncertain`: a create looks for a candidate in a fresh list and is never re-sent by itself; an update or a delete is reconciled against a fresh list. Exceptions: 401 or 403 means sign-in (`auth`), and error 50 means not allowed.
+- **Keep on this device** (`RadioOutbox.keepOnDevice`, rule in `RadioKeepOnDevice.allowed`) applies to a new station that no attempt can have created: waiting for sign-in, waiting on a server problem, or `refused` when it was never sent or the refusal guarantees no effect (not allowed after sending, refused after sending). A `refused` row that was sent and has no reason is not eligible. In the server's commit fence and one transaction it reuses an identical local station or adds one, and removes the row and its mapping. It is never offered for `sending`, `uncertain` or `conflict`, for updates or for deletions.
+- **Edits and deletions** waiting for sign-in or on a server problem show that status and card, without Keep. Six statuses stay distinct: not supported, not allowed, sign-in, server not answering, waiting, couldn't save.
+- **Pull to refresh** on the Radio tab requests the station list again, and on an `ok` list the waiting radio changes become due at once (`OutboxDao.makeKindRetryDue`). With the five supported servers the request reaches the server. A list that a server or proxy declared fresh could be answered from the HTTP cache instead (OFA-004 in [TECHNICAL_DEBT.md](../TECHNICAL_DEBT.md)). Opening the tab asks the server while the app is online, unless a request is already running or the tab already holds a successful answer from the same session (the activity-scoped `RadioViewModel.loadInternetRadioStations`); after a failed load, every visit asks again. Within an automatic load, the request is skipped only when the list is `NOT_SUPPORTED`. A failed pull keeps its usual feedback. The app remembers nothing about earlier failures of the list and never uses them to skip a request. The retry policy is unchanged ([§7.4](#74-retry-and-wake-up)).
+- **When the server's list cannot be loaded** (it keeps failing, or answers with something that is not a list):
+  - *Radio tab:* it shows the saved stations at once. When an automatic load fails while online, a calm notice follows: "This server’s radio stations aren’t available right now. Showing the stations saved on this phone.", instead of "Couldn't update". With none saved, only "This server’s radio stations aren’t available right now." appears. Offline, the offline states speak instead.
+  - *Delivery:* queued radio changes use the outbox's existing backoff and wake-up cap ([§7.4](#74-retry-and-wake-up)). On a server problem, an LMS (Lightweight Music Server) included, the change waits with "Server isn’t answering, will try again" and offers **Keep on this device** (for a new station, under the rule above) and **Discard**.
+  - *Uncertain create:* never re-sent automatically.
+  - *Android Auto:* one request per browse. A server failure of the list shows the saved stations, or an empty successful list when none are saved, instead of an error. A refused sign-in and a missing network keep their existing handling.
+- **Add or edit when `NOT_SUPPORTED`:** nothing is saved. The message for an add points to "Save to: Local"; the message for an edit does not.
+
+**Outcome:** a change is never lost or refused because of an unclear answer or a failing list; it waits, says why, and is sent when the server answers normally.
 
 ## 12. Architectural decisions
 

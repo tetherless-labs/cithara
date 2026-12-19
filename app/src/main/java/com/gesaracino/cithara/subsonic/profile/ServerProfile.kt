@@ -21,6 +21,11 @@ data class ServerProfile(
     val unsupportedOperations: Map<String, UnsupportedOperation> = emptyMap(),
     /** When the profile was last filled from the network, in epoch milliseconds; 0 when never. */
     val refreshedAt: Long = 0L,
+    /**
+     * Operations the server was seen to run, by operation name: each record says when it was learnt
+     * and under which server version, and counts only under that version.
+     */
+    val supportedOperations: Map<String, SupportedOperation> = emptyMap(),
 ) {
     /** True once the refresher has stored something; false for the profile of an unknown server. */
     val isRefreshed: Boolean get() = refreshedAt > 0L
@@ -36,6 +41,15 @@ data class ServerProfile(
  * server version at that time, so the record can expire or be reset when the server is upgraded.
  */
 data class UnsupportedOperation(
+    val learntAt: Long,
+    val serverVersion: String? = null,
+)
+
+/**
+ * An operation the server answered successfully: when this was learnt (epoch milliseconds) and the
+ * server version at that time. The record counts only while the profile has that same version.
+ */
+data class SupportedOperation(
     val learntAt: Long,
     val serverVersion: String? = null,
 )

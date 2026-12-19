@@ -110,7 +110,7 @@ class SkipLedger(
                 )
             } catch (failure: Throwable) {
                 if (finding == null) throw failure
-                record(SkipCategory.OPEN_FINDING, "expected failure ($finding)")
+                record(SkipCategory.OPEN_FINDING, "$EXPECTED_FAILURE ($finding): ${failureSignature(failure)}")
                 return
             }
             if (finding != null) {
@@ -126,6 +126,33 @@ class SkipLedger(
 
         /** Start of the reason of a passing `@OpenFinding` case. */
         const val FINDING_FIXED = "finding fixed: remove the annotation"
+
+        /** Start of the reason of a failing `@OpenFinding` case; `run-integration.sh` and `expected_results.py` match on it. */
+        const val EXPECTED_FAILURE = "expected failure"
+
+        /** Longest signature kept (the type, the first line of the message). */
+        const val SIGNATURE_LIMIT = 160
+
+        private val URL = Regex("(?i)\\b[a-z][a-z0-9+.-]*://\\S*")
+        private val QUERY = Regex("[?&][\\w.%\\[\\]-]+=\\S*")
+
+        /**
+         * Why an `@OpenFinding` case failed, for the ledger: `<ExceptionSimpleName>: <first line of the message>`.
+         * Known secrets are scrubbed, anything that looks like a URL or a query string is replaced
+         * (defence in depth: a message may quote a request), and the result is cut at [SIGNATURE_LIMIT].
+         * The expected-results list pins a prefix of it, so that a case that fails for another reason
+         * (for example one that never reaches the server) is noticed.
+         */
+        internal fun failureSignature(failure: Throwable): String {
+            val type = failure.javaClass.simpleName.ifEmpty { failure.javaClass.name }
+            val firstLine = (failure.message ?: "").lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: ""
+            val text = if (firstLine.isEmpty()) type else "$type: $firstLine"
+            val clean = ServerUnderTest.Scrubber.scrub(text)
+                .replace(URL, "<url>")
+                .replace(QUERY, "<query>")
+                .replace(Regex("[\\t\\r\\n]+"), " ")
+            return clean.take(SIGNATURE_LIMIT).trimEnd()
+        }
 
         /** Property that moves the ledger file (not set by the gate). */
         const val PROPERTY_LEDGER_FILE = "cithara.serverIt.ledgerFile"

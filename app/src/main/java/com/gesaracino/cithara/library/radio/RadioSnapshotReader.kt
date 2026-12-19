@@ -2,9 +2,10 @@ package com.gesaracino.cithara.library.radio
 
 import androidx.annotation.Keep
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
-import com.gesaracino.cithara.subsonic.profile.Capabilities
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
+import com.gesaracino.cithara.subsonic.capability.CapabilityState
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
 import kotlinx.coroutines.CancellationException
 import retrofit2.awaitResponse
 
@@ -14,34 +15,61 @@ data class RadioStationValue(val id: String, val name: String, val stream: Strin
 sealed interface RadioRead {
     data class Fresh(val stations: List<RadioStationValue>) : RadioRead
     data object Authentication : RadioRead
+    /** The server answered that this user may not do this (Subsonic error 50). */
+    data object NotAuthorized : RadioRead
+    /** The device cannot reach the server now (no answer, or only a cached one). */
     data object Unavailable : RadioRead
+    /** The server answered, but not usefully (any error, a missing route, an unreadable answer): temporarily unavailable. */
+    data object ServerProblem : RadioRead
+    /** The server has no internet radio: its API version or its documentation says so. Nothing was asked. */
+    data object Unsupported : RadioRead
 }
 
-/** A cached list cannot prove that a new station was created. */
-class RadioSnapshotReader(private val factory: LibraryRemoteDataSourceFactory) {
+/**
+ * A cached list cannot prove that a new station was created. A failed answer is never read as "not supported":
+ * only the documented API version or a documented server limit gives [RadioRead.Unsupported], and only a
+ * successful answer is remembered.
+ */
+class RadioSnapshotReader(
+    private val factory: LibraryRemoteDataSourceFactory,
+    private val capabilities: (String) -> OperationCapabilities = { RadioCapabilities.forServer(it) },
+) {
     suspend fun read(server: String): RadioRead {
-        val capabilities = Capabilities(serverId = { server })
-        if (!capabilities.shouldCall("getInternetRadioStations")) return RadioRead.Unavailable
+        val operations = capabilities(server)
+        if (operations.state(RadioCapabilities.LIST) == CapabilityState.NOT_SUPPORTED) return RadioRead.Unsupported
         return try {
-            val response = factory.clientForServer(server)?.internetRadioClient?.internetRadioStationsFresh?.awaitResponse()
-                ?: return RadioRead.Unavailable
-            val outcome = ApiOutcomeClassifier.DEFAULT.classify(response)
-            capabilities.record("getInternetRadioStations", outcome)
-            if (outcome is ApiOutcome.WrongCredentials || outcome is ApiOutcome.MethodRefused || outcome is ApiOutcome.AuthConflict ||
-                (outcome is ApiOutcome.Http && outcome.status in listOf(401, 403))) return RadioRead.Authentication
-            if (outcome !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return RadioRead.Unavailable
-            val list = response.body()?.subsonicResponse?.internetRadioStations?.internetRadioStations.orEmpty()
-            val stations = list.map { item ->
-                val id = item.id?.takeIf { it.isNotBlank() } ?: return RadioRead.Unavailable
-                val name = item.name?.takeIf { it.isNotBlank() } ?: return RadioRead.Unavailable
-                val stream = item.streamUrl?.takeIf { it.isNotBlank() } ?: return RadioRead.Unavailable
-                RadioStationValue(id, name, stream, item.homePageUrl?.trim()?.takeIf { it.isNotEmpty() })
+            val call = factory.clientForServer(server)?.internetRadioClient?.internetRadioStationsFresh ?: return RadioRead.Unavailable
+            val response = call.awaitResponse()
+            val evidence = AnswerEvidenceClassifier.classify(response)
+            operations.record(RadioCapabilities.LIST, evidence)
+            when (evidence) {
+                AnswerEvidence.Ok -> fresh(response)
+                is AnswerEvidence.Authentication -> RadioRead.Authentication
+                is AnswerEvidence.Authorization -> RadioRead.NotAuthorized
+                AnswerEvidence.CacheOnly, AnswerEvidence.Network -> RadioRead.Unavailable
+                else -> RadioRead.ServerProblem
             }
-            if (stations.map { it.id }.toSet().size != stations.size) RadioRead.Unavailable else RadioRead.Fresh(stations)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            RadioRead.Unavailable
+        } catch (e: Exception) {
+            when (AnswerEvidenceClassifier.classify(e)) {
+                AnswerEvidence.Network -> RadioRead.Unavailable
+                else -> RadioRead.ServerProblem
+            }
         }
+    }
+
+    // An ok answer from the cache says nothing about the server now (Unavailable); an ok answer whose stations
+    // cannot be used is a problem of the server's answer.
+    private fun fresh(response: retrofit2.Response<com.gesaracino.cithara.subsonic.base.ApiResponse>): RadioRead {
+        if (response.raw().networkResponse == null || response.raw().cacheResponse != null) return RadioRead.Unavailable
+        val list = response.body()?.subsonicResponse?.internetRadioStations?.internetRadioStations.orEmpty()
+        val stations = list.map { item ->
+            val id = item.id?.takeIf { it.isNotBlank() } ?: return RadioRead.ServerProblem
+            val name = item.name?.takeIf { it.isNotBlank() } ?: return RadioRead.ServerProblem
+            val stream = item.streamUrl?.takeIf { it.isNotBlank() } ?: return RadioRead.ServerProblem
+            RadioStationValue(id, name, stream, item.homePageUrl?.trim()?.takeIf { it.isNotEmpty() })
+        }
+        return if (stations.map { it.id }.toSet().size != stations.size) RadioRead.ServerProblem else RadioRead.Fresh(stations)
     }
 }

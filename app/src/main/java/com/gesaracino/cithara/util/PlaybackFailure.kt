@@ -20,6 +20,42 @@ enum class PlaybackFailureReason {
 }
 
 /**
+ * The structured diagnostic fields a boundary wrapper keeps in a [PlaybackException]'s extras when it replaces the
+ * error's message with a sentence for people and drops its cause. Extras travel to every Media3 controller and to the
+ * platform session, so they hold numbers only: the HTTP status and the Subsonic error code that classification reads
+ * (data minimization). The original message and cause stay with the raw player's error, inside the app.
+ */
+object PlaybackDiagnostics {
+    /** Marks an error whose classification fields are in these extras: they, not its texts, are then read. */
+    const val CLASSIFIED = "com.gesaracino.cithara.CLASSIFIED"
+
+    /** The HTTP status the error named (an Int), absent when it named none. */
+    const val HTTP_STATUS = "com.gesaracino.cithara.HTTP_STATUS"
+
+    /** The Subsonic error code the error named (an Int), absent when it named none. */
+    const val SUBSONIC_CODE = "com.gesaracino.cithara.SUBSONIC_CODE"
+
+    /**
+     * The extras the exposed copy of [error] carries: the marker, and the HTTP status and Subsonic code read from
+     * [error]'s own texts (or from its extras when it already is an exposed copy), nothing else.
+     */
+    @JvmStatic
+    fun structuredExtrasOf(error: PlaybackException): android.os.Bundle = android.os.Bundle().apply {
+        putBoolean(CLASSIFIED, true)
+        PlaybackFailure.httpStatusOf(error)?.let { putInt(HTTP_STATUS, it) }
+        PlaybackFailure.subsonicCodeOf(error)?.let { putInt(SUBSONIC_CODE, it) }
+    }
+
+    /** [error]'s extras when they carry the structured fields, else null (a raw error: its texts are read). */
+    @JvmStatic
+    @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+    fun classifiedExtrasOf(error: PlaybackException): android.os.Bundle? {
+        val extras: android.os.Bundle? = error.extras
+        return extras?.takeIf { it.getBoolean(CLASSIFIED, false) }
+    }
+}
+
+/**
  * The rules behind the player's buffering ring and failure notices, with no Android in them so they
  * can be tested. The service's recovery (#682) and the screens share [isRecoverable].
  */
@@ -70,7 +106,11 @@ object PlaybackFailure {
 
     /** The HTTP status named in the exception's own text or its cause's, or null. */
     @JvmStatic
-    fun httpStatusOf(error: PlaybackException): Int? = httpStatusOf(error.message, error.cause?.message)
+    fun httpStatusOf(error: PlaybackException): Int? {
+        val classified = PlaybackDiagnostics.classifiedExtrasOf(error)
+        if (classified != null) return classified.takeIf { it.containsKey(PlaybackDiagnostics.HTTP_STATUS) }?.getInt(PlaybackDiagnostics.HTTP_STATUS)
+        return httpStatusOf(error.message, error.cause?.message)
+    }
 
     /**
      * Whether the ring shows: the user wants the song to play ([playWhenReady]) and the player is
@@ -84,8 +124,8 @@ object PlaybackFailure {
 
     /**
      * The HTTP status named in the texts of an error (`Response code: 404`), or null. The exception
-     * reaches the screen over the session, which keeps its code, its message and its cause's class
-     * and message, but not the status as a number.
+     * reaches the screen over the session as an exposed copy that carries the status as a number
+     * ([PlaybackDiagnostics.HTTP_STATUS]), read first by [httpStatusOf] of an error.
      */
     @JvmStatic
     fun httpStatusOf(vararg messages: String?): Int? =
@@ -107,7 +147,11 @@ object PlaybackFailure {
 
     /** The code of the Subsonic error named in the exception's texts, or null. */
     @JvmStatic
-    fun subsonicCodeOf(error: PlaybackException): Int? = subsonicCodeOf(error.message, error.cause?.message)
+    fun subsonicCodeOf(error: PlaybackException): Int? {
+        val classified = PlaybackDiagnostics.classifiedExtrasOf(error)
+        if (classified != null) return classified.takeIf { it.containsKey(PlaybackDiagnostics.SUBSONIC_CODE) }?.getInt(PlaybackDiagnostics.SUBSONIC_CODE)
+        return subsonicCodeOf(error.message, error.cause?.message)
+    }
 
     /**
      * [reasonOf] for an exception, as the screens and the service read it: its code, the HTTP status and the Subsonic

@@ -73,6 +73,8 @@ class E2eConfig(
     val serverUrl: String,
     val user: String,
     val secret: String,
+    /** The role of the account in the secrets file (`--role` of `run-e2e.sh`; USER when the run names none). Not a secret. */
+    val role: AccountRole,
     /** True for Legacy sign-in (the password goes as it is, hex-encoded), false for token and salt. */
     val lowSecurity: Boolean,
 ) {
@@ -107,7 +109,13 @@ class E2eConfig(
  * -Pandroid.testInstrumentationRunnerArguments.e2eUser=<user name>
  * -Pandroid.testInstrumentationRunnerArguments.e2eSecret=<password or key> (what Cithara's password field takes)
  * -Pandroid.testInstrumentationRunnerArguments.e2eAuth=token|legacy       (optional)
+ * -Pandroid.testInstrumentationRunnerArguments.e2eRole=ADMIN|USER|SPECIAL|LIMITED (optional; the role of the account)
  * ```
+ *
+ * `e2eRole` is the `--role` of `run-e2e.sh` (the script's default, USER, when absent): the device receives only the
+ * account's credentials, so the role itself is passed for the cases whose outcome depends on what the account may do
+ * (`ServerExpectation.mayWriteRadio`). It is not a secret. A value that is not one of the roles fails the run (a typo
+ * must not skip, nor silently run as another role).
  *
  * `e2eAuth` defaults to what the server needs: `legacy` for Nextcloud Music (it refuses token
  * sign-in with error 41), `token` for the others. The value in `tools/api-compat/.secrets/<server>.env`
@@ -123,6 +131,7 @@ internal object E2eArguments {
     const val USER = "e2eUser"
     const val SECRET = "e2eSecret"
     const val AUTH = "e2eAuth"
+    const val ROLE = "e2eRole"
 
     /** The address an emulator uses for the host machine. */
     const val EMULATOR_HOST = "10.0.2.2"
@@ -158,11 +167,16 @@ internal object E2eArguments {
         val auth = args.getString(AUTH)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
             ?: if (server.tokenSignIn == TokenSignIn.REFUSED) "legacy" else "token"
         require(auth == "token" || auth == "legacy") { "$AUTH must be token or legacy" }
+        val role = args.getString(ROLE)?.trim()?.takeIf { it.isNotEmpty() }?.let { value ->
+            AccountRole.entries.firstOrNull { it.name == value.uppercase() }
+                ?: throw IllegalArgumentException("$ROLE must be one of ${AccountRole.entries.joinToString()}")
+        } ?: AccountRole.USER
         return E2eConfig(
             server = server,
             serverUrl = deviceAddress(args.getString(SERVER_URL)!!),
             user = args.getString(USER)!!,
             secret = args.getString(SECRET)!!,
+            role = role,
             lowSecurity = auth == "legacy",
         )
     }

@@ -6,6 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.outbox.PreparedWriteAnswer
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
+import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
+import android.content.Context
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
@@ -24,6 +28,7 @@ class RadioOutboxTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val name = "radio-outbox-test"
     @After fun cleanup() { context.deleteDatabase(name) }
+    private val store = ServerProfileStore(context.getSharedPreferences("radio-outbox-test-profiles", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
     private fun server(id: String) = Server(id, id, "user", "secret", "https://example.test", 0, false, null)
 
     @Test fun queuedCreateAndEditUpdateServerAndCachedStation() = runBlocking {
@@ -41,7 +46,7 @@ class RadioOutboxTest {
                 else -> error("unexpected operation")
             }
             WriteResult.Confirmed(revision)
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
         val temporary = outbox.create("a", 0, "first", "https://stream.test", null)!!
         assertEquals("first", outbox.overlay("a", emptyList()).single().name)
@@ -71,7 +76,7 @@ class RadioOutboxTest {
             assertEquals(WriteOperation.DELETE_INTERNET_RADIO_STATION, operation)
             station = null
             WriteResult.Confirmed(revision)
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
         assertTrue(outbox.edit("a", 0, "r", "local edit", "https://stream.test", null))
         assertEquals("local edit", outbox.overlay("a", emptyList()).single().name)
@@ -98,7 +103,7 @@ class RadioOutboxTest {
         var writes = 0
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(station)) }, { _, revision, _, _ ->
             writes++; WriteResult.Confirmed(revision)
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
         assertTrue(outbox.edit("a", 0, "r", "local edit", "https://stream.test", null))
         // Not a conflict yet: waiting rows are not discarded by this action.
@@ -128,7 +133,7 @@ class RadioOutboxTest {
         db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "r", name = "original", streamUrl = "https://stream.test"))
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(station)) }, { _, revision, _, _ ->
             WriteResult.Refused(revision, "SUBSONIC_50")
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
         assertTrue(outbox.edit("a", 0, "r", "local edit", "https://stream.test", null))
         processor.run("a")
@@ -149,7 +154,7 @@ class RadioOutboxTest {
         val changes = ServerChangeCounter()
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(emptyList()) }, { _, revision, _, _ ->
             WriteResult.Refused(revision, "SUBSONIC_50")
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
         val id = outbox.create("a", 0, "new station", "https://stream.test", null)!!
         processor.run("a")
@@ -185,7 +190,7 @@ class RadioOutboxTest {
                 }
                 else -> error("unexpected operation")
             }
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         var outbox = handler()
         val temp = outbox.create("a", 0, "original", "https://stream.test", null)!!
         assertNotNull(outbox.create("b", 0, "other", "https://other.test", null))
@@ -217,7 +222,7 @@ class RadioOutboxTest {
         val changes = ServerChangeCounter()
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(emptyList()) }, { _, revision, _, _ ->
             WriteResult.Uncertain(revision, "LOST_REPLY")
-        }, { _, _ -> true }, { _, _ -> }, { false })
+        }, { false })
         val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
         processor.run("a")
@@ -229,19 +234,189 @@ class RadioOutboxTest {
         assertEquals(0, changes.current("a"))
         db.close()
     }
-    @Test fun unsupportedDeliveryIsRecordedForCapturedServerAndNeverChangesItsEpoch() = runBlocking {
+    @Test fun aCreateAnsweredWithErrorZeroIsUncertainNothingIsRecordedAndItIsNotSentAgain() = runBlocking {
         val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a")); db.serverDao().insertNew(server("b"))
         val changes = ServerChangeCounter()
-        val recorded = mutableListOf<Pair<String, String>>()
+        var writes = 0
+        // The old classification read Ampache's "Error creating response." as "not supported".
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(emptyList()) }, { _, revision, _, _ ->
             WriteResult.Refused(revision, "NOT_SUPPORTED")
-        }, { _, _ -> true }, { server, operation -> recorded += server to operation }, { false })
+        }, { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
+            writes++
+            PreparedWriteAnswer(WriteResult.Refused(revision, "NOT_SUPPORTED"), evidence = AnswerEvidence.ServerError(0, true))
+        })
         val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
-        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
-        assertEquals(listOf("a" to WriteOperation.CREATE_INTERNET_RADIO_STATION.path), recorded)
-        assertEquals(OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:$temp")!!.state)
+        val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
+        processor.run("a"); processor.run("a")
+        assertEquals(1, writes)
+        assertEquals(OutboxProcessor.UNCERTAIN, db.outboxDao().get("a", "radio:$temp")!!.state)
+        assertTrue(store.get("a").unsupportedOperations.isEmpty())
+        assertTrue(store.get("a").supportedOperations.isEmpty())
         assertTrue(db.outboxDao().forServer("b").isEmpty())
         assertEquals(0, changes.current("a"))
+        db.close()
+    }
+
+    @Test fun anUpdateAnsweredWithAMissingRouteAndNoBodyIsUncertain() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        val original = RadioStationValue("r", "original", "https://stream.test", null)
+        db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "r", name = "original", streamUrl = "https://stream.test"))
+        val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(original)) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
+            PreparedWriteAnswer(WriteResult.Refused(revision, "NOT_SUPPORTED"), evidence = AnswerEvidence.NoRoute(404))
+        })
+        assertTrue(outbox.edit("a", 0, "r", "edited", "https://stream.test", null))
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(OutboxProcessor.UNCERTAIN, db.outboxDao().get("a", "radio:r")!!.state)
+        assertTrue(store.get("a").unsupportedOperations.isEmpty())
+        db.close()
+    }
+
+    @Test fun aWriteAnsweredNotFoundIsRefusedAfterSending() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        val original = RadioStationValue("r", "original", "https://stream.test", null)
+        db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "r", name = "original", streamUrl = "https://stream.test"))
+        val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(original)) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
+            PreparedWriteAnswer(WriteResult.Refused(revision, "NOT_SUPPORTED"), evidence = AnswerEvidence.NotFound(true))
+        })
+        assertTrue(outbox.edit("a", 0, "r", "edited", "https://stream.test", null))
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:r")!!.state)
+        assertEquals(RadioDeliveryReason.REFUSED_AFTER_SEND, outbox.overlay("a", emptyList()).single().pendingReason)
+        db.close()
+    }
+
+    @Test fun aWriteAnswered50IsRefusedWithThePermissionReasonAfterSendingAndItSurvivesARestart() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        val original = RadioStationValue("r", "original", "https://stream.test", null)
+        db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "r", name = "original", streamUrl = "https://stream.test"))
+        var writes = 0
+        fun handler() = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(original)) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
+            writes++
+            PreparedWriteAnswer(WriteResult.Refused(revision, "SUBSONIC_50"), evidence = AnswerEvidence.Authorization(true))
+        })
+        val outbox = handler()
+        assertTrue(outbox.edit("a", 0, "r", "edited", "https://stream.test", null))
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(1, writes)
+        assertEquals(OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:r")!!.state)
+        // Another outbox over the same rows, as after a restart: the reason is in the row.
+        val shown = handler().overlay("a", emptyList()).single()
+        assertEquals(RadioDeliveryReason.PERMISSION_AFTER_SEND, shown.pendingReason)
+        assertTrue(RadioDeliveryReason.requestWasSent(shown.pendingReason))
+        // A new revision of the change has no reason.
+        assertTrue(outbox.edit("a", 0, "r", "edited again", "https://stream.test", null))
+        assertNull(outbox.overlay("a", emptyList()).single().pendingReason)
+        db.close()
+    }
+
+    @Test fun anOkWriteIsRememberedAsSupportedForThatOperationOnly() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        val stations = mutableListOf<RadioStationValue>()
+        val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(stations.toList()) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
+            stations += RadioStationValue("made", "station", "https://stream.test", null)
+            PreparedWriteAnswer(WriteResult.Confirmed(revision), evidence = AnswerEvidence.Ok)
+        })
+        outbox.create("a", 0, "station", "https://stream.test", null)!!
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(setOf(RadioCapabilities.CREATE), store.get("a").supportedOperations.keys)
+        db.close()
+    }
+
+    @Test fun aListThatTheServerAnsweredBadlyIsRetriedWithTheServerProblemReasonAndNothingIsSent() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        var writes = 0
+        fun handler() = RadioOutbox(db, changes, { RadioRead.ServerProblem }, { _, revision, _, _ -> writes++; WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) })
+        val outbox = handler()
+        val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(0, writes)
+        assertEquals(OutboxProcessor.RETRY, db.outboxDao().get("a", "radio:$temp")!!.state)
+        // Read again from the database by a new outbox (a restart): the reason is still there and no request was sent.
+        val shown = handler().overlay("a", emptyList()).single()
+        assertEquals(RadioDeliveryReason.SERVER_PROBLEM, shown.pendingReason)
+        assertFalse(RadioDeliveryReason.requestWasSent(shown.pendingReason))
+        assertTrue(store.get("a").unsupportedOperations.isEmpty())
+        db.close()
+    }
+
+    @Test fun aListThatCouldNotBeReachedIsRetriedWithTheUnreachableReason() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        val outbox = RadioOutbox(db, changes, { RadioRead.Unavailable }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) })
+        val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(OutboxProcessor.RETRY, db.outboxDao().get("a", "radio:$temp")!!.state)
+        assertEquals(RadioDeliveryReason.UNREACHABLE, outbox.overlay("a", emptyList()).single().pendingReason)
+        db.close()
+    }
+
+    @Test fun aListThatRefusedThePermissionRefusesTheChangeWithoutSendingIt() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        var writes = 0
+        val outbox = RadioOutbox(db, changes, { RadioRead.NotAuthorized }, { _, revision, _, _ -> writes++; WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) })
+        val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(0, writes)
+        assertEquals(OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:$temp")!!.state)
+        val shown = outbox.overlay("a", emptyList()).single()
+        assertEquals(RadioDeliveryReason.PERMISSION_BEFORE_SEND, shown.pendingReason)
+        assertFalse(RadioDeliveryReason.requestWasSent(shown.pendingReason))
+        db.close()
+    }
+
+    @Test fun aWriteWhoseOwnOperationIsKnownMissingIsRefusedWithoutAnyRequest() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        // The API version predates the radio writes (1.16.0) but not the list (1.9.0).
+        store.put("a", com.gesaracino.cithara.subsonic.profile.ServerProfile(apiVersion = "1.15.0"))
+        var reads = 0
+        var writes = 0
+        val outbox = RadioOutbox(db, changes, { reads++; RadioRead.Fresh(emptyList()) }, { _, revision, _, _ -> writes++; WriteResult.Confirmed(revision) },
+            { false }, { RadioCapabilities.forServer(it, store) })
+        val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
+        OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
+        assertEquals(0, writes)
+        assertEquals(0, reads)
+        assertEquals(OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:$temp")!!.state)
+        assertEquals(RadioDeliveryReason.NOT_SUPPORTED, outbox.overlay("a", emptyList()).single().pendingReason)
+        assertTrue(store.get("a").unsupportedOperations.isEmpty())
+        db.close()
+    }
+
+    @Test fun aServerWithoutRadioRefusesCreateUpdateAndDeleteWithoutAnyWriteAndStaysRefused() = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter()
+        db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "u", name = "kept", streamUrl = "https://u.test"))
+        db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "d", name = "gone", streamUrl = "https://d.test"))
+        var writes = 0
+        val outbox = RadioOutbox(db, changes, { RadioRead.Unsupported }, { _, revision, _, _ ->
+            writes++; WriteResult.Confirmed(revision)
+        }, { false }, { RadioCapabilities.forServer(it, store) })
+        val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
+        val temp = outbox.create("a", 0, "new", "https://new.test", null)!!
+        assertTrue(outbox.edit("a", 0, "u", "edited", "https://u.test", null))
+        assertTrue(outbox.delete("a", 0, "d"))
+        processor.run("a")
+        for (key in listOf(temp, "u", "d")) assertEquals(key, OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:$key")!!.state)
+        assertEquals(0, writes)
+        assertTrue("nothing is recorded: the server was not asked for the write", store.get("a").let { it.unsupportedOperations.isEmpty() && it.supportedOperations.isEmpty() })
+        assertTrue(outbox.overlay("a", emptyList()).all { it.pendingReason == RadioDeliveryReason.NOT_SUPPORTED })
+        processor.run("a"); processor.run("a")
+        for (key in listOf(temp, "u", "d")) assertEquals(key, OutboxProcessor.REFUSED, db.outboxDao().get("a", "radio:$key")!!.state)
+        assertEquals(0, writes)
         db.close()
     }
 

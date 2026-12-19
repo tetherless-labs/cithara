@@ -55,6 +55,24 @@ object RadioOutboxBridge {
         }
     }
 
+    /**
+     * Keeps the new station [key] (the revision shown on its card) on this device instead of the server. [done] gets
+     * whether it was kept; a station that is not eligible any more (delivery started, or it changed) is left as it is.
+     */
+    @JvmStatic
+    fun keepOnDevice(key: String, revision: String, done: Consumer<Boolean>) {
+        val server = com.gesaracino.cithara.library.server.ActiveServer.current()
+        if (server == null) { main.post { done.accept(false) }; return }
+        val epoch = LibraryGraph.serverChangeCounter.current(server)
+        AppCoroutines.applicationScope.launch {
+            val result = try { LibraryGraph.radioOutbox.keepOnDevice(server, epoch, key, revision) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+            main.post {
+                if (com.gesaracino.cithara.library.server.ActiveServer.current() == server) done.accept(result)
+            }
+        }
+    }
+
     @JvmStatic
     fun resolve(server: String, epoch: Long, key: String, revision: String, done: Consumer<Boolean>) {
         AppCoroutines.applicationScope.launch {

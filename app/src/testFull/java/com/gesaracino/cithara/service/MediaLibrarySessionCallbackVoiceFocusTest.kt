@@ -157,7 +157,7 @@ class MediaLibrarySessionCallbackVoiceFocusTest {
         val errors = sentErrors()
         assertEquals(1, errors.size)
         assertEquals(SessionError.ERROR_NOT_SUPPORTED, errors[0].code)
-        assertEquals(context.getString(R.string.aa_voice_nothing_found, query), errors[0].message)
+        assertEquals(context.getString(R.string.search_suggestion_no_results, query), errors[0].message)
         assertTrue(errors[0].message.contains(query))
     }
 

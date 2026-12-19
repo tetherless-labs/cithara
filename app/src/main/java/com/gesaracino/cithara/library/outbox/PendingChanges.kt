@@ -67,6 +67,8 @@ data class PendingChange(
     val retrySafe: Boolean,
     val since: Long,
     val source: PendingChangeSource,
+    /** Why a station change was not delivered (`RadioDeliveryReason`); read for a radio change only, null for every other kind. */
+    val radioReason: String? = null,
 ) {
     /** Retry is offered for a stuck change (refused, waiting for sign-in, not confirmed) whose new attempt is safe. */
     val canRetry: Boolean
@@ -111,7 +113,7 @@ object PendingChangeRules {
 }
 
 @Keep
-private data class RadioAction(val action: String? = null, val name: String? = null)
+private data class RadioAction(val action: String? = null, val name: String? = null, val reason: String? = null)
 @Keep
 private data class SongRef(val songId: String? = null, val mediaId: String? = null)
 
@@ -182,6 +184,7 @@ class UnsentChangesList(
 
     private suspend fun outboxChange(serverId: String, entry: OutboxEntry): PendingChange? {
         var action: String? = null
+        var radioReason: String? = null
         val (kind, name) = when (entry.kind) {
             RatingOutbox.KIND -> {
                 val intent = parse(entry, RatingIntent::class.java)
@@ -197,6 +200,7 @@ class UnsentChangesList(
             RadioOutbox.KIND -> {
                 val radio = parse(entry, RadioAction::class.java)
                 action = radio?.action
+                radioReason = com.gesaracino.cithara.library.radio.RadioDeliveryReason.normalize(radio?.reason)
                 PendingChangeKind.RADIO to radio?.name?.takeIf { it.isNotBlank() }
             }
             ShareRevocation.KIND -> PendingChangeKind.SHARE to null
@@ -213,7 +217,7 @@ class UnsentChangesList(
             else -> return null
         }
         return PendingChange("outbox:${entry.operationId}", serverId, kind, name, PendingChangeRules.stateOf(entry.state),
-            PendingChangeRules.retrySafe(entry.kind, action), entry.createdAt, PendingChangeSource.Outbox(entry))
+            PendingChangeRules.retrySafe(entry.kind, action), entry.createdAt, PendingChangeSource.Outbox(entry), radioReason)
     }
 
     private fun <T> parse(entry: OutboxEntry, type: Class<T>): T? = try { gson.fromJson(entry.payload, type) } catch (_: RuntimeException) { null }

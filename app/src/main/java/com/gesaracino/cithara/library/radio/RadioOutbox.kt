@@ -8,15 +8,17 @@ import com.gesaracino.cithara.library.outbox.OutboxHandler
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.PreparedWriteAnswer
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
+import com.gesaracino.cithara.subsonic.capability.CapabilityState
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
 import com.gesaracino.cithara.subsonic.profile.ServerPolicies
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.google.gson.Gson
 import java.util.UUID
 
@@ -27,7 +29,75 @@ private data class RadioIntent(
     val baseline: RadioStationValue? = null, val beforeIds: List<String>? = null,
     val sent: RadioStationValue? = null, val candidateId: String? = null,
     val deleteAfterCreate: Boolean = false,
+    /** Why the last delivery attempt did not deliver (a [RadioDeliveryReason]); cleared when a new revision is saved. */
+    val reason: String? = null,
 )
+/**
+ * Why a queued station change is not delivered, kept in the payload of its row (so it survives a restart) and shown by
+ * the overlay as [InternetRadioStation.pendingReason]. Only these names are stored: never a server message, an
+ * address or a credential. A row without a reason (waiting, conflict, uncertain, or not tried yet) has none.
+ */
+object RadioDeliveryReason {
+    /** The server has no internet radio (documented API version or documented server limit). Nothing was sent. */
+    const val NOT_SUPPORTED = "not-supported"
+    /** The station list, read before every change, was refused with "not authorized" (Subsonic error 50). Nothing was sent. */
+    const val PERMISSION_BEFORE_SEND = "permission-before-send"
+    /** The change itself was refused with "not authorized" (Subsonic error 50). The request was sent. */
+    const val PERMISSION_AFTER_SEND = "permission-after-send"
+    /**
+     * The server is not answering normally (an error, a missing route, an unreadable answer, 429, a redirect, a bodiless
+     * 502, 503 or 504); the change is not delivered yet and will be tried again. It may come from the station list read
+     * before the change or from the write itself, so this does not say whether the request was sent.
+     */
+    const val SERVER_PROBLEM = "server-problem"
+    /** The server could not be reached; it will be tried again. Nothing was sent. */
+    const val UNREACHABLE = "unreachable"
+    /** The request was sent and answered as "sign in" (HTTP 401 or 403, or an authentication error): the server did nothing. */
+    const val AUTHENTICATION_AFTER_SEND = "authentication-after-send"
+    /** The server refused the change for another reason. The request was sent. */
+    const val REFUSED_AFTER_SEND = "refused-after-send"
+    /** The change cannot be sent as it is (no station id, or an unknown action): a local data error. Nothing was sent. */
+    const val NOT_SENT_INVALID = "not-sent-invalid"
+
+    /**
+     * The reason of a stored row as the app reads it. A development build once stored "server-unavailable" (a removed
+     * state in which nothing was sent): it is read as [SERVER_PROBLEM], which says the same to the user and to Keep.
+     */
+    @JvmStatic
+    fun normalize(reason: String?): String? = if (reason == LEGACY_SERVER_UNAVAILABLE) SERVER_PROBLEM else reason
+    private const val LEGACY_SERVER_UNAVAILABLE = "server-unavailable"
+
+    /** True when the request of the change reached the server and was refused (the other reasons say nothing about it). */
+    @JvmStatic
+    fun requestWasSent(reason: String?): Boolean = reason == PERMISSION_AFTER_SEND || reason == REFUSED_AFTER_SEND || reason == AUTHENTICATION_AFTER_SEND
+}
+
+/**
+ * The one rule of "Keep on this device", for the button and for [RadioOutbox.keepOnDevice]: a new station may be kept
+ * only when no attempt can have created it on the server. A refused creation whose request was dispatched ([sent])
+ * qualifies only when its reason guarantees that the server did not create the station (a permission refusal or a
+ * refusal after sending); one with no reason is an old row whose write may have been read as "not supported" while the
+ * server created the station, so it is treated as sent, in every state. A creation that was never dispatched, one
+ * waiting for sign-in (a dispatched one only when the answer said "sign in") and one waiting on a server problem qualify.
+ */
+object RadioKeepOnDevice {
+    /** [state] is the outbox state (without a deletion prefix); [action] is `create`, `update` or `delete`. */
+    @JvmStatic
+    fun allowed(action: String?, state: String?, reason: String?, sent: Boolean): Boolean {
+        if (action != "create") return false
+        // A dispatched creation with no reason is a row of an older version: the server may have created the station, in any state.
+        if (sent && reason == null) return false
+        return when (state) {
+            OutboxProcessor.REFUSED -> !sent || reason == RadioDeliveryReason.PERMISSION_AFTER_SEND || reason == RadioDeliveryReason.REFUSED_AFTER_SEND
+            // A dispatched creation waiting for sign-in needs the reason that says the server did nothing.
+            OutboxProcessor.AUTH -> !sent || reason == RadioDeliveryReason.AUTHENTICATION_AFTER_SEND
+            // The reason says that no write was dispatched: the list read failed.
+            OutboxProcessor.RETRY -> RadioDeliveryReason.normalize(reason) == RadioDeliveryReason.SERVER_PROBLEM
+            else -> false
+        }
+    }
+}
+
 @Keep
 private data class RadioMapping(val serverId: String)
 
@@ -38,21 +108,23 @@ class RadioOutbox(
     private val changes: ServerChangeCounter,
     private val read: suspend (String) -> RadioRead,
     private val write: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult,
-    private val allowed: (String, String) -> Boolean,
-    private val recordUnsupported: (String, String) -> Unit,
     private val needsHomepage: (String) -> Boolean,
+    /** The evaluator for a server's radio operations (see [RadioCapabilities]). */
+    private val capabilities: (String) -> OperationCapabilities = { RadioCapabilities.forServer(it) },
+    /** When given, the write whose answer also carries its evidence; [write] is then not used. */
+    private val writeWithEvidence: (suspend (String, String, WriteOperation, List<Pair<String, String>>) -> PreparedWriteAnswer)? = null,
 ) : OutboxHandler {
     constructor(db: AppDatabase, changes: ServerChangeCounter, reader: RadioSnapshotReader,
         writer: OutboxWriteClient) : this(db, changes, reader::read, writer::send,
-        { server, operation -> Capabilities(serverId = { server }).shouldCall(operation) },
-        { server, operation -> Capabilities(serverId = { server }).record(operation, ApiOutcome.NotSupported) },
-        { server -> ServerPolicies.isActive(ServerPolicies.AMPACHE_RADIO_STATION_NEEDS_HOMEPAGE_URL, ServerProfileStore().get(server), false) })
+        { server -> ServerPolicies.isActive(ServerPolicies.AMPACHE_RADIO_STATION_NEEDS_HOMEPAGE_URL, ServerProfileStore().get(server), false) },
+        { server -> RadioCapabilities.forServer(server) }, writer::sendAnswer)
 
     override val kind = KIND
     override fun refusalState(code: String): String = if (code == CONFLICT_CODE) CONFLICT else OutboxProcessor.REFUSED
     private val gson = Gson()
     private val confirmedCreates = mutableMapOf<String, RadioStationValue>()
     private fun parse(row: OutboxEntry): RadioIntent = gson.fromJson(row.payload, RadioIntent::class.java)
+        .let { it.copy(reason = RadioDeliveryReason.normalize(it.reason)) }
     private fun operation(key: String) = "radio:$key"
     private fun mapping(key: String) = "radio-map:$key"
     private fun normalHomepage(value: String?) = value?.trim()?.takeIf { it.isNotEmpty() }
@@ -88,8 +160,8 @@ class RadioOutbox(
                 }
                 val resolvedId = mapped ?: previous?.serverId ?: incoming.serverId
                 val value = when {
-                    previous?.action == CREATE && incoming.action == UPDATE -> previous.copy(name = incoming.name, stream = incoming.stream, homepage = incoming.homepage)
-                    previous?.action == CREATE && incoming.action == DELETE -> previous.copy(deleteAfterCreate = true)
+                    previous?.action == CREATE && incoming.action == UPDATE -> previous.copy(name = incoming.name, stream = incoming.stream, homepage = incoming.homepage, reason = null)
+                    previous?.action == CREATE && incoming.action == DELETE -> previous.copy(deleteAfterCreate = true, reason = null)
                     incoming.action == CREATE -> incoming
                     else -> {
                         val baseline = previous?.baseline ?: resolvedId?.let { id -> db.internetRadioStationDao().getById(server, id) }
@@ -111,30 +183,43 @@ class RadioOutbox(
     }
 
     override suspend fun send(entry: OutboxEntry): WriteResult {
-        val value = parse(entry)
+        var value = parse(entry)
+        // The change is being sent again: the reason of the last attempt no longer holds, for the list and the Radio tab alike.
+        if (value.reason != null) {
+            value = value.copy(reason = null)
+            db.outboxDao().updatePayload(entry.serverId, entry.operationId, entry.revision, gson.toJson(value))
+        }
         val operation = when (value.action) {
             CREATE -> WriteOperation.CREATE_INTERNET_RADIO_STATION
             UPDATE -> WriteOperation.UPDATE_INTERNET_RADIO_STATION
             DELETE -> WriteOperation.DELETE_INTERNET_RADIO_STATION
-            else -> return WriteResult.Refused(entry.revision, "INVALID_RADIO_ACTION")
+            else -> return finish(entry, value, WriteResult.Refused(entry.revision, "INVALID_RADIO_ACTION"), RadioDeliveryReason.NOT_SENT_INVALID)
         }
-        if (!allowed(entry.serverId, operation.path)) return WriteResult.Refused(entry.revision, "NOT_SUPPORTED")
+        // Only the documented API version or a documented server limit refuses a change; nothing negative is ever recorded.
+        if (capabilities(entry.serverId).state(operation.path) == CapabilityState.NOT_SUPPORTED)
+            return finish(entry, value, WriteResult.Refused(entry.revision, "NOT_SUPPORTED"), RadioDeliveryReason.NOT_SUPPORTED)
         val fresh = when (val result = read(entry.serverId)) {
             is RadioRead.Fresh -> result.stations
-            RadioRead.Authentication -> return WriteResult.AuthenticationRequired(entry.revision, "RADIO_AUTH")
-            RadioRead.Unavailable -> return WriteResult.Retryable(entry.revision, "RADIO_READ_UNAVAILABLE")
+            RadioRead.Authentication -> return finish(entry, value, WriteResult.AuthenticationRequired(entry.revision, "RADIO_AUTH"), null)
+            RadioRead.NotAuthorized -> return finish(entry, value, WriteResult.Refused(entry.revision, "RADIO_NOT_AUTHORIZED"),
+                RadioDeliveryReason.PERMISSION_BEFORE_SEND)
+            // No internet radio on this server: refused. The write operation itself is not recorded: the server was never asked for it.
+            RadioRead.Unsupported -> return finish(entry, value, WriteResult.Refused(entry.revision, "NOT_SUPPORTED"), RadioDeliveryReason.NOT_SUPPORTED)
+            RadioRead.Unavailable -> return finish(entry, value, WriteResult.Retryable(entry.revision, "RADIO_READ_UNAVAILABLE"), RadioDeliveryReason.UNREACHABLE)
+            RadioRead.ServerProblem -> return finish(entry, value, WriteResult.Retryable(entry.revision, "RADIO_SERVER_PROBLEM"), RadioDeliveryReason.SERVER_PROBLEM)
         }
         if (value.action == CREATE) {
             val sent = desired(value)
-            val prepared = value.copy(beforeIds = fresh.map { it.id }, sent = sent, candidateId = null)
+            val prepared = value.copy(beforeIds = fresh.map { it.id }, sent = sent, candidateId = null, reason = null)
             db.outboxDao().put(entry.copy(payload = gson.toJson(prepared), state = OutboxProcessor.SENDING))
             val answer = perform(entry, operation, prepared)
-            if (answer is WriteResult.Retryable && answer.code != "NETWORK_BEFORE_DISPATCH" && answer.code != "SERVER_UNAVAILABLE")
-                return WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED")
-            if (answer !is WriteResult.Confirmed) return answer
-            val after = read(entry.serverId) as? RadioRead.Fresh ?: return WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED")
+            val result = answer.result
+            if (result is WriteResult.Retryable && result.code != "NETWORK_BEFORE_DISPATCH" && result.code != "SERVER_UNAVAILABLE")
+                return finish(entry, prepared, WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED"), null)
+            if (result !is WriteResult.Confirmed) return finish(entry, prepared, result, writeReason(answer))
+            val after = read(entry.serverId) as? RadioRead.Fresh ?: return finish(entry, prepared, WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED"), null)
             val matches = candidates(prepared, after.stations)
-            if (matches.size != 1) return WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED")
+            if (matches.size != 1) return finish(entry, prepared, WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED"), null)
             confirmedCreates[entry.revision] = matches.single()
             return WriteResult.Confirmed(entry.revision)
         }
@@ -142,9 +227,35 @@ class RadioOutbox(
         if (value.action == DELETE && current == null) return WriteResult.Confirmed(entry.revision)
         if (value.action == UPDATE) {
             if (current != null && same(current, desired(value))) return WriteResult.Confirmed(entry.revision)
-            if (current == null || value.baseline == null || !same(current, value.baseline)) return WriteResult.Refused(entry.revision, CONFLICT_CODE)
+            if (current == null || value.baseline == null || !same(current, value.baseline))
+                return finish(entry, value, WriteResult.Refused(entry.revision, CONFLICT_CODE), null)
         }
-        return perform(entry, operation, value)
+        val answer = perform(entry, operation, value)
+        return finish(entry, value, answer.result, writeReason(answer))
+    }
+
+    /**
+     * Keeps [reason] in the payload of the row of exactly this revision (the row is still being sent, and a newer
+     * revision is not touched), so that it survives a restart, then returns [result]. A confirmed change has no row left.
+     * [stored] is the payload the row holds now.
+     */
+    private suspend fun finish(entry: OutboxEntry, stored: RadioIntent, result: WriteResult, reason: String?): WriteResult {
+        if (result !is WriteResult.Confirmed && stored.reason != reason) {
+            db.outboxDao().updatePayload(entry.serverId, entry.operationId, entry.revision, gson.toJson(stored.copy(reason = reason)))
+        }
+        return result
+    }
+
+    /** What a refused or retried write says about the change: a refusal says the request was sent; a retry says it was not delivered (yet). */
+    private fun writeReason(answer: PerformedWrite): String? = when (val result = answer.result) {
+        is WriteResult.Refused -> when {
+            result.code == "MISSING_RADIO_ID" -> RadioDeliveryReason.NOT_SENT_INVALID
+            answer.evidence is AnswerEvidence.Authorization -> RadioDeliveryReason.PERMISSION_AFTER_SEND
+            else -> RadioDeliveryReason.REFUSED_AFTER_SEND
+        }
+        is WriteResult.AuthenticationRequired -> RadioDeliveryReason.AUTHENTICATION_AFTER_SEND
+        is WriteResult.Retryable -> if (result.code in UNREACHABLE_CODES) RadioDeliveryReason.UNREACHABLE else RadioDeliveryReason.SERVER_PROBLEM
+        else -> null
     }
 
     override suspend fun reconcile(entry: OutboxEntry): WriteResult? {
@@ -166,17 +277,43 @@ class RadioOutbox(
         return stations.filter { it.id !in before && same(it, sent) }
     }
 
-    private suspend fun perform(entry: OutboxEntry, operation: WriteOperation, value: RadioIntent): WriteResult {
+    private class PerformedWrite(val result: WriteResult, val evidence: AnswerEvidence?)
+
+    private suspend fun perform(entry: OutboxEntry, operation: WriteOperation, value: RadioIntent): PerformedWrite {
         val params = mutableListOf<Pair<String, String>>()
-        if (operation != WriteOperation.CREATE_INTERNET_RADIO_STATION) params += "id" to (value.serverId ?: return WriteResult.Refused(entry.revision, "MISSING_RADIO_ID"))
+        if (operation != WriteOperation.CREATE_INTERNET_RADIO_STATION) params += "id" to (value.serverId
+            ?: return PerformedWrite(WriteResult.Refused(entry.revision, "MISSING_RADIO_ID"), null))
         if (operation != WriteOperation.DELETE_INTERNET_RADIO_STATION) {
             params += "name" to value.name; params += "streamUrl" to value.stream
             val homepage = if (value.homepage.isNullOrBlank() && needsHomepage(entry.serverId)) " " else value.homepage
             if (homepage != null) params += "homepageUrl" to homepage
         }
-        val result = write(entry.serverId, entry.revision, operation, params)
-        if (result is WriteResult.Refused && result.code == "NOT_SUPPORTED") recordUnsupported(entry.serverId, operation.path)
-        return result
+        val answer = writeWithEvidence?.invoke(entry.serverId, entry.revision, operation, params)
+            ?: PreparedWriteAnswer(write(entry.serverId, entry.revision, operation, params))
+        val evidence = answer.evidence
+        var result = answer.result
+        // A write answer never proves that the operation is missing: error 0 (Ampache's "Error creating response."
+        // included) and a missing route are unresolved, so the change is reconciled against a fresh list, never re-sent
+        // by itself. Only an answered success is remembered, for this operation alone.
+        // The same holds for any other answer that carries a Subsonic error without a useful code (error 0 under any HTTP
+        // status, 4xx and 5xx included): whether the server applied the change is not known.
+        // A 401 or 403 is the documented authentication answer (sign-in), whatever body comes with it.
+        if (evidence is AnswerEvidence.Authentication && result !is WriteResult.Confirmed && result !is WriteResult.AuthenticationRequired)
+            result = WriteResult.AuthenticationRequired(entry.revision, "AUTHENTICATION")
+        if (evidence is AnswerEvidence.ServerError && (result is WriteResult.Refused || result is WriteResult.Retryable))
+            result = WriteResult.Uncertain(entry.revision, "SUBSONIC_${evidence.code}")
+        if (result is WriteResult.Refused && (result.code == "NOT_SUPPORTED" || evidence is AnswerEvidence.NoRoute)) result = when (evidence) {
+            is AnswerEvidence.ServerError -> WriteResult.Uncertain(entry.revision, "SUBSONIC_${evidence.code}")
+            is AnswerEvidence.NoRoute -> WriteResult.Uncertain(entry.revision, "HTTP_${evidence.status}")
+            is AnswerEvidence.NotFound -> WriteResult.Refused(entry.revision, "SUBSONIC_70")
+            // The answer says what the server decided, whatever the status that came with it.
+            is AnswerEvidence.Authorization -> WriteResult.Refused(entry.revision, "SUBSONIC_50")
+            is AnswerEvidence.MissingParameter -> WriteResult.Refused(entry.revision, "SUBSONIC_10")
+            is AnswerEvidence.VersionMismatch -> WriteResult.Refused(entry.revision, "SUBSONIC_${evidence.code}")
+            else -> WriteResult.Uncertain(entry.revision, "UNCONFIRMED")
+        }
+        if (result is WriteResult.Confirmed && evidence is AnswerEvidence.Ok) capabilities(entry.serverId).record(operation.path, evidence)
+        return PerformedWrite(result, evidence)
     }
 
     override suspend fun confirmed(entry: OutboxEntry) {
@@ -191,8 +328,9 @@ class RadioOutbox(
     }
 
     /**
-     * Drops a station change that is in conflict with the server (or refused), for exactly [revision]: the
-     * station then shows the server version. Any other state (waiting, sending, uncertain) is left alone.
+     * Drops a station change that is in conflict with the server, refused, waiting for sign-in or waiting to be tried
+     * again after the server did not answer, for exactly [revision]: the station then shows the server version.
+     * Any other state (waiting, sending, uncertain) is left alone.
      */
     suspend fun discard(server: String, epoch: Long, key: String, revision: String): Boolean {
         var discarded = false
@@ -200,7 +338,7 @@ class RadioOutbox(
             db.withTransaction {
                 val row = db.outboxDao().get(server, operation(key)) ?: return@withTransaction
                 if (row.kind != kind || row.revision != revision) return@withTransaction
-                if (row.state != CONFLICT && row.state != OutboxProcessor.REFUSED) return@withTransaction
+                if (row.state !in DISCARDABLE_STATES) return@withTransaction
                 discarded = db.outboxDao().acknowledge(server, row.operationId, row.revision) == 1
             }
         }
@@ -215,6 +353,41 @@ class RadioOutbox(
      */
     suspend fun discard(entry: OutboxEntry, epoch: Long): Boolean =
         OutboxStore(db, changes).discard(entry.serverId, epoch, entry.operationId, entry.revision, kind)
+
+    /**
+     * Turns a new station that no attempt can have created on the server into a station of this device, for exactly
+     * [revision], and drops its queued change, in one transaction inside the server's commit fence (delivery runs
+     * inside it too, so the two never overlap). Only a created station that is refused (any reason), waits for
+     * sign-in, or waits to be tried again because the server did not answer normally is kept, as [RadioKeepOnDevice]
+     * decides: a refused creation that was dispatched needs a reason that guarantees the server did not create it. A waiting, sending, uncertain or conflicting
+     * change, an edit and a deletion are left alone. A local station with the same name, stream and home page is
+     * reused; otherwise one is added. Returns whether the station was kept.
+     */
+    suspend fun keepOnDevice(server: String, epoch: Long, key: String, revision: String): Boolean {
+        var kept = false
+        changes.commitIfCurrentSuspending(server, epoch) {
+            db.withTransaction {
+                val row = db.outboxDao().get(server, operation(key)) ?: return@withTransaction
+                if (row.kind != kind || row.revision != revision) return@withTransaction
+                val value = try { parse(row) } catch (_: Exception) { return@withTransaction }
+                if (value.action != CREATE || value.deleteAfterCreate) return@withTransaction
+                if (!RadioKeepOnDevice.allowed(value.action, row.state, value.reason, value.sent != null)) return@withTransaction
+                val homepage = normalHomepage(value.homepage)
+                val stations = db.internetRadioStationDao()
+                val existing = stations.getLocal().any {
+                    it.name == value.name && it.streamUrl == value.stream && normalHomepage(it.homePageUrl) == homepage
+                }
+                if (!existing) {
+                    stations.insert(InternetRadioStationCache(id = "local_${UUID.randomUUID()}", name = value.name, streamUrl = value.stream,
+                        homePageUrl = homepage, source = InternetRadioStationCache.SOURCE_LOCAL))
+                }
+                if (db.outboxDao().acknowledge(server, row.operationId, row.revision) != 1) error("the change disappeared")
+                db.outboxDao().get(server, mapping(key))?.let { db.outboxDao().acknowledge(server, it.operationId, it.revision) }
+                kept = true
+            }
+        }
+        return kept
+    }
 
     /** The candidate is accepted only for the exact revision after another fresh verification. */
     suspend fun resolveCandidate(server: String, epoch: Long, key: String, revision: String): Boolean {
@@ -234,7 +407,7 @@ class RadioOutbox(
                 db.internetRadioStationDao().insertFor(server, cache(station))
                 if (value.deleteAfterCreate || !same(station, desired(value))) {
                     val followUp = value.copy(serverId = station.id, action = if (value.deleteAfterCreate) DELETE else UPDATE,
-                        baseline = station, beforeIds = null, sent = null, candidateId = null, deleteAfterCreate = false)
+                        baseline = station, beforeIds = null, sent = null, candidateId = null, deleteAfterCreate = false, reason = null)
                     db.outboxDao().put(current.copy(revision = UUID.randomUUID().toString(), payload = gson.toJson(followUp), state = OutboxProcessor.PENDING))
                 } else db.outboxDao().acknowledge(server, current.operationId, revision)
                 resolved = true
@@ -265,6 +438,9 @@ class RadioOutbox(
                 station.pendingRevision = row.revision
                 station.pendingKey = value.key
                 station.pendingCandidate = value.candidateId
+                station.pendingReason = RadioDeliveryReason.normalize(value.reason)
+                station.pendingAction = value.action
+                station.pendingSent = value.sent != null
                 stations[id] = station
             }
             return stations.values.sortedBy { it.name.orEmpty().lowercase() }
@@ -276,6 +452,8 @@ class RadioOutbox(
         private const val UPDATE = "update"
         private const val DELETE = "delete"
         private const val CONFLICT = "conflict"
+        private val DISCARDABLE_STATES = setOf(CONFLICT, OutboxProcessor.REFUSED, OutboxProcessor.AUTH, OutboxProcessor.RETRY)
         private const val CONFLICT_CODE = "RADIO_CONFLICT"
+        private val UNREACHABLE_CODES = setOf("NETWORK_BEFORE_DISPATCH", "SERVER_UNAVAILABLE", "OFFLINE")
     }
 }

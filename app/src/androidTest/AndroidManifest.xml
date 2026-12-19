@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!--
+            CarErrorTextControllerRetryTest: a Media3 controller in another process, as a car's or another app's is.
+            Test-only and exported; it loads its logic from a fixed class path of the installed packages and serves only
+            messages whose sender is signed with the same key as this test package.
+        -->
+        <service
+            android:name="com.gesaracino.cithara.service.RemoteControllerService"
+            android:exported="true"
+            android:process=":remote" />
+    </application>
+</manifest>

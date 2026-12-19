@@ -48,7 +48,8 @@ import java.util.concurrent.TimeUnit
  *
  * - [D1, R1, D2] started on R1: R1 is not replaced by D1 or D2 (no song is skipped to another), the player ends paused
  *   within a few seconds (well under `PlaybackRecoveryPolicy.CONNECT_BUDGET_MS`: the lookup finds no copy and gives up
- *   at once), the session error and the notification line are "Playback stopped: this song isn't available offline.", and
+ *   at once), the session error is the phone's sentence for a connectivity failure ("You're offline. Couldn't play this song.", `player_error_offline`),
+ *   the notification line stays "Playback stopped: this song isn't available offline.", and
  *   a `PlaybackFailureNotices` notice with a connectivity reason is published for the popup.
  *
  * Replaces the device test of the removed auto-advance ([D1, R1, D2] moved to D2 with a skip notice; [D, R] stopped with
@@ -120,7 +121,8 @@ class KnownOfflineStartTest {
             controller!!.play()
         }
 
-        val line = context.getString(R.string.playback_stopped_offline_this_song)
+        // The session says what the phone's popup says; the notification keeps its own line.
+        val line = context.getString(R.string.player_error_offline)
         awaitUntil("the stop line", STOP_LIMIT_MS) { errors.any { it.message == line } }
         awaitUntil("the player to pause", STOP_LIMIT_MS) { !onMain { controller!!.playWhenReady } }
         val stoppedAfter = SystemClock.elapsedRealtime() - begin

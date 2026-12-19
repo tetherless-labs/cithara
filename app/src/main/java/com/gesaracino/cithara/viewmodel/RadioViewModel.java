@@ -117,7 +117,7 @@ public class RadioViewModel extends AndroidViewModel {
      * replaces the stations; a failure leaves them as they are. Main thread only.
      */
     public void refreshInternetRadioStations() {
-        request();
+        request(null, true);
     }
 
     /**
@@ -136,7 +136,7 @@ public class RadioViewModel extends AndroidViewModel {
             if (!online) {
                 finishRefresh(RefreshResult.OFFLINE);
             } else {
-                request(failed -> finishRefresh(failed ? RefreshResult.FAILED : RefreshResult.DONE));
+                request(failed -> finishRefresh(failed ? RefreshResult.FAILED : RefreshResult.DONE), true);
             }
         }, () -> {
             if (!cleared) request(failed -> { });
@@ -214,21 +214,29 @@ public class RadioViewModel extends AndroidViewModel {
 
     /** {@code onEnded}, when not null, gets whether this request failed, once, when it ends. */
     private void request(@Nullable Consumer<Boolean> onEnded) {
+        request(onEnded, false);
+    }
+
+    /** {@code manual}: the person asked (pull, long press), so the server is asked even if the list is known not to be supported. */
+    private void request(@Nullable Consumer<Boolean> onEnded, boolean manual) {
         int number = ++requestNumber;
         requestsRunning++;
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token serverChangeQueueToken = serverChangeQueue.started();
-        radioRepository.getInternetRadioStations(
+        Consumer<List<InternetRadioStation>> onAnswered =
                 answered -> {
                     // The answer of a request that was passed by a later one that already answered is older.
                     if (number < shownRequest) return;
                     shownRequest = number;
                     internetRadioStations.setValue(answered);
-                },
+                };
+        Consumer<Boolean> onOutcome =
                 failed -> {
                     requestsRunning--;
                     if (number == requestNumber) loadFailed.setValue(failed);
                     if (onEnded != null) onEnded.accept(failed);
                     if (serverChangeQueue.finished(serverChangeQueueToken)) request();
-                });
+                };
+        if (manual) radioRepository.refreshInternetRadioStations(onAnswered, onOutcome);
+        else radioRepository.getInternetRadioStations(onAnswered, onOutcome);
     }
 }

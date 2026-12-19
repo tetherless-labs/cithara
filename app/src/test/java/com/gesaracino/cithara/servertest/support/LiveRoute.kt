@@ -28,6 +28,7 @@ import org.junit.runner.Description
 import org.junit.runners.model.Statement
 import java.io.File
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.concurrent.TimeUnit
 
 /**
@@ -403,7 +404,11 @@ class LiveRoute(
         )
         dispatcher = recorder
         mock.dispatcher = recorder
-        mock.start(InetAddress.getByName("127.0.0.1"), 0)
+        val loopback = InetAddress.getByName("127.0.0.1")
+        // MockWebServer enables SO_REUSEADDR only for an explicit port. Without it, Linux refuses to listen on the
+        // port again (acceptConnections) while the connections that refuseConnections closed wait in TIME_WAIT.
+        val port = ServerSocket(0, 1, loopback).use { it.localPort }
+        mock.start(loopback, port)
         mockPort = mock.port
         synchronized(listeners) { listeners += Listener(mock) }
         // The address is spelled out: the mock server's own host name may be "localhost".

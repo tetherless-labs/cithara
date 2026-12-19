@@ -885,7 +885,7 @@ open class BaseSessionCallback(
             val newMetadata = mediaMetadata.buildUpon()
                 .setArtist(
                     mediaMetadata.artist
-                        ?: mediaMetadata.extras?.getString("uri")
+                        ?: radioStationAddress(mediaMetadata)
                         ?: ""
                 )
                 .build()
@@ -897,4 +897,13 @@ open class BaseSessionCallback(
         }
         return Futures.immediateFuture(updatedMediaItems)
     }
+
+    /**
+     * The artist line of a radio item without an artist is its station address, which the player
+     * shows; any other item without an artist has no artist line.
+     */
+    private fun radioStationAddress(mediaMetadata: MediaMetadata): String? =
+        if (mediaMetadata.extras?.getString("type") == Constants.MEDIA_TYPE_RADIO)
+            mediaMetadata.extras?.getString("uri")
+        else null
 }

@@ -17,6 +17,7 @@ import com.gesaracino.cithara.subsonic.api.playlist.PlaylistClient
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.protocol.WriteTransport
 import com.gesaracino.cithara.subsonic.utils.CacheUtil
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.MusicUtil
 import com.gesaracino.cithara.util.Preferences
@@ -260,6 +261,7 @@ class ApiCacheKeyTest {
 
     // ---- A20 open conditions 1 to 8 ------------------------------------------------------------
 
+    @SpecRequirement("SUB-AUTH-003")
     @Test
     fun condition1_twoOnlineCallsCarryDifferentSaltsAndTokens() {
         val client = subsonic.client()
@@ -287,6 +289,7 @@ class ApiCacheKeyTest {
         assertFalse("the two calls carry the same token", first.queryParameter("t") == second.queryParameter("t"))
     }
 
+    @SpecRequirement("APP-CACHE-001")
     @Test
     fun condition2_offlineTheSameCallIsServedFromTheCacheOfOneInstance() {
         val client = subsonic.client()
@@ -414,6 +417,7 @@ class ApiCacheKeyTest {
 
     // ---- D1 and D2: daily use -------------------------------------------------------------------
 
+    @SpecRequirement("APP-CACHE-001")
     @Test
     fun d1_afterARestartANewInstanceIsServedFromTheCacheOffline() {
         // The app signed in, as LoginFragment does; the first client stores a token and a salt.
@@ -439,6 +443,7 @@ class ApiCacheKeyTest {
         assertServedFromCache(albumList(before), "first", requests)
     }
 
+    @SpecRequirement("APP-CACHE-001")
     @Test
     fun d1_aServerBuiltFromTheServerListAfterARestartIsServedFromTheCacheOffline() {
         enqueue("first")

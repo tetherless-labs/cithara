@@ -9,6 +9,7 @@ import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.profile.Capabilities
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -128,6 +129,7 @@ class PodcastCapabilityTest {
 
     // --- 501 is recorded and the next call sends nothing ---
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun aListThatGotA501IsNotRequestedAgainAndStaysEmpty() {
         for (op in reads) {
@@ -147,6 +149,7 @@ class PodcastCapabilityTest {
         }
     }
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun anActionThatGotA501IsNotSentAgainAndReportsNotSupportedAsBefore() {
         for (op in actions) {

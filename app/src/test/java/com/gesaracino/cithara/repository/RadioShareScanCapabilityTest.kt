@@ -15,6 +15,7 @@ import com.gesaracino.cithara.repository.RadioRepository.WriteResult.Kind
 import com.gesaracino.cithara.subsonic.profile.Capabilities
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -201,6 +202,7 @@ class RadioShareScanCapabilityTest {
 
     // --- not supported is recorded and the next call sends nothing ---
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun anOperationThatGotNotSupportedIsNotSentAgainWhateverTheServerSaidIt() {
         var n = 0
@@ -332,6 +334,7 @@ class RadioShareScanCapabilityTest {
 
     // --- shares ---
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun aShareListThatGotNotSupportedIsNotRequestedAgainAndIsEmptyAsAFailureGivesIt() {
         enqueueFailed(70, "view not found") // Gonic
@@ -394,6 +397,7 @@ class RadioShareScanCapabilityTest {
         assertRequests(1)
     }
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun theShareWritesOfAServerWithoutSharesAreNotSent() {
         enqueueFailed(70, "view not found") // Gonic
@@ -447,6 +451,7 @@ class RadioShareScanCapabilityTest {
         }
     }
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun aScanThatGotNotSupportedIsNotSentAgainAndTheCallbackGetsAnError() {
         val operations = listOf<Pair<String, (ScanCallback) -> Unit>>(

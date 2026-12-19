@@ -10,6 +10,7 @@ import com.gesaracino.cithara.core.network.Reachability
 import com.gesaracino.cithara.core.network.ServerReachability
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.utils.CacheUtil
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -117,11 +118,13 @@ class FolderCacheOfflineTest {
         assertMissWithoutRequest(client.browsingClient.getIndexes("f2", null).execute(), 2)
     }
 
+    @SpecRequirement("APP-CACHE-001")
     @Test
     fun withNoNetworkAFolderLevelOpenedBeforeIsServedFromTheCacheAndAnotherIsAMissWithNoRequest() {
         offlineCases { noNetwork() }
     }
 
+    @SpecRequirement("APP-CACHE-001")
     @Test
     fun withTheServerAwayAFolderLevelOpenedBeforeIsServedFromTheCacheAndAnotherIsAMissWithNoRequest() {
         offlineCases { serverAway() }

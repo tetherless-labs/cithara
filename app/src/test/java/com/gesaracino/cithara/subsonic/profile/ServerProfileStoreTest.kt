@@ -10,6 +10,7 @@ import com.gesaracino.cithara.database.dao.ServerDao
 import com.gesaracino.cithara.library.fakes.FakeServerDao
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.repository.ServerRepository
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.util.SettingsBackup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,6 +60,7 @@ class ServerProfileStoreTest {
 
     // --- isolation, delete, unknown ---
 
+    @SpecRequirement("OS-EXT-002")
     @Test
     fun twoServersNeverSeeEachOthersData() {
         val a = fullProfile("a")
@@ -79,6 +81,7 @@ class ServerProfileStoreTest {
         assertEquals("type-a", store.get("srv-a").type)
     }
 
+    @SpecRequirement("OS-EXT-002")
     @Test
     fun aServerWithoutAProfileDoesNotInheritAnother() {
         store.put("srv-a", fullProfile("a"))

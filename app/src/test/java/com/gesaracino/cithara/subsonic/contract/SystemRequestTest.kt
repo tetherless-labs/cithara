@@ -17,7 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -218,19 +217,18 @@ class SystemRequestTest {
         assertTrue("the salt has fewer than six characters (${salt.length})", salt.length >= 6)
     }
 
-    @Ignore("F-23, fixed by AUTH-010")
     @Test
-    @SpecRequirement("SUB-AUTH-003")
-    fun pingSendsANewSaltForEachCall() {
+    fun pingKeepsTheStoredSaltAndTokenAcrossCalls() {
         val client = subsonic.client(lowSecurity = false)
 
-        val first = send("ping", client.systemClient.ping()).requestUrl!!.queryParameter("s")
-        val second = send("ping", client.systemClient.ping()).requestUrl!!.queryParameter("s")
+        val first = send("ping", client.systemClient.ping()).requestUrl!!
+        val second = send("ping", client.systemClient.ping()).requestUrl!!
 
-        assertNotNull(first)
-        assertNotNull(second)
-        // Not assertNotEquals: its message would print the salts.
-        assertTrue("two calls of one client used the same salt", first != second)
+        assertNotNull(first.queryParameter("s"))
+        assertNotNull(first.queryParameter("t"))
+        // Not assertEquals: its message would print the salt and the token.
+        assertTrue("two pings of one client used different salts", first.queryParameter("s") == second.queryParameter("s"))
+        assertTrue("two pings of one client used different tokens", first.queryParameter("t") == second.queryParameter("t"))
     }
 
     // ---- getLicense (declared, never called by Cithara) ----

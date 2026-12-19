@@ -13,6 +13,7 @@ import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.testutil.subsonic.FixtureDispatcher
 import com.gesaracino.cithara.testutil.subsonic.FixtureLoader
 import com.gesaracino.cithara.testutil.subsonic.RequestAssertions
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -186,6 +187,7 @@ class ServerProfileRefresherTest {
 
     // ---- refresh on change
 
+    @SpecRequirement("OS-EXT-002")
     @Test
     fun theFirstActiveServerIsRefreshedOnceAfterTheDebounce() = runTest {
         rows["a"] = row("a")
@@ -248,6 +250,7 @@ class ServerProfileRefresherTest {
         assertEquals(mapOf("songLyrics" to listOf(1)), store.get("a").extensions)
     }
 
+    @SpecRequirement("OS-EXT-002")
     @Test
     fun aSecondServerDoesNotInheritTheFirstServersExtensions() = runTest {
         rows["a"] = row("a")
@@ -518,6 +521,7 @@ class ServerProfileRefresherTest {
         assertEquals(listOf("songLyrics"), h.legacy.names)
     }
 
+    @SpecRequirement("OS-EXT-002")
     @Test
     fun aChangeOfServerClearsTheLegacyFlagsAtOnceAndTheNewServersRefreshWritesItsOwn() = runTest {
         rows["a"] = row("a")

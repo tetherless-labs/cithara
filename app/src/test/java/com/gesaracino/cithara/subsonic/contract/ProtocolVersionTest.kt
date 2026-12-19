@@ -3,6 +3,7 @@ package com.gesaracino.cithara.subsonic.contract
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.glide.CustomGlideRequest
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.MusicUtil
 import mockwebserver3.MockResponse
@@ -28,6 +29,7 @@ import java.util.concurrent.TimeUnit
  *
  * No message holds a request line or a URL: they carry the query with the credentials.
  */
+@SpecRequirement("SUB-REQ-002")
 @OptIn(ExperimentalOkHttpApi::class) // mockwebserver3 is experimental in OkHttp 5.0.0-alpha.14
 @RunWith(AndroidJUnit4::class)
 class ProtocolVersionTest {

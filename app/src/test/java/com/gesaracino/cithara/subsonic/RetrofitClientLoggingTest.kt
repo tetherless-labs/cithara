@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.model.Server
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
@@ -136,6 +137,7 @@ class RetrofitClientLoggingTest {
         assertTrue("the redaction marker is not in the log", all.any { it.contains(REDACTED) })
     }
 
+    @SpecRequirement("APP-SEC-001")
     @Test
     fun tokenModeRequestLogsNoCredential() {
         enqueuePing()
@@ -149,6 +151,7 @@ class RetrofitClientLoggingTest {
         )
     }
 
+    @SpecRequirement("APP-SEC-001")
     @Test
     fun legacyModeRequestLogsNoPassword() {
         enqueuePing()

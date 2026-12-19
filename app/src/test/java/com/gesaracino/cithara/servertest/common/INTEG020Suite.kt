@@ -603,18 +603,34 @@ class INTEG020Suite {
     /**
      * F-06 (OS-AUTH-003): a server that declares `apiKeyAuthentication` can be signed in to with a key, with no user
      * name. Cithara has the token and the password methods only, so this fails today and is recorded as an expected
-     * failure. It passes when AUTH-008 adds the method: its enum entry is then named `API_KEY` (rename here if not).
+     * failure. It observes behaviour, not the existence of a name: the production sign-in
+     * ([SystemRepository.checkUserCredential], as the form and the server list run it) is run against the server, and
+     * every request it sends must carry `apiKey` and none of `u`, `t`, `s` or `p`, and the server must accept it. Today
+     * the sign-in sends `u`, `t` and `s`; it passes when AUTH-008 makes the sign-in choose the key for such a server.
+     * Whether the account's secret is the key depends on the server (see [apiKeyAloneIsAnsweredWithAnEnvelope]); the
+     * values of the credentials are never printed.
      */
     @OpenFinding("F-06")
     @Test
-    @SpecRequirement("OS-AUTH-002")
+    @SpecRequirement("OS-AUTH-003")
     fun clientSignsInWithAnApiKey() {
         if (!expectations.declaresExtension("apiKeyAuthentication")) {
             SkipLedger.skip(SkipCategory.CAPABILITY_NOT_DECLARED, "${expectations.name} does not declare the apiKeyAuthentication extension")
         }
+        val account = user()
+        live.scenario("ping", "signin-api-key", expected = "the sign-in sends apiKey and no u, t, s or p, and the server accepts it")
+        val callback = Recorder()
 
-        val methods = SignInMethod.entries.map { it.name }
+        signIn(live.server(account, legacy = false), SignInMethod.TOKEN, secure = true, callback)
 
-        assertTrue("Cithara has no API-key sign-in method (it has $methods)", "API_KEY" in methods)
+        val events = callback.await()
+        val sent = live.takeRequests()
+        assertTrue("the sign-in sent no request", sent.isNotEmpty())
+        for (request in sent) {
+            val names = request.requestUrl!!.queryParameterNames
+            assertTrue("the sign-in request carries no apiKey (its parameters: ${names.sorted()})", "apiKey" in names)
+            assertTrue("the sign-in request carries a user credential besides the key", names.none { it in listOf("u", "t", "s", "p") })
+        }
+        assertEquals("the server did not accept the key sign-in", listOf("success"), events)
     }
 }

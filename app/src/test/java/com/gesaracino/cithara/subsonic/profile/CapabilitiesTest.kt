@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
+import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,6 +54,7 @@ class CapabilitiesTest {
         assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
     }
 
+    @SpecRequirement("APP-CAP-001")
     @Test
     fun notSupportedIsRecordedAndStopsTheOperation() {
         caps.record("getPodcasts", ApiOutcome.NotSupported)

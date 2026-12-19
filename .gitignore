@@ -37,5 +37,14 @@ docs/ready-to-use-ai-prompts/
 # Local only: agent instructions, engineering standards and working documents
 /CLAUDE.md
 /docs/standards/
-/docs/release-migration/
-/docs/ANDROID_AUTO_CAR_CHECKLIST.md
+/docs/assessments/
+/docs/TECHNICAL_DEBT.md
+/docs/ANDROID_AUTO_MESSAGES.md
+/docs/ROADMAP.md
+/AGENTS.md
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+keystore.properties

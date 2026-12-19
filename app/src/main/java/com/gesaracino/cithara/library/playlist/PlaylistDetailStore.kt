@@ -26,7 +26,11 @@ class PlaylistDetailStore(private val db: AppDatabase) {
             val playlists = db.playlistDao()
             val tracks = db.playlistSongDao()
             playlists.insertIfAbsentFor(serverId, row)
-            playlists.updateDetailSummary(serverId, id, row.songCount, row.duration, row.isUniversal)
+            // A queued visibility change is the person's latest intent: keep it, as queued names and tracks are kept.
+            val queuedVisibility = db.outboxDao().pendingPlaylistMetadataSync(serverId, PlaylistMetadataOutbox.key(id))
+                .mapNotNull { try { com.gesaracino.cithara.library.album.LibraryJson.gson.fromJson(it.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null } }
+                .lastOrNull { it.visibility != null }?.visibility
+            playlists.updateDetailSummary(serverId, id, row.songCount, row.duration, queuedVisibility ?: row.isUniversal)
             // The old playlist_song key collapses duplicate song IDs. Preserve the authoritative
             // ordered answer separately so offline editing never mistakes that partial cache for it.
             db.librarySavedSongListDao().saveSync(com.gesaracino.cithara.database.library.entity.LibrarySavedSongListEntity(

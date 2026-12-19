@@ -52,6 +52,10 @@ interface OutboxDao {
     @Query("SELECT EXISTS(SELECT 1 FROM outbox_entry WHERE server_id = :serverId AND ordering_key = :orderingKey AND kind IN ('playlist-tracks', 'playlist-tracks-awaiting-e03') AND state != 'review')")
     fun hasPlaylistTracksSync(serverId: String, orderingKey: String): Boolean
 
+    /** Queued, non-refused metadata rows of a playlist in send order; callers inside a transaction cannot use the suspend reads. */
+    @Query("SELECT * FROM outbox_entry WHERE server_id = :serverId AND ordering_key = :orderingKey AND kind = 'playlist-metadata' AND state != 'review' ORDER BY created_at, operation_id")
+    fun pendingPlaylistMetadataSync(serverId: String, orderingKey: String): List<OutboxEntry>
+
     @Query("SELECT EXISTS(SELECT 1 FROM outbox_entry WHERE server_id = :serverId AND ordering_key = :orderingKey AND kind IN ('playlist-metadata', 'playlist-tracks', 'playlist-tracks-awaiting-e03'))")
     fun hasPlaylistEditsSync(serverId: String, orderingKey: String): Boolean
 

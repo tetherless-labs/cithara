@@ -26,15 +26,21 @@
 #                                  not run, so no confusing podcast failures)
 #   6. wait-ready.sh <server>     (sign-in, album and song counts; its message
 #                                  is printed as it is and the run stops there)
-#   7. ./gradlew testFullDebugUnitTest -PserverIt=<server> [-PserverRecord=true]
-#   8. copy the skip ledger, the JUnit XML and the HTML report into the results
+#   7. up.sh proxy                (the nginx proxy of proxy/ in front of the servers,
+#                                  for INTEG024ProxySuite; then wait until the
+#                                  server's proxy port, its port + 10, answers,
+#                                  at most 60 s; a proxy that does not start is
+#                                  an infrastructure failure, Gradle is not run)
+#   8. ./gradlew testFullDebugUnitTest -PserverIt=<server> [-PserverRecord=true]
+#   9. copy the skip ledger, the JUnit XML and the HTML report into the results
 #      folder, then collect.sh <server> <folder> and collect.sh aux
 #      <folder>/aux: logs with credentials filtered, and a final search of the
 #      whole folder for secret values
-#   9. down.sh aux, then down.sh <server>   (not with --keep). The server's
-#      down.sh removes the shared network subsonic-test, so aux goes first:
-#      Compose leaves a network that another container still uses and says so.
-# "all": aux is started and stopped with each server (the same steps again).
+#  10. down.sh proxy, down.sh aux, then down.sh <server>   (not with --keep). The
+#      server's down.sh removes the shared network subsonic-test, so proxy and
+#      aux go first: Compose leaves a network that another container still uses
+#      and says so.
+# "all": aux and the proxy are started and stopped with each server (the same steps again).
 #
 # Expected-results guard: a skipped case does not fail Gradle, so after
 # collecting, expected_results.py compares the run's JUnit XML and skip ledger
@@ -72,7 +78,7 @@
 # Not started when containers of the project cithara-test are already running
 # (the stack of someone else, aux included, or a server kept with --keep): stop
 # them first (down.sh aux, down.sh <server>). Hence --keep is only for one
-# server; with --keep the server and aux both stay up.
+# server; with --keep the server, aux and the proxy all stay up.
 #
 # Gradle runs from the repository root (two levels above this folder). The
 # Android SDK comes from ANDROID_HOME when set, else from sdk.dir in
@@ -99,14 +105,15 @@ usage() {
   cat <<EOF
 Usage: run-integration.sh <server|all> [--keep] [--record]
 
-Start a test server and the aux services (podcast feed, radio stream), wait
+Start a test server, the aux services (podcast feed, radio stream) and the
+nginx proxy (INTEG024ProxySuite), wait
 until they are ready, run the real-server integration suites against them,
 collect the skip ledger, the JUnit XML and HTML report and the logs (server in
-results/<date>/<server>/, aux in its aux/ sub-folder), and stop both.
+results/<date>/<server>/, aux in its aux/ sub-folder), and stop all three.
 
 Servers: ${RUNNABLE_SERVERS}, all (the five, one after another)
 
-  --keep     do not stop the server and aux afterwards (one server only)
+  --keep     do not stop the server, aux and the proxy afterwards (one server only)
   --record   pass -PserverRecord=true: the suites may write recordings
   -h, --help this text
 
@@ -127,17 +134,23 @@ KEEP=0
 RECORD=0
 CURRENT="" # server whose containers this run started and has not stopped yet
 AUX_UP=0 # 1 while the aux containers of this run may exist (set before up.sh aux)
+PROXY_UP=0 # 1 while the proxy container of this run may exist (set before up.sh proxy)
 RESULT_LINES=() # one line per server for the final table
 
 # --- helpers --------------------------------------------------------------------
 
 note() { echo "[run-integration] $*"; }
 
-# stop_stack: stops what this run started: aux first, then the server. The
+# stop_stack: stops what this run started: the proxy and aux first, then the server. The
 # server's down.sh removes the shared network subsonic-test; with aux still
 # attached Compose would leave it ("Resource is still in use") and nothing would
 # remove it later. A failing down.sh is a warning, and the other one still runs.
 stop_stack() {
+  if [ "$PROXY_UP" -eq 1 ]; then
+    note "stopping proxy"
+    "$HERE/down.sh" proxy || echo "warning: down.sh proxy failed: stop it by hand" >&2
+    PROXY_UP=0
+  fi
   if [ "$AUX_UP" -eq 1 ]; then
     note "stopping aux"
     "$HERE/down.sh" aux || echo "warning: down.sh aux failed: stop it by hand" >&2
@@ -198,6 +211,34 @@ require_no_containers() {
     return 1
   fi
 }
+
+# wait_proxy <server> [seconds]: waits until the proxy answers HTTP on the
+# server's proxy port (the server's port + 10, PROXY_HTTP_PORT_<SERVER> of .env).
+# Any status but 502 and 504 counts: 502 means nginx is up but does not reach the
+# server. Returns 0 when it answers, 1 on the timeout (the state is printed).
+wait_proxy() (
+  local server="$1" limit="${2:-60}" var host port code="000" i=0
+  select_target proxy # .env: BIND_ADDRESS, PROXY_HTTP_PORT_*
+  var="PROXY_HTTP_PORT_$(echo "$server" | tr '[:lower:]' '[:upper:]')"
+  port="${!var:-}"
+  [ -n "$port" ] || { echo "error: $var is not set in .env" >&2; return 1; }
+  host="${BIND_ADDRESS:-127.0.0.1}"
+  [ "$host" != "0.0.0.0" ] || host="127.0.0.1"
+  while [ "$i" -lt "$limit" ]; do
+    code="$(curl -s -o /dev/null --max-time 3 -w '%{http_code}' "http://${host}:${port}/rest/ping.view" 2>/dev/null || true)"
+    case "$code" in
+      000 | 502 | 504 | "") ;;
+      *)
+        echo "proxy: ok (${host}:${port} answered HTTP ${code} after ${i} s)"
+        return 0
+        ;;
+    esac
+    sleep 2
+    i=$((i + 2))
+  done
+  echo "proxy: ${host}:${port} did not answer within ${limit} s (last status ${code})" >&2
+  return 1
+)
 
 # run_step <label> <command...>: prints a banner, runs the command, returns its status.
 run_step() {
@@ -390,6 +431,16 @@ run_server() {
   fi
 
   if [ "$reached" -eq 1 ]; then
+    # Set before the call: a failed up.sh may have left containers to remove.
+    PROXY_UP=1
+    if ! { run_step "up.sh proxy" "$HERE/up.sh" proxy &&
+      run_step "wait for the proxy" wait_proxy "$server"; }; then
+      reached=0
+      FAIL_REASON="the proxy did not start or does not reach the server (INTEG024ProxySuite needs it): infrastructure"
+    fi
+  fi
+
+  if [ "$reached" -eq 1 ]; then
     gradle_args=(--console=plain testFullDebugUnitTest "-PserverIt=$server")
     if [ "$RECORD" -eq 1 ]; then
       gradle_args+=("-PserverRecord=true")
@@ -460,11 +511,12 @@ run_server() {
   fi
 
   if [ "$KEEP" -eq 0 ]; then
-    # aux first, then the server (stop_stack); a down.sh failure is a warning.
+    # proxy and aux first, then the server (stop_stack); a down.sh failure is a warning.
     stop_stack
   else
-    note "--keep: $server and aux stay up (stop them with: $HERE/down.sh aux, then $HERE/down.sh $server)"
+    note "--keep: $server, aux and the proxy stay up (stop them with: $HERE/down.sh proxy, $HERE/down.sh aux, then $HERE/down.sh $server)"
     AUX_UP=0
+    PROXY_UP=0
     CURRENT=""
   fi
 

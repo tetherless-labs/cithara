@@ -4,18 +4,25 @@ name: Server integration
 # Docker on a hosted runner, with tools/api-compat/run-integration.sh, and
 # uploads the results. The runner also starts the auxiliary services of
 # tools/api-compat/aux/ (the podcast feed http://feed/feed.xml that the servers
-# fetch, and the Icecast radio stream) with the server, waits until they answer
-# and stops them with it; what they need on the runner is the dataset (music and
+# fetch, and the Icecast radio stream) and the nginx proxy of
+# tools/api-compat/proxy/ (INTEG024ProxySuite) with the server, waits until they
+# answer and stops them with it; what they need on the runner is the dataset (music and
 # the generator image cithara-test-dataset-gen, both made by the step "Generate
 # the dataset"), the nginx and Icecast images (pulled by Compose) and the host
-# ports 4631 and 4632. Two ways to start it:
+# ports 4631 and 4632 (aux) and 4611 to 4615 and 4621 to 4625 (proxy). Two ways to start it:
 #   - by hand from the Actions tab (Run workflow): tests ONE server, the one
 #     chosen, or all five at once with the choice "all" (the same matrix as
 #     the schedule, one runner, artifact and summary each), with the chosen
 #     variant and exclusive mode for every server;
 #   - every Monday (schedule): tests all five servers, one runner each (a
 #     matrix, fail-fast off), plain servers (no ffmpeg variant), exclusive mode
-#     off. A schedule runs on the default branch.
+#     ON. A schedule runs on the default branch. Why exclusive: every job runs
+#     on its own runner and starts its own server on fresh data, so no other
+#     client shares the server; the cases that need the server to themselves
+#     (sign-in limiter and lockout, scan tokens, the Gonic scan, the empty
+#     queue) otherwise never run periodically; the exclusive column of every
+#     expected-results list is recorded, and the five exclusive runs pass on
+#     fresh data.
 # Never runs on a push or a pull request. Nothing is stored in repository
 # secrets: every account and password is generated at run time by the server's
 # init.sh into tools/api-compat/.secrets/ and is registered with the log
@@ -81,9 +88,10 @@ jobs:
         # input, so the value is always one of the five names or "all").
         server: ${{ fromJSON((github.event_name == 'schedule' || inputs.server == 'all') && '["navidrome","gonic","lms","ampache","nextcloud"]' || format('["{0}"]', inputs.server)) }}
     env:
-      # Exclusive mode off on the schedule; the chosen value on a manual run
-      # (for every server with "all").
-      CITHARA_IT_EXCLUSIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.exclusive || false }}
+      # Exclusive mode on the schedule (each job has its own runner and server,
+      # see the header); the chosen value on a manual run (for every server
+      # with "all"). inputs.exclusive is only read on a manual run.
+      CITHARA_IT_EXCLUSIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.exclusive || github.event_name == 'schedule' }}
       # On Linux the containers create their files as root: collect.sh may read
       # them with "sudo -n" (hosted runners have passwordless sudo).
       COLLECT_USE_SUDO: '1'
@@ -235,11 +243,12 @@ jobs:
       - name: Self-test the expected-results check
         run: python3 tools/api-compat/test_expected_results.py
 
-      # One call of the runner: up.sh <server>, up.sh aux, wait.sh, init.sh,
+      # One call of the runner: up.sh <server>, up.sh aux, up.sh proxy (the
+      # nginx proxy of the proxy cases), wait.sh, init.sh,
       # wait-aux.sh, wait-ready.sh, the Gradle gate (-PserverIt=<server>), the
       # ledger, JUnit XML, HTML report, filtered server logs into
       # results/<date>/<label>/ and filtered aux logs into its aux/ folder,
-      # down.sh aux and down.sh <server>. Exit 0 when it passed (open findings
+      # down.sh proxy, down.sh aux and down.sh <server>. Exit 0 when it passed (open findings
       # do not fail it), 1 on a failure, which includes the expected-results
       # guard: an unexpected skip or a missing case (the guard's result is in the
       # summary block).

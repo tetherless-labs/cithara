@@ -25,7 +25,7 @@ common.INTEG020Suite.aSavedLegacyServerSignsInWithOneEncodedPasswordRequest	pass
 common.INTEG020Suite.aWrongPasswordIsError40	pass	pass
 common.INTEG020Suite.aWrongPasswordIsNeverRetriedWithAnotherMethod	pass	pass
 common.INTEG020Suite.apiKeyAloneIsAnsweredWithAnEnvelope	pass	pass
-common.INTEG020Suite.clientSignsInWithAnApiKey	open:F-06:AssertionError: Cithara has no API-key sign-in method (it has [TOKEN, PASSWORD])	open:F-06:AssertionError: Cithara has no API-key sign-in method (it has [TOKEN, PASSWORD])
+common.INTEG020Suite.clientSignsInWithAnApiKey	open:F-06:AssertionError: the sign-in request carries no apiKey (its parameters: [c, f, s, t, u, v])	open:F-06:AssertionError: the sign-in request carries no apiKey (its parameters: [c, f, s, t, u, v])
 common.INTEG020Suite.pingInLegacyModeSendsTheEncodedPasswordAndIsAccepted	pass	pass
 common.INTEG020Suite.pingInTokenModeIsAcceptedWhereTheServerChecksTokens	pass	pass
 common.INTEG020Suite.pingWithAPlainPasswordIsAccepted	pass	pass
@@ -147,10 +147,10 @@ common.INTEG023Suite.streamDownloadAndCoverWorkWithAPasswordOfReservedCharacters
 common.INTEG023Suite.theServerReportsTheReplayGainOfASong	pass	pass
 common.INTEG023Suite.timeOffsetIsIgnoredOnADirectStream	pass	pass
 common.INTEG023Suite.timeOffsetStartsATranscodedStreamLaterWhereTheServerDeclaresIt	pass	pass
-common.INTEG024ProxySuite.aSixHundredSongReplaceAsAFormPostThroughTheProxyKeepsTheNewOrder	skip:needs configuration	skip:needs configuration
-common.INTEG024ProxySuite.sixHundredSongsAreAddedByOneFormPostUpdateThroughTheProxy	skip:needs configuration	skip:needs configuration
-common.INTEG024ProxySuite.sixHundredSongsAreCreatedByFormPostThroughTheProxy	skip:needs configuration	skip:needs configuration
-common.INTEG024ProxySuite.sixHundredSongsAsAGetThroughTheProxyAreRefusedAboveTheRequestLineLimit	skip:needs configuration	skip:needs configuration
+common.INTEG024ProxySuite.aSixHundredSongReplaceAsAFormPostThroughTheProxyKeepsTheNewOrder	pass	pass
+common.INTEG024ProxySuite.sixHundredSongsAreAddedByOneFormPostUpdateThroughTheProxy	pass	pass
+common.INTEG024ProxySuite.sixHundredSongsAreCreatedByFormPostThroughTheProxy	pass	pass
+common.INTEG024ProxySuite.sixHundredSongsAsAGetThroughTheProxyAreRefusedAboveTheRequestLineLimit	pass	pass
 common.INTEG024Suite.aDeletedPlaylistIsGoneAndASecondDeleteFails	pass	pass
 common.INTEG024Suite.aNameWithReservedAndNonLatinCharactersIsStoredExactly	pass	pass
 common.INTEG024Suite.aPlaylistPageReadsEveryEntryInOrderAndKeepsARepeatedSong	pass	pass
@@ -184,6 +184,7 @@ common.INTEG024Suite.theRoadTripPlaylistKeepsSongsOfSeveralFormatsAndScripts	pas
 common.INTEG024Suite.theSmartPlaylistOfTheDatasetIsListedReadOnly	skip:not applicable	skip:not applicable
 common.INTEG024Suite.theTwiceToldPlaylistKeepsItsRepeatedEntry	pass	pass
 common.INTEG024Suite.undoPutsTheRemovedSongBackAtItsOldPosition	pass	pass
+common.INTEG025Suite.aBookmarkAtPositionZeroDoesNotMakeTheListUnreadable	pass	pass
 common.INTEG025Suite.aBookmarkIsCreatedReadReplacedAndDeleted	pass	pass
 common.INTEG025Suite.aBookmarkOfAnItemThatIsGoneIsAnsweredWithoutAServerError	pass	pass
 common.INTEG025Suite.aCompletedPlayIsAcceptedWithoutATime	pass	pass

@@ -140,7 +140,7 @@ class AlbumCatalogueSynchronizer(
             // this check is harmless, because the purge cancels and joins this job before it deletes.
             if (!serverExists(serverId)) return skipped("server-gone")
             tx.run {
-                albumDao.upsertPage(albums, entries)
+                albumDao.upsertPageKeepingStars(serverId, albums, entries)
                 // startedAt precedes every request of the pass, so it is a safe `requestedAt`.
                 userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, startedAt)
             }

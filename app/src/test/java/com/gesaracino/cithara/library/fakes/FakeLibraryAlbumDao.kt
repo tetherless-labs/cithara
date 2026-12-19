@@ -69,6 +69,12 @@ class FakeLibraryAlbumDao : LibraryAlbumDao {
 
     override suspend fun getAlbum(serverId: String, albumId: String): LibraryAlbumEntity? = albums[serverId to albumId]
 
+    override suspend fun storedStars(serverId: String, ids: List<String>) =
+        ids.mapNotNull { id -> albums[serverId to id]?.let { com.gesaracino.cithara.library.starred.StoredStar(id, it.starred) } }
+
+    /** Queued likes are not modelled by this fake. */
+    override suspend fun queuedAlbumLikes(serverId: String, ids: List<String>) = emptyList<com.gesaracino.cithara.model.Favorite>()
+
     override suspend fun searchByName(serverId: String, pattern: String, limit: Int): List<LibraryAlbumEntity> =
         albums.values.filter { it.serverId == serverId && it.name?.contains(pattern.trim('%'), ignoreCase = true) == true }
             .sortedBy { it.name }.take(limit)

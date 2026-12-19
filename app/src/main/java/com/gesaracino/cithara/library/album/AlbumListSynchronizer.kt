@@ -123,7 +123,7 @@ class AlbumListSynchronizer(
 
         if (!serverExists(serverId)) return skipped("server-gone")
         tx.run {
-            albumDao.upsertPage(albums, entries)
+            albumDao.upsertPageKeepingStars(serverId, albums, entries)
             userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, startedAt)
             albumDao.deleteEntriesOlderThan(serverId, key.scope, generation)
             stateStore.markSuccess(key, fullPass = true, changeToken = null)

@@ -117,7 +117,7 @@ class ArtistIndexSynchronizer(
         // Outside the transaction: ServerDao is a blocking Java DAO (see the class KDoc).
         if (!serverExists(serverId)) return skipped("server-gone")
         tx.run {
-            artistDao.upsertPage(artists, entries)
+            artistDao.upsertPageKeepingStars(serverId, artists, entries)
             artistDao.deleteEntriesOlderThan(serverId, listKey, generation)
             artistDao.deleteOrphanArtists(serverId)
             stateStore.markSuccess(key, fullPass = true, changeToken = token)

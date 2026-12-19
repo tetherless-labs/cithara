@@ -73,6 +73,12 @@ class FakeLibraryArtistDao(
         artists.values.filter { it.serverId == serverId && it.name?.contains(pattern.trim('%'), ignoreCase = true) == true }
             .sortedBy { it.name }.take(limit)
 
+    override suspend fun storedStars(serverId: String, ids: List<String>) =
+        ids.mapNotNull { id -> artists[serverId to id]?.let { com.gesaracino.cithara.library.starred.StoredStar(id, it.starred) } }
+
+    /** Queued likes are not modelled by this fake. */
+    override suspend fun queuedArtistLikes(serverId: String, ids: List<String>) = emptyList<com.gesaracino.cithara.model.Favorite>()
+
     override suspend fun getArtist(serverId: String, artistId: String): LibraryArtistEntity? =
         artists[serverId to artistId]
 

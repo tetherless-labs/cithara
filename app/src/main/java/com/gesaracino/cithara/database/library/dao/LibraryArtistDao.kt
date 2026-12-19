@@ -7,6 +7,9 @@ import androidx.room.Upsert
 import com.gesaracino.cithara.database.library.entity.LibraryAlbumListEntryEntity
 import com.gesaracino.cithara.database.library.entity.LibraryArtistEntity
 import com.gesaracino.cithara.database.library.entity.LibraryArtistListEntryEntity
+import com.gesaracino.cithara.library.starred.StoredStar
+import com.gesaracino.cithara.library.starred.keptStars
+import com.gesaracino.cithara.model.Favorite
 import kotlinx.coroutines.flow.Flow
 
 /** Artist cache queries. Every query takes `serverId` first: library rows are scoped per server. */
@@ -39,6 +42,19 @@ interface LibraryArtistDao {
 
     @Transaction suspend fun upsertPage(artists: List<LibraryArtistEntity>, entries: List<LibraryArtistListEntryEntity>) {
         upsertArtists(artists); upsertEntries(entries)
+    }
+
+    @Query("SELECT id, starred FROM library_artist WHERE server_id = :serverId AND id IN (:ids)")
+    suspend fun storedStars(serverId: String, ids: List<String>): List<StoredStar>
+
+    /** The queued likes of artists, oldest first (a row of another kind of item has a null artist id). */
+    @Query("SELECT * FROM favorite WHERE server_id = :serverId AND artistId IN (:ids) ORDER BY timestamp")
+    suspend fun queuedArtistLikes(serverId: String, ids: List<String>): List<Favorite>
+
+    /** [upsertPage] for the artist-index pass: the stored `starred` is kept (REM-005, see [keptStars]). */
+    @Transaction suspend fun upsertPageKeepingStars(serverId: String, artists: List<LibraryArtistEntity>, entries: List<LibraryArtistListEntryEntity>) {
+        val kept = keptStars(artists.map { it.id }, { storedStars(serverId, it) }, { queuedArtistLikes(serverId, it) }, { it.artistId })
+        upsertPage(artists.map { if (it.id in kept) it.copy(starred = kept[it.id]) else it }, entries)
     }
 
     /** Clears the starred state of every row of [serverId] (step 1 of the starred sync, D-2). */

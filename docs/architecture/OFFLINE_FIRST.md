@@ -367,7 +367,7 @@ sequenceDiagram
 | --- | --- |
 | Due | Never synced, or the window has expired ([§4.3](#43-freshness-windows)). |
 | Cooldown | 30 s after a failed attempt, an ordinary pass skips. |
-| Forced pass | A pull skips the freshness and cooldown checks, but not the offline gate. A forced call that joins an ordinary pass which then skips runs once more. |
+| Forced pass | A pull skips the freshness and cooldown checks, but not the offline gate. It does not by itself make the request bypass the HTTP cache ([§6.3](#63-refresh-triggers), G-21). A forced call that joins an ordinary pass which then skips runs once more. |
 | Scan token | Album catalogue and artist index passes record success without a full fetch when the server's scan token is unchanged and the last full pass is under 7 days old. A server that is scanning, and forced passes, never skip. |
 | Commit fence | A write commits only under the epoch captured before the request ([§4.2](#42-server-ownership)). |
 | Failure | Stored as a classified code in `library_sync_state.last_error`. A retryable failure queues a catch-up job (`CatchUpRouter`). |
@@ -398,6 +398,19 @@ flowchart TD
     Grace -->|No| Late["OFFLINE now"]
     Late -. "probe answers later" .-> Quiet["onBackOnline: quiet forced pass, no spinner"]
 ```
+
+**Manual refresh requirement.** An explicit pull on a screen with refreshable server-backed content must attempt to retrieve updated content from the server. That covers every such screen except sign-in (its refresh concerns server availability, not content), including the folder screens, the podcast catalogue and the channel page, which have no pull yet (G-11). Automatic and background refreshes keep the caching and quiet feedback above and never show a connectivity dialog. The spinner of a pull stops within 3 s at most, without changing the HTTP timeouts. The diagram and the table above describe the current implementation; it meets the requirement only in part (G-21).
+
+| Requirement | Current implementation |
+| --- | --- |
+| Bypass freshness windows, TTLs and cooldowns | Met: every pull is a forced pass. |
+| Bypass HTTP cache freshness when necessary; a conditional request and a valid 304 are acceptable, an unchecked cached answer is not | Partly met. The genre and playlist passes, the playlist page, podcasts and shares send `no-cache` or `no-store`. The Radio tab, albums, artists, album lists, starred lists and album and artist pages send a plain GET. On the Radio tab, an answer that OkHttp serves from its cache is accepted as the pull's answer. A Room-backed pass rejects it as `NotNetworkFresh`, so the pull fails without revalidating. |
+| A reachability probe alone is not enough: when the server answers, the content request follows | Not met. A pull while the app is offline, or the server is marked unreachable, sends one probe and no content request. On the Music tab the content request waits for the probe. |
+| Definitely offline: no pointless request, immediate feedback | Partly met. The offline gate skips the passes, but the feedback comes when the pull ends, after the probe. |
+| Spinner stops within 3 s or earlier; success updates silently; a confirmed failure or a request still pending after 3 s keeps the cached content and shows a dialog (unreachable, or taking longer than expected); a late valid answer is applied; a slow server is not classed as offline; no cached content shows an empty state with retry | Partly met. The Music tab caps the spinner at 3 s, then reports offline while a slow probe runs. The other screens wait for the result, bounded by the client timeouts. No screen shows a dialog, a pending-request notice or a retry action. |
+| Keep valid cached content | Met: a failed pull changes no saved data. |
+| One request and one dialog per refresh | Not assessed: no dialog exists. |
+| Preserve pending mutations and the outbox | Met: saved reads re-apply pending rows, and an answered pull delivers waiting changes. |
 
 ### 6.4 Screen states
 
@@ -750,7 +763,7 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | Library samples, catalogues, genre filter | Full | Saved lists for the selected music folder | — |
 | Album and artist pages, artist info, top songs, album notes | Full | Saved. A never-fetched album shows its downloaded tracks; a never-fetched artist shows its saved albums. | A partial track list is never shown as the album (`AlbumDetail` D-3). Detail passes are not offline-gated (G-01). |
 | Playlist page | Full | Saved snapshot | The request is not offline-gated (G-01) |
-| Radio, server stations | Full | Saved list with pending changes overlaid; shown calmly as saved-only when the server's list cannot be loaded | — |
+| Radio, server stations | Full | Saved list with pending changes overlaid; shown calmly as saved-only when the server's list cannot be loaded | Pull: G-21 |
 | Discovery | Partial (by design) | Saved pick. A tap on a song (its instant mix) and "Shuffle all" are refused. | 1 h reuse: `DiscoverySection`. Refusals: "no saved copy to fall back on" (`ServerActions`, `HomeMixes`) |
 | Flashback | Partial (by design) | Decades from the saved catalogue; a decade's list falls back to downloads | Decades: the saved catalogue "works offline" (`AlbumRepository.getDecades`). List: downloads stand in by decision OUX-2.04 (`SavedSongsSource`). Why the list is not saved: not recorded. |
 | Made for you, Best of | Partial (by design) | Rows from saved favourites. Made for you needs the server to play; Best of plays saved top songs. | "No saved copy to fall back on" (`ServerActions`) |
@@ -823,7 +836,7 @@ These are observed in code. None is backed by a recorded decision.
 | G-08 | The generic outbox holds the server fence across network I/O, for up to 110 s. | Enqueues, purges and other passes' commits for that server wait during a slow request. | `M/library/outbox/OutboxStore.kt` |
 | G-09 | Direct actions are sent before checking offline mode, although `ActionFeedback.blockedOffline` exists. Folder Play and Download are refused offline although the folder is shown from the cache. | A wait, then the offline text; or a refusal that is not needed. | `LegacyActionMessages.kt`, `DirectoryFragment.java` |
 | G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against AGENTS.md. | `SearchFragment.java` |
-| G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
+| G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. They are screens of refreshable server-backed content, so the manual-refresh requirement ([§6.3](#63-refresh-triggers)) applies to them. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
 | G-12 | Shares, podcasts and radio always show the pending text, even online. | "Waiting to sync" when the change is about to be sent. | `OfflineNotice.queuedMessage` callers |
 | G-14 | Cast, UPnP and the LAN receiver get none of the offline playback rules. The LAN receiver has no saved fallback. | Playback on these devices stops on the first failure. | `BaseMediaService.kt`, `M/lan/LanReceiverService.kt` |
 | G-15 | Folder downloads:<ul><li>no "Waiting" row;</li><li>a 4xx is final;</li><li>no "Sign in needed";</li><li>not retried by `download-retry` or a reconnect;</li><li>files are matched across servers by artist, title and album.</li></ul> | Less recovery than app-storage downloads. A file can play for another server's matching song. | `M/util/FolderDownloadWorker.kt`, `M/util/MappingUtil.java` |
@@ -831,6 +844,7 @@ These are observed in code. None is backed by a recorded decision.
 | G-18 | Share-edit conflicts are stored as `refused`, and `share-edit` is retry-safe. | Retry overwrites the server's change. | `M/library/shares/ShareMetadataOutbox.kt` |
 | G-19 | Likes have no "sending" guard. | A like can be discarded while it is being sent. | `FavoriteIntentWriter.kt` |
 | G-20 | Dead code:<ul><li>direct `setRating` methods;</li><li>`SharingRepository.updateShare`/`deleteShare`;</li><li>podcast create and delete in `PodcastRepository`;</li><li>`FavoriteOutboxWorker`, never enqueued;</li><li>`WriteOperation.START_SCAN` and `DOWNLOAD_PODCAST_EPISODE`;</li><li>the `review` and `blocked` states, never written.</li></ul> | None. It risks misleading readers. | `M/repository/`, `M/library/` |
+| G-21 | The manual-refresh requirement ([§6.3](#63-refresh-triggers)) is partly met:<ul><li>some pulls send a plain GET that the HTTP cache can answer (the Radio tab accepts such an answer; Room-backed passes reject it and the pull fails);</li><li>no pull shows an explanatory dialog when the server is unreachable or the device offline, or when a request is still pending after 3 s; a message bar speaks, and no pull offers a retry action;</li><li>a pull while offline, or against a server marked unreachable, sends a probe and no content request;</li><li>on the Music tab a probe that outlasts 3 s ends the spinner with the offline message before the content request is sent, so a slow server is reported as offline.</li></ul> | <ul><li>When a server or proxy declares a copy fresh, a pull can leave a stored list unrefreshed, or fail while the server is reachable. None of the five supported servers is known to do so.</li><li>A failed pull gives a short message, not the required dialog.</li></ul> | `M/subsonic/api/*/*Service.java` (`Cache-Control` headers), `M/repository/RadioRepository.java`, `M/library/remote/LibraryRemoteDataSource.kt`, `M/ui/feedback/RefreshFeedback.kt`, `M/ui/fragment/MusicPullRefresh.kt` |
 
 ### 10.6 Limitations by design
 
@@ -1167,7 +1181,7 @@ sequenceDiagram
 
    All of these are connect-phase evidence, so the interceptor marks the server `UNREACHABLE` with the cause ([§5.2](#52-reachability-and-evidence)). No confirming probe is needed.
 4. Each pass that sent a request reports `FAILED`. A pass that starts after the change skips as offline and reports `OFFLINE`. `RefreshResult.Collector` combines the parts: failed over offline over done.
-5. `RefreshFeedback` reads the offline state when the pull ends. The app is offline now, so the user sees "You're offline. Showing what's saved on this phone." instead of "Couldn't refresh". The pull did not get an answer, so it delivers no pending changes.
+5. `RefreshFeedback` reads the offline state when the pull ends. The app is offline now, so the user sees "You're offline. Showing what's saved on this phone." instead of "Couldn't refresh". The pull did not get an answer, so it delivers no pending changes. The message is a message bar; the manual-refresh requirement asks for an explanatory dialog here, and for the content request to follow a probe that finds the server reachable (G-21).
 6. The screen states follow offline mode ([§6.4](#64-screen-states)):
    - sections with saved items show them with no "Couldn't update";
    - empty sections show "No content" when known empty, else the offline text.
@@ -1222,7 +1236,7 @@ sequenceDiagram
 - **Write answers.** A dispatched write whose answer carries a Subsonic server error (any code but 10, 20, 30, 40 to 44, 50 and 70, under any HTTP status), or a missing route without a body, is `uncertain`: a create looks for a candidate in a fresh list and is never re-sent by itself; an update or a delete is reconciled against a fresh list. Exceptions: 401 or 403 means sign-in (`auth`), and error 50 means not allowed.
 - **Keep on this device** (`RadioOutbox.keepOnDevice`, rule in `RadioKeepOnDevice.allowed`) applies to a new station that no attempt can have created: waiting for sign-in, waiting on a server problem, or `refused` when it was never sent or the refusal guarantees no effect (not allowed after sending, refused after sending). A `refused` row that was sent and has no reason is not eligible. In the server's commit fence and one transaction it reuses an identical local station or adds one, and removes the row and its mapping. It is never offered for `sending`, `uncertain` or `conflict`, for updates or for deletions.
 - **Edits and deletions** waiting for sign-in or on a server problem show that status and card, without Keep. Six statuses stay distinct: not supported, not allowed, sign-in, server not answering, waiting, couldn't save.
-- **Pull to refresh** on the Radio tab requests the station list again, and on an `ok` list the waiting radio changes become due at once (`OutboxDao.makeKindRetryDue`). With the five supported servers the request reaches the server. Opening the tab asks the server while the app is online, unless a request is already running or the tab already holds a successful answer from the same session (the activity-scoped `RadioViewModel.loadInternetRadioStations`); after a failed load, every visit asks again. Within an automatic load, the request is skipped only when the list is `NOT_SUPPORTED`. A failed pull keeps its usual feedback. The app remembers nothing about earlier failures of the list and never uses them to skip a request. The retry policy is unchanged ([§7.4](#74-retry-and-wake-up)).
+- **Pull to refresh** on the Radio tab requests the station list again, and on an `ok` list the waiting radio changes become due at once (`OutboxDao.makeKindRetryDue`). The request is a plain GET: with the five supported servers it reaches the server, but an answer that OkHttp serves from its cache, when the server declares the list fresh, would be accepted as the pull's answer (G-21). Opening the tab asks the server while the app is online, unless a request is already running or the tab already holds a successful answer from the same session (the activity-scoped `RadioViewModel.loadInternetRadioStations`); after a failed load, every visit asks again. Within an automatic load, the request is skipped only when the list is `NOT_SUPPORTED`. A failed pull keeps its usual feedback. The app remembers nothing about earlier failures of the list and never uses them to skip a request. The retry policy is unchanged ([§7.4](#74-retry-and-wake-up)).
 - **When the server's list cannot be loaded** (it keeps failing, or answers with something that is not a list):
   - *Radio tab:* it shows the saved stations at once. When an automatic load fails while online, a calm notice follows: "This server’s radio stations aren’t available right now. Showing the stations saved on this phone.", instead of "Couldn't update". With none saved, only "This server’s radio stations aren’t available right now." appears. Offline, the offline states speak instead.
   - *Delivery:* queued radio changes use the outbox's existing backoff and wake-up cap ([§7.4](#74-retry-and-wake-up)). On a server problem, an LMS (Lightweight Music Server) included, the change waits with "Server isn’t answering, will try again" and offers **Keep on this device** (for a new station, under the rule above) and **Discard**.
@@ -1270,7 +1284,8 @@ Each of these documents disagrees with the code. Where they disagree, the code d
 | AGENTS.md | Likes have the 8-attempt cap | 8 for transient failures, 3 for permanent ones; in memory |
 | AGENTS.md | `OfflineMode` collects `networkSnapshot` | It observes `isConnected` |
 | AGENTS.md | No other "are we online" check | `CarBrowseFallback`, `QueuePreloader`, and `CacheUtil`, which has a documented reason |
-| AGENTS.md | Album, artist and playlist pages and plain lists have pull to refresh | Folder screens, podcast catalogue and channel page have none (G-11) |
+| AGENTS.md | Album, artist and playlist pages and plain lists have pull to refresh | Folder screens, podcast catalogue and channel page have none (G-11); the manual-refresh requirement covers them |
+| AGENTS.md | An explicit pull attempts the server (a probe alone is not enough), revalidates over HTTP, stops its spinner within 3 s and shows a dialog when the server cannot be reached or is slow | Partly: plain GETs on some pulls, a probe without a content request while offline, and message bars instead of dialogs (G-21; [§6.3](#63-refresh-triggers)) |
 | AGENTS.md | New library code reads `ActiveServer` | `TopSongsSection` reads `Preferences.getServerId()` |
 | AGENTS.md | Pending Continue listening uploads are kept until a fresh bookmark answer resolves them | The upload acknowledgement clears them (`BookmarkPositionOutbox`) |
 | AGENTS.md | Sections use the shared state components | Search has its own states (G-10) |
@@ -1289,7 +1304,7 @@ Each of these documents disagrees with the code. Where they disagree, the code d
 | Effective rating | The rating shown: the pending one while queued and not refused, else the confirmed one. |
 | Epoch | Per-server counter, advanced by purges. Work captures it and commits only if it is unchanged. |
 | Fence | The check, under the server's lock, that the epoch is current before a commit or delivery. |
-| Forced pass | A pass started by a pull. It ignores freshness and cooldown, but not offline mode. |
+| Forced pass | A pass started by a pull. It ignores freshness and cooldown, but not offline mode, and does not by itself bypass the HTTP cache (G-21). |
 | Gateway error | 502, 503 or 504 from a proxy, without a Subsonic answer. The server is not offline. |
 | HTTP cache | OkHttp's response cache. It serves network-only lists while offline. |
 | Known empty | A list whose last server answer was empty, so offline it says "No content". |

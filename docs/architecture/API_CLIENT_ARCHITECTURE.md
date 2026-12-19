@@ -2,7 +2,7 @@
 
 Date: 2026-12-04. Code: `offline-ux-remediation` at 80b6e243.
 
-This document explains how Cithara talks to its music server. It describes the code as it is, not a plan: it holds no gap analysis and no target design. Every statement was checked against the source unless it is marked "library behaviour" (what Retrofit or OkHttp does by itself) or "inference".
+This document explains how Cithara talks to its music server. It describes the code as it is, not a plan: it holds no gap analysis and no target design. The one requirement it states, for a user's pull to refresh (section 6), is cross-referenced to the gaps of `OFFLINE_FIRST.md`. Every statement was checked against the source unless it is marked "library behaviour" (what Retrofit or OkHttp does by itself) or "inference".
 
 Path shorthand: `M/` = `app/src/main/java/com/gesaracino/cithara/`, `S/` = `M/subsonic/`, `T/` = `app/src/test/`.
 
@@ -293,6 +293,18 @@ Because a GET can be answered from the cache, the callers that must not trust an
 - the profile refresher, which also sends `Cache-Control: no-cache`;
 - ratings and plays (`RatingAnswer`: a cached `ok` is "not sent", not "stored");
 - the classifier itself, for the synthetic 504 (`ApiOutcome.CacheOnly`).
+
+### Reads sent by a user's pull to refresh
+
+**Requirement.** An explicit pull must attempt to retrieve updated content from the server, so its request must bypass HTTP cache freshness when necessary. A conditional request answered by a valid 304 is acceptable; a locally cached answer accepted without asking the server is not. A probe alone does not satisfy it: when the server is reachable, the content request follows. The 3-second spinner limit of a pull is a UI rule and does not change the HTTP timeouts. Automatic reads keep the rules above. The current code meets the requirement only in part (`OFFLINE_FIRST.md`, §6.3 and G-21).
+
+| Reads | Request today | A copy the server declared fresh |
+|---|---|---|
+| Genres and playlists (library passes), the playlist page | `Cache-Control: no-cache` (`getGenresForSync`, `getPlaylistsForSync`, `getPlaylistForRefresh`) | Revalidated; the cache cannot answer |
+| Podcasts, Home shares, the bookmark read | `no-store` (`*Fresh`); the bookmark read sends `no-cache, no-store` and also rejects a cached answer | Not served from the cache |
+| Radio stations | Plain GET (`getInternetRadioStations`) | Served from the cache and accepted as the answer |
+| Album catalogue, artist index, album lists, starred lists, album and artist pages | Plain GET (`getAlbumList2`, `getArtists`, `getArtist`, `getAlbum`, `getStarred2`) | Served from the cache; `LibraryRemoteDataSource` rejects it (`NotNetworkFresh`), so the pull fails without revalidating |
+| Song lists | Not verified one by one | Not verified |
 
 ## 7. What an answer means
 

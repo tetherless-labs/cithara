@@ -144,7 +144,7 @@ check_host() {
 }
 
 create_avd() {
-  local image="system-images;android-${API};google_apis;${ABI}" avd_home config
+  local image="system-images;android-${API};google_apis;${ABI}" config
   note "installing $image, emulator, platform-tools"
   yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
   "$SDKMANAGER" --install "$image" "emulator" "platform-tools" >&2 || die "sdkmanager could not install $image"
@@ -152,12 +152,16 @@ create_avd() {
   ADB="$SDK/platform-tools/adb"
   [ -x "$ADB" ] || die "adb is not at $ADB after sdkmanager"
 
+  # One explicit AVD folder for avdmanager, the emulator and the config.ini lookup below: avdmanager writes under
+  # $XDG_CONFIG_HOME/.android/avd when that folder exists (a hosted Ubuntu runner sets XDG_CONFIG_HOME), not under
+  # $HOME/.android/avd. ANDROID_AVD_HOME (documented: the folder of all AVD files, searched first) already set by the caller wins.
+  export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
+  mkdir -p "$ANDROID_AVD_HOME"
   note "creating AVD $AVD_NAME"
   "$AVDMANAGER" delete avd -n "$AVD_NAME" >/dev/null 2>&1 || true
   echo "no" | "$AVDMANAGER" create avd -n "$AVD_NAME" -k "$image" -d pixel_6 --force >&2 || die "avdmanager could not create $AVD_NAME"
 
-  avd_home="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
-  config="$avd_home/$AVD_NAME.avd/config.ini"
+  config="$ANDROID_AVD_HOME/$AVD_NAME.avd/config.ini"
   [ -f "$config" ] || die "no AVD config at $config"
   # Later lines win in config.ini: the settings the suite needs. No sound, no camera, no sensors it does not use; a fixed RAM
   # and core count so a runner's size does not change the result; a disk big enough for the dataset's downloads.

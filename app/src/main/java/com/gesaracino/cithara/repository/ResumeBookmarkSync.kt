@@ -37,16 +37,23 @@ internal class BookmarkRequestQueue(private val scope: CoroutineScope) {
 /** Bookmark requests use a client captured for the owner, never the mutable session client. */
 @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 internal object ResumeBookmarkSync {
-    private val requests by lazy { BookmarkRequestQueue(AppCoroutines.applicationScope) }
+    /** Network reads of the bookmarks, one at a time per server. */
+    internal val requests by lazy { BookmarkRequestQueue(AppCoroutines.applicationScope) }
 
-    /** Save the preference mirror off the playback thread, ordered with completion events. */
+    /**
+     * The local order per server: save, completion and recovery of pending points. Nothing in it waits for the
+     * network, so a saved position never waits behind a bookmark read; the upload itself is the outbox's.
+     */
+    internal val local by lazy { BookmarkRequestQueue(AppCoroutines.applicationScope) }
+
+    /** Save the preference mirror off the playback thread, ordered with completion events; local only, never behind a read. */
     @Synchronized
     fun savePosition(id: String, position: Long, title: String?, album: String?, artist: String?,
         albumId: String?, coverArtId: String?, type: String?, durationMs: Long, bookmarkId: String?) {
         val server = ActiveServer.current() ?: return
         val changes = LibraryGraph.serverChangeCounter
         val epoch = changes.current(server)
-        requests.enqueue(server) {
+        local.enqueue(server) {
             var saved = false
             changes.commitIfCurrentSuspending(server, epoch) {
                 saved = kotlinx.coroutines.withContext(com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider.io) {
@@ -65,7 +72,7 @@ internal object ResumeBookmarkSync {
     fun upload(point: Preferences.ResumePoint) {
         val server = point.serverId ?: return
         val epoch = LibraryGraph.serverChangeCounter.current(server)
-        requests.enqueue(server) {
+        local.enqueue(server) {
             uploadGuarded(server, epoch)
         }
     }
@@ -89,14 +96,14 @@ internal object ResumeBookmarkSync {
         val server = ActiveServer.current() ?: return
         val epoch = LibraryGraph.serverChangeCounter.current(server)
         if (bookmarkId == null) {
-            requests.enqueue(server) {
+            local.enqueue(server) {
                 clearLocalIfCurrent(server, epoch, LibraryGraph.serverChangeCounter) {
                     Preferences.clearResumePointFor(server, mediaId, null)
                 }
             }
             return
         }
-        requests.enqueue(server) {
+        local.enqueue(server) {
             val point = Preferences.resumePointForBookmark(server, mediaId, bookmarkId)
             if (alwaysDelete || point != null) {
                 LibraryGraph.bookmarkDeletion.complete(server, epoch, mediaId, bookmarkId, point?.uploadToken)
@@ -164,7 +171,8 @@ internal object ResumeBookmarkSync {
                 val pass = LibraryGraph.bookmarkSynchronizer.syncForUpload(server, force)
                 outcome = pass.outcome
                 if (pass.pending.any { Preferences.isPendingResumePoint(server, it) }) {
-                    LibraryGraph.bookmarkPosition.migrate(server, pass.epoch)
+                    // Local recovery, in the local order with saves and completions (it never waits for the network).
+                    local.enqueue(server) { LibraryGraph.bookmarkPosition.migrate(server, pass.epoch) }.join()
                 }
             } finally {
                 if (onDone != null) {

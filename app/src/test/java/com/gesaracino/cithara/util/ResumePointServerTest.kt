@@ -209,10 +209,18 @@ class ResumePointServerTest {
         assertTrue(Preferences.getContinueListening().isEmpty())
     }
 
-    @Test fun readsFromBeforeASaveCompletionOrAnotherMergeCannotChangeTheStore() = store { _, _ ->
+    @Test fun aReadFromBeforeASaveKeepsItsPointAndCompletionOrAnotherMergeCannotChangeTheStore() = store { _, _ ->
         val beforeSave = Preferences.serverResumeGeneration("a")
-        save("new")
-        assertNull(Preferences.mergeServerResumePointsIfCurrent("a", beforeSave, emptyMap()))
+        val saved = save("new")
+        // A save does not bump the generation: the read is merged, and the pending local point survives it.
+        assertNotNull(Preferences.mergeServerResumePointsIfCurrent("a", beforeSave, emptyMap()))
+        assertEquals(saved.position, Preferences.getResumePoint("new"))
+        assertTrue(Preferences.getContinueListening().any { it.id == "new" && it.pending })
+        // A server answer carrying an older position for the same point: the pending local value wins.
+        assertNotNull(Preferences.mergeServerResumePointsIfCurrent("a", Preferences.serverResumeGeneration("a"),
+            mapOf("new" to point("new", 1, saved.timestamp - 10_000))))
+        assertEquals(saved.position, Preferences.getResumePoint("new"))
+        assertTrue(Preferences.getContinueListening().any { it.id == "new" && it.pending })
         val beforeDelete = Preferences.serverResumeGeneration("a")
         val invalidation = Preferences.serverResumeInvalidation("a")
         Preferences.clearResumePointFor("a", "new", "new")

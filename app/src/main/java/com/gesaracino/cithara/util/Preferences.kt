@@ -256,7 +256,8 @@ object Preferences {
         pts.entries.removeAll { it.value.serverId == server && (it.value.id == id || (it.value.bookmarkId ?: it.value.id) == remoteId) }
         val point = ResumePoint(id, position, title, album, artist, albumId, coverArtId, type, System.currentTimeMillis(), durationMs, server, true, java.util.UUID.randomUUID().toString(), remoteId, resumeIdentities()[server])
         pts[key(server, id)] = point
-        bumpResumeGeneration(server)
+        // No generation bump: a read in flight still merges, and the merge keeps pending points. Only
+        // acknowledgements, completions and deletions make an older answer outdated.
         writeResumePoints(pts, synchronous = true)
         return point
     }

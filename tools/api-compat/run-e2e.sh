@@ -794,6 +794,7 @@ run_all() {
     echo
     note "== ./gradlew ${gradle_args[*]}  (ANDROID_SERIAL=$SERIAL, $selection_key=$selection_value${ANNOTATION:+, annotation=$ANNOTATION}, server=$SERVER, role=$ROLE; credentials and role as instrumentation arguments)"
     # Secrets travel as ORG_GRADLE_PROJECT_* environment variables, never as Gradle arguments.
+    # gradlew runs under bash: dash (/bin/sh on Ubuntu) drops environment variables whose names contain dots.
     # The output is scrubbed before it is shown or saved; the status is Gradle's.
     set +e
     (
@@ -801,7 +802,7 @@ run_all() {
         env "$P.$selection_key=$selection_value" "$P.serverIt=$SERVER" "$P.e2eServerUrl=$url" \
           "$P.e2eUser=$user" "$P.e2eSecret=$secret" "$P.e2eRole=$ROLE" ${auth:+"$P.e2eAuth=$auth"} ${host_args[@]+"${host_args[@]}"} \
           ${annotation_args[@]+"${annotation_args[@]}"} \
-          ./gradlew "${gradle_args[@]}" 2>&1
+          bash ./gradlew "${gradle_args[@]}" 2>&1
     ) | scrub | tee "$dir/gradle.log"
     gradle_status=${PIPESTATUS[0]}
     set -e

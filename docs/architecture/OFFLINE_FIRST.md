@@ -94,7 +94,7 @@ There is no dependency-injection framework. `LibraryGraph` and `NetworkGraph` ar
 | | `ManualRefresh` | The gate before a user pull ([§6.3](#63-refresh-triggers)). | |
 | | `SignInSignals`, `PingSignInState` | Set and clear the sign-in flag from syncs, writes, downloads and ping answers. | |
 | Read path | `AlbumLibraryRepository`, `ArtistLibraryRepository`, `StarredRepository`, `CatalogueRepository` | Observe Room for the active server. Start revalidation passes. Register observed keys for reconnects. | `M/library/album`, `artist`, `starred`, `catalogue` |
-| | `*Synchronizer` classes: AlbumCatalogue, AlbumList, ArtistIndex, GenreIndex, PlaylistCatalogue, Starred | Fetch one resource and write it to Room in one fenced transaction. | same, `genre`, `playlist` |
+| | `*Synchronizer` classes: AlbumCatalogue, AlbumList, ArtistIndex, GenreIndex, PlaylistCatalogue, Starred | Fetch one resource and write it to Room in one fenced transaction. The album-list, album-catalogue and artist-index passes keep the stored favourite value of rows already saved ([§10.6](#106-limitations-by-design)). | same, `genre`, `playlist` |
 | | `BookmarkSynchronizer` | Continue listening's bookmark read, a pass on `BOOKMARKS`. The request is sent with no lock held. Under the fence it records the attempt and merges the answer into the saved resume points (`Preferences`, not Room). A bookmark at position 0, or without a position (Navidrome omits it at 0), is on the server but is never a resume point; an entry without an id is ignored; a missing `bookmarks` element is malformed (`LibraryRemoteDataSource.getBookmarks`). | `M/library/bookmark/` |
 | | `SavedLinkLookup`, `ArtistLinkLookup` | Item links: offline the saved item opens with no request; online the server is asked, and a saved copy answers only when the server gives no usable answer. | `M/repository/` |
 | | `PlaylistDetailStore`, `AlbumExtrasStore`, `ArtistExtrasStore`, `SavedSongListStore` | Save answers that screens requested, for later offline use. | |
@@ -102,8 +102,9 @@ There is no dependency-injection framework. `LibraryGraph` and `NetworkGraph` ar
 | | `ReconnectRevalidator` | On a reconnect, re-runs the observed keys. A key whose last attempt failed is forced. | |
 | | `BackgroundSyncController`, `SyncScheduler`, `LibrarySyncRunner`, `CatchUpRouter` | Periodic and catch-up refresh in WorkManager. | |
 | | `CacheUtil.offlineInterceptor` | Answers network-only reads from the HTTP cache ([§6.1](#61-read-strategies)). | `M/subsonic/utils/CacheUtil.java` |
-| Write path | `OutboxStore` | Fenced, transactional enqueue, confirm, discard, retry and sign-in resume of `outbox_entry` rows. | `M/library/outbox/` |
-| | `OutboxProcessor` and one `OutboxHandler` per change kind | One bounded delivery pass per server. Maps results to row states, applies the backoff and works out the wake-up time. | |
+| Write path | `OutboxStore` | Fenced, transactional enqueue, discard, retry and sign-in resume of `outbox_entry` rows, and the two short steps of a delivery: `claim` and `commit` ([§7.7](#77-fences-and-guarantees)). | `M/library/outbox/` |
+| | `OutboxProcessor` and one `OutboxHandler` per change kind | One bounded delivery pass per server. Sends with no lock held, maps results to row states, applies the backoff and works out the wake-up time. | |
+| | `OutboxDelivery` | Travels with a send: the server client and epoch captured at the claim. Every request of the send uses that client and starts only while the epoch holds; side effects of the answer are recorded only while it holds. | `M/library/outbox/` |
 | | `OutboxWriteClient` | Sends each write once, with no retry and no followed redirect, and classifies the answer ([§7.5](#75-how-an-answer-is-classified)). | |
 | | `PlaylistMetadataOutbox` | Playlist create, delete, metadata and track changes, with its own pass, temporary ids, Undo and conflicts. | `M/library/playlist/` |
 | | `FavoriteOutboxProcessor`, `FavoriteIntentWriter` | Likes: the latest intent per item, with in-memory attempt budgets. | `M/library/favorites/` |
@@ -480,7 +481,7 @@ Each enqueue saves the change and its visible **projection** (a pending rating, 
 ```mermaid
 stateDiagram-v2
     [*] --> pending: saved with a new revision
-    pending --> sending: pass dispatches
+    pending --> sending: claim
     retry --> sending: delay over
     sending --> confirmed: Confirmed
     sending --> retry: Retryable
@@ -495,7 +496,8 @@ stateDiagram-v2
     confirmed --> [*]: row deleted
 ```
 
-- **Process death:** a row found in `sending` at the start of a pass becomes `uncertain`. The process may have died after dispatch, and the row is never replayed blindly.
+- **Process death:** a row found in `sending` at the start of a pass becomes `uncertain`. The process may have died after dispatch, and the row is never replayed blindly. The one exception is a radio create that was never dispatched ([§7.7](#77-fences-and-guarantees)): it goes back to `pending` and is sent normally.
+- **`sending`** is set by the claim, for a reconcile as well as for a send, so a row being reconciled cannot be discarded.
 - **Feature states:** features may map a refusal to their own state, such as `conflict`. Refused and conflict rows stay visible and are never retried automatically.
 - **Discard:** removes a row in any state except `sending`, and reverts its projection.
 
@@ -596,7 +598,40 @@ The process-start resume also runs once for the active server. Likes and legacy 
 ### 7.7 Fences and guarantees
 
 - **Revision:** each enqueue or replacement gets a new UUID revision. An acknowledgement or a state change applies only to the exact revision it was sent for, so a late answer to an old version cannot clear a newer one.
-- **Epoch:** delivery runs inside the server fence and commits only under the captured epoch ([§4.2](#42-server-ownership)). The generic outbox holds the fence for the whole send, up to the 110 s pass timeout. The playlist outbox and likes fence only the start and the commit (G-08).
+- **Epoch:** a delivery commits only under the epoch captured at its claim ([§4.2](#42-server-ownership)). The playlist outbox and likes follow the same rule.
+- **Three steps, no lock across the network.** The generic outbox delivers a row in three steps. Local saves, cache writes and purges never wait for a delivery.
+
+```mermaid
+sequenceDiagram
+    participant P as OutboxProcessor
+    participant S as OutboxStore
+    participant Srv as Server
+    P->>S: claim (short, under the commit fence)
+    Note over S: re-read the row, capture client and credentials, mark sending
+    P->>Srv: send, no lock, no transaction (captured client, epoch checked at each request)
+    Srv-->>P: answer
+    P->>S: commit (short, under the commit fence)
+    Note over S: epoch changed: discard the answer. Otherwise revision-conditional result
+```
+
+| Step | Rule |
+| --- | --- |
+| Claim | Refused when the row was replaced, is not waiting, its server is gone or the epoch changed. |
+| Send | Every request of the operation, preliminary and reconcile reads included, uses the captured client and starts only while the epoch holds. A server or account edit meanwhile therefore sends nothing to the new identity. |
+| Commit | The answer is discarded on an epoch change. A result applies to the exact revision sent. A reconcile that establishes nothing returns the row to `uncertain`. A refusal to sign in, from credentials replaced meanwhile, returns the row to `pending`. |
+| Side effects | Capability records and other server-scoped effects of an answer are written only while the epoch holds. |
+
+**A row replaced while it is sending** (the person edits it during the send):
+
+| Kind | Rule |
+| --- | --- |
+| Value kinds (rating, bookmark, share, podcast) | The latest intent wins. A confirmed server effect is still recorded when the row was replaced. |
+| Play queue, radio edit | The confirmed predecessor becomes the baseline of the newer row. |
+| Radio create | The row carries a dispatch marker. An unsent create is merged with an edit or dropped by a delete. A dispatched create, or one saved by an older version (no marker, never taken as proof of "not sent"), is reconciled and never resent blindly. A unique confirmed match produces an automatic follow-up for a newer edit or delete; with none or several matches nothing is automatic. |
+
+- **Not delivered by the outbox:** a podcast list or newest-episode refresh, and **Use this match** for a radio station, read the server with no lock (bounded at 110 s). They record and deliver only while the epoch holds.
+- **Radio station-list reads** cannot undo a change acknowledged meanwhile. Every writer of the radio cache bumps a per-server counter (`RadioRevision`). A read that crossed a bump is not written and is repeated once.
+- **Resume positions** are saved on the phone at once, in a local-only order per server, never behind a bookmark read. A local save does not invalidate a bookmark read in flight; acknowledgements, completions and deletions do.
 - **No exactly-once delivery:** a reply can be lost after the server acted. Cithara cannot prove what happened, so a fresh read decides where one can; otherwise the row stays `uncertain` for the user.
 
 | Operation | Outbox | Safe to repeat | After an uncertain answer | Conflict handling | Retry in list |
@@ -609,10 +644,10 @@ The process-start resume also runs once for the active server. Likes and legacy 
 | Share edit, revoke | Generic | Yes | Fresh read | A revoke supersedes an unsent edit. An edit conflict is stored as `refused` (G-18). | Yes |
 | Podcast add | Generic | No | Confirmed only by exactly one matching feed URL in a fresh complete list; otherwise it stays unresolved | — | No |
 | Podcast channel or episode removal | Generic | Yes (70 = done) | Fresh read | A channel removal supersedes its episodes' removals | Yes |
-| Radio create | Generic | No | Never sent again: **Use this match** / **Keep waiting**. **Keep on this device** only while no attempt can have created the station ([S10](#s10-a-radio-change-and-an-unclear-server-answer)) | Dependent edits wait for it | No |
+| Radio create | Generic | No | Never resent blindly, once dispatched: **Use this match** / **Keep waiting**. **Keep on this device** only while no attempt can have created the station ([S10](#s10-a-radio-change-and-an-unclear-server-answer)). A create never dispatched is sent normally | Dependent edits wait for it | No |
 | Radio edit, delete | Generic | Checked | Fresh read, compare | Changed on the server → card with **Discard my edit** | Yes |
 | Playlist create | Playlist | No | `conflict` | Temporary id; review of a same-name candidate | No |
-| Playlist name, visibility | Playlist | Yes | Fresh read | **Use server version** / **Apply my edit** | Yes |
+| Playlist name, visibility | Playlist | Yes | Fresh read | **Use server version** / **Apply my edit**. A page load and a rename keep a queued visibility change. | Yes |
 | Playlist tracks | Playlist | No | `conflict` | A fresh complete read before the write. An unambiguous removal is rebased over tracks appended on the server; otherwise the user resolves it. | No |
 | Playlist delete | Playlist | Yes | A fresh read confirms error 70 | Supersedes edits. **Undo** while not sent. A playlist deleted on the server → **Discard changes**. | Yes |
 
@@ -833,7 +868,6 @@ These are observed in code. None is backed by a recorded decision.
 | G-05 | Connectivity checks outside the shared snapshot:<ul><li>`QueuePreloader` (`activeNetwork != null`);</li><li>`isActiveNetworkMetered` in the Home starred-download row and the download notification;</li><li>`MusicUtil.getActiveTransport`;</li><li>`CarBrowseFallback`, which composes its own offline state.</li></ul> | <ul><li>Two definitions of "metered".</li><li>The pre-cache tries while the server is away.</li></ul> | AGENTS.md "UI and offline-state rules" acknowledges the first three |
 | G-06 | `library-sync`, `library-sync-now`, `favorite-outbox` and `outbox-held-retry` require `CONNECTED`, a validated network. | On a LAN-only Wi-Fi, no background refresh, and no delivery while the app is not running. | `M/library/sync/SyncScheduler.kt` |
 | G-07 | The playlist outbox has its own loop with a copied backoff. Its rows neither arm nor postpone the wake-up, and are not capped at 8 attempts. | Playlist retries depend on other passes and triggers. | `M/library/playlist/PlaylistMetadataOutbox.kt`, `OutboxProcessor.postponeUnanswered` |
-| G-08 | The generic outbox holds the server fence across network I/O, for up to 110 s. | Enqueues, purges and other passes' commits for that server wait during a slow request. | `M/library/outbox/OutboxStore.kt` |
 | G-09 | Direct actions are sent before checking offline mode, although `ActionFeedback.blockedOffline` exists. Folder Play and Download are refused offline although the folder is shown from the cache. | A wait, then the offline text; or a refusal that is not needed. | `LegacyActionMessages.kt`, `DirectoryFragment.java` |
 | G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against AGENTS.md. | `SearchFragment.java` |
 | G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. They are screens of refreshable server-backed content, so the manual-refresh requirement ([§6.3](#63-refresh-triggers)) applies to them. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
@@ -854,6 +888,7 @@ These are observed in code. None is backed by a recorded decision.
 - **Stale reachability.** A network change while the server is marked reachable sends no probe (`ServerReachability.recheckAfterNetworkChange`). The app learns that the server is out of reach from its next request, which can take the 10 s connect timeout (S9).
 - **Memory-only state.** Reachability, the likes' budgets, the gateway-delivery floor and the playlist Undo window are kept in memory. A new process starts `UNKNOWN`, so its first read goes to the network.
 - **Playlist Undo.** The window is 6 s, or the bar's duration plus 1 s. A bar that is not a Material snackbar does not extend it. Undo does not restore unsent edits that the deletion replaced.
+- **Favourites from another client.** The album-list, album-catalogue and artist-index passes keep the favourite value already stored for a row, so a like or unlike made on this phone cannot flip back. A favourite changed on another client shows with the next favourites pass or the next album or artist page refresh, not with a Home list or catalogue pass. New rows take the server's value, or a queued like.
 - **HTTP cache size.** 10 MiB, least recently used: cached network-only lists can be evicted.
 
 ### 10.7 Not verified
@@ -966,13 +1001,13 @@ sequenceDiagram
     RO->>DB: pending_rating and outbox row in one transaction
     DB-->>User: effective_rating shows four stars
     RO->>OP: requestOutboxWork, in process, also favorite-outbox
-    OP->>OP: online, row to sending
-    OP->>Srv: setRating, single shot
+    OP->>DB: claim: online, row to sending
+    OP->>Srv: setRating, single shot, no lock held
     Srv-->>OP: ok
-    OP->>DB: confirm this revision, row deleted, rating confirmed
+    OP->>DB: commit: this revision confirmed, row deleted, rating confirmed
 ```
 
-**Outcome:** the stars are the confirmation; no message is shown.
+**Outcome:** the stars are the confirmation; no message is shown. The save returns at once, even while another change's request is slow.
 
 **Failure:** a refusal hides the pending value and announces it once. An uncertain answer is sent again, because a rating is safe to repeat.
 
@@ -1240,7 +1275,7 @@ sequenceDiagram
 - **When the server's list cannot be loaded** (it keeps failing, or answers with something that is not a list):
   - *Radio tab:* it shows the saved stations at once. When an automatic load fails while online, a calm notice follows: "This server’s radio stations aren’t available right now. Showing the stations saved on this phone.", instead of "Couldn't update". With none saved, only "This server’s radio stations aren’t available right now." appears. Offline, the offline states speak instead.
   - *Delivery:* queued radio changes use the outbox's existing backoff and wake-up cap ([§7.4](#74-retry-and-wake-up)). On a server problem, an LMS (Lightweight Music Server) included, the change waits with "Server isn’t answering, will try again" and offers **Keep on this device** (for a new station, under the rule above) and **Discard**.
-  - *Uncertain create:* never re-sent automatically.
+  - *Uncertain create:* never re-sent automatically. A create that was never dispatched is not uncertain: it is sent when delivery next runs, also after a process death.
   - *Android Auto:* one request per browse. A server failure of the list shows the saved stations, or an empty successful list when none are saved, instead of an error. A refused sign-in and a missing network keep their existing handling.
 - **Add or edit when `NOT_SUPPORTED`:** nothing is saved. The message for an add points to "Save to: Local"; the message for an edit does not.
 

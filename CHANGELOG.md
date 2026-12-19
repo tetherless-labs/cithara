@@ -30,6 +30,9 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - When the server's radio stations can't be loaded, the Radio tab shows the stations saved on the phone with a calm notice instead of "Couldn't update". Pull down to refresh the station list; each visit to the tab also tries again until the stations have loaded. Previously saved stations remain available if the update fails.
 - In Android Auto, the radio list shows the stations saved on the phone, or an empty list, instead of an error when the server's radio fails.
 - Playback now uses the Media3 1.11.1 library.
+- Changes are saved at once, even while the server is slow to answer another change: likes, ratings, bookmarks, radio stations, playlists, shares, podcasts and the play queue. Closing the app right after a change no longer loses it.
+- Editing or deleting a server no longer waits for an upload that is still going on.
+- Resume positions are saved at once, without waiting for the server's bookmarks.
 
 ### Removed
 
@@ -50,6 +53,9 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - A radio station saved on a server that is known not to support internet radio is refused at once and nothing is saved. Otherwise the change waits and says why, instead of waiting for ever without a word.
 - A radio change is no longer refused because the server, or a proxy in front of it, gave an unclear answer. The change waits, shows why, and is sent when the server answers normally.
 - Tapping Save twice quickly in the radio station dialog no longer adds the station twice.
+- A playlist made private no longer becomes public again after a rename or after the playlist page loads.
+- Album and artist favourites no longer flip back after a refresh. A favourite changed on another device shows after the next favourites refresh or the next refresh of that album or artist page.
+- A deleted or edited radio station no longer comes back for a moment when the station list loads.
 
 ## [4.33.0] - 2026-12-12
 

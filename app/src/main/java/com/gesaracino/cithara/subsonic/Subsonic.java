@@ -140,7 +140,11 @@ public class Subsonic {
 
     public String getUrl() {
         String url = preferences.getServerUrl() + "/rest/";
-        return url.replace("//rest", "/rest");
+        // Collapse the slash joined to a trailing slash of the stored address, but never the
+        // "//" after the scheme: a host name starting with "rest" would lose one (API-004).
+        int schemeEnd = url.indexOf("://");
+        int start = schemeEnd < 0 ? 0 : schemeEnd + 3;
+        return url.substring(0, start) + url.substring(start).replace("//rest", "/rest");
     }
 
     /**

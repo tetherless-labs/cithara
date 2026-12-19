@@ -49,7 +49,9 @@ import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier;
 import com.gesaracino.cithara.subsonic.capability.CapabilityState;
 import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
+import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.subsonic.profile.Capabilities;
+import com.gesaracino.cithara.subsonic.profile.ServerProfileStore;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
 import com.gesaracino.cithara.util.AppLocale;
@@ -113,6 +115,10 @@ public class AutomotiveRepository {
     @NonNull
     private final BooleanSupplier offline;
 
+    /** Whether the active server ignores the genre of getRandomSongs (a ServerPolicies rule, F-15): the shuffle asks getSongsByGenre. */
+    @NonNull
+    private final BooleanSupplier randomSongsIgnoreGenre;
+
     /** Production: the capabilities of the active server, opened on first use. */
     public AutomotiveRepository() {
         this(null, new RoomCarSavedLibrary(), AutomotiveRepository::isOfflineNow);
@@ -132,6 +138,14 @@ public class AutomotiveRepository {
 
     public AutomotiveRepository(@Nullable Capabilities capabilities, @Nullable OperationCapabilities radioCapabilities,
                                 @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline) {
+        this(capabilities, radioCapabilities, savedLibrary, offline,
+                () -> SongRepository.genreSampleNeedsSongsByGenre(new ServerProfileStore(), ActiveServer.current()));
+    }
+
+    public AutomotiveRepository(@Nullable Capabilities capabilities, @Nullable OperationCapabilities radioCapabilities,
+                                @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline,
+                                @NonNull BooleanSupplier randomSongsIgnoreGenre) {
+        this.randomSongsIgnoreGenre = randomSongsIgnoreGenre;
         this.capabilities = capabilities;
         this.radioCapabilities = radioCapabilities;
         this.savedLibrary = savedLibrary;
@@ -2287,8 +2301,10 @@ public class AutomotiveRepository {
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getSongsByGenre(String genre, int count, boolean shuffle) {
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
+        // Where the server ignores the genre of getRandomSongs (LMS), the shuffle takes the genre's songs and mixes them here.
+        final boolean random = shuffle && !randomSongsIgnoreGenre.getAsBoolean();
         Call<ApiResponse> call;
-        if (shuffle) {
+        if (random) {
             call = App.getSubsonicClientInstance(false)
                     .getAlbumSongListClient()
                     .getRandomSongs(count, null, null, genre);
@@ -2303,7 +2319,7 @@ public class AutomotiveRepository {
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     List<com.gesaracino.cithara.subsonic.models.Child> songs;
-                    if (shuffle) {
+                    if (random) {
                         songs = response.body().getSubsonicResponse().getRandomSongs() != null
                                 ? response.body().getSubsonicResponse().getRandomSongs().getSongs()
                                 : null;
@@ -2316,6 +2332,10 @@ public class AutomotiveRepository {
                     if (songs != null) {
                         // Only the shuffled genre list is a mix; the plain one is the genre's songs as the server lists them.
                         if (shuffle) MusicUtil.ratingFilter(songs);
+                        if (shuffle && !random) {
+                            songs = new ArrayList<>(songs);
+                            Collections.shuffle(songs);
+                        }
                         setChildrenMetadata(songs);
                         List<MediaItem> mediaItems = MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
                         LibraryResult<ImmutableList<MediaItem>> libraryResult = LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null);

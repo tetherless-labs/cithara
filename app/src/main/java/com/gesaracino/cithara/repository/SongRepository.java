@@ -509,6 +509,10 @@ public class SongRepository {
                         songs.addAll(returned);
                     }
                 }
+                // LMS ignores fromYear and toYear (F-15, API-002) and answers songs of every year: keep the asked years.
+                if ((fromYear != null || toYear != null) && genreSampleNeedsSongsByGenre.getAsBoolean()) {
+                    songs = songsOfYears(songs, fromYear, toYear);
+                }
                 randomSongsSample.setValue(songs);
                 LoadOutcome.report(onOutcome, reporting ? false : LoadOutcome.isFailure(response, null));
             }
@@ -517,6 +521,19 @@ public class SongRepository {
             }
         });
         return randomSongsSample;
+    }
+
+    /** The songs whose year lies in the inclusive range; a song with no year is not in any range. A null bound is open. */
+    static List<Child> songsOfYears(@NonNull List<Child> songs, @Nullable Integer fromYear, @Nullable Integer toYear) {
+        List<Child> kept = new ArrayList<>();
+        for (Child song : songs) {
+            Integer year = song.getYear();
+            if (year == null || year <= 0) continue;
+            if (fromYear != null && year < fromYear) continue;
+            if (toYear != null && year > toYear) continue;
+            kept.add(song);
+        }
+        return kept;
     }
 
     public MutableLiveData<List<Child>> getRandomSampleWithGenre(int number, Integer fromYear, Integer toYear, String genre) {

@@ -979,7 +979,8 @@ class E2E011Test {
         assertTrue("a song of another genre is listed: ${titles - (JAZZ_SONGS + SOUL_SONGS)}", (JAZZ_SONGS + SOUL_SONGS).containsAll(titles))
     }
 
-    private fun checkYearPage() {
+    /** Opens the year page from the album page's year link (1965 to 1975) and returns the album page. */
+    private fun openYearPage(): AlbumRobot {
         startSignedIn()
         val library = LibraryRobot().open()
         val album = LibraryNav.openAlbum(ORCHARD_ALBUM)
@@ -989,6 +990,11 @@ class E2E011Test {
         Ui.tap("the year link", Ui.id("album_release_year_label"))
 
         awaitPageTitle(Ui.string(R.string.song_list_page_year, 1965))
+        return album
+    }
+
+    private fun checkYearPage() {
+        val album = openYearPage()
         Ui.until("the year page to list its songs") { Ui.isShown(Ui.id("search_result_song_title_text_view")) }
         Ui.until("the year page to settle") { songListCount() != null }
         val titles = songListTitles()
@@ -1005,12 +1011,24 @@ class E2E011Test {
         checkYearPage()
     }
 
-    /** F-15 twin of [lib07_yearPageListsTheSongsOfTheYears]: LMS ignores the year range. */
-    @OpenFinding("F-15")
+    /**
+     * Twin of [lib07_yearPageListsTheSongsOfTheYears] for a server that ignores the year range (F-15, LMS): the app
+     * keeps the songs of the asked years out of a random sample (REM-003), so the page may list fewer than the six
+     * songs of 1965, or none, and then shows the standard empty state. What it lists is never a song of another year.
+     */
     @Test
     fun lib07_yearPageListsTheSongsOfTheYearsOnAServerThatIgnoresTheFilter() {
         runOnlyWhereOpen(Findings.F15, "F-15")
-        checkYearPage()
+        val album = openYearPage()
+        val empty = Ui.string(R.string.section_empty)
+        Ui.until("the year page to list songs or show the empty state") {
+            Ui.isShown(Ui.id("search_result_song_title_text_view")) ||
+                Ui.device.findObject(Ui.id("song_list_message_text_view"))?.text == empty
+        }
+        val titles = songListTitles()
+        measure("the year page lists ${titles.size} songs")
+        assertTrue("a song of another year is listed: ${titles - ORCHARD_SONGS.toSet()}", ORCHARD_SONGS.containsAll(titles))
+        assertNotNull(album)
     }
 
     /**

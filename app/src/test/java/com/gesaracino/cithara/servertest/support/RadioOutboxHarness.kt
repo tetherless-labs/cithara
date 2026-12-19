@@ -17,6 +17,8 @@ import com.gesaracino.cithara.library.radio.RadioOutbox
 import com.gesaracino.cithara.library.server.LibraryCacheCleaner
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.radio.RadioSnapshotReader
+import com.gesaracino.cithara.library.radio.RadioRead
+import com.gesaracino.cithara.library.radio.RadioStationValue
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
@@ -479,14 +481,54 @@ class RadioOutboxHarness private constructor(
     }
 
     /**
-     * Leaves the row of [write] in `sending`, as a process that died after it started the dispatch would have left it
-     * (`OutboxProcessor.run` writes `sending` just before it calls the handler). It SIMULATES that death: the create is
-     * not sent. The next pass, by a new processor, must turn it into `uncertain` and never replay it.
+     * Leaves the row of [write] as a process that died AFTER it started the dispatch would have left it: the payload as
+     * the handler's pre-dispatch step writes it (`dispatched` true, `beforeIds` the station ids of a fresh list read,
+     * `sent` the desired values), then `sending` (`OutboxProcessor.run` writes `sending` just before it calls the
+     * handler). It SIMULATES that death: the create is not sent. The next pass, by a new processor, must turn it into
+     * `uncertain` and never replay it.
      */
     fun leaveSendingLikeADeadProcess(write: StationWrite) {
-        val row = db.outboxDao().forKindSync(serverId, RadioOutbox.KIND).firstOrNull { rowOf(it).key == write.key }
+        val row = pendingRowOf(write)
+        val fresh = runBlocking(Dispatchers.IO) { RadioSnapshotReader(factory).read(serverId) } as? RadioRead.Fresh
+            ?: throw AssertionError(diagnostic(Stage.SAVED, write, "the station list could not be read to record beforeIds"))
+        val gson = com.google.gson.Gson()
+        val payload = JsonParser.parseString(row.payload).asJsonObject
+        payload.add("beforeIds", gson.toJsonTree(fresh.stations.map { it.id }))
+        payload.add("sent", gson.toJsonTree(RadioStationValue("", payload.get("name").asString, payload.get("stream").asString,
+            payload.get("homepage")?.takeIf { !it.isJsonNull }?.asString?.trim()?.takeIf { it.isNotEmpty() })))
+        payload.addProperty("dispatched", true)
+        writeSending(row, gson.toJson(payload))
+    }
+
+    /**
+     * Leaves the row of [write] as a process that died AFTER the claim and BEFORE the pre-dispatch write would have left
+     * it: `sending` with the payload untouched (marker `dispatched` false). Nothing was sent; the next pass sends it once.
+     */
+    fun leaveClaimedButNeverDispatched(write: StationWrite) {
+        val row = pendingRowOf(write)
+        if (JsonParser.parseString(row.payload).asJsonObject.get("dispatched")?.asBoolean != false)
+            throw AssertionError(diagnostic(Stage.SAVED, write, "a new create is not saved with dispatched=false"))
+        writeSending(row, row.payload)
+    }
+
+    /**
+     * Leaves the row of [write] as a row saved by a previous app version: the payload has no `dispatched` field, state
+     * `sending`. Absence of the marker is never proof that nothing was sent.
+     */
+    fun leaveLegacySendingWithoutTheMarker(write: StationWrite) {
+        val row = pendingRowOf(write)
+        val payload = JsonParser.parseString(row.payload).asJsonObject
+        payload.remove("dispatched")
+        writeSending(row, com.google.gson.Gson().toJson(payload))
+    }
+
+    private fun pendingRowOf(write: StationWrite): OutboxEntry =
+        db.outboxDao().forKindSync(serverId, RadioOutbox.KIND).firstOrNull { rowOf(it).key == write.key }
             ?: throw AssertionError(diagnostic(Stage.SAVED, write, "no row to leave sending"))
-        runBlocking(Dispatchers.IO) { db.outboxDao().updateDelivery(serverId, row.operationId, row.revision, OutboxProcessor.SENDING, row.attempts, row.nextAttemptAt) }
+
+    private fun writeSending(row: OutboxEntry, payload: String) = runBlocking(Dispatchers.IO) {
+        if (db.outboxDao().updatePayload(serverId, row.operationId, row.revision, payload) != 1) throw AssertionError("the row was replaced")
+        db.outboxDao().updateDelivery(serverId, row.operationId, row.revision, OutboxProcessor.SENDING, row.attempts, row.nextAttemptAt)
     }
 
     /** The row of [write] as the outbox stores it, for the production calls that take an entry. */

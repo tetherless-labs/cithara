@@ -19,7 +19,26 @@ import com.gesaracino.cithara.subsonic.models.InternetRadioStation
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
+import android.content.Context
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.database.TestDatabases
+import com.gesaracino.cithara.library.outbox.OutboxStore
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.runOutboxInProcess
+import com.gesaracino.cithara.library.rating.RatingItemType
+import com.gesaracino.cithara.library.rating.RatingOutbox
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import okhttp3.ExperimentalOkHttpApi
+import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -115,6 +134,11 @@ class INTEG027Suite {
     private fun admin(): ServerUnderTest.Account = sut.assumeAccount(AccountRole.ADMIN)
 
     private val adminClient by lazy { live.client(admin()) }
+
+    /** The account that owns the music of the dataset: on Nextcloud Music the library is the user's (the administrator's lists no album), as INTEG-025's rating cases use. */
+    private fun owner(): ServerUnderTest.Account = sut.assumeAccount(AccountRole.USER)
+
+    private val ownerClient by lazy { live.client(owner()) }
 
     private fun scenario(operation: String, name: String, expected: String) {
         live.scenario(operation, name, expected = expected)
@@ -459,6 +483,64 @@ class INTEG027Suite {
         }
     }
 
+    /**
+     * A process that died after the claim but before the pre-dispatch write: the marker is still `false`, so nothing was
+     * ever sent and the create is delivered normally, once, after the restart.
+     */
+    @Test
+    @SpecRequirement("SUB-RADIO-001")
+    fun aRowClaimedButNeverDispatchedIsSentExactlyOnceAfterARestart() {
+        sut.assumeOperationSupported("createInternetRadioStation")
+        val name = uniqueStem()
+        adminClient
+        RadioOutboxHarness.open(live, admin()).use { h ->
+            try {
+                scenario("createInternetRadioStation", "claimed-never-dispatched", "one create after the restart: the marker proved nothing was sent")
+                val created = h.createStation(name, RADIO_STREAM, RADIO_HOME)
+                h.leaveClaimedButNeverDispatched(created)
+                h.checkAt(Stage.SAVED, created) { assertEquals("the simulated state", "sending", h.rowOf(created)?.state) }
+                h.restart()
+                h.deliverAndAwait()
+                h.drain()
+                h.assertAcknowledged(created)
+                h.checkAt(Stage.ANSWERED, created) { assertEquals("exactly one create", 1, createdRequests(h).size) }
+                h.atStage(Stage.SERVER_STATE, created) {
+                    assertEquals("exactly one station", 1, stationsNamed(name).size)
+                    assertTrue("no row is left", h.rowOf(created) == null)
+                }
+            } finally {
+                cleanUp(name)
+            }
+        }
+    }
+
+    /** A row of a previous app version (no `dispatched` field) left `sending`: never replayed, `uncertain`. */
+    @Test
+    @SpecRequirement("SUB-RADIO-001")
+    fun aLegacyRowLeftSendingWithoutTheMarkerIsNeverReplayed() {
+        sut.assumeOperationSupported("createInternetRadioStation")
+        val name = uniqueStem()
+        adminClient
+        RadioOutboxHarness.open(live, admin()).use { h ->
+            try {
+                scenario("createInternetRadioStation", "legacy-left-sending", "no create: the absence of the marker is never proof that nothing was sent")
+                val created = h.createStation(name, RADIO_STREAM, RADIO_HOME)
+                h.leaveLegacySendingWithoutTheMarker(created)
+                h.checkAt(Stage.SAVED, created) { assertEquals("the simulated state", "sending", h.rowOf(created)?.state) }
+                h.restart()
+                h.deliverAndAwait()
+                h.drain()
+                h.awaitState(created, "uncertain", seconds = 10)
+                h.checkAt(Stage.ANSWERED, created) { assertTrue("a create was sent for a legacy row left sending", createdRequests(h).isEmpty()) }
+                h.atStage(Stage.SERVER_STATE, created) {
+                    assertTrue("a station exists although nothing was sent", stationsNamed(name).isEmpty())
+                }
+            } finally {
+                cleanUp(name)
+            }
+        }
+    }
+
     // ---- 6. ordering and consistency -----------------------------------------------------------------------------------------
 
     /**
@@ -718,15 +800,22 @@ class INTEG027Suite {
             try {
                 scenario("createInternetRadioStation", "saved-during-a-pass", "each create delivered once although the second was saved while the first pass ran")
                 val a = h.createStation(nameA, RADIO_STREAM, RADIO_HOME)
-                // The answer is held for a few seconds, then let go by the route itself: the production save of a change
-                // waits for the dispatch in flight (the processor holds the server's commit lock while it sends), so
-                // the case's save below returns only once the answer has been let through.
-                live.holdAnswers(setOf("createInternetRadioStation"), maxHoldSeconds = 4)
+                // The answer of the first create is held for [HOLD_SECONDS] seconds (the route lets it go by itself after that), so its
+                // pass is running for the whole of the save below. A local save never waits for the network (REM-001, AC-1): the
+                // second save returns while the first answer is still held, which is shown without timing, from the state of the
+                // pass, the row and the hold; the latency figure is evidence only, with a bound far below the hold's length.
+                live.holdAnswers(setOf("createInternetRadioStation"), maxHoldSeconds = HOLD_SECONDS)
                 val running = h.deliver()
                 h.awaitHeldAnswer(a)
                 val started = System.nanoTime()
                 val b = h.createStation(nameB, RADIO_STREAM, RADIO_HOME)
-                measure("the second create was saved ${(System.nanoTime() - started) / 1_000_000} ms after the first pass was found waiting for its answer")
+                val savedAfterMs = (System.nanoTime() - started) / 1_000_000
+                measure("the second create was saved $savedAfterMs ms after the first pass was found waiting for its answer")
+                // The barrier: the first answer is still held and nothing released it, so the save did not wait for it.
+                assertTrue("the first delivery pass had ended when the second save returned: the barrier proves nothing", running.isActive)
+                assertEquals("answers held when the second save returned", 1, live.heldAnswers)
+                assertEquals("state of the first row when the second save returned", OutboxProcessor.SENDING, h.rowOf(a)?.state)
+                assertTrue("the second save took $savedAfterMs ms: it waited for the dispatch in flight (the hold lasts ${HOLD_SECONDS * 1000} ms)", savedAfterMs < HOLD_SECONDS * 1000 - 1000)
                 h.checkAt(Stage.SAVED, b) {
                     assertEquals("create requests when the second change was saved", 1, createdRequests(h).size)
                 }
@@ -756,6 +845,120 @@ class INTEG027Suite {
             }
         }
     }
+
+    // ---- 6b. network independence through a kind every server supports ------------------------------------------------------
+
+    /**
+     * The network-independence invariant of a local save (REM-001, AC-1) on EVERY server, LMS included, through a kind that all of
+     * them support: a rating. Radio is unsupported on LMS, so case 6 skips there; here the production path is the same, with
+     * `RatingOutbox`, `OutboxStore`, `OutboxProcessor` (claim, send, commit) and `OutboxWriteClient` over the route.
+     *
+     * The route holds the answer of the first `setRating` for [HOLD_SECONDS] seconds, so the delivery pass of the first rating is
+     * running when the second rating, of another song, is saved. The save returns while the first answer is still held (the pass
+     * is running, the route holds one answer, the first row is `sending`, the second is saved and not sent), within a bound far
+     * below the hold's length. Then, released: each rating is sent exactly once, in order, each song has its value on the server,
+     * and no row is left. Nothing here is radio: a harness for every kind is OBX-07, not this case.
+     */
+    @Test
+    @SpecRequirement("SUB-ANNOT-002")
+    fun aRatingSavedWhileTheDeliveryOfAnotherIsHeldReturnsAtOnceOnAnyServer() {
+        sut.assumeOperationSupported("setRating")
+        ownerClient
+        val first = songNamed(RATE_HELD_SONG)
+        val second = songNamed(RATE_HELD_SONG_2)
+        val firstBefore = ratingOf(first.id)
+        val secondBefore = ratingOf(second.id)
+        val firstWanted = if (firstBefore == 4) 3 else 4
+        val secondWanted = if (secondBefore == 5) 2 else 5
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        com.gesaracino.cithara.library.LibraryGraph.database
+        val field = AppDatabase::class.java.getDeclaredField("instance").apply { isAccessible = true }
+        val previous = field.get(null)
+        val database = TestDatabases.inMemory(context)
+        field.set(null, database)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            scenario("setRating", "saved-during-a-held-delivery", "each rating delivered once although the second was saved while the first answer was held")
+            val server = live.server(owner())
+            database.serverDao().insertNew(server)
+            val changes = ServerChangeCounter()
+            val store = OutboxStore(database, changes)
+            val outbox = RatingOutbox(database, store, changes, OutboxWriteClient(LibraryRemoteDataSourceFactory(database.serverDao())))
+            val processor = com.gesaracino.cithara.library.outbox.OutboxProcessor(database.outboxDao(), store, changes, listOf(outbox))
+            fun save(id: String, stars: Int) = runBlocking {
+                outbox.enqueue(server.serverId, changes.current(server.serverId), RatingItemType.SONG, id, stars, System.currentTimeMillis())
+            }
+            fun awaitUntil(what: String, seconds: Long, condition: () -> Boolean) {
+                val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds)
+                while (true) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    if (condition()) return
+                    if (System.nanoTime() > deadline) throw AssertionError("timed out after $seconds s waiting for $what")
+                    Thread.sleep(25)
+                }
+            }
+            fun pass() = scope.launch { runOutboxInProcess({ server.serverId }, { false }, processor) }
+            fun rows() = database.outboxDao().forKindSync(server.serverId, RatingOutbox.KIND)
+            live.takeRequests()
+
+            live.holdAnswers(setOf("setRating"), maxHoldSeconds = HOLD_SECONDS)
+            assertTrue("the first rating was not saved", save(first.id, firstWanted))
+            val running = pass()
+            awaitUntil("the answer of the first setRating to be held by the route", 30) { live.heldAnswers >= 1 }
+
+            val started = System.nanoTime()
+            val savedSecond = save(second.id, secondWanted)
+            val savedAfterMs = (System.nanoTime() - started) / 1_000_000
+            measure("the second rating was saved $savedAfterMs ms after the first pass was found waiting for its answer")
+            // The barrier: the first answer is still held and nothing released it, so the save did not wait for the network.
+            assertTrue("the second rating was not saved", savedSecond)
+            assertTrue("the first delivery pass had ended when the second save returned: the barrier proves nothing", running.isActive)
+            assertEquals("answers held when the second save returned", 1, live.heldAnswers)
+            assertEquals("states of the rows when the second save returned (first sending, second saved and not sent)",
+                listOf(OutboxProcessor.SENDING, OutboxProcessor.PENDING), rows().sortedBy { it.createdAt }.map { it.state })
+            assertTrue("the second save took $savedAfterMs ms: it waited for the dispatch in flight (the hold lasts ${HOLD_SECONDS * 1000} ms)", savedAfterMs < HOLD_SECONDS * 1000 - 1000)
+            assertEquals("setRating requests when the second change was saved", 1, setRatingRequests(live.takeRequests()))
+
+            live.releaseAnswers()
+            awaitUntil("the first pass to end", 60) { running.isCompleted }
+            // A later pass takes what the first did not (whether or not the first pass took the second row too).
+            val later = pass()
+            awaitUntil("the later pass to end", 60) { later.isCompleted }
+            awaitUntil("no row to be left", 60) { rows().isEmpty() }
+            assertEquals("setRating requests of the second rating and any resend of the first", 1, setRatingRequests(live.takeRequests()))
+            assertEquals("the first song's rating on the server", firstWanted, ratingOf(first.id))
+            assertEquals("the second song's rating on the server", secondWanted, ratingOf(second.id))
+        } finally {
+            live.clearFaults()
+            scope.cancel()
+            field.set(null, previous)
+            try {
+                database.close()
+            } catch (_: Exception) {
+            }
+            for ((song, before) in listOf(first to firstBefore, second to secondBefore)) {
+                runCatching { if (ratingOf(song.id) != before) ownerClient.mediaAnnotationClient.setRating(song.id, before).execute() }
+            }
+        }
+    }
+
+    /** A song of the dataset album INTEG-025's rating cases use (mp3 files, so on all five servers: the Ogg albums are not on every one). */
+    private fun songNamed(title: String): com.gesaracino.cithara.subsonic.models.Child {
+        scenario("getAlbumList2", "held-rating-album", "the dataset album whose songs this case rates")
+        val album = ok(ownerClient.albumSongListClient.getAlbumList2("alphabeticalByName", 500, 0, null, null)).albumList2?.albums.orEmpty()
+            .firstOrNull { it.name == RATE_HELD_ALBUM }
+            ?: skip(SkipCategory.NEEDS_CONFIGURATION, "the dataset album '$RATE_HELD_ALBUM' is not on ${sut.name}: load the dataset (tools/api-compat)")
+        scenario("getAlbum", "held-rating-song", "the dataset song this case rates")
+        val found = ok(ownerClient.browsingClient.getAlbum(album.id!!)).album?.songs.orEmpty().firstOrNull { it.title == title }
+        return found ?: skip(SkipCategory.NEEDS_CONFIGURATION, "the dataset song '$title' is not on ${sut.name}: load the dataset (tools/api-compat)")
+    }
+
+    private fun ratingOf(songId: String): Int {
+        scenario("getSong", "held-rating-read-back", "the song with its userRating")
+        return ok(ownerClient.browsingClient.getSong(songId)).song?.userRating ?: 0
+    }
+
+    private fun setRatingRequests(requests: List<mockwebserver3.RecordedRequest>) = requests.count { it.requestUrl?.pathSegments?.lastOrNull() == "setRating" }
 
     // ---- 7. isolation ------------------------------------------------------------------------------------------------------
 
@@ -1218,6 +1421,14 @@ class INTEG027Suite {
     }
 
     private companion object {
+        /** How long the route holds the first create's answer in the case of a change saved while a pass runs (it lets go by itself after that). */
+        const val HOLD_SECONDS = 4L
+
+        /** The dataset songs the held-rating case rates: the two mp3 songs of the album INTEG-025's rating cases use (their ratings are restored). */
+        const val RATE_HELD_ALBUM = "Long Road Home"
+        const val RATE_HELD_SONG = "Long Road Home"
+        const val RATE_HELD_SONG_2 = "Short Way Home"
+
         /** The radio stream of the `aux` services as the host reaches it (INTEG-026 uses the same). */
         const val RADIO_STREAM = "http://127.0.0.1:4632/test.ogg"
         const val RADIO_STREAM_UPDATED = "http://127.0.0.1:4632/updated.ogg"

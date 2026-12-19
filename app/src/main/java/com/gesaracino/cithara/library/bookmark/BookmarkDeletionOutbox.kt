@@ -1,11 +1,14 @@
 package com.gesaracino.cithara.library.bookmark
 
 import androidx.annotation.Keep
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
+import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.subsonic.models.Bookmark
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.outbox.OutboxHandler
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
@@ -30,7 +33,11 @@ class BookmarkDeletionOutbox(
 ) : OutboxHandler {
     constructor(db: AppDatabase, store: OutboxStore, changes: ServerChangeCounter, writer: OutboxWriteClient,
         factory: LibraryRemoteDataSourceFactory) : this(db, store, changes, writer::send,
-        Preferences::clearCompletedResumePoint, { server -> factory.forServer(server)?.getBookmarks() })
+        Preferences::clearCompletedResumePoint, { server ->
+            // Inside a claimed delivery: the captured client, and the request starts only while the claim's epoch holds.
+            val source = OutboxDelivery.clientFor(server, factory::clientForServer)?.let { LibraryRemoteDataSource(SubsonicLibraryApi(it)) }
+            source?.let { OutboxDelivery.started(server) { it.getBookmarks() } }
+        })
 
     override val kind = KIND
     private val gson = Gson()
@@ -71,9 +78,12 @@ class BookmarkDeletionOutbox(
 
     override suspend fun send(entry: OutboxEntry): WriteResult {
         val value = parse(entry)
-        if (!clearCompleted(entry.serverId, value.mediaId, value.bookmarkId, value.completedToken)) {
-            return WriteResult.Confirmed(entry.revision)
+        // A local write made outside the commit fence: only while the claim's epoch holds.
+        var send = false
+        if (!OutboxDelivery.recordIfCurrent(entry.serverId) { send = clearCompleted(entry.serverId, value.mediaId, value.bookmarkId, value.completedToken) }) {
+            return WriteResult.Retryable(entry.revision, "SERVER_UNAVAILABLE")
         }
+        if (!send) return WriteResult.Confirmed(entry.revision)
         val result = writer(entry.serverId, entry.revision, WriteOperation.DELETE_BOOKMARK, listOf("id" to value.bookmarkId))
         // Some servers reject a repeat deletion; only an authoritative absence confirms it.
         if (result is WriteResult.Refused && result.code == "SUBSONIC_70") {

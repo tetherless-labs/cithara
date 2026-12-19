@@ -8,7 +8,9 @@ import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.library.plays.PlayReportOutbox
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import java.util.UUID
-import kotlinx.coroutines.withTimeout
+import com.gesaracino.cithara.model.Server
+import com.gesaracino.cithara.subsonic.Subsonic
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Transactional foundation; feature code owns the versioned payload and conflict policy. */
@@ -18,6 +20,11 @@ class OutboxStore(
     private val changes: ServerChangeCounter,
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     private val onEnqueued: () -> Unit = {},
+    /**
+     * Where a claim captures the server client (production: the factory that builds it from the server row). Null in
+     * unit tests with stand-in handlers: the claim then carries no client.
+     */
+    private val clientForServer: (suspend (String) -> Subsonic?)? = null,
 ) {
     /**
      * Capture the epoch before preparing the edit. The projection and intent commit together,
@@ -121,7 +128,7 @@ class OutboxStore(
         return discarded
     }
 
-    /** Called inside the delivery fence: projection and revision acknowledgement commit together. */
+    /** Called inside the commit fence: projection and revision acknowledgement commit together. */
     suspend fun confirm(entry: OutboxEntry, projection: suspend () -> Unit) {
         db.withTransaction {
             if (db.outboxDao().get(entry.serverId, entry.operationId)?.revision == entry.revision) {
@@ -131,24 +138,72 @@ class OutboxStore(
         }
     }
 
+    /** Where a handler call runs: the dispatcher the delivery used before claim and commit existed. */
+    internal val handlerDispatcher get() = dispatchers.io
+
     /**
-     * Start delivery only inside this fence, re-reading the exact row before obtaining a
-     * server-scoped client. The callback must await completion; replacement/deletion waits for it.
-     * The bounded callback may acknowledge or reschedule through the DAO or a Room transaction,
-     * but must not reacquire the server fence. A timeout is uncertain and stays pending.
-     * Acknowledgement is revision-specific.
+     * The first of the three steps of a delivery (claim, send, commit): short, local, under the server's commit fence.
+     * It re-reads the exact row and refuses when it was replaced, is not waiting, its server is gone, the epoch changed,
+     * or [ready] says the feature is paused. Otherwise it captures the server client and the identity of the server's
+     * credentials, and marks the row `sending`, revision-conditionally. The mark covers a reconcile as well as a send:
+     * several reconciles write to the server, and a row being reconciled must not be discarded meanwhile. Returns null
+     * when nothing was claimed. The caller then sends with no lock held, inside [OutboxClaim.delivery], and ends with [commit].
      */
-    suspend fun deliverIfCurrent(entry: OutboxEntry, epoch: Long, send: suspend (OutboxEntry) -> Unit): Boolean {
-        var delivered = false
+    suspend fun claim(entry: OutboxEntry, epoch: Long, ready: () -> Boolean = { true }): OutboxClaim? {
+        var claim: OutboxClaim? = null
         changes.commitIfCurrentSuspending(entry.serverId, epoch) {
             withContext(dispatchers.io) {
                 val current = db.outboxDao().get(entry.serverId, entry.operationId)
-                if (current?.revision == entry.revision && db.serverDao().getById(entry.serverId) != null) {
-                    withTimeout(120_000L) { send(current) }
-                    delivered = true
-                }
+                    ?.takeIf { it.revision == entry.revision && it.state in CLAIMABLE } ?: return@withContext
+                val server = db.serverDao().getById(entry.serverId) ?: return@withContext
+                if (!ready()) return@withContext
+                val client = clientForServer?.let { it(entry.serverId) ?: return@withContext }
+                if (db.outboxDao().updateDelivery(entry.serverId, current.operationId, current.revision,
+                        OutboxProcessor.SENDING, current.attempts, current.nextAttemptAt) != 1) return@withContext
+                claim = OutboxClaim(current, current.state == OutboxProcessor.UNCERTAIN,
+                    OutboxDelivery(entry.serverId, epoch, client, changes), credentialsOf(server))
             }
         }
-        return delivered
+        return claim
+    }
+
+    /**
+     * The last step: [apply] runs under the server's commit fence, short and local, with the row as it is now (null when
+     * it is gone). False, with [apply] not run and nothing written, when the epoch changed or a purge is open: the rows
+     * and projections the answer belongs to are gone, so the answer is discarded. Not cancellable: the answer is in hand.
+     */
+    suspend fun commit(claim: OutboxClaim, apply: suspend (OutboxEntry?) -> Unit): Boolean = withContext(NonCancellable) {
+        val delivery = claim.delivery
+        changes.commitIfCurrentSuspending(delivery.serverId, delivery.epoch) {
+            withContext(dispatchers.io) { apply(db.outboxDao().get(delivery.serverId, claim.entry.operationId)) }
+        }
+    }
+
+    /**
+     * True when the server's credentials are no longer the ones the claim captured (the person signed in again, or edited
+     * the account, while the request was out). Call it under [commit].
+     */
+    suspend fun credentialsReplaced(claim: OutboxClaim): Boolean =
+        db.serverDao().getById(claim.delivery.serverId)?.let(::credentialsOf) != claim.credentials
+
+    /** The identity of what the client authenticates with: the same fields the server client is built from. */
+    internal data class Credentials(val address: String, val username: String, val password: String, val lowSecurity: Boolean) {
+        override fun toString() = "Credentials" // never print a password
+    }
+    private fun credentialsOf(server: Server) = Credentials(server.address, server.username, server.password, server.isLowSecurity)
+
+    private companion object {
+        val CLAIMABLE = setOf(OutboxProcessor.PENDING, OutboxProcessor.RETRY, OutboxProcessor.UNCERTAIN)
     }
 }
+
+/** A row claimed for delivery (see [OutboxStore.claim]). */
+class OutboxClaim internal constructor(
+    /** The row as claimed, with the state it had before the claim marked it `sending`. */
+    val entry: OutboxEntry,
+    /** The row was `uncertain`: the handler reconciles instead of sending, and a result that applies nothing restores `uncertain`. */
+    val reconciling: Boolean,
+    /** The context of the handler call: the captured client and the claim's epoch. */
+    val delivery: OutboxDelivery,
+    internal val credentials: OutboxStore.Credentials,
+)

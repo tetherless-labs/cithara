@@ -3,6 +3,7 @@ package com.gesaracino.cithara.library.queue
 import androidx.annotation.Keep
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.subsonic.RetrofitClient
 import com.gesaracino.cithara.subsonic.Subsonic
@@ -44,7 +45,12 @@ class QueueSnapshotReader internal constructor(
 ) {
     constructor(factory: LibraryRemoteDataSourceFactory) : this(factory::clientForServer, cachedRetrofit())
     suspend fun read(server: String): QueueRead {
-        val client = clientForServer(server) ?: return QueueRead.Unavailable
+        // Inside a claimed delivery: the captured client, and the request starts only while the claim's epoch holds.
+        val client = OutboxDelivery.clientFor(server, clientForServer) ?: return QueueRead.Unavailable
+        return OutboxDelivery.started(server) { fetch(client) } ?: QueueRead.Unavailable
+    }
+
+    private suspend fun fetch(client: Subsonic): QueueRead {
         return withContext(dispatchers.io) {
             try {
                 val url = client.url.toHttpUrl().newBuilder().addPathSegment("getPlayQueue")

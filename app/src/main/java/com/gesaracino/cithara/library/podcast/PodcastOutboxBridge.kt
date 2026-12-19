@@ -39,60 +39,16 @@ object PodcastOutboxBridge {
             }.asLiveData()
     }
 
-    /** Capture the server-scoped client and discard answers from a replaced server or selection. */
+    private val refresher by lazy { PodcastRefresher() }
+
+    /** Capture the server-scoped client and discard answers from a replaced server or selection (see [PodcastRefresher]). */
     @JvmStatic @JvmOverloads fun refreshChannels(
         retryIfNotSupported: Boolean,
         includeEpisodes: Boolean = false,
         channelId: String? = null,
         onOutcome: Consumer<Boolean>? = null,
-    ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastChannel>> {
-        val result = androidx.lifecycle.MutableLiveData<List<com.gesaracino.cithara.subsonic.models.PodcastChannel>>()
-        val server = ActiveServer.current() ?: run { onOutcome?.accept(true); return result }
-        val changes = LibraryGraph.serverChangeCounter
-        val epoch = changes.current(server)
-        AppCoroutines.applicationScope.launch(DefaultDispatcherProvider.io) {
-            var answer: List<com.gesaracino.cithara.subsonic.models.PodcastChannel>? = null
-            // The outcome for [onOutcome]: true unless the server answered (a server that does not have the operation answered with nothing).
-            var failed = true
-            changes.commitIfCurrentSuspending(server, epoch) {
-                val caps = com.gesaracino.cithara.subsonic.profile.Capabilities(serverId = { server })
-                if (retryIfNotSupported) caps.forget("getPodcasts")
-                if (!caps.shouldCall("getPodcasts")) {
-                    answer = emptyList()
-                    failed = false
-                    return@commitIfCurrentSuspending
-                }
-                val response = try {
-                    kotlinx.coroutines.withTimeoutOrNull(110_000) {
-                        LibraryGraph.remoteFactory.clientForServer(server)?.podcastClient?.getPodcastsFresh(includeEpisodes, channelId)?.let {
-                            it.awaitResponse()
-                        }
-                    }
-                } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return@commitIfCurrentSuspending
-                val outcome = com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier.DEFAULT.classify(response)
-                caps.record("getPodcasts", outcome)
-                if (outcome is com.gesaracino.cithara.subsonic.protocol.ApiOutcome.Ok &&
-                    response.raw().networkResponse != null && response.raw().cacheResponse == null) {
-                    // An ok answer without a list is the server's empty list.
-                    answer = response.body()?.subsonicResponse?.podcasts?.channels ?: emptyList()
-                    failed = false
-                } else if (outcome is com.gesaracino.cithara.subsonic.protocol.ApiOutcome.NotSupported) {
-                    answer = emptyList()
-                    failed = false
-                }
-            }
-            withContext(DefaultDispatcherProvider.main) {
-                var delivered = false
-                if (ActiveServer.current() == server) delivered = changes.deliverIfCurrent(server, epoch, Runnable {
-                    delivered = true
-                    answer?.let { result.value = it }
-                })
-                // An answer for a server or an epoch that is no longer current is not an answer for the screen.
-                onOutcome?.accept(failed || !delivered)
-            }
-        }
-        return result
-    }
+    ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastChannel>> =
+        refresher.refreshChannels(retryIfNotSupported, includeEpisodes, channelId, onOutcome)
 
     /**
      * A fresh newest-episodes answer is delivered only to the same server and epoch. [retryIfNotSupported]:
@@ -101,49 +57,7 @@ object PodcastOutboxBridge {
     @JvmStatic @JvmOverloads fun refreshNewest(
         retryIfNotSupported: Boolean = false,
         onOutcome: Consumer<Boolean>? = null,
-    ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastEpisode>> {
-        val result = androidx.lifecycle.MutableLiveData<List<com.gesaracino.cithara.subsonic.models.PodcastEpisode>>()
-        val server = ActiveServer.current() ?: run { onOutcome?.accept(true); return result }
-        val changes = LibraryGraph.serverChangeCounter
-        val epoch = changes.current(server)
-        AppCoroutines.applicationScope.launch(DefaultDispatcherProvider.io) {
-            var answer: List<com.gesaracino.cithara.subsonic.models.PodcastEpisode>? = null
-            var failed = true
-            changes.commitIfCurrentSuspending(server, epoch) {
-                val caps = com.gesaracino.cithara.subsonic.profile.Capabilities(serverId = { server })
-                if (retryIfNotSupported) caps.forget("getNewestPodcasts")
-                if (!caps.shouldCall("getNewestPodcasts")) {
-                    answer = emptyList()
-                    failed = false
-                    return@commitIfCurrentSuspending
-                }
-                val response = try {
-                    kotlinx.coroutines.withTimeoutOrNull(110_000) {
-                        LibraryGraph.remoteFactory.clientForServer(server)?.podcastClient?.getNewestPodcastsFresh(20)?.awaitResponse()
-                    }
-                } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return@commitIfCurrentSuspending
-                val outcome = com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier.DEFAULT.classify(response)
-                caps.record("getNewestPodcasts", outcome)
-                if (outcome is com.gesaracino.cithara.subsonic.protocol.ApiOutcome.Ok &&
-                    response.raw().networkResponse != null && response.raw().cacheResponse == null) {
-                    answer = response.body()?.subsonicResponse?.newestPodcasts?.episodes ?: emptyList()
-                    failed = false
-                } else if (outcome is com.gesaracino.cithara.subsonic.protocol.ApiOutcome.NotSupported) {
-                    answer = emptyList()
-                    failed = false
-                }
-            }
-            withContext(DefaultDispatcherProvider.main) {
-                var delivered = false
-                if (ActiveServer.current() == server) delivered = changes.deliverIfCurrent(server, epoch, Runnable {
-                    delivered = true
-                    answer?.let { result.value = it }
-                })
-                onOutcome?.accept(failed || !delivered)
-            }
-        }
-        return result
-    }
+    ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastEpisode>> = refresher.refreshNewest(retryIfNotSupported, onOutcome)
 
     @JvmStatic fun add(url: String?, callback: Consumer<Boolean>) = submit(callback) { server, epoch ->
         url != null && LibraryGraph.podcastOutbox.add(server, epoch, url)

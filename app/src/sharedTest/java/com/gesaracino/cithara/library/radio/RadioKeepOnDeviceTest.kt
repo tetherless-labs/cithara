@@ -350,6 +350,11 @@ class RadioKeepOnDeviceTest {
     @Test fun aCreateThatIsAlreadyToBeDeletedIsNotKept() {
         val rig = Rig()
         val key = rig.create()
+        // A creation being sent whose request was dispatched (a creation never dispatched is simply dropped by a deletion).
+        rig.row(key)!!.let { r ->
+            val json = com.google.gson.JsonParser.parseString(r.payload).asJsonObject.also { it.addProperty("dispatched", true) }
+            runBlocking { rig.db.outboxDao().updatePayload("a", r.operationId, r.revision, json.toString()) }
+        }
         rig.setState(key, OutboxProcessor.SENDING)
         assertTrue(runBlocking { rig.outbox.delete("a", 0, key) })
         rig.setState(key, OutboxProcessor.REFUSED)

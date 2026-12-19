@@ -7,6 +7,7 @@ import androidx.room.withTransaction
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.outbox.OutboxHandler
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
@@ -58,7 +59,11 @@ class QueueSnapshotOutbox(
                 val old = db.outboxDao().get(server, OPERATION)
                 val previous = old?.takeIf { it.kind == kind }?.let(::intent)
                 val conflict = if (old?.state == CONFLICT) previous?.conflict else null
-                val value = QueueIntent(desired, conflict = conflict)
+                // `approved` is the server queue the person accepted ("Keep device copy"): the baseline this snapshot may
+                // overwrite. A snapshot that replaces one being sent keeps it, since that send may not be confirmed; if it
+                // is, [confirmedAfterReplacement] replaces it by the confirmed value.
+                val approved = if (old?.state == OutboxProcessor.SENDING) previous?.approved else null
+                val value = QueueIntent(desired, approved = approved, conflict = conflict)
                 val now = System.currentTimeMillis()
                 db.outboxDao().put(OutboxEntry(server, OPERATION, UUID.randomUUID().toString(), kind,
                     OPERATION, gson.toJson(value), now, now, 0, if (conflict != null) CONFLICT else OutboxProcessor.PENDING))
@@ -158,7 +163,7 @@ class QueueSnapshotOutbox(
         if (expected == null) {
             // The first sync has nothing to compare with (a new install, an update or an edited server): the
             // server's queue is the starting point, not a conflict. The phone's queue then replaces it.
-            putBaseline(entry.serverId, current)
+            putWhileClaimed(entry) { putBaseline(entry.serverId, current) }
         } else if (current != expected) {
             return conflict(entry, value, current)
         }
@@ -176,13 +181,45 @@ class QueueSnapshotOutbox(
     }
 
     private suspend fun conflict(entry: OutboxEntry, value: QueueIntent, remote: QueueSnapshot): WriteResult {
-        // Persist the conflict before returning, so interruption cannot accidentally replay it.
-        db.outboxDao().put(entry.copy(payload = gson.toJson(value.copy(approved = null, conflict = remote)), state = CONFLICT))
+        // Persist the conflict before returning, so interruption cannot accidentally replay it. For the claimed revision only.
+        putWhileClaimed(entry) {
+            db.outboxDao().updatePayload(entry.serverId, OPERATION, entry.revision, gson.toJson(value.copy(approved = null, conflict = remote)))
+            db.outboxDao().updateDelivery(entry.serverId, OPERATION, entry.revision, CONFLICT, entry.attempts, entry.nextAttemptAt)
+        }
         return WriteResult.Refused(entry.revision, CONFLICT_CODE)
+    }
+
+    /**
+     * A local write made while the row is sent, which runs outside the commit fence: it takes the fence for the claim's
+     * epoch and writes only while the row still has the claimed revision, so after a purge or a replacement of the row it
+     * writes nothing. (Recording the baseline of a confirmed send whose row was replaced is the job of [confirmedAfterReplacement]; nothing is recorded yet.)
+     */
+    private suspend fun putWhileClaimed(entry: OutboxEntry, write: suspend () -> Unit) {
+        val epoch = OutboxDelivery.current(entry.serverId)?.epoch ?: changes.current(entry.serverId)
+        changes.commitIfCurrentSuspending(entry.serverId, epoch) {
+            db.withTransaction {
+                if (db.outboxDao().get(entry.serverId, OPERATION)?.revision == entry.revision) write()
+            }
+        }
     }
 
     override suspend fun confirmed(entry: OutboxEntry) {
         putBaseline(entry.serverId, checkNotNull(verified.remove(entry.revision)))
+    }
+
+    /**
+     * The server confirmed the queue of [entry] but a newer snapshot replaced its row while it was sent. The confirmed
+     * queue is the baseline the newer snapshot is compared with (so it does not end in a false conflict, and the person
+     * is not asked), and the newer row's `approved` (the older server state) no longer holds. Under the commit fence.
+     */
+    override suspend fun confirmedAfterReplacement(entry: OutboxEntry) {
+        val confirmed = verified.remove(entry.revision) ?: return
+        putBaseline(entry.serverId, confirmed)
+        val newer = db.outboxDao().get(entry.serverId, OPERATION)?.takeIf { it.kind == kind && it.revision != entry.revision } ?: return
+        val value = intent(newer)
+        if (value.approved != null) {
+            db.outboxDao().updatePayload(entry.serverId, OPERATION, newer.revision, gson.toJson(value.copy(approved = null)))
+        }
     }
 
     private suspend fun putBaseline(server: String, value: QueueSnapshot) {

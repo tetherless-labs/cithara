@@ -108,12 +108,17 @@ class OutboxWriteClient internal constructor(
     suspend fun send(serverId: String, revision: String, operation: WriteOperation, parameters: List<Pair<String, String>>): WriteResult =
         sendAnswer(serverId, revision, operation, parameters).result
 
-    /** [send], with the evidence of the answer next to the result. */
+    /**
+     * [send], with the evidence of the answer next to the result. Inside a claimed delivery ([OutboxDelivery]) the request
+     * uses the client captured at the claim, never the server row as it is now, and starts only while the claim's epoch
+     * holds: after a purge or an identity change nothing is dispatched ("SERVER_UNAVAILABLE", which the commit discards).
+     */
     suspend fun sendAnswer(serverId: String, revision: String, operation: WriteOperation, parameters: List<Pair<String, String>>): PreparedWriteAnswer {
         require(serverId.isNotBlank() && revision.isNotBlank())
         require(parameters.none { (name, _) -> name.lowercase() in RESERVED }) { "Reserved protocol parameter" }
-        val client = clientForServer(serverId) ?: return PreparedWriteAnswer(WriteResult.Retryable(revision, "SERVER_UNAVAILABLE"))
-        return sendPreparedAnswer(serverId, revision, operation, parameters, client)
+        val notSent = PreparedWriteAnswer(WriteResult.Retryable(revision, "SERVER_UNAVAILABLE"))
+        val client = OutboxDelivery.clientFor(serverId, clientForServer) ?: return notSent
+        return OutboxDelivery.started(serverId) { sendPreparedAnswer(serverId, revision, operation, parameters, client) } ?: notSent
     }
 
     /** Capture the immutable server client while the caller holds its identity fence. */
@@ -163,13 +168,16 @@ class OutboxWriteClient internal constructor(
                     WriteResult.Uncertain(revision, "NOT_NETWORK_FRESH")
                 } else {
                     if (response.code() in 300..399) {
-                        redirectOrigin(raw.request.url, raw.header("Location"))?.let { onAddressRedirect(serverId, it) }
+                        // A write of a claimed delivery that the library has left says nothing about the server now in use.
+                        redirectOrigin(raw.request.url, raw.header("Location"))?.let {
+                            OutboxDelivery.recordIfCurrent(serverId) { onAddressRedirect(serverId, it) }
+                        }
                     }
                     evidence = AnswerEvidenceClassifier.classify(response)
                     val outcome = ApiOutcomeClassifier().classify(response)
                     classify(revision, outcome, hasEnvelope = outcome is ApiOutcome.Http && holdsSubsonicEnvelope(response.errorBody()))
                 }
-                if (result is WriteResult.Confirmed) onWriteConfirmed(serverId)
+                if (result is WriteResult.Confirmed) OutboxDelivery.recordIfCurrent(serverId) { onWriteConfirmed(serverId) }
                 val id = if (result is WriteResult.Confirmed && operation == WriteOperation.CREATE_PLAYLIST)
                     response.body()?.subsonicResponse?.playlist?.id?.takeIf { it.isNotBlank() } else null
                 PreparedWriteAnswer(result, id, evidence)

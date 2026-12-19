@@ -63,7 +63,7 @@ class OutboxStoreTest {
         assertEquals("other", reopened.serverDao().getById("a").username)
         assertTrue(reopened.serverDao().getById("a").isLowSecurity)
         assertFalse(reopenedStore.enqueue("a", oldEpoch, "late", "rating", "item", "x", 3) {})
-        assertFalse(reopenedStore.deliverIfCurrent(savedBeforeReplacement, oldEpoch) { fail("stale delivery") })
+        assertNull("stale delivery", reopenedStore.claim(savedBeforeReplacement, oldEpoch))
         reopened.close() // Simulate process death before asynchronous cache purge.
         val afterCrash = TestDatabases.buildProduction(context, name)
         assertNull(afterCrash.outboxDao().get("a", "op"))

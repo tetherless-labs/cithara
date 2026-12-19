@@ -135,7 +135,8 @@ object LibraryGraph {
 
     /** Feature handlers are registered when their durable write paths are implemented. */
     val outboxStore by lazy {
-        com.gesaracino.cithara.library.outbox.OutboxStore(database, serverChangeCounter, onEnqueued = ::requestOutboxWork)
+        com.gesaracino.cithara.library.outbox.OutboxStore(database, serverChangeCounter, onEnqueued = ::requestOutboxWork,
+            clientForServer = remoteFactory::clientForServer)
     }
     val ratingOutbox by lazy {
         com.gesaracino.cithara.library.rating.RatingOutbox(database, outboxStore, serverChangeCounter,
@@ -185,10 +186,12 @@ object LibraryGraph {
         com.gesaracino.cithara.library.podcast.PodcastOutbox(database.outboxDao(), outboxStore, remoteFactory,
             com.gesaracino.cithara.library.outbox.OutboxWriteClient(remoteFactory))
     }
+    /** The radio cache's write counter, shared by the radio outbox (the bumps) and the station-list reads (OBR-004). */
+    val radioRevision by lazy { com.gesaracino.cithara.library.radio.RadioRevision() }
     val radioOutbox by lazy {
         com.gesaracino.cithara.library.radio.RadioOutbox(database, serverChangeCounter,
             com.gesaracino.cithara.library.radio.RadioSnapshotReader(remoteFactory),
-            com.gesaracino.cithara.library.outbox.OutboxWriteClient(remoteFactory))
+            com.gesaracino.cithara.library.outbox.OutboxWriteClient(remoteFactory), radioRevision)
     }
     val outboxProcessor by lazy {
         com.gesaracino.cithara.library.outbox.OutboxProcessor(database.outboxDao(), outboxStore, serverChangeCounter,

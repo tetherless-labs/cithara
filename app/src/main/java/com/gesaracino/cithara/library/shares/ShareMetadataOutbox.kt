@@ -3,6 +3,7 @@ package com.gesaracino.cithara.library.shares
 import androidx.annotation.Keep
 import com.gesaracino.cithara.database.outbox.OutboxDao
 import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.outbox.OutboxHandler
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
@@ -31,7 +32,8 @@ class ShareMetadataOutbox(
     private val writer: OutboxWriteClient,
     private val sendWrite: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult = writer::send,
     private val readFresh: suspend (String) -> Response<ApiResponse>? = { server ->
-        remote.clientForServer(server)?.sharingClient?.getSharesFresh()?.awaitResponse()
+        OutboxDelivery.clientFor(server, remote::clientForServer)?.sharingClient?.getSharesFresh()
+            ?.let { call -> OutboxDelivery.started(server) { call.awaitResponse() } }
     },
 ) : OutboxHandler {
     override val kind = ShareRevocation.EDIT_KIND
@@ -64,7 +66,9 @@ class ShareMetadataOutbox(
         data.expires?.let { params += "expires" to it.toString() }
         val result = sendWrite(entry.serverId, entry.revision, WriteOperation.UPDATE_SHARE, params)
         if (result is WriteResult.Refused && result.code == "NOT_SUPPORTED")
-            Capabilities(serverId = { entry.serverId }).record("updateShare", ApiOutcome.NotSupported)
+            OutboxDelivery.recordIfCurrent(entry.serverId) {
+                Capabilities(serverId = { entry.serverId }).record("updateShare", ApiOutcome.NotSupported)
+            }
         return result
     }
 
@@ -95,7 +99,7 @@ class ShareMetadataOutbox(
         if (!caps.shouldCall("getShares")) return null
         val response = try { readFresh(entry.serverId) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
         val outcome = ApiOutcomeClassifier.DEFAULT.classify(response)
-        caps.record("getShares", outcome)
+        OutboxDelivery.recordIfCurrent(entry.serverId) { caps.record("getShares", outcome) }
         if (outcome !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return null
         val shares = response.body()?.subsonicResponse?.shares?.shares ?: return null
         if (shares.any { it.id.isNullOrBlank() }) return null

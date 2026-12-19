@@ -7,6 +7,7 @@ import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Feature-specific payload decoding, confirmation, and reconciliation policy. */
@@ -16,12 +17,28 @@ interface OutboxHandler {
     fun isReady(): Boolean = true
     /** Feature-specific refusal states remain visible and are never retried automatically. */
     fun refusalState(code: String): String = OutboxProcessor.REFUSED
-    /** Called only for a durable row under its server fence. */
+    /**
+     * Called for a claimed row ([OutboxStore.claim]) with no lock held and no transaction open: it may take as long as
+     * the processor's bound. Every request goes through the claim's [OutboxDelivery] (the captured client, started
+     * under the epoch check); anything it writes to Room must be conditional on the exact revision.
+     */
     suspend fun send(entry: OutboxEntry): WriteResult
-    /** A fresh authoritative read may resolve uncertainty; null leaves it unresolved. */
+    /** A fresh authoritative read may resolve uncertainty; null leaves it unresolved. Runs like [send]. */
     suspend fun reconcile(entry: OutboxEntry): WriteResult? = null
-    /** Features may commit their confirmed projection here, under the same server fence and transaction. */
+    /** Features may commit their confirmed projection here, under the commit fence and in the acknowledging transaction. */
     suspend fun confirmed(entry: OutboxEntry) {}
+    /**
+     * The server confirmed [entry] but its row was replaced (or removed) while it was sent, so [confirmed] does not run.
+     * Called under the commit fence. A handler whose confirmed answer changes what a later revision is compared with
+     * (a baseline, a mapping) records that effect here; the default records nothing.
+     */
+    suspend fun confirmedAfterReplacement(entry: OutboxEntry) {}
+    /**
+     * True when a row found `sending` at the start of a pass (the process died) provably never dispatched its request,
+     * so it goes back to `pending` instead of `uncertain`. Only a persisted marker written before the dispatch can say
+     * so; the default (and a row without the marker) is false: the request may have been sent.
+     */
+    fun neverDispatched(entry: OutboxEntry): Boolean = false
 }
 
 /** A bounded pass over durable intents. Unknown feature kinds remain untouched. */
@@ -53,7 +70,8 @@ class OutboxProcessor(
     suspend fun run(serverId: String): Boolean = mutex.withLock {
         // A previous process may have died after dispatch. Never turn this into an automatic replay.
         for (row in dao.forServer(serverId).filter { it.kind in handlers && it.state == SENDING }) {
-            dao.updateDelivery(serverId, row.operationId, row.revision, UNCERTAIN, row.attempts, row.nextAttemptAt)
+            val unsent = handlers[row.kind]?.neverDispatched(row) == true
+            dao.updateDelivery(serverId, row.operationId, row.revision, if (unsent) PENDING else UNCERTAIN, row.attempts, row.nextAttemptAt)
         }
         val blocked = mutableSetOf<String>()
         var retry = false
@@ -65,27 +83,45 @@ class OutboxProcessor(
             if (row.state != PENDING && row.state != RETRY && row.state != UNCERTAIN) { blocked.add(row.orderingKey); continue }
             var confirmed = false
             val epoch = changes.current(serverId)
-            store.deliverIfCurrent(row, epoch) { current ->
-                if (!handler.isReady()) return@deliverIfCurrent
-                val result = if (current.state == UNCERTAIN) {
-                    withTimeoutOrNull(timeoutMillis) { handler.reconcile(current) }
-                } else if (dao.updateDelivery(serverId, current.operationId, current.revision, SENDING, current.attempts, current.nextAttemptAt) == 1) {
-                    withTimeoutOrNull(timeoutMillis) { handler.send(current) }
-                        ?: WriteResult.Uncertain(current.revision, "TIMEOUT")
-                } else null
-                if (result != null && result.revision == current.revision) when (result) {
-                    is WriteResult.Confirmed -> { store.confirm(current) { handler.confirmed(current) }; confirmed = true }
+            // Claim (short, under the server's commit fence), send (no lock, no transaction), commit (short, under the fence).
+            val claim = store.claim(row, epoch) { handler.isReady() }
+            if (claim == null) { blocked.add(row.orderingKey); continue }
+            val entry = claim.entry
+            val result: WriteResult? = withContext(claim.delivery + store.handlerDispatcher) {
+                if (claim.reconciling) withTimeoutOrNull(timeoutMillis) { handler.reconcile(entry) }
+                else withTimeoutOrNull(timeoutMillis) { handler.send(entry) } ?: WriteResult.Uncertain(entry.revision, "TIMEOUT")
+            }
+            store.commit(claim) { current ->
+                if (current?.revision != entry.revision) {
+                    // The row was replaced (or removed) while it was sent: its newer revision stays as saved and nothing of
+                    // this answer is applied to it. A confirmed server effect is the handler's to record.
+                    if (result is WriteResult.Confirmed && result.revision == entry.revision) handler.confirmedAfterReplacement(entry)
+                    return@commit
+                }
+                // An answer that resolves nothing (a reconcile that read nothing useful) leaves the outcome unknown.
+                if (result == null || result.revision != entry.revision) {
+                    dao.updateDelivery(serverId, entry.operationId, entry.revision, UNCERTAIN, entry.attempts, entry.nextAttemptAt)
+                    return@commit
+                }
+                when (result) {
+                    is WriteResult.Confirmed -> { store.confirm(entry) { handler.confirmed(entry) }; confirmed = true }
                     is WriteResult.Retryable -> {
-                        val attempts = current.attempts + 1
-                        dao.updateDelivery(serverId, current.operationId, current.revision, RETRY, attempts, result.notBefore ?: (clock() + backoffMillis(attempts)))
+                        val attempts = entry.attempts + 1
+                        dao.updateDelivery(serverId, entry.operationId, entry.revision, RETRY, attempts, result.notBefore ?: (clock() + backoffMillis(attempts)))
                         retry = true
                     }
-                    is WriteResult.AuthenticationRequired -> {
-                        dao.updateDelivery(serverId, current.operationId, current.revision, AUTH, current.attempts, current.nextAttemptAt)
-                        onAuthenticationRequired(serverId)
-                    }
-                    is WriteResult.Refused -> dao.updateDelivery(serverId, current.operationId, current.revision, handler.refusalState(result.code), current.attempts, current.nextAttemptAt)
-                    is WriteResult.Uncertain -> dao.updateDelivery(serverId, current.operationId, current.revision, UNCERTAIN, current.attempts, current.nextAttemptAt)
+                    is WriteResult.AuthenticationRequired ->
+                        if (store.credentialsReplaced(claim)) {
+                            // The request was made with credentials that are no longer the server's (the person signed in
+                            // again meanwhile): its refusal says nothing about the new ones. Send again, now.
+                            dao.updateDelivery(serverId, entry.operationId, entry.revision, if (claim.reconciling) UNCERTAIN else PENDING, entry.attempts, clock())
+                            retry = true
+                        } else {
+                            dao.updateDelivery(serverId, entry.operationId, entry.revision, AUTH, entry.attempts, entry.nextAttemptAt)
+                            onAuthenticationRequired(serverId)
+                        }
+                    is WriteResult.Refused -> dao.updateDelivery(serverId, entry.operationId, entry.revision, handler.refusalState(result.code), entry.attempts, entry.nextAttemptAt)
+                    is WriteResult.Uncertain -> dao.updateDelivery(serverId, entry.operationId, entry.revision, UNCERTAIN, entry.attempts, entry.nextAttemptAt)
                 }
             }
             if (!confirmed) blocked.add(row.orderingKey)

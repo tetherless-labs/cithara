@@ -1,6 +1,7 @@
 package com.gesaracino.cithara.library.radio
 
 import androidx.annotation.Keep
+import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
@@ -38,10 +39,12 @@ class RadioSnapshotReader(
         val operations = capabilities(server)
         if (operations.state(RadioCapabilities.LIST) == CapabilityState.NOT_SUPPORTED) return RadioRead.Unsupported
         return try {
-            val call = factory.clientForServer(server)?.internetRadioClient?.internetRadioStationsFresh ?: return RadioRead.Unavailable
-            val response = call.awaitResponse()
+            // Inside a claimed delivery the captured client is used and the request starts only while the claim's epoch holds.
+            val call = OutboxDelivery.clientFor(server, factory::clientForServer)?.internetRadioClient?.internetRadioStationsFresh
+                ?: return RadioRead.Unavailable
+            val response = OutboxDelivery.started(server) { call.awaitResponse() } ?: return RadioRead.Unavailable
             val evidence = AnswerEvidenceClassifier.classify(response)
-            operations.record(RadioCapabilities.LIST, evidence)
+            OutboxDelivery.recordIfCurrent(server) { operations.record(RadioCapabilities.LIST, evidence) }
             when (evidence) {
                 AnswerEvidence.Ok -> fresh(response)
                 is AnswerEvidence.Authentication -> RadioRead.Authentication

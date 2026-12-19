@@ -3,6 +3,7 @@ package com.gesaracino.cithara.library.podcast
 import androidx.annotation.Keep
 import com.gesaracino.cithara.database.outbox.OutboxDao
 import com.gesaracino.cithara.database.outbox.OutboxEntry
+import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.outbox.OutboxHandler
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
@@ -31,7 +32,8 @@ class PodcastOutbox(
     private val canCall: (String, String) -> Boolean = { server, operation -> Capabilities(serverId = { server }).shouldCall(operation) },
     private val sendWrite: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult = writer::send,
     private val readFresh: suspend (String) -> Response<ApiResponse>? = { server ->
-        remote.clientForServer(server)?.podcastClient?.getPodcastsFresh(true, null)?.awaitResponse()
+        OutboxDelivery.clientFor(server, remote::clientForServer)?.podcastClient?.getPodcastsFresh(true, null)
+            ?.let { call -> OutboxDelivery.started(server) { call.awaitResponse() } }
     },
 ) : OutboxHandler {
     override val kind = KIND
@@ -101,7 +103,9 @@ class PodcastOutbox(
         if (!canCall(entry.serverId, operation.path)) return WriteResult.Refused(entry.revision, "NOT_SUPPORTED")
         val result = sendWrite(entry.serverId, entry.revision, operation, listOf(parameter))
         if (result is WriteResult.Refused && result.code == "NOT_SUPPORTED")
-            Capabilities(serverId = { entry.serverId }).record(operation.path, ApiOutcome.NotSupported)
+            OutboxDelivery.recordIfCurrent(entry.serverId) {
+                Capabilities(serverId = { entry.serverId }).record(operation.path, ApiOutcome.NotSupported)
+            }
         // Error 70 (not found) on a removal: the channel or episode is already gone, which is what was wanted.
         if (result is WriteResult.Refused && result.code == "SUBSONIC_70" && value.action != ADD) return WriteResult.Confirmed(entry.revision)
         return result

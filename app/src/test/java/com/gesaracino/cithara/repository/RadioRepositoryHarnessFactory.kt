@@ -32,6 +32,7 @@ object RadioRepositoryHarnessFactory {
         changes: ServerChangeCounter,
         cache: CacheReplacer,
         submitter: Submitter,
+        revision: com.gesaracino.cithara.library.radio.RadioRevision = com.gesaracino.cithara.library.radio.RadioRevision(),
     ): RadioRepository = RadioRepository(
         capabilities,
         profiles,
@@ -41,5 +42,6 @@ object RadioRepositoryHarnessFactory {
         { server, epoch, action, id, name, stream, homepage, done ->
             submitter.submit(server, epoch, action, id, name, stream, homepage, done)
         },
+        revision,
     )
 }

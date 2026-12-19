@@ -298,6 +298,12 @@ tools/api-compat/run-e2e.sh navidrome emulator-5560 --host-harness --class com.g
 
 The harness reads the `E2e` log tag of the emulator (cleared once at its start) and, per marker, uses the run's USER account on the Docker server: `rating-host-four <song>` sets four stars and reads them back, `rating-host-check-three <song>` confirms three, `playlist-host-append <list> <song>` appends a song, `playlist-host-replace <list> A B C D` replaces the playlist with `D C B A D C B`, `playlist-conflict-ready` takes a screenshot into the results folder; each ends by setting `cithara_e2e_rating_host`, `_playlist_append`, `_playlist_replace` or `_conflict_capture` to `done` (or `confirmed`), and leaves it unset, saying why, when its check fails. It refuses `emulator-5554`, a physical device, a server that is not on this machine's loopback and port 4533; `run-e2e.sh` stops it in its exit trap and saves its scrubbed log as `host-harness.log`.
 
+**Process termination during a held delivery (`e2e-process-kill.sh`, REM-007 AC-4).** An instrumented test runs in the app's process and cannot kill itself and continue, so `E2E023ProcessKillTest` has three phases that `e2e-process-kill.sh <server> <serial> [--role ROLE] [--no-install]` drives with `am instrument` (the app's data kept between them; `connectedFullDebugAndroidTest` uninstalls the app, so it is not used): step 1 stalls `setRating`, `star` and `unstar` on the fault proxy (which the script starts itself), rates a song and likes another and waits; the script terminates the process with `adb shell run-as com.gesaracino.cithara.debug kill <pid>` (not force-stop); step 2 restarts, asserts both changes are in Room with the stall still in place, lifts the stall and asserts the server holds them and no row is left; the script then counts in the proxy log that exactly one `star` and one `setRating` reached the server (a stalled request is logged `STALL` and never forwarded). The server must be up and READY; the emulator must allow `su`; the app's data on it is cleared first. The cleanup phase runs on any exit. The class's tests skip as `not applicable` unless the script passes `e2eProcessKill`.
+
+```sh
+tools/api-compat/e2e-process-kill.sh navidrome emulator-5560
+```
+
 ## The offline subset (CI)
 
 The annotation `com.gesaracino.cithara.e2e.support.OfflineSuite` (OUX-4.04) tags the end-to-end cases that cover the server away, the network gone or the connection cut, and what is sent afterwards. Tagged:

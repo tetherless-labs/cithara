@@ -137,6 +137,19 @@ class Provisioner(val options: ProvisionOptions = ProvisionOptions()) {
         App.getInstance().preferences.edit().putBoolean(CONTINUOUS_PLAY_KEY, options.continuousPlay).commit()
     }
 
+    /**
+     * Takes over the sign-in that an earlier process of the same check wrote with [signIn] (the process-termination check of
+     * REM-007 runs in three instrumentation runs, the app's data kept between them), so that [restore] and
+     * [StateReset] work in the later run. Fails when the app holds no sign-in or this provisioner already holds one.
+     */
+    fun adopt(): Server {
+        check(provisioned == null) { "this provisioner already holds a server" }
+        val id = checkNotNull(Preferences.getServerId()) { "the app holds no sign-in to adopt" }
+        val row = checkNotNull(AppDatabase.getInstance().serverDao().getById(id)) { "the signed-in server has no row" }
+        provisioned = row
+        return row
+    }
+
     /** Removes what [signIn] wrote, the way logging out and deleting the server do. Safe to call twice. */
     fun restore() {
         val row = provisioned ?: return

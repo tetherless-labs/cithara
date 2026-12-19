@@ -33,14 +33,20 @@ data class ArtistIndex(val artists: List<ArtistID3>, val lastModified: Long?)
  */
 class LibraryRemoteDataSource(private val api: LibraryApi) {
 
+    /**
+     * The server's bookmarks, judged one by one. An entry without an entry id is ignored on its own. An entry at
+     * position 0, or without `position` (Navidrome omits it at 0), is a valid bookmark and stays in the result: it
+     * is present on the server, which the deletion outbox needs to know. It is never a resume point, so the code that
+     * builds resume points skips it ([BookmarkSynchronizer]). A missing `bookmarks` wrapper is still malformed.
+     */
     suspend fun getBookmarks(): RemoteResult<List<Bookmark>> =
         execute({ api.bookmarks() }, requireUncached = true, classifyUnsupported = true) {
             val wrapper = it.bookmarks
-            if (wrapper == null || wrapper.bookmarks.orEmpty().any { item ->
-                    val bookmark: Bookmark? = item
-                    bookmark?.entry?.id.isNullOrBlank() || (bookmark?.position ?: 0L) <= 0L
-                }) RemoteResult.Failure(RemoteError.Malformed)
-            else RemoteResult.Success(wrapper.bookmarks.orEmpty())
+            if (wrapper == null) RemoteResult.Failure(RemoteError.Malformed)
+            else RemoteResult.Success(wrapper.bookmarks.orEmpty().filter { item ->
+                val bookmark: Bookmark? = item
+                !bookmark?.entry?.id.isNullOrBlank()
+            })
         }
 
     suspend fun createBookmark(id: String, position: Long): RemoteResult<Unit> =

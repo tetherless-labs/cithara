@@ -103,7 +103,8 @@ class BookmarkSynchronizer(
         changes.commitIfCurrentSuspending(serverId, epoch) {
             if (activeServerId() != serverId || resumePoints.invalidation(serverId) != invalidation) return@commitIfCurrentSuspending
             if (result is RemoteResult.Success) {
-                val points = result.value.associate { bm ->
+                // A bookmark at position 0 is present on the server but is no resume point.
+                val points = result.value.filter { it.position > 0L }.associate { bm ->
                     val entry = requireNotNull(bm.entry)
                     val id = entry.id
                     id to Preferences.ResumePoint(id, bm.position, entry.title, entry.album, entry.artist,

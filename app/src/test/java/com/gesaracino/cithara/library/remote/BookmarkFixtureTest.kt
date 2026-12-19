@@ -37,8 +37,9 @@ class BookmarkFixtureTest {
         }
     }
 
-    @Test fun missingWrapperAndInvalidEntryAreNotAuthoritative() = runTest {
-        for (payload in listOf("", "\"bookmarks\":null", "\"bookmarks\":{\"bookmark\":[{}]}")) {
+    @Test fun missingWrapperIsNotAuthoritative() = runTest {
+        // An entry without an id no longer fails the list: BookmarkZeroPositionTest.
+        for (payload in listOf("", "\"bookmarks\":null")) {
             val comma = if (payload.isEmpty()) "" else ","
             val parsed = gson.fromJson("""{"subsonic-response":{"status":"ok"$comma$payload}}""", ApiResponse::class.java)
             val result = LibraryRemoteDataSource(FakeLibraryApi(successCall(parsed))).getBookmarks()

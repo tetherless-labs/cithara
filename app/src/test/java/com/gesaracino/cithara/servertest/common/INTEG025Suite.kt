@@ -3,6 +3,9 @@
 package com.gesaracino.cithara.servertest.common
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
+import com.gesaracino.cithara.library.remote.RemoteResult
+import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.servers.AccountRole
 import com.gesaracino.cithara.servertest.support.LiveRoute
 import com.gesaracino.cithara.servertest.support.OpenFinding
@@ -19,9 +22,12 @@ import com.gesaracino.cithara.subsonic.models.PlayQueue
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
 import com.gesaracino.cithara.subsonic.models.Starred2
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.protocol.WriteTransport
 import com.gesaracino.cithara.testutil.subsonic.RequestAssertions
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
+import kotlinx.coroutines.runBlocking
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -115,6 +121,7 @@ class INTEG025Suite {
         const val RATE_SONG = "Short Way Home"
         const val PLAY_SONG = "Foghorn Overture"
         const val BOOKMARK_SONG = "Open Shutters"
+        const val BOOKMARK_SONG_2 = "Her Side of the Glass"
         /** Small albums whose songs the plays with a past `time` go to (other suites browse them; this is the only one that plays them). */
         val TIME_ALBUMS = setOf(
             "Orchard Suite", "Summer Tape", "Midnight Mixtape", "Rainy Day Sampler", "Sparks & Embers + Ashes #3 (100% Live)",
@@ -1050,6 +1057,54 @@ class INTEG025Suite {
             assertTrue("a repeated deleteBookmark is answered with ${again.describe()}", again.http < 500)
         } finally {
             restoreBookmark(client, song.id, previous)
+        }
+    }
+
+    /**
+     * API-003, SUB-QUEUE-002: a bookmark at position 0, made by another client, does not make the bookmark list
+     * unreadable. The account writes one at position 0 and a normal one on another song; the production read
+     * (`LibraryRemoteDataSource.getBookmarks`, as the Continue Listening sync uses it) succeeds, returns the normal bookmark
+     * with its position and the zero one as present, and never as a position above 0. Both bookmarks are removed again.
+     * Where the server refuses position 0 (rule `ampache.zero-valued-parameters-dropped`, F-11) the case is not applicable.
+     */
+    @Test
+    @SpecRequirement("SUB-QUEUE-002", "SUB-ID-001")
+    fun aBookmarkAtPositionZeroDoesNotMakeTheListUnreadable() {
+        val client = live.client(user())
+        scenario("ping", "zero-position-profile", "ok, with the server's type")
+        val profile = ServerProfile(type = envelope("ping", client.systemClient.ping()).type)
+        if (ServerPolicies.isActive(ServerPolicies.AMPACHE_ZERO_VALUED_PARAMETERS_DROPPED, profile)) {
+            notApplicable("${expectations.displayName} refuses a bookmark position of 0 (rule ${ServerPolicies.AMPACHE_ZERO_VALUED_PARAMETERS_DROPPED}, F-11): no such bookmark can exist")
+        }
+        val zeroSong = songTitled(client, QUEUE_ALBUM, BOOKMARK_SONG)
+        val normalSong = songTitled(client, QUEUE_ALBUM, BOOKMARK_SONG_2)
+        val previousZero = bookmarkOf(client, zeroSong.id, "before-zero")
+        val previousNormal = bookmarkOf(client, normalSong.id, "before-normal")
+        try {
+            scenario("createBookmark", "zero-position", "a bookmark at position 0, as another client writes it")
+            assertAccepted("createBookmark at position 0", answer(client.bookmarksClient.createBookmark(zeroSong.id, 0L)))
+            scenario("createBookmark", "normal-next-to-zero", "a normal bookmark on another song")
+            assertAccepted("createBookmark", answer(client.bookmarksClient.createBookmark(normalSong.id, BOOKMARK_POSITION)))
+            drain()
+
+            scenario("getBookmarks", "zero-position-production-read", "the production read succeeds and returns the normal bookmark")
+            val result = runBlocking { LibraryRemoteDataSource(SubsonicLibraryApi(client)).getBookmarks() }
+
+            val failure = (result as? RemoteResult.Failure)?.error?.code
+            assertTrue("the production bookmark read failed with $failure", result is RemoteResult.Success)
+            val bookmarks = (result as RemoteResult.Success).value
+            val normal = bookmarks.filter { it.entry?.id == normalSong.id }
+            assertEquals("bookmarks of the normal song", 1, normal.size)
+            assertEquals("position of the normal bookmark", BOOKMARK_POSITION, normal.single().position)
+            val zero = bookmarks.filter { it.entry?.id == zeroSong.id }
+            measure("zero-position bookmark: ${zero.size} listed, position ${zero.firstOrNull()?.position}")
+            assertTrue("a bookmark at position 0 is listed with a position above 0", zero.all { it.position <= 0L })
+        } finally {
+            restoreBookmark(client, zeroSong.id, previousZero)
+            restoreBookmark(client, normalSong.id, previousNormal)
+            // A server may keep a row that getBookmarks does not list: delete it by id.
+            if (previousZero == null) runCatching { client.bookmarksClient.deleteBookmark(zeroSong.id).execute() }
+            if (previousNormal == null) runCatching { client.bookmarksClient.deleteBookmark(normalSong.id).execute() }
         }
     }
 

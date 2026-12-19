@@ -37,6 +37,10 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Fixed
 
+- On a server where another app saved a bookmark at the very start of a song or episode, Continue listening, resume positions and bookmark removals sync again. Such a bookmark is not shown as a place to resume.
+- Songs, downloads and covers play and load from a server whose address starts with "rest" (for example `rest.example.org`).
+- In the Libre version, a song that another app (a car or a voice assistant) adds to the queue without artist information no longer shows a technical address in place of the artist.
+- On LMS, a decade's song list shows only songs of those years, and the Android Auto genre shuffle plays only songs of that genre. LMS ignores those filters, so the app now applies them itself.
 - After you play another song from an album, playlist, artist, search or song list page, only that song shows the pause icon; the song that played before no longer keeps it.
 - Up next no longer bounces up and down when you scroll a short queue quickly: a fast scroll that reaches the top or the end of the list stops there, and dragging the list down from the top still closes it.
 - In Android Auto, a mix whose request fails no longer stops what was playing.

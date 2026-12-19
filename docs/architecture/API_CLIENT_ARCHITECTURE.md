@@ -170,7 +170,7 @@ sequenceDiagram
 
 ### The request
 
-- **Address.** `Subsonic.getUrl()` is the server address plus `/rest/`. An address Retrofit cannot parse (blank, no scheme, a host with a space) is replaced by the placeholder `https://localhost/rest/`, so the client still builds and the call fails through the normal failure callback instead of crashing (`RetrofitClient.sanitizeBaseUrl`).
+- **Address.** `Subsonic.getUrl()` is the server address plus `/rest/`; a slash doubled by a trailing slash of the address is collapsed, never the `//` after the scheme (a host name may start with `rest`). Media URLs, download keys and cover keys are built from it, so its output must not change for an existing address. An address Retrofit cannot parse (blank, no scheme, a host with a space) is replaced by the placeholder `https://localhost/rest/`, so the client still builds and the call fails through the normal failure callback instead of crashing (`RetrofitClient.sanitizeBaseUrl`).
 - **Operation.** The Retrofit path is the bare operation name (`getArtist`), without `.view`.
 - **Common parameters.** `Subsonic.getParams()` gives `u`, the credentials (`t` and `s`, or `p`), `v=1.16.1`, `c=Cithara` and `f=json`. Every service method takes them as a `@QueryMap`, then its own `@Query` parameters.
 - **Method.** GET for everything, reads and writes alike, except the three long writes of section 9.
@@ -424,7 +424,7 @@ Old `unsupportedOperations` records of the radio operations are ignored and remo
 
 | Rule | Server | Used for |
 |---|---|---|
-| `lms.random-songs-ignores-genre-years` | LMS | Random songs by genre or year |
+| `lms.random-songs-ignores-genre-years` | LMS | Random songs by genre or year: the phone's genre page and the Android Auto genre shuffle ask `getSongsByGenre` (the shuffle mixes it on the phone); a decade list keeps only the songs of its years found in the random sample the server returns, so on LMS a decade page can be shorter than the full list, or empty |
 | `ampache.zero-valued-parameters-dropped` | Ampache | Playlist removals, ratings |
 | `ampache.create-playlist-refills-existing` | Ampache | Creating a playlist |
 | `ampache.radio-station-needs-homepage-url` | Ampache | Saving a radio station |

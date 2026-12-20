@@ -142,6 +142,7 @@ public class PodcastChannelPageFragment extends Fragment implements ClickCallbac
 
         java.util.Set<String> refreshed = new java.util.HashSet<>();
         PodcastOutboxBridge.pending().observe(getViewLifecycleOwner(), actions -> {
+            podcastChannelPageViewModel.setPendingChanges(actions);
             if (actions == null) { refreshed.clear(); return; }
             for (PendingPodcastAction action : actions) {
                 if ("confirmed".equals(action.getState()) && refreshed.add(action.getRevision())) {

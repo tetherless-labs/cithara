@@ -86,6 +86,8 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         java.util.Set<String> previousPodcastActions = new java.util.HashSet<>();
         java.util.Set<String> refreshedPodcastActions = new java.util.HashSet<>();
         com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.pending().observe(getViewLifecycleOwner(), actions -> {
+            // The queued changes are laid over both lists at once, whatever the server last answered.
+            podcastViewModel.setPendingChanges(actions);
             if (actions == null || !isAdded()) { previousPodcastActions.clear(); refreshedPodcastActions.clear(); return; }
             java.util.Set<String> current = new java.util.HashSet<>();
             for (com.gesaracino.cithara.library.podcast.PendingPodcastAction action : actions) {

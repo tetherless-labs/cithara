@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.gesaracino.cithara.databinding.ItemHorizontalPodcastChannelBinding;
 import com.gesaracino.cithara.glide.CustomGlideRequest;
 import com.gesaracino.cithara.interfaces.ClickCallback;
+import com.gesaracino.cithara.library.podcast.PodcastOverlay;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.MusicUtil;
@@ -38,13 +39,19 @@ public class PodcastChannelHorizontalAdapter extends RecyclerView.Adapter<Podcas
     public void onBindViewHolder(ViewHolder holder, int position) {
         PodcastChannel podcastChannel = podcastChannels.get(position);
 
-        holder.item.podcastChannelTitleTextView.setText(podcastChannel.getTitle());
+        holder.item.podcastChannelTitleTextView.setText(titleOf(holder.itemView.getContext(), podcastChannel));
         holder.item.podcastChannelDescriptionTextView.setText(MusicUtil.getReadableString(podcastChannel.getDescription()));
 
         CustomGlideRequest.Builder
                 .from(holder.itemView.getContext(), podcastChannel.getCoverArtId(), CustomGlideRequest.ResourceType.Podcast)
                 .build()
                 .into(holder.item.podcastChannelCoverImageView);
+    }
+
+    private static String titleOf(android.content.Context context, PodcastChannel channel) {
+        return PodcastOverlay.isPending(channel)
+                ? context.getString(com.gesaracino.cithara.R.string.podcast_channel_pending_title, channel.getTitle())
+                : channel.getTitle();
     }
 
     @Override
@@ -79,14 +86,15 @@ public class PodcastChannelHorizontalAdapter extends RecyclerView.Adapter<Podcas
             Bundle bundle = new Bundle();
             bundle.putParcelable(Constants.PODCAST_CHANNEL_OBJECT, podcastChannels.get(getBindingAdapterPosition()));
 
-            click.onPodcastChannelClick(bundle);
+            PodcastOverlay.openIfSettled(podcastChannels.get(getBindingAdapterPosition()), () -> click.onPodcastChannelClick(bundle));
         }
 
         private boolean onLongClick() {
             Bundle bundle = new Bundle();
             bundle.putParcelable(Constants.PODCAST_CHANNEL_OBJECT, podcastChannels.get(getBindingAdapterPosition()));
 
-            click.onPodcastChannelLongClick(bundle);
+            // A queued addition has no server channel to open a menu for.
+            PodcastOverlay.openIfSettled(podcastChannels.get(getBindingAdapterPosition()), () -> click.onPodcastChannelLongClick(bundle));
 
             return true;
         }

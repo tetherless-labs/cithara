@@ -3,11 +3,14 @@ package com.gesaracino.cithara.viewmodel;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 
 import com.gesaracino.cithara.core.network.NetworkGraph;
+import com.gesaracino.cithara.library.podcast.PendingPodcastAction;
+import com.gesaracino.cithara.library.podcast.PodcastOverlay;
 import com.gesaracino.cithara.repository.PodcastRepository;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
 import com.gesaracino.cithara.ui.section.ReconnectGate;
@@ -22,8 +25,9 @@ import java.util.List;
  */
 public class PodcastChannelCatalogueViewModel extends AndroidViewModel {
     private final PodcastRepository podcastRepository;
+    private List<PendingPodcastAction> pending = java.util.Collections.emptyList();
     private final ReconnectGate reconnectGate;
-    private final PodcastFeed<PodcastChannel> channels = new PodcastFeed<>(list -> list);
+    private final PodcastFeed<PodcastChannel> channels = new PodcastFeed<>(list -> PodcastOverlay.channels(list, this.pending));
     private final SectionStateLiveData state;
 
     public PodcastChannelCatalogueViewModel(@NonNull Application application) {
@@ -38,6 +42,15 @@ public class PodcastChannelCatalogueViewModel extends AndroidViewModel {
         this.podcastRepository = podcastRepository;
         this.reconnectGate = new ReconnectGate(reconnectsAtStart);
         this.state = channels.state(isOffline);
+    }
+
+    /**
+     * The queued podcast changes (null: unknown, as none). They are laid over what the server answered, so a change
+     * shows at once and stays shown whatever the next answer says; the last answer is shown again now. Main thread only.
+     */
+    public void setPendingChanges(@Nullable List<PendingPodcastAction> actions) {
+        pending = actions == null ? java.util.Collections.emptyList() : actions;
+        channels.reshape();
     }
 
     /** The channels; null until the server answered. */

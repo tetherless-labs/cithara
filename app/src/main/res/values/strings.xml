@@ -478,6 +478,7 @@
     <string name="podcast_channel_editor_dialog_hint_rss_url">RSS Url</string>
     <string name="podcast_channel_editor_dialog_title">Podcast Channel</string>
     <string name="podcast_action_uncertain">Podcast change needs confirmation from the server</string>
+    <string name="podcast_channel_pending_title">%1$s (waiting to sync)</string>
     <string name="podcast_action_pending">Podcast change saved for sync when the server is reachable</string>
     <string name="podcast_action_failed">Couldn’t save podcast change</string>
     <string name="podcast_channel_not_supported_snackbar">Podcasts are not supported by this server.</string>

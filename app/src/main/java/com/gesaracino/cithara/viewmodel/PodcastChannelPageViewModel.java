@@ -12,6 +12,8 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.Transformations;
 
 import com.gesaracino.cithara.core.network.NetworkGraph;
+import com.gesaracino.cithara.library.podcast.PendingPodcastAction;
+import com.gesaracino.cithara.library.podcast.PodcastOverlay;
 import com.gesaracino.cithara.repository.ActionResult;
 import com.gesaracino.cithara.repository.PodcastRepository;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
@@ -33,10 +35,11 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
     private static final String TAG = "PodcastChannelPageViewModel";
     private final PodcastRepository podcastRepository;
     private final ReconnectGate reconnectGate;
-    private final PodcastFeed<PodcastEpisode> episodes = new PodcastFeed<>(list -> list);
+    private final PodcastFeed<PodcastEpisode> episodes = new PodcastFeed<>(list -> PodcastOverlay.channelEpisodes(this.podcastChannel == null ? null : this.podcastChannel.getId(), list, this.pending));
     private final SectionStateLiveData state;
 
     private PodcastChannel podcastChannel;
+    private List<PendingPodcastAction> pending = java.util.Collections.emptyList();
 
     public PodcastChannelPageViewModel(@NonNull Application application) {
         this(application, new PodcastRepository(), NetworkGraph.getOfflineMode().isOfflineLiveData(),
@@ -60,6 +63,15 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
     /** What the page shows of the episodes: the list, the list with a notice, a message, or "No episodes available". */
     public LiveData<SectionState> getState() {
         return state;
+    }
+
+    /**
+     * The queued podcast changes (null: unknown, as none). They are laid over what the server answered, so a change
+     * shows at once and stays shown whatever the next answer says; the last answer is shown again now. Main thread only.
+     */
+    public void setPendingChanges(@Nullable List<PendingPodcastAction> actions) {
+        pending = actions == null ? java.util.Collections.emptyList() : actions;
+        episodes.reshape();
     }
 
     public PodcastChannel getPodcastChannel() {

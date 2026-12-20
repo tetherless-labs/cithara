@@ -115,6 +115,8 @@ public class PodcastChannelCatalogueFragment extends Fragment implements ClickCa
 
         // Asks again for the channels when the app leaves offline mode after the request failed.
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), podcastChannelCatalogueViewModel::onReconnects);
+        // A queued addition or removal shows at once, laid over whatever the server last answered.
+        com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.pending().observe(getViewLifecycleOwner(), podcastChannelCatalogueViewModel::setPendingChanges);
         podcastChannelCatalogueViewModel.load();
 
         bind.podcastChannelCatalogueRecyclerView.setOnTouchListener((v, event) -> {

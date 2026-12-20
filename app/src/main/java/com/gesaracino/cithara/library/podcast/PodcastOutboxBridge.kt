@@ -18,7 +18,18 @@ import java.util.function.Consumer
 import kotlin.coroutines.cancellation.CancellationException
 import retrofit2.awaitResponse
 
-data class PendingPodcastAction(val revision: String, val state: String)
+/**
+ * A queued podcast change as the screens see it. [action] is [PodcastOutbox.ADD], [PodcastOutbox.CHANNEL] or
+ * [PodcastOutbox.EPISODE] for a change row, and null for the confirmation marker (which overlays nothing).
+ */
+data class PendingPodcastAction(
+    val revision: String,
+    val state: String,
+    val action: String? = null,
+    val id: String? = null,
+    val channelId: String? = null,
+    val feedUrl: String? = null,
+)
 
 object PodcastOutboxBridge {
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,7 +42,10 @@ object PodcastOutboxBridge {
                     LibraryGraph.podcastOutbox.observe(server).map { rows ->
                         var result: List<PendingPodcastAction>? = null
                         if (ActiveServer.current() == server) changes.deliverIfCurrent(server, epoch, Runnable {
-                            result = rows.map { PendingPodcastAction(it.revision, it.state) }
+                            result = rows.map { row ->
+                                val intent = if (row.kind == PodcastOutbox.KIND) LibraryGraph.podcastOutbox.payload(row) else null
+                                PendingPodcastAction(row.revision, row.state, intent?.action, intent?.id, intent?.channelId, intent?.feedUrl)
+                            }
                         })
                         result
                     }.onStart { emit(null) }

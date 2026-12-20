@@ -28,6 +28,8 @@ final class PodcastFeed<T> {
     private final MutableLiveData<Boolean> failed = new MutableLiveData<>(null);
     private final MediatorLiveData<Boolean> knownEmpty = new MediatorLiveData<>();
     private final UnaryOperator<List<T>> shape;
+    // The last answer as it came, so a change of what is laid over it (the queued changes) can be shown without a request.
+    private List<T> lastAnswer;
 
     // The number of the request that started last: only its outcome is recorded.
     private int requestNumber;
@@ -49,6 +51,22 @@ final class PodcastFeed<T> {
         List<T> shown = items.getValue();
         boolean empty = shown != null && shown.isEmpty() && Boolean.FALSE.equals(failed.getValue());
         if (!Boolean.valueOf(empty).equals(knownEmpty.getValue())) knownEmpty.setValue(empty);
+    }
+
+    /**
+     * Shows the last answer again through [shape], because what the shape reads changed (a queued podcast change
+     * appeared or went). Before any answer only the queued additions show; a list with none stays unknown.
+     */
+    void reshape() {
+        if (lastAnswer != null) {
+            items.setValue(shape.apply(lastAnswer));
+            return;
+        }
+        // No answer yet (offline before the first load): what is queued still shows (a queued addition, as data); with
+        // nothing queued the list stays unknown, never an empty answer.
+        List<T> queued = shape.apply(new java.util.ArrayList<>());
+        if (!queued.isEmpty()) items.setValue(queued);
+        else if (items.getValue() != null) items.setValue(null);
     }
 
     LiveData<List<T>> items() {
@@ -101,6 +119,7 @@ final class PodcastFeed<T> {
                 answer.removeObserver(this);
                 if (number < shownRequest) return;
                 shownRequest = number;
+                lastAnswer = list;
                 items.setValue(shape.apply(list));
             }
         });

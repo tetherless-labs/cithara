@@ -3,11 +3,14 @@ package com.gesaracino.cithara.viewmodel;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 
 import com.gesaracino.cithara.core.network.NetworkGraph;
+import com.gesaracino.cithara.library.podcast.PendingPodcastAction;
+import com.gesaracino.cithara.library.podcast.PodcastOverlay;
 import com.gesaracino.cithara.library.sync.RefreshResult;
 import com.gesaracino.cithara.repository.PodcastRepository;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
@@ -34,14 +37,15 @@ public class PodcastViewModel extends AndroidViewModel {
     private static final int NEWEST_COUNT = 20;
 
     private final PodcastRepository podcastRepository;
+    private List<PendingPodcastAction> pending = java.util.Collections.emptyList();
     private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
     private boolean cleared;
     private final List<Consumer<RefreshResult>> waitingForResult = new ArrayList<>();
     private final ReconnectGate reconnectGate;
 
-    private final PodcastFeed<PodcastChannel> channels = new PodcastFeed<>(list -> list);
+    private final PodcastFeed<PodcastChannel> channels = new PodcastFeed<>(list -> PodcastOverlay.channels(list, this.pending));
     // The episodes the tab shows: the downloaded ones.
-    private final PodcastFeed<PodcastEpisode> newest = new PodcastFeed<>(PodcastViewModel::playable);
+    private final PodcastFeed<PodcastEpisode> newest = new PodcastFeed<>(list -> playable(PodcastOverlay.episodes(list, this.pending)));
     private final SectionStateLiveData channelsState;
     private final SectionStateLiveData newestState;
 
@@ -66,6 +70,17 @@ public class PodcastViewModel extends AndroidViewModel {
         this.reconnectGate = new ReconnectGate(reconnectsAtStart);
         this.channelsState = channels.state(isOffline);
         this.newestState = newest.state(isOffline);
+    }
+
+
+    /**
+     * The queued podcast changes (null: unknown, as none). They are laid over what the server answered, so a change
+     * shows at once and stays shown whatever the next answer says; the last answer is shown again now. Main thread only.
+     */
+    public void setPendingChanges(@Nullable List<PendingPodcastAction> actions) {
+        pending = actions == null ? java.util.Collections.emptyList() : actions;
+        channels.reshape();
+        newest.reshape();
     }
 
     private static List<PodcastEpisode> playable(List<PodcastEpisode> episodes) {

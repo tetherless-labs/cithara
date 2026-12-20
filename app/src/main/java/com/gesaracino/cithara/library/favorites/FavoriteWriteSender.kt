@@ -33,17 +33,40 @@ class FavoriteWriteSender(private val client: OutboxWriteClient, private val cha
                     if (row.toStar) WriteOperation.STAR else WriteOperation.UNSTAR, listOf(parameter), prepared)
             }
         })) return@coroutineScope ApiOutcome.CacheOnly
-        val result = checkNotNull(job).await()
-        when (result) {
+        outcomeOf(checkNotNull(job).await())
+    }
+
+    internal companion object {
+        /**
+         * The classified answer kept as it was: the outbox decides on its meaning, and a refusal stores its code.
+         * A refusal comes back as the outcome that [OutboxWriteClient.classify] maps to the same refusal again (43 as
+         * [ApiOutcome.AuthConflict], an HTTP status as [ApiOutcome.Http]), so [FavoriteOutcomePolicy.definitiveRefusal]
+         * can keep its reason. A refused 43 is not a sign-in answer: only the sign-in results ask for a sign-in.
+         */
+        fun outcomeOf(result: WriteResult): ApiOutcome = when (result) {
             is WriteResult.Confirmed -> ApiOutcome.Ok
-            is WriteResult.AuthenticationRequired -> ApiOutcome.WrongCredentials
+            is WriteResult.AuthenticationRequired -> when (result.code) {
+                "SUBSONIC_41", "SUBSONIC_42" -> ApiOutcome.MethodRefused(result.code.removePrefix("SUBSONIC_").toInt())
+                "SUBSONIC_44" -> ApiOutcome.AuthConflict(44)
+                else -> ApiOutcome.WrongCredentials
+            }
             is WriteResult.Refused -> when (result.code) {
                 "SUBSONIC_70" -> ApiOutcome.NotFound
-                "NOT_SUPPORTED" -> ApiOutcome.NotSupported
+                "SUBSONIC_50" -> ApiOutcome.NotAuthorized
                 "SUBSONIC_10" -> ApiOutcome.MissingParameter
-                else -> ApiOutcome.NotAuthorized
+                "SUBSONIC_20", "SUBSONIC_30" -> ApiOutcome.VersionMismatch(result.code.removePrefix("SUBSONIC_").toInt())
+                "SUBSONIC_43" -> ApiOutcome.AuthConflict(43)
+                "NOT_SUPPORTED" -> ApiOutcome.NotSupported
+                else -> result.code.removePrefix("HTTP_").takeIf { result.code.startsWith("HTTP_") }?.toIntOrNull()?.let { ApiOutcome.Http(it) }
+                    ?: result.code.removePrefix("SUBSONIC_").takeIf { result.code.startsWith("SUBSONIC_") }?.toIntOrNull()
+                        ?.let { ApiOutcome.ServerError(it, null) }
+                    ?: ApiOutcome.Malformed
             }
-            is WriteResult.Retryable -> if (result.code == "OFFLINE") ApiOutcome.CacheOnly else ApiOutcome.Network(IOException())
+            is WriteResult.Retryable -> when (result.code) {
+                "OFFLINE" -> ApiOutcome.CacheOnly
+                "HTTP_429" -> ApiOutcome.Http(429)
+                else -> ApiOutcome.Network(IOException())
+            }
             is WriteResult.Uncertain -> ApiOutcome.Network(IOException())
         }
     }

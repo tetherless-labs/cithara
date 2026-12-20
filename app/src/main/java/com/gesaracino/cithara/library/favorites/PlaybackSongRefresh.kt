@@ -130,7 +130,7 @@ internal suspend fun savePlaybackSong(
 ): Boolean {
     saveSongRating(db, server, id, song, requestedAt)
     if (!mayApplyFavorite()) return false
-    val pending = db.favoriteDao().getForServer(server).lastOrNull { it.songId == id }
+    val pending = db.favoriteDao().getPendingForServer(server).lastOrNull { it.songId == id }
     val starred = pending?.let { if (it.toStar) it.timestamp else null } ?: if (pending == null) song.starred?.time else null
     val saved = db.librarySongDao().getSong(server, id)
     if (saved == null) db.librarySongDao().upsertSongs(listOf(song.toSongEntity(server, song.albumId, System.currentTimeMillis()).copy(starred = starred)))

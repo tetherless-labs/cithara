@@ -24,8 +24,11 @@ interface PendingChangeActions {
 @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 object LibraryPendingChangeActions : PendingChangeActions {
     override suspend fun retry(change: PendingChange): Boolean {
-        val entry = (change.source as? PendingChangeSource.Outbox)?.entry ?: return false
         if (!change.canRetry) return false
+        (change.source as? PendingChangeSource.Like)?.let {
+            return LibraryGraph.favoriteIntentWriter.retry(change.serverId, LibraryGraph.serverChangeCounter.current(change.serverId), it.itemKey)
+        }
+        val entry = (change.source as? PendingChangeSource.Outbox)?.entry ?: return false
         val epoch = LibraryGraph.serverChangeCounter.current(entry.serverId)
         return when (entry.kind) {
             PlaylistMetadataOutbox.KIND, PlaylistMetadataOutbox.DELETE -> LibraryGraph.playlistMetadataOutbox.retry(entry, epoch)

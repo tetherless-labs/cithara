@@ -427,7 +427,7 @@ class ArtistLibraryRepository(
                     albumDao.upsertAlbums(albumEntities)
                     userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, albums.map { it.id!! to it.userRating }, startedAt)
                     artistDao.replaceArtistAlbums(serverId, listKey, entries)
-                    favoriteDao?.getForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
+                    favoriteDao?.getPendingForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
                         val row = rows.maxBy { it.timestamp }
                         val value = if (row.toStar) row.timestamp else null
                         if (row.artistId == artistId) artistDao.setStarred(serverId, artistId, value)

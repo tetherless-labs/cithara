@@ -221,7 +221,7 @@ class AppDatabaseFallbackTest {
     }
 
     private companion object {
-        const val CURRENT_VERSION = 36
+        const val CURRENT_VERSION = 37
         val LIBRARY_TABLES = listOf(
             "library_album",
             "library_album_list_entry",

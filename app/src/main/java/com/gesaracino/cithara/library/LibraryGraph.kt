@@ -555,6 +555,7 @@ object LibraryGraph {
             changes = serverChangeCounter,
             isOffline = { NetworkGraph.offlineMode.current() },
             onFlushEnded = ::onLikesFlushed,
+            refuse = { server, epoch, row, code -> favoriteIntentWriter.refuse(server, epoch, row, code) },
             // Q-8: an album or artist starred offline is downloaded once the server has the star. The switches, the
             // Play lock, Wi-Fi only and Data saver are checked by the same path an online star takes.
             onStarConfirmed = { _, row ->

@@ -128,7 +128,7 @@ class StarredSynchronizer(
             if (FavoriteMutationVersion.current(serverId) != favoriteVersion) return@run false
             // Read the pending decisions in the same transaction as the projection. An enqueue
             // committed during a network refresh must not be overwritten by its stale snapshot.
-            val newest = newestPerItem(favoriteDao.getForServer(serverId))
+            val newest = newestPerItem(favoriteDao.getPendingForServer(serverId))
             pendingCount = newest.size
             albumDao.clearStarred(serverId)
             artistDao.clearStarred(serverId)

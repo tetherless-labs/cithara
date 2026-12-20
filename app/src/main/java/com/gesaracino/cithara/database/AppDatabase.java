@@ -75,7 +75,7 @@ import com.gesaracino.cithara.util.Preferences;
 
 @UnstableApi
 @Database(
-        version = 36,
+        version = 37,
         entities = {
             Queue.class,
             Server.class,
@@ -139,6 +139,8 @@ import com.gesaracino.cithara.util.Preferences;
                 @AutoMigration(from = 34, to = 35, spec = Migration34To35Spec.class),
                 // 35 to 36 drops server.local_address: the app connects only to the server's address. Room rebuilds the table; every other column is kept.
                 @AutoMigration(from = 35, to = 36, spec = Migration35To36Spec.class),
+                // 36 to 37 adds the nullable favorite.refusal_code (a like the server definitively refused); existing rows get null.
+                @AutoMigration(from = 36, to = 37),
                 // 32 to 33 adds the chronology_play table (one row per play, for Home's "Your top songs") and fills it from chronology: the manual ChronologyPlayMigration, since an auto-migration cannot fill it.
         }
 )

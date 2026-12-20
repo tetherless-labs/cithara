@@ -97,6 +97,7 @@ object PendingChangeRules {
      * | edit or revoke a share, remove a podcast channel or episode, change or delete a station | safe: it sets a value, or "already gone" counts as done |
      * | add to a playlist or replace its tracks, create a playlist, add a podcast, create a station | not safe: a repeat can duplicate or overwrite (Discard only) |
      * | report a play | not safe: a repeat can count the play twice (Discard only) |
+     * | like or unlike an item | safe once the server refused it for good: it sets a value (an accepted or waiting like has no Retry: it is sent anyway) |
      *
      * [action] is the payload's own verb where one kind does both (a podcast "add" or "channel", a station "create").
      */
@@ -172,7 +173,10 @@ class UnsentChangesList(
                 like.artistId != null -> artistName(serverId, like.artistId)
                 else -> null
             }
-            rows += PendingChange("like:$itemKey", serverId, PendingChangeKind.LIKE, name, PendingChangeState.WAITING, false,
+            // A like the server definitively refused is "Not accepted" and can be tried again: a star or an unstar sets a value.
+            val refused = like.refusalCode != null
+            rows += PendingChange("like:$itemKey", serverId, PendingChangeKind.LIKE, name,
+                if (refused) PendingChangeState.REFUSED else PendingChangeState.WAITING, refused,
                 like.timestamp, PendingChangeSource.Like(itemKey))
         }
         for (play in plays) {

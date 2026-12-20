@@ -71,6 +71,8 @@ class StarredSynchronizerTest {
     }
 
     private class FakeFavoriteDao(rows: List<Favorite> = emptyList()) : FavoriteDao {
+        override fun markRefused(serverId: String, timestamp: Long, code: String): Int = 0
+        override fun clearRefusal(serverId: String, timestamp: Long): Int = 0
         override fun maxTimestamp(): Long = getAll().maxOfOrNull { it.timestamp } ?: 0L
         val rows = rows.toMutableList()
         val readsFor = mutableListOf<String>()
@@ -319,6 +321,42 @@ class StarredSynchronizerTest {
         assertNotNull(h.songDao.songs[serverId to "s"])
         assertNotNull(h.albumDao.albums[serverId to "a"])
         assertNotNull(h.artistDao.artists[serverId to "ar"])
+    }
+
+    @Test
+    fun aRefusedStarIsNotAppliedAgainAndTheServersStateShows() = runTest {
+        val h = Harness(
+            this,
+            outbox = listOf(
+                fav(777, song = "s").copy(refusalCode = "SUBSONIC_50"),
+                fav(778, album = "a").copy(refusalCode = "SUBSONIC_50"),
+                fav(779, artist = "ar").copy(refusalCode = "SUBSONIC_50"),
+            ),
+        )
+        h.seedSong("s")
+        h.seedAlbum("a")
+        h.seedArtist("ar")
+        h.api.starredHandler = { starredCall() }
+
+        assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
+
+        // The server does not star them: a refused like is not the item's state.
+        assertNull(h.songStar("s"))
+        assertNull(h.albumStar("a"))
+        assertNull(h.artistStar("ar"))
+        // The refused rows are kept for the list of waiting changes: the synchronizer only reads.
+        assertEquals(3, h.favoriteDao.rows.size)
+    }
+
+    @Test
+    fun aRefusedUnstarIsNotAppliedAgainAndTheServersStateShows() = runTest {
+        val h = Harness(this, outbox = listOf(fav(10, song = "s", toStar = false).copy(refusalCode = "SUBSONIC_50")))
+        h.api.starredHandler = { starredCall(songs = listOf(song("s", 5))) }
+
+        assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
+
+        // The server still stars it, and the refused unlike no longer hides that.
+        assertNotNull(h.songStar("s"))
     }
 
     @Test

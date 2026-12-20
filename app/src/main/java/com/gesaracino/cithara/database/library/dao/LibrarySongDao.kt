@@ -35,7 +35,7 @@ interface LibrarySongDao {
     @Query("SELECT id, starred FROM library_song WHERE server_id = :serverId AND id IN (:ids)")
     fun observeFavorites(serverId: String, ids: List<String>): Flow<List<SavedSongFavorite>>
 
-    @Query("SELECT songId AS id, toStar AS starred FROM favorite f WHERE f.server_id = :serverId AND songId IS NOT NULL AND timestamp = (SELECT MAX(timestamp) FROM favorite newer WHERE newer.server_id = f.server_id AND newer.songId = f.songId)")
+    @Query("SELECT songId AS id, toStar AS starred FROM favorite f WHERE f.server_id = :serverId AND f.refusal_code IS NULL AND songId IS NOT NULL AND timestamp = (SELECT MAX(timestamp) FROM favorite newer WHERE newer.server_id = f.server_id AND newer.songId = f.songId AND newer.refusal_code IS NULL)")
     fun observePendingFavorites(serverId: String): Flow<List<PendingSongFavorite>>
 
     @Upsert suspend fun upsertSongs(songs: List<LibrarySongEntity>)

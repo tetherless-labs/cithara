@@ -80,6 +80,8 @@ class StarredRepositoryTest {
     }
 
     private class EmptyFavoriteDao : FavoriteDao {
+        override fun markRefused(serverId: String, timestamp: Long, code: String): Int = 0
+        override fun clearRefusal(serverId: String, timestamp: Long): Int = 0
         override fun maxTimestamp(): Long = getAll().maxOfOrNull { it.timestamp } ?: 0L
         override fun getAll(): List<Favorite> = emptyList()
         override fun getForServer(serverId: String): List<Favorite> = emptyList()

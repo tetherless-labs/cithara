@@ -48,7 +48,7 @@ interface LibraryArtistDao {
     suspend fun storedStars(serverId: String, ids: List<String>): List<StoredStar>
 
     /** The queued likes of artists, oldest first (a row of another kind of item has a null artist id). */
-    @Query("SELECT * FROM favorite WHERE server_id = :serverId AND artistId IN (:ids) ORDER BY timestamp")
+    @Query("SELECT * FROM favorite WHERE server_id = :serverId AND refusal_code IS NULL AND artistId IN (:ids) ORDER BY timestamp")
     suspend fun queuedArtistLikes(serverId: String, ids: List<String>): List<Favorite>
 
     /** [upsertPage] for the artist-index pass: the stored `starred` is kept (REM-005, see [keptStars]). */

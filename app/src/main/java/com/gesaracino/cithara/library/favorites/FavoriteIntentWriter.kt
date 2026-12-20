@@ -76,13 +76,7 @@ class FavoriteIntentWriter(
                 db.withTransaction {
                     val rows = db.favoriteDao().getForServer(server).filter { it.itemKey() == itemKey }
                     if (rows.isEmpty()) return@withTransaction
-                    val first = rows.first()
-                    val starred = if (first.toStar) null else first.timestamp
-                    when {
-                        first.songId != null -> db.librarySongDao().setStarred(server, first.songId, starred)
-                        first.albumId != null -> db.libraryAlbumDao().setStarred(server, first.albumId, starred)
-                        first.artistId != null -> db.libraryArtistDao().setStarred(server, first.artistId, starred)
-                    }
+                    revertProjection(server, rows.first())
                     rows.forEach { db.favoriteDao().delete(it) }
                     FavoriteMutationVersion.changed(server)
                     dropped = rows
@@ -91,6 +85,76 @@ class FavoriteIntentWriter(
         }
         dropped.forEach { FavoriteRegistry.acknowledge(server, it.timestamp, false) }
         return dropped.isNotEmpty()
+    }
+
+    /**
+     * Puts the saved starred state of the item of [first], the oldest queued row of the item, back to the last state
+     * the server confirmed: the opposite of what that row asked for. An unlike that is reverted restores the starred
+     * time as the time of that row, as the true one is not saved; the next starred read corrects it. Inside a transaction.
+     */
+    private suspend fun revertProjection(server: String, first: Favorite) {
+        val starred = if (first.toStar) null else first.timestamp
+        when {
+            first.songId != null -> db.librarySongDao().setStarred(server, first.songId, starred)
+            first.albumId != null -> db.libraryAlbumDao().setStarred(server, first.albumId, starred)
+            first.artistId != null -> db.libraryArtistDao().setStarred(server, first.artistId, starred)
+        }
+    }
+
+    /**
+     * The server definitively refused [row] with [code]: the row stays, marked refused, so it is never sent
+     * again by itself and the list of waiting changes shows it as "Not accepted"; the saved starred state goes back to the
+     * last confirmed one and the in-memory taps are struck. Applies to exactly [row]: false (nothing changed) when the row is
+     * gone, already refused, or a newer like or unlike of the item exists (a late refusal never overwrites a newer
+     * intent). Older rows of the item are superseded by the refused one and go with it. In the server's epoch fence.
+     */
+    suspend fun refuse(server: String, epoch: Long, row: Favorite, code: String): Boolean {
+        var refused: List<Favorite> = emptyList()
+        changes.commitIfCurrentSuspending(server, epoch) {
+            withContext(dispatchers.io) {
+                db.withTransaction {
+                    val rows = db.favoriteDao().getForServer(server).filter { it.itemKey() == row.itemKey() }
+                    val current = rows.firstOrNull { it.timestamp == row.timestamp } ?: return@withTransaction
+                    if (current.refusalCode != null || rows.any { it.timestamp > row.timestamp }) return@withTransaction
+                    if (db.favoriteDao().markRefused(server, row.timestamp, code) != 1) return@withTransaction
+                    revertProjection(server, rows.first())
+                    rows.filter { it.timestamp < row.timestamp }.forEach { db.favoriteDao().delete(it) }
+                    FavoriteMutationVersion.changed(server)
+                    refused = rows
+                }
+            }
+        }
+        refused.forEach { FavoriteRegistry.acknowledge(server, it.timestamp, false) }
+        return refused.isNotEmpty()
+    }
+
+    /**
+     * "Try again" on a refused like (the list of waiting changes): hands the item's newest row back for sending and shows
+     * the state it asked for again. Safe: a star or an unstar sets a value, so a repeat ends the same. False when the item
+     * has no refused row (gone, replaced, or not refused). A newer row of the item is not touched.
+     */
+    suspend fun retry(server: String, epoch: Long, itemKey: String): Boolean {
+        var done = false
+        changes.commitIfCurrentSuspending(server, epoch) {
+            withContext(dispatchers.io) {
+                db.withTransaction {
+                    val newest = db.favoriteDao().getForServer(server).filter { it.itemKey() == itemKey }.maxByOrNull { it.timestamp }
+                        ?: return@withTransaction
+                    if (newest.refusalCode == null) return@withTransaction
+                    if (db.favoriteDao().clearRefusal(server, newest.timestamp) != 1) return@withTransaction
+                    val starred = if (newest.toStar) newest.timestamp else null
+                    when {
+                        newest.songId != null -> db.librarySongDao().setStarred(server, newest.songId, starred)
+                        newest.albumId != null -> db.libraryAlbumDao().setStarred(server, newest.albumId, starred)
+                        newest.artistId != null -> db.libraryArtistDao().setStarred(server, newest.artistId, starred)
+                    }
+                    FavoriteMutationVersion.changed(server)
+                    done = true
+                }
+            }
+        }
+        if (done) requestFlush()
+        return done
     }
 
     private suspend fun persist(intent: Intent): Boolean {

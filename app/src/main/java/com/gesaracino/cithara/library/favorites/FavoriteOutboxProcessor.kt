@@ -6,6 +6,8 @@ import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
 import com.gesaracino.cithara.database.dao.FavoriteDao
 import com.gesaracino.cithara.interfaces.StarCallback
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
@@ -54,7 +56,10 @@ internal object FavoriteOutcomePolicy {
          */
         TRANSIENT(8),
 
-        /** Failures that probably will not pass (a 4xx, error 50, an operation the server lacks): a short try-again limit. */
+        /**
+         * Failures that probably will not pass: error 60 and any other Subsonic code that is not a refusal. A short try-again
+         * limit. The outbox keeps a conclusive refusal (a 4xx, error 50, an operation the server lacks) as refused instead.
+         */
         PERMANENT(3),
     }
 
@@ -119,6 +124,19 @@ internal object FavoriteOutcomePolicy {
         is ApiOutcome.ServerError -> outcome.code != 0
         else -> false
     }
+
+    /**
+     * The code to keep on a row the server DEFINITIVELY refused, or null when the answer is not one. A like follows the
+     * classification of every other write ([OutboxWriteClient.classify], one source): every answer it calls a refusal is
+     * definitive, with its classified reason as the code. That is Subsonic 50, 10, 20, 30 and 43, HTTP 403 and the other
+     * conclusive 4xx (not 408 or 429), and an operation the server does not support. Never a lack of answer or an
+     * exhausted budget. Not definitive: error 70 (the item is gone: the row is removed), every sign-in answer (they pause
+     * the like), and the answers that may pass (error 0, 60 and other codes, 5xx, 408, 429, no network), which keep the
+     * bounded budget.
+     */
+    fun definitiveRefusal(outcome: ApiOutcome): String? =
+        if (outcome == ApiOutcome.NotFound) null
+        else (OutboxWriteClient.classify("", outcome) as? WriteResult.Refused)?.code
 
     /** The delay before a row that failed [attempts] times in a row may be sent again: 30 s, 1, 2, 4, 8 min, never over 15 min. */
     fun delayMillis(attempts: Int): Long {
@@ -186,6 +204,12 @@ class FavoriteOutboxProcessor(
      * starts here, once the server has it (Q-8). Only called while [serverId] is still the active server.
      */
     private val onStarConfirmed: (String, Favorite) -> Unit = { _, _ -> },
+    /**
+     * Keeps a row the server definitively refused ([FavoriteOutcomePolicy.definitiveRefusal]), with the server id, the epoch,
+     * the row and the code; true when it was kept (false: the row is gone or a newer like of the item exists). The refused
+     * row is then never sent again by itself. Without it (the unit-test fakes) a refusal is a failure with a budget.
+     */
+    private val refuse: (suspend (String, Long, Favorite, String) -> Boolean)? = null,
 ) {
     /** What the process has seen of one row's failures. Not persisted. */
     private data class RowState(
@@ -304,12 +328,15 @@ class FavoriteOutboxProcessor(
 
     private suspend fun pass(serverId: String): SyncOutcome {
         val epoch = changes?.current(serverId) ?: 0L
-        val rows = withContext(dispatchers.io) { favoriteDao.getForServer(serverId) }
-        retainStates(serverId, rows)
+        val all = withContext(dispatchers.io) { favoriteDao.getForServer(serverId) }
+        retainStates(serverId, all)
+        // A refused row is never sent by itself: only "Try again" or a newer like of the item hands it back.
+        val rows = all.filter { it.refusalCode == null }
         if (rows.isEmpty()) return SyncOutcome.Skipped(EMPTY)
 
         val toSend = newestPerItem(rows)
-        val superseded = rows.filter { row -> toSend.none { it === row } }
+        // A refused row is superseded by a newer like of its item (cleaned below once that one is handled).
+        val superseded = all.filter { row -> toSend.none { it === row } }
 
         var changed = false
         var aborted = false
@@ -348,6 +375,15 @@ class FavoriteOutboxProcessor(
             if (answer == null) {
                 // No classified answer (a plain `onError`, or none in time): kept, nothing counted.
                 retryable = retryable ?: RemoteError.Network
+                continue
+            }
+            val refusalCode = if (refuse != null) FavoriteOutcomePolicy.definitiveRefusal(answer) else null
+            if (refusalCode != null) {
+                // A conclusive refusal: kept, durable, shown, never resent by itself. Not a failure of the pass and
+                // not a reason to stop: the other rows are unaffected. The writer applies it to this exact row only.
+                if (checkNotNull(refuse)(serverId, epoch, row, refusalCode)) {
+                    rowStates.remove(row.timestamp); changed = true
+                }
                 continue
             }
             val decision = FavoriteOutcomePolicy.decide(answer)
@@ -429,7 +465,7 @@ class FavoriteOutboxProcessor(
         if (serverSend != null && !aborted && activeServerId.value == serverId) {
             val newestSeen = rows.maxOf { it.timestamp }
             val later = withContext(dispatchers.io) { favoriteDao.getForServer(serverId) }
-            if (later.any { it.timestamp > newestSeen }) return pass(serverId)
+            if (later.any { it.refusalCode == null && it.timestamp > newestSeen }) return pass(serverId)
         }
         return when {
             aborted -> SyncOutcome.Skipped(SERVER_CHANGED)

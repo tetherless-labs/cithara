@@ -34,6 +34,14 @@ data class Favorite @JvmOverloads constructor(
      */
     @ColumnInfo(name = "server_id")
     val serverId: String? = null,
+
+    /**
+     * Why the server definitively refused this like or unlike (the classified answer, e.g. `SUBSONIC_50`), or null while it
+     * is still to be sent (v37). A refused row is kept, never resent by itself, shown as "Not accepted" and
+     * skipped by every overlay that re-applies queued likes. Rows that existed before v37 migrate with null.
+     */
+    @ColumnInfo(name = "refusal_code")
+    val refusalCode: String? = null,
 ) : Parcelable {
     override fun toString(): String = (songId ?: "null") + (albumId ?: "null") + (artistId ?: "null")
 }

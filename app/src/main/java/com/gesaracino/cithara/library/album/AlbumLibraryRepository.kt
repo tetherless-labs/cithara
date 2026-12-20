@@ -472,7 +472,7 @@ class AlbumLibraryRepository(
                     // startedAt precedes the request, so an acknowledgement stamped after it keeps its rating.
                     userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, listOf(albumId to album.userRating), startedAt)
                     userItemStateDao?.recordServerRatings(serverId, RatingItemType.SONG.name, album.songs.orEmpty().map { it.id to it.userRating }, startedAt)
-                    favoriteDao?.getForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
+                    favoriteDao?.getPendingForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
                         val row = rows.maxBy { it.timestamp }
                         val value = if (row.toStar) row.timestamp else null
                         if (row.albumId == albumId) albumDao.setStarred(serverId, albumId, value)

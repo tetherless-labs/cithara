@@ -218,10 +218,11 @@ class ServerPurgeIsolationTest {
         seed(SERVER_B)
         // The outbox: queued stars of each server, and one from before v27 that belongs to none.
         db.favoriteDao().insert(Favorite(1L, "song-a1", null, null, true, SERVER_A))
-        db.favoriteDao().insert(Favorite(2L, "song-a2", null, null, false, SERVER_A))
+        // Rows the server definitively refused (v37) are purged with their server like any other queued change.
+        db.favoriteDao().insert(Favorite(2L, "song-a2", null, null, false, SERVER_A, "SUBSONIC_50"))
         db.favoriteDao().insert(Favorite(3L, "song-b1", null, null, true, SERVER_B))
-        db.favoriteDao().insert(Favorite(4L, null, "album-b", null, true, SERVER_B))
-        db.favoriteDao().insert(Favorite(5L, "song-legacy", null, null, true, null))
+        db.favoriteDao().insert(Favorite(4L, null, "album-b", null, true, SERVER_B, "SUBSONIC_50"))
+        db.favoriteDao().insert(Favorite(5L, "song-legacy", null, null, true, null, "SUBSONIC_10"))
         // Downloads are per server but are deleted with the server (a later task), never by a library purge: a purge must not touch them.
         db.downloadDao().insert(Download("dl-1", downloadState = 1, serverId = SERVER_A).apply { title = "Downloaded One"; album = "Album"; duration = 200 })
         db.downloadDao().insert(Download("dl-2", downloadState = 1, serverId = SERVER_B).apply { title = "Downloaded Two"; album = "Album"; duration = 210 })
@@ -276,6 +277,9 @@ class ServerPurgeIsolationTest {
             assertEquals("B must have no row left in $table", 0, count(table, column, SERVER_B))
             assertEquals("A must be unchanged in $table", beforeA.getValue(table), snapshot(table, "WHERE $column = ?", SERVER_A))
         }
+        assertEquals("the refused like of A is kept untouched", listOf(2L to "SUBSONIC_50"),
+            db.favoriteDao().getForServer(SERVER_A).filter { it.refusalCode != null }.map { it.timestamp to it.refusalCode })
+        assertTrue("no refused like of B is left", db.favoriteDao().getForServer(SERVER_B).none { it.refusalCode != null })
         assertEquals("the queued change without a server is kept", beforeLegacyFavorite, snapshot("favorite", "WHERE server_id IS NULL"))
         assertFalse(beforeLegacyFavorite.isEmpty())
         assertEquals("the server rows are not the purge's business", beforeServers, snapshot("server", ""))

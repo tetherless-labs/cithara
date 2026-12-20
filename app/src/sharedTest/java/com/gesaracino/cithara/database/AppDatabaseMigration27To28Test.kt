@@ -326,7 +326,12 @@ class AppDatabaseMigration27To28Test {
             .filter { it !in TABLES_CREATED_AFTER_V28 }
         return tables.associateWith { table ->
             // Version 36 dropped server.local_address, so only the columns both versions have are compared.
-            val columns = if (table == "server") "id, server_name, username, password, address, timestamp, low_security, client_cert, custom_headers" else "*"
+            // Version 37 added favorite.refusal_code (null for every migrated row): the same rule for the favorite table.
+            val columns = when (table) {
+                "server" -> "id, server_name, username, password, address, timestamp, low_security, client_cert, custom_headers"
+                "favorite" -> "timestamp, songId, albumId, artistId, toStar, server_id"
+                else -> "*"
+            }
             rows(db, "SELECT $columns FROM `$table`").map { row -> row.joinToString("|") { it ?: "<null>" } }.sorted()
         }
     }

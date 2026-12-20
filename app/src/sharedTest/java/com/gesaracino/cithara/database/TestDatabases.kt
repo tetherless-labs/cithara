@@ -31,7 +31,7 @@ object TestDatabases {
     /** A spec with no active server: the migration leaves the `''` rows to `LegacyPlaylistAssigner`. */
     fun noActiveServerSpec() = PlaylistServerScopeSpec { null }
 
-    /** A fresh in-memory [AppDatabase] (version 36, so neither the spec nor the manual migration runs). */
+    /** A fresh in-memory [AppDatabase] (version 37, so neither the spec nor the manual migration runs). */
     fun inMemory(context: Context): AppDatabase =
         Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .addAutoMigrationSpec(noActiveServerSpec())

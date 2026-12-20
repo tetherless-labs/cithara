@@ -76,7 +76,7 @@ interface LibraryAlbumDao {
     suspend fun storedStars(serverId: String, ids: List<String>): List<StoredStar>
 
     /** The queued likes of albums, oldest first (a row of another kind of item has a null album id). */
-    @Query("SELECT * FROM favorite WHERE server_id = :serverId AND albumId IN (:ids) ORDER BY timestamp")
+    @Query("SELECT * FROM favorite WHERE server_id = :serverId AND refusal_code IS NULL AND albumId IN (:ids) ORDER BY timestamp")
     suspend fun queuedAlbumLikes(serverId: String, ids: List<String>): List<Favorite>
 
     /**

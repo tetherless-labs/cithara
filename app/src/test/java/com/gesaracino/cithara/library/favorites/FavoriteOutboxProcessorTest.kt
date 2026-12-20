@@ -37,6 +37,8 @@ class FavoriteOutboxProcessorTest {
     }
 
     private class FakeFavoriteDao(rows: List<Favorite> = emptyList()) : FavoriteDao {
+        override fun markRefused(serverId: String, timestamp: Long, code: String): Int = 0
+        override fun clearRefusal(serverId: String, timestamp: Long): Int = 0
         override fun maxTimestamp(): Long = getAll().maxOfOrNull { it.timestamp } ?: 0L
         val rows = rows.toMutableList()
         var reads = 0

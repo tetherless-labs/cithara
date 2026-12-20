@@ -58,6 +58,14 @@ class PlaylistMetadataOutbox(
     private val playlistLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
     private fun playlistLock(server: String, id: String) = playlistLocks.computeIfAbsent(server + "\u0000" + id) { Mutex() }
 
+    /**
+     * The rows (operation id and revision) whose request, or reconciliation read, is out right now in this process.
+     * A row in `sending` is one too, durably; this adds the `uncertain` row being reconciled, which is not marked in
+     * the database. Retry and Discard answer "being sent" at once for these.
+     */
+    private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private fun flightKey(row: OutboxEntry) = row.operationId + ":" + row.revision
+
     /** Serialize the existing online track write against queued metadata without blocking enqueue. */
     suspend fun withTrackLock(server: String, id: String, work: suspend () -> Unit) =
         playlistLock(server, id).withLock { work() }
@@ -276,13 +284,17 @@ class PlaylistMetadataOutbox(
                         val id = aliasFromJson(db.librarySavedSongListDao().getSync(server, aliasKey(id))?.songsJson) ?: id
                         if (db.serverDao().getById(server) != null) {
                             val key = key(id)
-                            if (db.outboxDao().forKey(server, key).any { it.kind == DELETE }) return@withTransaction
+                            val queued = db.outboxDao().forKey(server, key)
+                            if (queued.any { it.kind == DELETE }) return@withTransaction
                             val previous = db.outboxDao().maxCreatedAt(server, key)
                             check(previous < Long.MAX_VALUE - 1)
                             val seq = maxOf(clock(), previous + 1)
                             val base = db.playlistDao().getAllSync(server).firstOrNull { it.id == id }
-                            val preservePublic = visibility == null && base?.isUniversal == true
-                            val intent = PlaylistMetadataIntent(id, name, visibility, null, preservePublic, base?.name, base?.isUniversal)
+                            // The visibility the playlist has for this change: the confirmed one, or the last queued change that
+                            // still stands. A refused change is neither, so a rename never carries it.
+                            val effective = effectiveVisibility(queued, base?.isUniversal)
+                            val preservePublic = visibility == null && effective == true
+                            val intent = PlaylistMetadataIntent(id, name, visibility, null, preservePublic, base?.name, effective)
                             if (name != null || visibility != null) {
                                 db.outboxDao().put(OutboxEntry(server, UUID.randomUUID().toString(), UUID.randomUUID().toString(),
                                     KIND, key, gson.toJson(intent), seq, seq, 0, OutboxProcessor.PENDING))
@@ -322,7 +334,12 @@ class PlaylistMetadataOutbox(
         it.kind in setOf(KIND, TRACKS, CREATE, DELETE) && it.state in setOf(OutboxProcessor.PENDING, OutboxProcessor.RETRY, OutboxProcessor.SENDING, OutboxProcessor.UNCERTAIN)
     }
 
-    /** A single in-process pass; no lock is held during the network response. */
+    /**
+     * A single in-process pass. Claim, send, commit: the row is claimed (`sending`, durably) in a short local section,
+     * the request runs with no lock held (neither [passMutex]'s peers nor the playlist's lock: a person's Discard, Retry,
+     * Drop-missing and Undo never wait for it), and its outcome is committed in a short local section against the claimed
+     * revision. [passMutex] serializes whole passes and is held for the pass, requests included; no user action takes it.
+     */
     suspend fun run(server: String): Boolean = passMutex.withLock {
         var retry = false
         val rows = db.outboxDao().forServer(server)
@@ -384,14 +401,21 @@ class PlaylistMetadataOutbox(
                 continue
             }
             var createdId: String? = null
-            val outcome = playlistLock(server, playlistId).withLock playlist@ {
+            var confirmed = false
+            val flight = flightKey(row)
+            try {
+            // The lock covers only this short local check; the request below runs outside it (claim, send, commit).
+            val claimed = playlistLock(server, playlistId).withLock {
                 var stillCurrent = false
                 changes.commitIfCurrentSuspending(server, epoch) {
                     val latest = db.outboxDao().get(server, row.operationId)
                     stillCurrent = latest?.revision == row.revision &&
                         (latest.state == OutboxProcessor.SENDING || latest.state == OutboxProcessor.UNCERTAIN)
                 }
-                if (!stillCurrent) return@playlist WriteResult.Uncertain(row.revision, "STALE_REVISION")
+                if (stillCurrent) inFlight.add(flight)
+                stillCurrent
+            }
+            val outcome = if (!claimed) WriteResult.Uncertain(row.revision, "STALE_REVISION") else {
                 withTimeoutOrNull(110_000) {
                     if (metadata != null) dispatch(server, epoch, row, metadata, prepared, state == OutboxProcessor.UNCERTAIN)
                     else if (tracks != null) dispatchTracks(server, epoch, row, tracks, prepared, state == OutboxProcessor.UNCERTAIN)
@@ -403,7 +427,6 @@ class PlaylistMetadataOutbox(
                 }
                     ?: WriteResult.Uncertain(row.revision, "TIMEOUT")
             }
-            var confirmed = false
             changes.commitIfCurrentSuspending(server, epoch) {
                 revisions.mutate(server) {
                     when (outcome) {
@@ -433,10 +456,12 @@ class PlaylistMetadataOutbox(
                             db.outboxDao().updateDelivery(server, row.operationId, row.revision, OutboxProcessor.AUTH, row.attempts, row.nextAttemptAt)
                             onAuthenticationRequired(server)
                         }
-                        is WriteResult.Refused -> {
+                        is WriteResult.Refused -> db.withTransaction {
                             db.outboxDao().updateDelivery(server, row.operationId, row.revision, OutboxProcessor.REFUSED, row.attempts, row.nextAttemptAt)
                             // Error 70 on a change to a playlist: the server no longer has it.
                             if (outcome.code == "SUBSONIC_70" && (row.kind == KIND || row.kind == TRACKS)) markMissing(server, playlistId)
+                            // A refused visibility is not the server's: the playlist shows the effective one again, the row stays listed.
+                            if (metadata != null) revertRefusedVisibility(server, row, metadata)
                         }
                         is WriteResult.Uncertain -> db.outboxDao().updateDelivery(server, row.operationId, row.revision,
                             if (row.kind == TRACKS || row.kind == CREATE) when (outcome.code) {
@@ -448,6 +473,7 @@ class PlaylistMetadataOutbox(
                     }
                 }
             }
+            } finally { inFlight.remove(flight) }
             if (confirmed) {
                 onConfirmed(server, epoch)
                 // This pass captured the old key and payloads before the atomic ID mapping.
@@ -455,6 +481,40 @@ class PlaylistMetadataOutbox(
             } else blocked.add(row.orderingKey)
         }
         retry
+    }
+
+    /**
+     * A visibility change the server refused is no longer shown as the playlist's visibility: the local
+     * projection goes back to the effective value (the last queued change that still stands, else the value the
+     * playlist had when the refused change was queued), and the changes queued behind it are re-based on it. The row
+     * stays listed (Retry, Discard). Only for the exact refused revision.
+     */
+    private suspend fun revertRefusedVisibility(server: String, row: OutboxEntry, intent: PlaylistMetadataIntent) {
+        if (intent.visibility == null) return
+        val current = db.outboxDao().get(server, row.operationId)
+        if (current == null || current.revision != row.revision || isEffective(current.state)) return
+        val rows = db.outboxDao().forKey(server, row.orderingKey)
+        (queuedVisibility(rows) ?: intent.baseVisibility)?.let { db.playlistDao().updateVisibility(server, intent.playlistId, it) }
+        repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1), intent.baseVisibility)
+    }
+
+    /**
+     * Re-bases the name and visibility rows queued after a visibility row that was refused, dropped or sent again: a
+     * rename carries `preservePublic` and a base visibility computed from what precedes it, so when what precedes it
+     * changes they are computed again, and a later rename can never send a visibility that was refused or discarded.
+     * [start] is the visibility in force just after the changed row. Rows already `sending` are left as they are.
+     */
+    private suspend fun repairFollowers(server: String, followers: List<OutboxEntry>, start: Boolean?) {
+        var visibility = start ?: return
+        for (follower in followers) {
+            if (follower.kind != KIND || follower.state == "review") continue
+            if (follower.state == OutboxProcessor.SENDING) break
+            val intent = parse(follower) ?: continue
+            val next = if (intent.visibility == null) intent.copy(preservePublic = visibility, baseVisibility = visibility)
+                else intent.copy(baseVisibility = visibility)
+            if (next != intent) db.outboxDao().put(follower.copy(payload = gson.toJson(next)))
+            if (intent.visibility != null && isEffective(follower.state)) visibility = intent.visibility
+        }
     }
 
     /**
@@ -550,7 +610,7 @@ class PlaylistMetadataOutbox(
                     db.withTransaction {
                         if (db.librarySavedSongListDao().getSync(server, PlaylistDetailStore.missingKey(id)) == null) return@withTransaction
                         val rows = db.outboxDao().forKey(server, key(id))
-                        if (rows.any { it.state == OutboxProcessor.SENDING }) return@withTransaction
+                        if (rows.any { it.state == OutboxProcessor.SENDING || flightKey(it) in inFlight }) return@withTransaction
                         for (row in rows) db.outboxDao().acknowledge(server, row.operationId, row.revision)
                         removePlaylistLocally(server, id)
                         done = true
@@ -568,16 +628,29 @@ class PlaylistMetadataOutbox(
      * is in another state. Whether a new attempt is safe is the caller's decision.
      */
     suspend fun retry(entry: OutboxEntry, epoch: Long): Boolean = playlistLock(entry.serverId, playlistIdOf(entry)).withLock {
+        // A row whose request or reconciliation is out right now is being sent: it answers at once, it is not requeued.
+        if (flightKey(entry) in inFlight) return@withLock false
         var requeued = false
         changes.commitIfCurrentSuspending(entry.serverId, epoch) {
             revisions.mutate(entry.serverId) {
                 withContext(dispatchers.io) {
-                    requeued = db.outboxDao().requeue(entry.serverId, entry.operationId, entry.revision, clock(), UUID.randomUUID().toString()) == 1
+                    db.withTransaction {
+                        requeued = db.outboxDao().requeue(entry.serverId, entry.operationId, entry.revision, clock(), UUID.randomUUID().toString()) == 1
+                        if (requeued && entry.kind == KIND) reapplyRetriedVisibility(entry)
+                    }
                 }
             }
         }
         if (requeued) onEnqueued()
         requeued
+    }
+
+    /** An explicit Retry of a refused visibility change makes it the effective one again (the person asked to send it). */
+    private suspend fun reapplyRetriedVisibility(entry: OutboxEntry) {
+        val intent = parse(entry)?.takeIf { it.visibility != null } ?: return
+        val rows = db.outboxDao().forKey(entry.serverId, entry.orderingKey)
+        queuedVisibility(rows)?.let { db.playlistDao().updateVisibility(entry.serverId, intent.playlistId, it) }
+        repairFollowers(entry.serverId, rows.dropWhile { it.operationId != entry.operationId }.drop(1), intent.visibility)
     }
 
     /**
@@ -610,13 +683,20 @@ class PlaylistMetadataOutbox(
                                 KIND, DELETE -> listOf(row)
                                 else -> return@withTransaction
                             }
-                            if (doomed.any { it.state == OutboxProcessor.SENDING }) return@withTransaction
+                            // Being sent (or reconciled) right now: it answers at once, nothing is cancelled that may be applied.
+                            if (doomed.any { it.state == OutboxProcessor.SENDING || flightKey(it) in inFlight }) return@withTransaction
                             for (gone in doomed) db.outboxDao().acknowledge(server, gone.operationId, gone.revision)
                             if (row.kind == CREATE) {
                                 removePlaylistLocally(server, id)
                             } else {
                                 val remaining = db.outboxDao().forKey(server, entry.orderingKey).filter { it.state != "review" }
-                                if (row.kind == KIND) restoreMetadata(server, id, doomed, remaining)
+                                if (row.kind == KIND) {
+                                    restoreMetadata(server, id, doomed, remaining)
+                                    // What was queued after a dropped visibility change is re-based on what is in force without it.
+                                    parse(row)?.takeIf { it.visibility != null }?.let { gone ->
+                                        repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1), gone.baseVisibility)
+                                    }
+                                }
                                 if (row.kind == TRACKS || row.kind == TRACKS_BLOCKED) restoreTracks(server, id, remaining)
                             }
                             done = true
@@ -637,7 +717,7 @@ class PlaylistMetadataOutbox(
         val left = remaining.filter { it.kind == KIND }.mapNotNull(::parse)
         val before = dropped.filter { it.kind == KIND }.mapNotNull(::parse)
         val name = left.lastOrNull { it.name != null }?.name ?: before.firstNotNullOfOrNull { it.baseName }
-        val visibility = left.lastOrNull { it.visibility != null }?.visibility ?: before.firstNotNullOfOrNull { it.baseVisibility }
+        val visibility = queuedVisibility(remaining) ?: before.firstNotNullOfOrNull { it.baseVisibility }
         if (name != null) db.playlistDao().updateName(server, id, name)
         if (visibility != null) db.playlistDao().updateVisibility(server, id, visibility)
     }
@@ -689,8 +769,11 @@ class PlaylistMetadataOutbox(
         if (uncertain) return@coroutineScope WriteResult.Uncertain(row.revision, "AMBIGUOUS_CREATE") to null
         val response = try { client.playlistClient.playlistsFresh.awaitResponse() }
             catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-        if (response == null || response.raw().networkResponse == null || response.raw().cacheResponse != null ||
-            ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok) return@coroutineScope WriteResult.Retryable(row.revision, "READ_FAILED") to null
+        if (response == null || response.raw().networkResponse == null || response.raw().cacheResponse != null)
+            return@coroutineScope WriteResult.Retryable(row.revision, "READ_FAILED") to null
+        // Nothing was written yet: the read's failure is classified by what the server said, not always retried.
+        val readOutcome = ApiOutcomeClassifier.DEFAULT.classify(response)
+        if (readOutcome !is ApiOutcome.Ok) return@coroutineScope OutboxWriteClient.classifyPreRead(row.revision, readOutcome) to null
         val envelope = response.body()?.subsonicResponse?.playlists
             ?: return@coroutineScope WriteResult.Retryable(row.revision, "READ_FAILED") to null
         val playlists = envelope.playlists.orEmpty()
@@ -777,8 +860,9 @@ class PlaylistMetadataOutbox(
     }
 
     suspend fun adoptCreateCandidate(server: String, epoch: Long, temporaryId: String, operationId: String,
-        revision: String, candidateId: String, expectedDelete: Boolean): Boolean = playlistLock(server, temporaryId).withLock {
-        if (candidateId.isBlank() || candidateId.startsWith("local-playlist:")) return@withLock false
+        revision: String, candidateId: String, expectedDelete: Boolean): Boolean = kotlin.run adopt@ {
+        // No lock across the candidate read: the commit checks the exact head, revision and state, and takes the lock only for itself.
+        if (candidateId.isBlank() || candidateId.startsWith("local-playlist:")) return@adopt false
         var client: Subsonic? = null
         var selected: OutboxEntry? = null
         changes.commitIfCurrentSuspending(server, epoch) {
@@ -788,16 +872,16 @@ class PlaylistMetadataOutbox(
                 client = writer.prepare(server)
             }
         }
-        val row = selected ?: return@withLock false
-        val intent = try { gson.fromJson(row.payload, PlaylistCreateIntent::class.java) } catch (_: RuntimeException) { null } ?: return@withLock false
+        val row = selected ?: return@adopt false
+        val intent = try { gson.fromJson(row.payload, PlaylistCreateIntent::class.java) } catch (_: RuntimeException) { null } ?: return@adopt false
         val response = try { withTimeoutOrNull(110_000) { client?.playlistClient?.getPlaylistFresh(candidateId)?.awaitResponse() } }
-            catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return@withLock false
+            catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return@adopt false
         if (response.raw().networkResponse == null || response.raw().cacheResponse != null ||
-            ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok) return@withLock false
-        val candidate = response.body()?.subsonicResponse?.playlist ?: return@withLock false
-        if (candidate.id != candidateId || !com.gesaracino.cithara.repository.PlaylistServerRules.sameName(candidate.name, intent.name)) return@withLock false
+            ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok) return@adopt false
+        val candidate = response.body()?.subsonicResponse?.playlist ?: return@adopt false
+        if (candidate.id != candidateId || !com.gesaracino.cithara.repository.PlaylistServerRules.sameName(candidate.name, intent.name)) return@adopt false
         var changed = false
-        changes.commitIfCurrentSuspending(server, epoch) {
+        playlistLock(server, temporaryId).withLock { changes.commitIfCurrentSuspending(server, epoch) {
             revisions.mutate(server) {
                 db.withTransaction {
                     val rows = db.outboxDao().forKey(server, key(temporaryId))
@@ -807,7 +891,7 @@ class PlaylistMetadataOutbox(
                         changed = mapCreatedPlaylist(server, head, intent, candidateId)
                 }
             }
-        }
+        } }
         if (changed) { onConfirmed(server, epoch); onEnqueued() }
         changed
     }
@@ -827,7 +911,9 @@ class PlaylistMetadataOutbox(
                 val readOutcome = ApiOutcomeClassifier.DEFAULT.classify(response)
                 // Error 70: the server no longer has the playlist. Refused (and marked missing), not retried for ever.
                 if (readOutcome is ApiOutcome.NotFound) return@async WriteResult.Refused(row.revision, "SUBSONIC_70")
-                if (readOutcome !is ApiOutcome.Ok) return@async WriteResult.Retryable(row.revision, "READ_FAILED")
+                // Nothing was written yet: classified by what the server said. 50 and the like are refusals, 40 and
+                // 44 (and HTTP 401) need a sign-in; only a failure that may pass is retried.
+                if (readOutcome !is ApiOutcome.Ok) return@async OutboxWriteClient.classifyPreRead(row.revision, readOutcome)
                 val fresh = response.body()?.subsonicResponse?.playlist ?: return@async WriteResult.Retryable(row.revision, "READ_FAILED")
                 val current = fresh.entries.orEmpty()
                 if (fresh.id != intent.playlistId || fresh.songCount != current.size || current.any { it.id.isBlank() }) {
@@ -946,7 +1032,8 @@ class PlaylistMetadataOutbox(
     suspend fun resolve(server: String, epoch: Long, id: String, operationId: String, revision: String, applyMine: Boolean, displayedGroup: List<String>? = null,
         /** Called when the fresh read said the playlist no longer exists and "Use server version" removed it. */
         onGone: () -> Unit = {}): Boolean =
-        playlistLock(server, id).withLock resolution@ {
+        // No lock across the fresh read: the commits below check the exact group and revisions, and take the lock only for themselves.
+        kotlin.run resolution@ {
             var selected: OutboxEntry? = null
             var client: Subsonic? = null
             var group: List<OutboxEntry> = emptyList()
@@ -973,7 +1060,7 @@ class PlaylistMetadataOutbox(
                 // The server no longer has the playlist (error 70). "Use server version" means "no playlist":
                 // the queued changes are dropped with it. "Apply my edit" cannot apply; the card says why.
                 var gone = false
-                changes.commitIfCurrentSuspending(server, epoch) {
+                playlistLock(server, id).withLock { changes.commitIfCurrentSuspending(server, epoch) {
                     revisions.mutate(server) {
                         db.withTransaction {
                             val rows = db.outboxDao().forKey(server, key(id))
@@ -988,7 +1075,7 @@ class PlaylistMetadataOutbox(
                             }
                         }
                     }
-                }
+                } }
                 if (gone) { onConfirmed(server, epoch); onGone() }
                 return@resolution gone
             }
@@ -999,7 +1086,7 @@ class PlaylistMetadataOutbox(
             val complete = fresh.songCount == remoteTracks.size && remoteTracks.none { it.id.isBlank() }
             if (!complete) return@resolution false
             var changed = false
-            changes.commitIfCurrentSuspending(server, epoch) {
+            playlistLock(server, id).withLock { changes.commitIfCurrentSuspending(server, epoch) {
                 revisions.mutate(server) {
                     db.withTransaction {
                         val head = db.outboxDao().forKey(server, key(id)).firstOrNull()
@@ -1081,7 +1168,7 @@ class PlaylistMetadataOutbox(
                         val metadata = remaining.filter { it.kind == KIND }.mapNotNull(::parse)
                         val name = metadata.lastOrNull { it.name != null }?.name ?: fresh.name
                         if (name != null) db.playlistDao().updateName(server, id, name)
-                        val visibility = metadata.lastOrNull { it.visibility != null }?.visibility ?: fresh.isUniversal
+                        val visibility = queuedVisibility(remaining) ?: fresh.isUniversal
                         if (visibility != null) db.playlistDao().updateVisibility(server, id, visibility)
                         val trackRow = remaining.lastOrNull { it.kind == TRACKS || it.kind == TRACKS_BLOCKED }
                         val projection = when (trackRow?.kind) {
@@ -1096,7 +1183,7 @@ class PlaylistMetadataOutbox(
                         changed = true
                     }
                 }
-            }
+            } }
             if (changed) { if (applyMine) onEnqueued() else onConfirmed(server, epoch) }
             changed
         }
@@ -1141,6 +1228,38 @@ class PlaylistMetadataOutbox(
     }
 
     companion object {
+        /**
+         * The states of a metadata row whose intent is not the playlist's effective one: `review` (held for
+         * the person), `refused` (the server said no: the row waits for Retry or Discard), and the conflict and
+         * blocked states (the playlist is missing on the server or the change cannot be judged). Their name and
+         * visibility never overlay what the server says, never become the local projection and are never carried by a
+         * later rename. `pending`, `retry`, `sending`, `uncertain` (the server may have applied it) and `auth` (it
+         * resumes after sign-in) are effective.
+         */
+        val NON_EFFECTIVE_STATES = setOf("review", OutboxProcessor.REFUSED, "conflict", "conflict_visibility", "conflict_empty", "blocked")
+        fun isEffective(state: String) = state !in NON_EFFECTIVE_STATES
+
+        private val intentGson = Gson()
+        private fun intentOf(row: OutboxEntry): PlaylistMetadataIntent? = try {
+            intentGson.fromJson(row.payload, PlaylistMetadataIntent::class.java)?.takeIf { !it.playlistId.isNullOrBlank() }
+        } catch (_: RuntimeException) { null }
+
+        /** The visibility of the last queued metadata change that still stands, or null when none does. [rows] are in send order. */
+        fun queuedVisibility(rows: List<OutboxEntry>): Boolean? =
+            rows.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull { intentOf(it)?.visibility }.lastOrNull()
+
+        /**
+         * The visibility a change queued now builds on: the last queued change that still stands; else, when only
+         * refused or conflicting visibility changes are queued, the value the playlist had before the first of them
+         * (the confirmed one, whatever the local projection shows); else [local].
+         */
+        fun effectiveVisibility(rows: List<OutboxEntry>, local: Boolean?): Boolean? {
+            queuedVisibility(rows)?.let { return it }
+            return rows.filter { it.kind == KIND && it.state != "review" }.firstNotNullOfOrNull { row ->
+                intentOf(row)?.takeIf { it.visibility != null }?.baseVisibility
+            } ?: local
+        }
+
         /** The states of a deletion that Undo can still take back (it is not being sent and was not refused). */
         private val UNDOABLE_STATES = setOf(OutboxProcessor.PENDING, OutboxProcessor.RETRY, OutboxProcessor.AUTH)
 

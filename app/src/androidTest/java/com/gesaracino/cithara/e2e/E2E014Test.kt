@@ -795,6 +795,8 @@ class E2E014Test {
         val resources = instrumentation.targetContext.resources
         fun pageCount(count: Int) = resources.getQuantityString(R.plurals.playlist_song_count_plural, count, count)
         Ui.await("the projected page count", Ui.id("playlist_song_count_label", pageCount(1)))
+        // The page can show an empty list for a moment after an offline removal: wait for the projection, bounded.
+        Ui.until("the page to show the remaining song", Ui.SCREEN_TIMEOUT_MS) { page.visibleTrackTitles() == listOf(SONG_C) }
         assertEquals("the page retains the remaining song", listOf(SONG_C), page.visibleTrackTitles())
 
         fun catalogueHasCount(count: Int): Boolean {
@@ -861,6 +863,8 @@ class E2E014Test {
             SongMenu.removeFromPlaylist()
             Ui.awaitGone("the removed song", Ui.id("search_result_song_title_text_view", title), Ui.SCREEN_TIMEOUT_MS)
         }
+        // The page can show an empty list for a moment after an offline removal: wait for the projection, bounded.
+        Ui.until("the page to show the remaining song", Ui.SCREEN_TIMEOUT_MS) { page.visibleTrackTitles() == listOf(SONG_C) }
         assertEquals(listOf(SONG_C), page.visibleTrackTitles())
         fun pendingRows() = kotlinx.coroutines.runBlocking {
             AppDatabase.getInstance().outboxDao().forKey(

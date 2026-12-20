@@ -33,6 +33,11 @@ class PlaylistCatalogueStore(private val dao: PlaylistCatalogueDao, private val 
         val overlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && it.state != "review" }.mapNotNull { row ->
             try { gson.fromJson(row.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null }
         }.groupBy { it.playlistId }
+        // A refused or conflicting visibility change is not the server's value and not the effective one: it stays
+        // in the pending list (Retry, Discard) and never overlays the server's visibility here.
+        val visibilityOverlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && PlaylistMetadataOutbox.isEffective(it.state) }.mapNotNull { row ->
+            try { gson.fromJson(row.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null }
+        }.groupBy { it.playlistId }
         val remoteIds = incoming.mapTo(HashSet()) { it.id }
         cached.values.filter { it.id !in remoteIds && it.id !in overlays && it.id !in trackIds && it.id !in creates }.forEach {
             deleteSnapshot(serverId, it.id)
@@ -44,7 +49,7 @@ class PlaylistCatalogueStore(private val dao: PlaylistCatalogueDao, private val 
         val rows = incoming.filter { it.id !in deletes }.map { remote ->
             val edits = overlays[remote.id].orEmpty()
             val pendingName = edits.lastOrNull { it.name != null }?.name
-            val pendingVisibility = edits.lastOrNull { it.visibility != null }?.visibility
+            val pendingVisibility = visibilityOverlays[remote.id].orEmpty().lastOrNull { it.visibility != null }?.visibility
             Playlist(remote.id, pendingName ?: remote.name, remote.duration, remote.coverArtId).apply {
                 comment = remote.comment
                 owner = remote.owner

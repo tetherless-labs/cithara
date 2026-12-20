@@ -489,6 +489,12 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             playlist.setDuration(fresh.getDuration());
         }
         publishedSequence = sequence;
+        if (tracksPending && pendingTracks == null && songs.isEmpty() && songLiveList.getValue() != null
+                && !songLiveList.getValue().isEmpty()) {
+            // Track changes are queued but their saved projection has not reached the page yet: an empty answer is
+            // not what the person's changes leave, so the list on screen stays until the projection emits.
+            return true;
+        }
         songLiveList.setValue(tracksPending && pendingTracks != null ? new ArrayList<>(pendingTracks) : songs);
         return true;
     }

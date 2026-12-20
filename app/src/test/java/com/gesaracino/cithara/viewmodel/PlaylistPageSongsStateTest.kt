@@ -1174,4 +1174,32 @@ class PlaylistPageSongsStateTest {
         assertEquals(listOf("draft"), ids(viewModel.songs().value))
     }
 
+
+    @Test
+    fun anEmptyAnswerDoesNotReplaceTheListOnScreenWhileQueuedTrackChangesHaveNoProjectionYet() {
+        open()
+        opens[0].answer(songs("a", "b", "c"))
+
+        // A track removal was queued offline: the page knows the change is pending, but the saved projection has not
+        // emitted yet. A read that ends meanwhile answers with the list from before it (an empty flash).
+        viewModel.setPendingTracks(null, true, "tracks:1")
+        viewModel.refreshSongs()
+        opens[1].answer(emptyList())
+
+        assertEquals("the list stays until the projection emits", listOf("a", "b", "c"), ids(viewModel.songs().value))
+        assertEquals(SectionState.DATA, state)
+
+        viewModel.setPendingTracks(songs("b", "c"), true, "tracks:1")
+        assertEquals(listOf("b", "c"), ids(viewModel.songs().value))
+    }
+
+    @Test
+    fun anEmptyAnswerStillShowsWhenNoTrackChangeIsPending() {
+        open()
+        opens[0].answer(songs("a", "b"))
+        viewModel.refreshSongs()
+        opens[1].answer(emptyList())
+        assertEquals(emptyList<String>(), ids(viewModel.songs().value))
+        assertEquals(SectionState.EMPTY, state)
+    }
 }

@@ -10,6 +10,7 @@ import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.library.outbox.OutboxDelivery
 import com.gesaracino.cithara.library.outbox.OutboxHandler
+import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
 import com.gesaracino.cithara.library.outbox.WriteOperation
@@ -30,6 +31,8 @@ class BookmarkDeletionOutbox(
     private val writer: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult,
     private val clearCompleted: (String, String, String, String?) -> Boolean = Preferences::clearCompletedResumePoint,
     private val readBookmarks: suspend (String) -> RemoteResult<List<Bookmark>>? = { null },
+    /** Called when the deletion is acknowledged: older bookmark reads must not merge. */
+    private val invalidateReads: (String) -> Unit = Preferences::invalidateResumeReads,
 ) : OutboxHandler {
     constructor(db: AppDatabase, store: OutboxStore, changes: ServerChangeCounter, writer: OutboxWriteClient,
         factory: LibraryRemoteDataSourceFactory) : this(db, store, changes, writer::send,
@@ -65,11 +68,14 @@ class BookmarkDeletionOutbox(
         return false
     }
 
+    /** A refused deletion is not the person's wish being carried out: its bookmark shows again (the refusal is listed). */
+    private fun hides(entry: OutboxEntry) = entry.kind == kind && entry.state != OutboxProcessor.REFUSED
+
     suspend fun hiddenBookmarkIds(server: String): Set<String> = db.outboxDao().forServer(server)
-        .asSequence().filter { it.kind == kind }.map { parse(it).bookmarkId }.toSet()
+        .asSequence().filter(::hides).map { parse(it).bookmarkId }.toSet()
 
     suspend fun visiblePoints(server: String, points: List<Preferences.ResumePoint>): List<Preferences.ResumePoint> {
-        val tombstones = db.outboxDao().forServer(server).filter { it.kind == kind }.associateBy { parse(it).bookmarkId }
+        val tombstones = db.outboxDao().forServer(server).filter(::hides).associateBy { parse(it).bookmarkId }
         return points.filter { point ->
             val row = tombstones[point.bookmarkId ?: point.id]
             row == null || mayReplace(row, point)
@@ -96,6 +102,12 @@ class BookmarkDeletionOutbox(
         return if (result is WriteResult.Uncertain) WriteResult.Retryable(entry.revision, result.code) else result
     }
     override suspend fun reconcile(entry: OutboxEntry): WriteResult = send(entry)
+
+    /**
+     * The row is about to go: a bookmark read that started while the tombstone hid the bookmark may still list it, and
+     * once the row is gone nothing would hide it. Reads that started before this point are made outdated.
+     */
+    override suspend fun confirmed(entry: OutboxEntry) = invalidateReads(entry.serverId)
 
     /**
      * Drops a queued deletion on the person's request. Its tombstone is the row, so the bookmark shows again

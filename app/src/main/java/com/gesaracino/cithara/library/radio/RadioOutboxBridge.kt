@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.library.LibraryGraph
+import com.gesaracino.cithara.library.outbox.ServerAnswer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -29,9 +30,8 @@ object RadioOutboxBridge {
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
             main.post {
-                LibraryGraph.serverChangeCounter.deliverIfCurrent(server, epoch) {
-                    if (com.gesaracino.cithara.library.server.ActiveServer.current() == server) done.accept(result)
-                }
+                // Always answered: a changed server or epoch answers false, so the editor's Save is enabled again.
+                ServerAnswer.deliver(LibraryGraph.serverChangeCounter, com.gesaracino.cithara.library.server.ActiveServer::current, server, epoch, result, done)
                 if (result) { LibraryGraph.requestOutboxWork() }
             }
         }
@@ -50,7 +50,7 @@ object RadioOutboxBridge {
             val result = try { LibraryGraph.radioOutbox.discard(server, epoch, key, revision) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
             main.post {
-                if (com.gesaracino.cithara.library.server.ActiveServer.current() == server) done.accept(result)
+                done.accept(com.gesaracino.cithara.library.server.ActiveServer.current() == server && result)
             }
         }
     }
@@ -68,7 +68,7 @@ object RadioOutboxBridge {
             val result = try { LibraryGraph.radioOutbox.keepOnDevice(server, epoch, key, revision) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
             main.post {
-                if (com.gesaracino.cithara.library.server.ActiveServer.current() == server) done.accept(result)
+                done.accept(com.gesaracino.cithara.library.server.ActiveServer.current() == server && result)
             }
         }
     }
@@ -79,9 +79,8 @@ object RadioOutboxBridge {
             val result = try { LibraryGraph.radioOutbox.resolveCandidate(server, epoch, key, revision) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
             main.post {
-                LibraryGraph.serverChangeCounter.deliverIfCurrent(server, epoch) {
-                    if (com.gesaracino.cithara.library.server.ActiveServer.current() == server) done.accept(result)
-                }
+                // Always answered: a changed server or epoch answers false, so the editor's Save is enabled again.
+                ServerAnswer.deliver(LibraryGraph.serverChangeCounter, com.gesaracino.cithara.library.server.ActiveServer::current, server, epoch, result, done)
                 if (result) { LibraryGraph.requestOutboxWork() }
             }
         }

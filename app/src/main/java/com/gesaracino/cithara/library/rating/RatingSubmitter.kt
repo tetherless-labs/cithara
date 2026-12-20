@@ -5,6 +5,7 @@ import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.library.LibraryGraph
+import com.gesaracino.cithara.library.outbox.ServerAnswer
 import com.gesaracino.cithara.library.server.ActiveServer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineStart
@@ -53,9 +54,7 @@ object RatingSubmitter : RatingSubmission {
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
               catch (_: Exception) { false }
             withContext(DefaultDispatcherProvider.main) {
-                LibraryGraph.serverChangeCounter.deliverIfCurrent(server, epoch, Runnable {
-                    if (ActiveServer.current() == server) result.accept(saved)
-                })
+                ServerAnswer.deliver(LibraryGraph.serverChangeCounter, ActiveServer::current, server, epoch, saved, result)
             }
           }
         }

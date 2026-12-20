@@ -80,15 +80,24 @@ object RadioDeliveryReason {
 }
 
 /**
+ * Whether a creation's request may have been dispatched: its marker is true, or absent (a row of an older version, which
+ * says nothing), or the dispatched station is recorded. Only the marker false is proof that nothing was sent.
+ */
+private fun mayHaveBeenDispatched(value: RadioIntent) = value.sent != null || (value.action == "create" && value.dispatched != false)
+
+/**
  * The one rule of "Keep on this device", for the button and for [RadioOutbox.keepOnDevice]: a new station may be kept
  * only when no attempt can have created it on the server. A refused creation whose request was dispatched ([sent])
  * qualifies only when its reason guarantees that the server did not create the station (a permission refusal or a
  * refusal after sending); one with no reason is an old row whose write may have been read as "not supported" while the
  * server created the station, so it is treated as sent, in every state. A creation that was never dispatched, one
- * waiting for sign-in (a dispatched one only when the answer said "sign in") and one waiting on a server problem qualify.
+ * waiting for sign-in (a dispatched one only when the answer said "sign in") qualify; one waiting on a server problem qualifies only when it was never dispatched.
  */
 object RadioKeepOnDevice {
-    /** [state] is the outbox state (without a deletion prefix); [action] is `create`, `update` or `delete`. */
+    /**
+     * [state] is the outbox state (without a deletion prefix); [action] is `create`, `update` or `delete`. [sent] is
+     * [mayHaveBeenDispatched]: false only for a creation that was provably never dispatched.
+     */
     @JvmStatic
     fun allowed(action: String?, state: String?, reason: String?, sent: Boolean): Boolean {
         if (action != "create") return false
@@ -98,8 +107,10 @@ object RadioKeepOnDevice {
             OutboxProcessor.REFUSED -> !sent || reason == RadioDeliveryReason.PERMISSION_AFTER_SEND || reason == RadioDeliveryReason.REFUSED_AFTER_SEND
             // A dispatched creation waiting for sign-in needs the reason that says the server did nothing.
             OutboxProcessor.AUTH -> !sent || reason == RadioDeliveryReason.AUTHENTICATION_AFTER_SEND
-            // The reason says that no write was dispatched: the list read failed.
-            OutboxProcessor.RETRY -> RadioDeliveryReason.normalize(reason) == RadioDeliveryReason.SERVER_PROBLEM
+            // The reason says that no write was dispatched (the list read failed), which only a creation that was provably
+            // never dispatched can say: a dispatched or legacy one (an edit clears its reason, a failed read stores a new one)
+            // may have been created by the attempt that was sent before.
+            OutboxProcessor.RETRY -> !sent && RadioDeliveryReason.normalize(reason) == RadioDeliveryReason.SERVER_PROBLEM
             else -> false
         }
     }
@@ -434,7 +445,7 @@ class RadioOutbox(
                 if (row.kind != kind || row.revision != revision) return@withTransaction
                 val value = try { parse(row) } catch (_: Exception) { return@withTransaction }
                 if (value.action != CREATE || value.deleteAfterCreate) return@withTransaction
-                if (!RadioKeepOnDevice.allowed(value.action, row.state, value.reason, value.sent != null)) return@withTransaction
+                if (!RadioKeepOnDevice.allowed(value.action, row.state, value.reason, mayHaveBeenDispatched(value))) return@withTransaction
                 val homepage = normalHomepage(value.homepage)
                 val stations = db.internetRadioStationDao()
                 val existing = stations.getLocal().any {
@@ -517,7 +528,7 @@ class RadioOutbox(
                 station.pendingCandidate = value.candidateId
                 station.pendingReason = RadioDeliveryReason.normalize(value.reason)
                 station.pendingAction = value.action
-                station.pendingSent = value.sent != null
+                station.pendingSent = mayHaveBeenDispatched(value)
                 stations[id] = station
             }
             return stations.values.sortedBy { it.name.orEmpty().lowercase() }

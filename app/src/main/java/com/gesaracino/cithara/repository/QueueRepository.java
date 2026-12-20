@@ -101,12 +101,25 @@ public class QueueRepository {
 
         Log.d(TAG, "Getting play queue from server...");
 
+        // The server and its epoch are captured with the request: the answer of a server that was left (or whose library
+        // was replaced) meanwhile is not a queue to load into the player.
+        String server = server();
+        long epoch = server == null ? 0L : com.gesaracino.cithara.library.LibraryGraph.getServerChangeCounter().current(server);
+
         App.getSubsonicClientInstance(false)
                 .getBookmarksClient()
                 .getPlayQueue()
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                        if (!stillCurrent(server, epoch, () -> deliver(response))) {
+                            Log.d(TAG, "Play queue answer of a replaced server dropped");
+                            if (onOutcome != null) onOutcome.accept(ActionResult.FAILED);
+                            playQueue.setValue(null);
+                        }
+                    }
+
+                    private void deliver(Response<ApiResponse> response) {
                         if (response.isSuccessful() && response.body() != null
                                 && response.body().getSubsonicResponse() != null
                                 && response.body().getSubsonicResponse().getPlayQueue() != null) {
@@ -133,6 +146,13 @@ public class QueueRepository {
                 });
 
         return playQueue;
+    }
+
+    /** Runs [action] only when [server] is still the active one and its epoch is [epoch]; false otherwise. No server: it runs. */
+    private boolean stillCurrent(@Nullable String server, long epoch, Runnable action) {
+        if (server == null) { action.run(); return true; }
+        if (!server.equals(activeServer.get())) return false;
+        return com.gesaracino.cithara.library.LibraryGraph.getServerChangeCounter().deliverIfCurrent(server, epoch, action);
     }
 
     /**

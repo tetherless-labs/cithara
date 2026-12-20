@@ -25,6 +25,6 @@ class InternetRadioStation @JvmOverloads constructor(
     var pendingReason: String? = null,
     /** What the queued change does: `create`, `update` or `delete`; null when there is no queued change. */
     var pendingAction: String? = null,
-    /** The queued creation was dispatched to the server at least once (its write may have been applied). */
+    /** The queued creation may have been dispatched to the server (its marker is true or absent, or its station was recorded): its write may have been applied. */
     var pendingSent: Boolean = false,
 ) : Parcelable

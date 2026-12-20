@@ -378,6 +378,17 @@ object Preferences {
         resumeInvalidations[server] = serverResumeInvalidation(server) + 1
     }
 
+    /**
+     * Makes every bookmark read that started before now outdated for [server] (its merge changes nothing), without touching
+     * the saved points: the acknowledgement of a bookmark deletion calls it, so a read that raced the deletion and still
+     * lists the bookmark cannot bring the finished item back once the deletion's row is gone.
+     */
+    @JvmStatic
+    @Synchronized
+    fun invalidateResumeReads(server: String) {
+        invalidateQueuedResumeReads(server)
+    }
+
     private fun bumpResumeGeneration(server: String) {
         resumeGenerations[server] = (resumeGenerations[server] ?: 0L) + 1
     }
@@ -479,7 +490,11 @@ object Preferences {
         return true
     }
 
-    /** Invalidate reads even when the point is absent, and remove all known aliases. */
+    /**
+     * Invalidate reads even when the point is absent, and remove all known aliases. The removal is durable when this
+     * returns: a finished item that has no bookmark (nothing on a server to bring it back) must not reappear in Continue
+     * Listening after the process is killed before an asynchronous write reached the disk. Background threads only.
+     */
     @JvmStatic
     @Synchronized
     fun clearResumePointFor(server: String, id: String, bookmarkId: String?): Boolean {
@@ -489,7 +504,7 @@ object Preferences {
         val removed = pts.entries.removeAll { (_, p) ->
             p.serverId == server && (p.id == id || (bookmarkId != null && (p.bookmarkId ?: p.id) == bookmarkId))
         }
-        if (removed) writeResumePoints(pts)
+        if (removed) writeResumePoints(pts, synchronous = true)
         return removed
     }
 

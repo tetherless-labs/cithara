@@ -8,6 +8,8 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 - Podcast episodes can be downloaded to the phone from the episode menu. Downloaded episodes are listed in Downloads under their channel and play offline.
 - "Keep on this device" for a new radio station that the server did not take: the station is kept in your own stations on the phone and the waiting change is dropped.
+- A like or unlike that the server refuses for good (for example, your account is not allowed to) stays in "Changes waiting to sync" as "Not accepted", with Retry and Discard. The heart goes back to what the server has, and the app stops sending it by itself.
+- Podcast channels you add or remove show at once: a removed channel or episode disappears from the lists, and an added channel appears as "waiting to sync" until the server has it. They stay through refreshes and restarts.
 
 ### Changed
 
@@ -33,6 +35,18 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - Changes are saved at once, even while the server is slow to answer another change: likes, ratings, bookmarks, radio stations, playlists, shares, podcasts and the play queue. Closing the app right after a change no longer loses it.
 - Editing or deleting a server no longer waits for an upload that is still going on.
 - Resume positions are saved at once, without waiting for the server's bookmarks.
+- A playlist visibility change that the server refuses is no longer shown as the playlist's visibility, and a later rename does not send it again. It stays in the waiting changes as "Not accepted".
+- Retry and Discard on a playlist change that is being sent answer at once, instead of waiting for the server.
+- A change the server answers with "forbidden" (403) is listed as "Not accepted" instead of asking you to sign in again, and so is a like or unlike. A radio change still asks you to sign in.
+- A bookmark deletion that the server refuses shows the bookmark again.
+
+### Fixed
+
+- A finished item no longer comes back in Continue listening after its bookmark is deleted, or when the app is closed right after you clear its resume position.
+- "Keep on this device" is no longer offered for a radio station that the server may already have created.
+- The radio editor's Save and a rating are released when you switch server while they wait, instead of staying busy.
+- Loading the play queue right after switching server no longer loads the old server's queue.
+- Opening a playlist while changes to its tracks are waiting no longer briefly shows it empty.
 
 ### Removed
 

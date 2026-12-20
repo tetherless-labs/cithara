@@ -230,6 +230,36 @@ class OutboxWriteClient internal constructor(
         }
 
         /**
+         * What a failed read that precedes a write says. Nothing was written yet, so a failure that may
+         * pass (no answer, a server fault, a gateway, a malformed or generic answer) is retryable: [WriteResult.Retryable]
+         * instead of the post-dispatch [WriteResult.Uncertain] of [classify], and so is an inconclusive "not supported". Credentials, permission and client errors
+         * keep the classification of [classify]: sign-in (40, 44, 41, 42, HTTP 401), refusal (50, 43, 10, 20, 30, 70, other
+         * 4xx), never retried endlessly.
+         */
+        internal fun classifyPreRead(revision: String, outcome: ApiOutcome): WriteResult =
+            // An inconclusive "not supported" (a 404 or 501 without a Subsonic body) may be a proxy's answer and nothing was written: retry.
+            if (outcome == ApiOutcome.NotSupported) WriteResult.Retryable(revision, "READ_FAILED")
+            else when (val result = classify(revision, outcome)) {
+                is WriteResult.Uncertain -> WriteResult.Retryable(revision, "READ_FAILED")
+                else -> result
+            }
+
+        /**
+         * How an answer to a write is classified. Reference: Subsonic REST API 1.16.1 (the error codes) and the
+         * OpenSubsonic additions (codes 42 to 44); HTTP statuses follow RFC 9110. No server-specific assumption.
+         *
+         * | Answer | Result | Why |
+         * | --- | --- | --- |
+         * | `ok` | Confirmed | |
+         * | error 40 (wrong username or password), 44 (invalid API key), HTTP 401 | AuthenticationRequired | the credentials are not valid: sign in again |
+         * | error 41 (token authentication not supported), 42 (the authentication mechanism is not supported) | AuthenticationRequired | the sign-in screen offers its consent and fallback flow; a retry with the same mechanism cannot work |
+         * | error 43 (conflicting authentication mechanisms) | Refused | the client sent a contradictory request: a client error that no sign-in cures (it used to ask for a sign-in) |
+         * | error 50 (not authorized for this operation) | Refused | a permission refusal: never retried by itself, the person can Retry or Discard |
+         * | HTTP 403 | Refused | RFC 9110 15.5.4: understood and refused. It does not say the credentials are invalid (that is 401, or 40/44 in the answer), so no sign-in is demanded (it used to be) |
+         * | error 10 (parameter missing), 20, 30 (versions incompatible), 70 (not found), other 4xx, not supported | Refused | the request cannot succeed as sent |
+         * | HTTP 429, a 3xx, a 502-504 without a Subsonic answer, no network before dispatch, offline | Retryable | the write did not reach the server's handler |
+         * | HTTP 408, other 5xx, no network after dispatch, a malformed answer, error 0 or any other code | Uncertain | the write may have been applied: never resent blindly |
+         *
          * [hasEnvelope]: the error body is a Subsonic answer. A 502, 503 or 504 without one comes from a
          * gateway in front of the server, which did not process the write: retryable. A redirect (3xx,
          * which the client never follows) is not delivered either: retryable, with the address to fix.
@@ -241,9 +271,12 @@ class OutboxWriteClient internal constructor(
             ApiOutcome.Malformed -> WriteResult.Uncertain(revision, "MALFORMED")
             ApiOutcome.WrongCredentials -> WriteResult.AuthenticationRequired(revision, "SUBSONIC_40")
             is ApiOutcome.MethodRefused -> WriteResult.AuthenticationRequired(revision, "SUBSONIC_${outcome.code}")
-            is ApiOutcome.AuthConflict -> WriteResult.AuthenticationRequired(revision, "SUBSONIC_${outcome.code}")
+            is ApiOutcome.AuthConflict ->
+                if (outcome.code == 44) WriteResult.AuthenticationRequired(revision, "SUBSONIC_44")
+                else WriteResult.Refused(revision, "SUBSONIC_${outcome.code}")
             is ApiOutcome.Http -> when (outcome.status) {
-                401, 403 -> WriteResult.AuthenticationRequired(revision, "HTTP_${outcome.status}")
+                401 -> WriteResult.AuthenticationRequired(revision, "HTTP_401")
+                403 -> WriteResult.Refused(revision, "HTTP_403")
                 408 -> WriteResult.Uncertain(revision, "HTTP_408")
                 429 -> WriteResult.Retryable(revision, "HTTP_429")
                 in 300..399 -> WriteResult.Retryable(revision, "REDIRECT")

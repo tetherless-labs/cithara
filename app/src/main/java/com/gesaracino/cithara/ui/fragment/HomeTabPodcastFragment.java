@@ -96,12 +96,9 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
                     podcastViewModel.refreshPodcastChannelsAfterWrite();
                     podcastViewModel.refreshNewestPodcastEpisodesAfterWrite();
                 }
-                if (("refused".equals(action.getState()) || "auth".equals(action.getState())) &&
-                        shownRefusals.firstTime(action.getRevision(), action.getState())) {
-                    com.gesaracino.cithara.ui.feedback.ActionFeedback.show(requireActivity(),
-                            "auth".equals(action.getState()) ? R.string.podcast_action_sign_in : R.string.podcast_action_failed);
-                } else if ("uncertain".equals(action.getState()) && shownRefusals.firstTime(action.getRevision(), "uncertain")) {
-                    com.gesaracino.cithara.ui.feedback.ActionFeedback.show(requireActivity(), R.string.podcast_action_uncertain);
+                int text = com.gesaracino.cithara.ui.feedback.LegacyActionMessages.podcastChangeTextFor(action.getState());
+                if (text != 0 && shownRefusals.firstTime(action.getRevision(), action.getState())) {
+                    com.gesaracino.cithara.ui.feedback.ActionFeedback.show(requireActivity(), text);
                 }
             }
             if (!current.containsAll(previousPodcastActions)) {

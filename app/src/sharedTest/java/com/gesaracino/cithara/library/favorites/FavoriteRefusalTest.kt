@@ -13,6 +13,7 @@ import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.database.cancelAndJoinBlocking
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import com.gesaracino.cithara.interfaces.StarCallback
 import com.gesaracino.cithara.library.album.toSongEntity
 import com.gesaracino.cithara.library.outbox.OutboxAuthResume
@@ -160,6 +161,8 @@ class FavoriteRefusalTest {
             // The same refusals as every other kind of change: a 43, an HTTP 403 and the other conclusive 4xx, "not supported".
             ApiOutcome.AuthConflict(43) to "SUBSONIC_43", ApiOutcome.Http(403) to "HTTP_403", ApiOutcome.Http(400) to "HTTP_400",
             ApiOutcome.Http(404) to "HTTP_404", ApiOutcome.NotSupported to "NOT_SUPPORTED",
+            // The trial is over: the server's own conclusive answer, like every other kind of change.
+            ApiOutcome.ServerError(60, null) to "SUBSONIC_60",
         )
         for ((outcome, code) in definitive) {
             db.favoriteDao().deleteAll()
@@ -170,7 +173,7 @@ class FavoriteRefusalTest {
         }
         val notDefinitive = listOf<ApiOutcome>(
             ApiOutcome.Network(java.io.IOException()), ApiOutcome.CacheOnly, ApiOutcome.Malformed,
-            ApiOutcome.ServerError(0, null), ApiOutcome.ServerError(60, null), ApiOutcome.ServerError(7, "x"),
+            ApiOutcome.ServerError(0, null), ApiOutcome.ServerError(7, "x"),
             ApiOutcome.Http(408), ApiOutcome.Http(429), ApiOutcome.Http(500), ApiOutcome.Http(503),
             ApiOutcome.WrongCredentials, ApiOutcome.MethodRefused(41), ApiOutcome.MethodRefused(42), ApiOutcome.AuthConflict(44),
         )
@@ -366,11 +369,11 @@ class FavoriteRefusalTest {
     @Test fun aPlaybackRefreshShowsTheServersStateNotARefusedLike() = runBlocking {
         db.favoriteDao().insert(Favorite(9, "s", null, null, true, "a", "SUBSONIC_50"))
         val song = Child("s").apply { title = "s"; starred = Date(777) }
-        assertTrue(savePlaybackSong(db, "a", "s", song, 1L) { true })
+        assertTrue(savePlaybackSong(db, "a", "s", song, RatingConfirmationVersion.current("a")) { true })
         assertEquals(777L, starred("s"))
         // A queued (not refused) unlike still wins over the server's value.
         db.favoriteDao().insert(Favorite(10, "s", null, null, false, "a"))
-        assertTrue(savePlaybackSong(db, "a", "s", song, 2L) { true })
+        assertTrue(savePlaybackSong(db, "a", "s", song, RatingConfirmationVersion.current("a")) { true })
         assertNull(starred("s"))
     }
 }

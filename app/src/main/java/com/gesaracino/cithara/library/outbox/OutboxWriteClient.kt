@@ -198,6 +198,7 @@ class OutboxWriteClient internal constructor(
     }
 
     companion object {
+        private const val TRIAL_OVER = 60
         private val RESERVED = setOf("u", "p", "t", "s", "v", "c", "f", "apikey")
         private fun cachedRetrofit(): (Subsonic) -> Retrofit {
             val clients = WeakHashMap<Subsonic, WeakReference<Retrofit>>()
@@ -256,9 +257,13 @@ class OutboxWriteClient internal constructor(
          * | error 43 (conflicting authentication mechanisms) | Refused | the client sent a contradictory request: a client error that no sign-in cures (it used to ask for a sign-in) |
          * | error 50 (not authorized for this operation) | Refused | a permission refusal: never retried by itself, the person can Retry or Discard |
          * | HTTP 403 | Refused | RFC 9110 15.5.4: understood and refused. It does not say the credentials are invalid (that is 401, or 40/44 in the answer), so no sign-in is demanded (it used to be) |
-         * | error 10 (parameter missing), 20, 30 (versions incompatible), 70 (not found), other 4xx, not supported | Refused | the request cannot succeed as sent |
+         * | error 10 (parameter missing), 20, 30 (versions incompatible), 60 (the trial is over), 70 (not found), other 4xx, not supported | Refused | the request cannot succeed as sent; 60 is the server's own, conclusive answer, cured only on the server (the person can Retry after that) |
          * | HTTP 429, a 3xx, a 502-504 without a Subsonic answer, no network before dispatch, offline | Retryable | the write did not reach the server's handler |
          * | HTTP 408, other 5xx, no network after dispatch, a malformed answer, error 0 or any other code | Uncertain | the write may have been applied: never resent blindly |
+         *
+         * A 502 or 504 without a Subsonic answer stays Retryable here, which suits an idempotent write. After dispatch it is ambiguous
+         * (RFC 9110 15.6.3, 15.6.5: the gateway may have forwarded the request), so a handler of a non-idempotent create without a
+         * pre-read maps it to Uncertain itself (the podcast channel add).
          *
          * [hasEnvelope]: the error body is a Subsonic answer. A 502, 503 or 504 without one comes from a
          * gateway in front of the server, which did not process the write: retryable. A redirect (3xx,
@@ -290,7 +295,10 @@ class OutboxWriteClient internal constructor(
             ApiOutcome.MissingParameter -> WriteResult.Refused(revision, "SUBSONIC_10")
             is ApiOutcome.VersionMismatch -> WriteResult.Refused(revision, "SUBSONIC_${outcome.code}")
             ApiOutcome.NotSupported -> WriteResult.Refused(revision, "NOT_SUPPORTED")
-            is ApiOutcome.ServerError -> WriteResult.Uncertain(revision, "SUBSONIC_${outcome.code}")
+            // The server said its trial period is over: a conclusive answer, not a lack of one.
+            is ApiOutcome.ServerError ->
+                if (outcome.code == TRIAL_OVER) WriteResult.Refused(revision, "SUBSONIC_$TRIAL_OVER")
+                else WriteResult.Uncertain(revision, "SUBSONIC_${outcome.code}")
         }
     }
 }

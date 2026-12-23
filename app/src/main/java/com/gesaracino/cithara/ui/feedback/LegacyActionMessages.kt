@@ -89,6 +89,20 @@ object LegacyActionMessages {
     @StringRes
     fun podcastDownloadText(result: ActionResult): Int = podcastDownloadTextFor(result, OfflineNotice.isOffline())
 
+    /**
+     * What a queued podcast change that needs attention says, by its outbox state, or 0 when it needs no announcement. A
+     * change the server refused says so (it is not a failure to save on this phone: the change is saved, and listed
+     * with Retry or Discard); [podcastDownloadTextFor]'s "couldn't save" is for a local failure only. Pure.
+     */
+    @JvmStatic
+    @StringRes
+    fun podcastChangeTextFor(state: String?): Int = when (state) {
+        "auth" -> R.string.podcast_action_sign_in
+        "refused" -> R.string.session_error_server_refused
+        "uncertain" -> R.string.podcast_action_uncertain
+        else -> 0
+    }
+
     /** The text "Load queue" says when it has no queue to load. Pure. */
     @JvmStatic
     @StringRes

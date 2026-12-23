@@ -41,6 +41,13 @@ class OutboxWriteClientClassificationTest {
         assertEquals(WriteResult.Refused("r", "HTTP_404"), write(ApiOutcome.Http(404)))
     }
 
+    @Test fun anExpiredTrialIsARefusalAndEveryOtherUnknownCodeStaysUncertain() {
+        assertEquals(WriteResult.Refused("r", "SUBSONIC_60"), write(ApiOutcome.ServerError(60, "The trial period is over")))
+        assertEquals(WriteResult.Refused("r", "SUBSONIC_60"), write(ApiOutcome.ServerError(60, null), envelope = true))
+        assertEquals(WriteResult.Refused("r", "SUBSONIC_60"), read(ApiOutcome.ServerError(60, null)))
+        for (code in listOf(0, 7, 59, 61)) assertEquals("error $code", WriteResult.Uncertain("r", "SUBSONIC_$code"), write(ApiOutcome.ServerError(code, null)))
+    }
+
     @Test fun temporaryFailuresRetryAndAmbiguousOutcomesAreNeverResentBlindly() {
         assertEquals(WriteResult.Retryable("r", "HTTP_429"), write(ApiOutcome.Http(429)))
         assertEquals(WriteResult.Retryable("r", "HTTP_503"), write(ApiOutcome.Http(503)))

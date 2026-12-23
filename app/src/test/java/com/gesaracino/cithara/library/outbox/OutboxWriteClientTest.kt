@@ -210,9 +210,22 @@ class OutboxWriteClientTest {
         server.enqueue(answer("""{"subsonic-response":{"status":"failed","error":{"code":0}}}"""))
         assertEquals(WriteResult.Uncertain("revision-1", "SUBSONIC_0"), send())
         request()
+    }
+
+    @Test fun anExpiredTrialIsAConclusiveRefusalWithItsCodeAndIsNotRepeated() {
         server.enqueue(answer("""{"subsonic-response":{"status":"failed","error":{"code":60}}}"""))
-        assertEquals(WriteResult.Uncertain("revision-1", "SUBSONIC_60"), send())
+        assertEquals(WriteResult.Refused("revision-1", "SUBSONIC_60"), send())
         request()
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun aGatewayAnswerWithoutASubsonicBodyStaysRetryableForTheWriter() {
+        // The podcast add decides for itself that a 502 or 504 after dispatch is ambiguous; the writer's classification is unchanged.
+        for (status in listOf(502, 503, 504)) {
+            server.enqueue(answer("<html>gateway</html>", status))
+            assertEquals(WriteResult.Retryable("revision-1", "HTTP_$status"), send(WriteOperation.CREATE_PODCAST_CHANNEL, listOf("url" to "https://example.test/feed")))
+            request()
+        }
     }
 
     @Test fun retryAfterZeroCannotDispatchASecondWrite() {

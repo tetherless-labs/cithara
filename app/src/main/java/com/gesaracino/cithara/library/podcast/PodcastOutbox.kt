@@ -21,7 +21,9 @@ import retrofit2.Response
 import retrofit2.awaitResponse
 
 @Keep
-data class PodcastIntent(val action: String, val id: String?, val channelId: String?, val feedUrl: String?)
+data class PodcastIntent(val action: String, val id: String?, val channelId: String?, val feedUrl: String?,
+    /** Why the server refused the change (the classified code, e.g. `SUBSONIC_50`); null while it is not refused. */
+    val reason: String? = null)
 
 /** A channel removal supersedes unsent episode removals under the same server fence. */
 class PodcastOutbox(
@@ -92,6 +94,14 @@ class PodcastOutbox(
 
     override suspend fun send(entry: OutboxEntry): WriteResult {
         val value = payload(entry) ?: return WriteResult.Refused(entry.revision, "INVALID_PAYLOAD")
+        val result = attempt(entry, value)
+        // The classified refusal stays on the exact revision that was sent (a replaced one is not touched); a later answer clears it.
+        val reason = (result as? WriteResult.Refused)?.code
+        if (reason != value.reason) dao.updatePayload(entry.serverId, entry.operationId, entry.revision, gson.toJson(value.copy(reason = reason)))
+        return result
+    }
+
+    private suspend fun attempt(entry: OutboxEntry, value: PodcastIntent): WriteResult {
         val operation = when (value.action) {
             ADD -> WriteOperation.CREATE_PODCAST_CHANNEL
             CHANNEL -> WriteOperation.DELETE_PODCAST_CHANNEL
@@ -102,6 +112,11 @@ class PodcastOutbox(
         if (parameter == null) return WriteResult.Refused(entry.revision, "INVALID_PAYLOAD")
         if (!canCall(entry.serverId, operation.path)) return WriteResult.Refused(entry.revision, "NOT_SUPPORTED")
         val result = sendWrite(entry.serverId, entry.revision, operation, listOf(parameter))
+        // A channel add is not idempotent and has no pre-read. After dispatch a 502 or 504 without a Subsonic answer is ambiguous
+        // (RFC 9110 15.6.3, 15.6.5): the gateway may have forwarded the request and the server applied it. It is reconciled against
+        // a fresh channel list, never sent again blindly. The removals set a state, so they keep the retry.
+        if (value.action == ADD && result is WriteResult.Retryable && result.code in AMBIGUOUS_GATEWAY_CODES)
+            return WriteResult.Uncertain(result.revision, result.code)
         if (result is WriteResult.Refused && result.code == "NOT_SUPPORTED")
             OutboxDelivery.recordIfCurrent(entry.serverId) {
                 Capabilities(serverId = { entry.serverId }).record(operation.path, ApiOutcome.NotSupported)
@@ -162,6 +177,7 @@ class PodcastOutbox(
         const val CONFIRMED_KIND = "podcast-refresh"
         const val REFRESH_ID = "podcast-refresh"
         const val ADD = "add"
+        private val AMBIGUOUS_GATEWAY_CODES = setOf("HTTP_502", "HTTP_504")
         const val CHANNEL = "channel"
         const val EPISODE = "episode"
     }

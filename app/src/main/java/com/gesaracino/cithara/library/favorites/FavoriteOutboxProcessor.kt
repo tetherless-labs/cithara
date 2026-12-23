@@ -131,8 +131,9 @@ internal object FavoriteOutcomePolicy {
      * definitive, with its classified reason as the code. That is Subsonic 50, 10, 20, 30 and 43, HTTP 403 and the other
      * conclusive 4xx (not 408 or 429), and an operation the server does not support. Never a lack of answer or an
      * exhausted budget. Not definitive: error 70 (the item is gone: the row is removed), every sign-in answer (they pause
-     * the like), and the answers that may pass (error 0, 60 and other codes, 5xx, 408, 429, no network), which keep the
-     * bounded budget.
+     * the like), and the answers that may pass (error 0 and other codes, 5xx, 408, 429, no network), which keep the
+     * bounded budget. Error 60 (the trial is over) is a refusal like any other: the server said so, and only a change on
+     * the server cures it (the person can Try again after that).
      */
     fun definitiveRefusal(outcome: ApiOutcome): String? =
         if (outcome == ApiOutcome.NotFound) null

@@ -673,11 +673,12 @@ class CastAccountSequencesTest : CastAccountHarness() {
     @Test
     fun aSessionWithNoSongOfAnotherAccount_showsThePlayersOwnQueue() {
         val one = firstSession()
-        // Both read at once: the Cast player may hold a newer, equal timeline it has reported nothing about.
+        // Both read at once, each time: a player may hold a newer, equal timeline it has reported nothing about.
         (session() as CarErrorTextPlayer).refresh()
         assertSame(cast.currentTimeline, session().currentTimeline)
         assertSame(cast.getMediaItemAt(1), session().getMediaItemAt(1))
         one.lose()
+        (session() as CarErrorTextPlayer).refresh()
         assertSame(phone.currentTimeline, session().currentTimeline)
         assertSame(phone.getMediaItemAt(1), session().getMediaItemAt(1))
     }

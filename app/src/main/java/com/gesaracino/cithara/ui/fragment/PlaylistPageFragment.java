@@ -261,7 +261,7 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
             playlistPageViewModel.setPendingTracks(state != null ? state.getProjectedTracks() : null, tracks, state != null ? state.getTracksRevision() : null);
             if (hadTracks[0] && !tracks) playlistPageViewModel.refreshSongs();
             hadTracks[0] = tracks;
-            if ((state == null || !state.getMetadata()) && playlistPageViewModel.getPlaylist() != null) {
+            if ((state == null || !state.getMetadata() || state.getName() == null) && playlistPageViewModel.getPlaylist() != null) {
                 pageTitle.setName(playlistPageViewModel.getPlaylist().getName());
                 bind.playlistNameLabel.setText(playlistPageViewModel.getPlaylist().getName());
             }

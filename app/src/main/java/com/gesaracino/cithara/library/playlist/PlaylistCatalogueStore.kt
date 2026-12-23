@@ -33,9 +33,9 @@ class PlaylistCatalogueStore(private val dao: PlaylistCatalogueDao, private val 
         val overlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && it.state != "review" }.mapNotNull { row ->
             try { gson.fromJson(row.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null }
         }.groupBy { it.playlistId }
-        // A refused or conflicting visibility change is not the server's value and not the effective one: it stays
-        // in the pending list (Retry, Discard) and never overlays the server's visibility here.
-        val visibilityOverlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && PlaylistMetadataOutbox.isEffective(it.state) }.mapNotNull { row ->
+        // A refused or conflicting name or visibility change is not the server's value and not the effective one: it
+        // stays in the pending list (Retry, Discard) and never overlays the server's name or visibility here.
+        val effectiveOverlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && PlaylistMetadataOutbox.isEffective(it.state) }.mapNotNull { row ->
             try { gson.fromJson(row.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null }
         }.groupBy { it.playlistId }
         val remoteIds = incoming.mapTo(HashSet()) { it.id }
@@ -47,9 +47,9 @@ class PlaylistCatalogueStore(private val dao: PlaylistCatalogueDao, private val 
             dao.deletePlaylist(serverId, it.id)
         }
         val rows = incoming.filter { it.id !in deletes }.map { remote ->
-            val edits = overlays[remote.id].orEmpty()
+            val edits = effectiveOverlays[remote.id].orEmpty()
             val pendingName = edits.lastOrNull { it.name != null }?.name
-            val pendingVisibility = visibilityOverlays[remote.id].orEmpty().lastOrNull { it.visibility != null }?.visibility
+            val pendingVisibility = edits.lastOrNull { it.visibility != null }?.visibility
             Playlist(remote.id, pendingName ?: remote.name, remote.duration, remote.coverArtId).apply {
                 comment = remote.comment
                 owner = remote.owner

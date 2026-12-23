@@ -294,7 +294,7 @@ class PlaylistMetadataOutbox(
                             // still stands. A refused change is neither, so a rename never carries it.
                             val effective = effectiveVisibility(queued, base?.isUniversal)
                             val preservePublic = visibility == null && effective == true
-                            val intent = PlaylistMetadataIntent(id, name, visibility, null, preservePublic, base?.name, effective)
+                            val intent = PlaylistMetadataIntent(id, name, visibility, null, preservePublic, effectiveName(queued, base?.name), effective)
                             if (name != null || visibility != null) {
                                 db.outboxDao().put(OutboxEntry(server, UUID.randomUUID().toString(), UUID.randomUUID().toString(),
                                     KIND, key, gson.toJson(intent), seq, seq, 0, OutboxProcessor.PENDING))
@@ -461,7 +461,7 @@ class PlaylistMetadataOutbox(
                             // Error 70 on a change to a playlist: the server no longer has it.
                             if (outcome.code == "SUBSONIC_70" && (row.kind == KIND || row.kind == TRACKS)) markMissing(server, playlistId)
                             // A refused visibility is not the server's: the playlist shows the effective one again, the row stays listed.
-                            if (metadata != null) revertRefusedVisibility(server, row, metadata)
+                            if (metadata != null) { revertRefusedVisibility(server, row, metadata); revertRefusedName(server, row, metadata) }
                         }
                         is WriteResult.Uncertain -> db.outboxDao().updateDelivery(server, row.operationId, row.revision,
                             if (row.kind == TRACKS || row.kind == CREATE) when (outcome.code) {
@@ -496,6 +496,18 @@ class PlaylistMetadataOutbox(
         val rows = db.outboxDao().forKey(server, row.orderingKey)
         (queuedVisibility(rows) ?: intent.baseVisibility)?.let { db.playlistDao().updateVisibility(server, intent.playlistId, it) }
         repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1), intent.baseVisibility)
+    }
+
+    /**
+     * A rename the server refused is no longer shown as the playlist's name: the playlist goes back to the effective
+     * name (the last queued rename that still stands, else the confirmed one). The row stays listed (Retry, Discard).
+     * Only for the exact refused revision.
+     */
+    private suspend fun revertRefusedName(server: String, row: OutboxEntry, intent: PlaylistMetadataIntent) {
+        if (intent.name == null) return
+        val current = db.outboxDao().get(server, row.operationId)
+        if (current == null || current.revision != row.revision || isEffective(current.state)) return
+        effectiveName(db.outboxDao().forKey(server, row.orderingKey), intent.baseName)?.let { db.playlistDao().updateName(server, intent.playlistId, it) }
     }
 
     /**
@@ -636,7 +648,7 @@ class PlaylistMetadataOutbox(
                 withContext(dispatchers.io) {
                     db.withTransaction {
                         requeued = db.outboxDao().requeue(entry.serverId, entry.operationId, entry.revision, clock(), UUID.randomUUID().toString()) == 1
-                        if (requeued && entry.kind == KIND) reapplyRetriedVisibility(entry)
+                        if (requeued && entry.kind == KIND) { reapplyRetriedVisibility(entry); reapplyRetriedName(entry) }
                     }
                 }
             }
@@ -651,6 +663,13 @@ class PlaylistMetadataOutbox(
         val rows = db.outboxDao().forKey(entry.serverId, entry.orderingKey)
         queuedVisibility(rows)?.let { db.playlistDao().updateVisibility(entry.serverId, intent.playlistId, it) }
         repairFollowers(entry.serverId, rows.dropWhile { it.operationId != entry.operationId }.drop(1), intent.visibility)
+    }
+
+    /** An explicit Retry of a refused rename makes it the effective name again (the person asked to send it). */
+    private suspend fun reapplyRetriedName(entry: OutboxEntry) {
+        val intent = parse(entry)?.takeIf { it.name != null } ?: return
+        val rows = db.outboxDao().forKey(entry.serverId, entry.orderingKey)
+        effectiveName(rows, null)?.let { db.playlistDao().updateName(entry.serverId, intent.playlistId, it) }
     }
 
     /**
@@ -714,9 +733,9 @@ class PlaylistMetadataOutbox(
 
     /** Name and visibility after dropped changes: the last remaining change that sets each, else the value saved when the dropped one was queued. */
     private suspend fun restoreMetadata(server: String, id: String, dropped: List<OutboxEntry>, remaining: List<OutboxEntry>) {
-        val left = remaining.filter { it.kind == KIND }.mapNotNull(::parse)
         val before = dropped.filter { it.kind == KIND }.mapNotNull(::parse)
-        val name = left.lastOrNull { it.name != null }?.name ?: before.firstNotNullOfOrNull { it.baseName }
+        val name = remaining.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull(::parse).lastOrNull { it.name != null }?.name
+            ?: confirmedName(dropped + remaining)
         val visibility = queuedVisibility(remaining) ?: before.firstNotNullOfOrNull { it.baseVisibility }
         if (name != null) db.playlistDao().updateName(server, id, name)
         if (visibility != null) db.playlistDao().updateVisibility(server, id, visibility)
@@ -1165,7 +1184,7 @@ class PlaylistMetadataOutbox(
                                     PlaylistDetailStore.snapshotKey(id), com.gesaracino.cithara.library.album.LibraryJson.gson.toJson(remoteTracks), clock()))
                         }
                         val remaining = db.outboxDao().forKey(server, key(id)).filter { it.state != "review" }
-                        val metadata = remaining.filter { it.kind == KIND }.mapNotNull(::parse)
+                        val metadata = remaining.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull(::parse)
                         val name = metadata.lastOrNull { it.name != null }?.name ?: fresh.name
                         if (name != null) db.playlistDao().updateName(server, id, name)
                         val visibility = queuedVisibility(remaining) ?: fresh.isUniversal
@@ -1217,8 +1236,12 @@ class PlaylistMetadataOutbox(
     private suspend fun readAndReconcile(row: OutboxEntry, intent: PlaylistMetadataIntent, client: Subsonic): WriteResult {
         val response = try { client.playlistClient.getPlaylistFresh(intent.playlistId).awaitResponse() }
         catch (e: CancellationException) { throw e } catch (_: Exception) { return WriteResult.Uncertain(row.revision, "READ_FAILED") }
-        if (response.raw().networkResponse == null || response.raw().cacheResponse != null ||
-            ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok) return WriteResult.Uncertain(row.revision, "NOT_FRESH")
+        if (response.raw().networkResponse == null || response.raw().cacheResponse != null) return WriteResult.Uncertain(row.revision, "NOT_FRESH")
+        val readOutcome = ApiOutcomeClassifier.DEFAULT.classify(response)
+        // A fresh error 70 is the server saying the playlist is gone: refused (and marked missing), not "not confirmed" for ever.
+        // Only that answer: a gateway error, a malformed answer or a failed read stays uncertain.
+        if (readOutcome is ApiOutcome.NotFound) return WriteResult.Refused(row.revision, "SUBSONIC_70")
+        if (readOutcome !is ApiOutcome.Ok) return WriteResult.Uncertain(row.revision, "NOT_FRESH")
         val playlist = response.body()?.subsonicResponse?.playlist ?: return WriteResult.Uncertain(row.revision, "MISSING_PLAYLIST")
         if (playlist.id != intent.playlistId) return WriteResult.Uncertain(row.revision, "MISMATCH")
         return if ((intent.name == null || playlist.name == intent.name) &&
@@ -1243,6 +1266,20 @@ class PlaylistMetadataOutbox(
         private fun intentOf(row: OutboxEntry): PlaylistMetadataIntent? = try {
             intentGson.fromJson(row.payload, PlaylistMetadataIntent::class.java)?.takeIf { !it.playlistId.isNullOrBlank() }
         } catch (_: RuntimeException) { null }
+
+        /**
+         * The name the playlist has once the queued changes are applied: the last queued rename that still stands, else
+         * the confirmed name (what the playlist was called when the first rename was queued, whatever the local
+         * projection shows), else [local]. A refused or conflicting rename is neither. [rows] are in send order.
+         */
+        fun effectiveName(rows: List<OutboxEntry>, local: String?): String? =
+            rows.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull { intentOf(it)?.name }.lastOrNull()
+                ?: confirmedName(rows) ?: local
+
+        /** The name the playlist had before the first queued rename (null when no rename was queued or it did not record one). */
+        fun confirmedName(rows: List<OutboxEntry>): String? =
+            rows.filter { it.kind == KIND && it.state != "review" }.sortedWith(compareBy({ it.createdAt }, { it.operationId }))
+                .mapNotNull { intentOf(it) }.firstOrNull { it.name != null }?.baseName
 
         /** The visibility of the last queued metadata change that still stands, or null when none does. [rows] are in send order. */
         fun queuedVisibility(rows: List<OutboxEntry>): Boolean? =

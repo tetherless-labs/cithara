@@ -50,9 +50,8 @@ object PlaylistMetadataBridge {
                                 rows.any { it.kind == PlaylistMetadataOutbox.CREATE },
                                 visible.any { it.kind == PlaylistMetadataOutbox.DELETE },
                                 rows.any { (it.kind == PlaylistMetadataOutbox.KIND || it.kind == PlaylistMetadataOutbox.TRACKS || it.kind == PlaylistMetadataOutbox.TRACKS_BLOCKED || it.kind == PlaylistMetadataOutbox.CREATE || it.kind == PlaylistMetadataOutbox.DELETE) && (it.state in setOf("uncertain", "auth", "refused", "conflict", "conflict_visibility", "conflict_empty", "blocked") || (it.state == "review" && it == rows.firstOrNull())) },
-                                visible.asReversed().firstNotNullOfOrNull { row ->
-                                    if (row.kind == PlaylistMetadataOutbox.KIND) LibraryGraph.playlistMetadataOutbox.parse(row)?.name else null
-                                },
+                                // The name the page shows: a refused or conflicting rename is not it (the confirmed name is).
+                                PlaylistMetadataOutbox.effectiveName(visible, null),
                                 visible.lastOrNull { it.kind == PlaylistMetadataOutbox.TRACKS || it.kind == PlaylistMetadataOutbox.TRACKS_BLOCKED }?.let { row ->
                                     if (row.kind == PlaylistMetadataOutbox.TRACKS) LibraryGraph.playlistMetadataOutbox.parseTracks(row)?.desired
                                     else LibraryGraph.playlistMetadataOutbox.parse(row)?.tracks?.map { com.gesaracino.cithara.subsonic.models.Child(it) }

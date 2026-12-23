@@ -130,6 +130,16 @@ The address a user types in Cithara is `CLIENT_BASE_URL` in `.secrets/<server>.e
 - Passwords of the Nextcloud database and admin are in `.data/nextcloud/secrets/`; the test CA key is in `.secrets/proxy/`. Test-only, and equally never printed.
 - Icecast's test passwords are the defaults named in [aux/README.md](aux/README.md).
 
+## What the test accounts meet on each server
+
+Facts that end-to-end and integration cases depend on, each with the account role it concerns.
+
+| Server | Fact | What the tests do |
+|---|---|---|
+| LMS, Gonic | Podcast writes (`createPodcastChannel`, `deletePodcastChannel`, `deletePodcastEpisode`, `downloadPodcastEpisode`) are administrator only: an ordinary account (`USER`) gets Subsonic error 50, "not authorized". This is a permission refusal; an authentication failure is error 40 or HTTP 401 and is a different case | `E2E016Test` is role-aware (`ServerExpectation.podcastWriters`): as `--role ADMIN` the add, list, delete and play cases verify success; as `--role USER` the add case verifies the refusal (the row refused after one request, the person told, no channel on the server) and the cases that need a channel put on the server by the case itself are "not applicable". Run both roles |
+| LMS 3.82.0 | The server-side episode download `downloadPodcastEpisode` works (as ADMIN). The file download `download` refuses the stream id of a podcast episode with HTTP 400 and Subsonic error 10 ("required parameter 'id' is missing") although `id` is sent; `stream` accepts the same id and `download` accepts a song. The specification describes the `id` of `download` as a file obtained from `getMusicDirectory`, and the `streamId` of an episode as the id "used for streaming": it does not say that `download` takes it | `E2E016Test#aDownloadedEpisodePlaysOffline` (saving an episode on the phone) is skipped on LMS with the category "unsupported" (`downloadsPodcastEpisodeFiles`) |
+| Nextcloud Music | Libraries are per account. `servers/nextcloud/init.sh` copies and scans the dataset for both test accounts, `ADMIN` and `USER` | the cases that need music run with either `--role` |
+
 ## Reaching the servers from Android
 
 `localhost` on a device is the device, never the computer.

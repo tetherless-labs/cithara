@@ -14,6 +14,7 @@ import com.gesaracino.cithara.testutil.subsonic.FixtureDispatcher
 import com.gesaracino.cithara.testutil.subsonic.FixtureLoader
 import com.gesaracino.cithara.testutil.subsonic.RequestAssertions
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.ui.server.ServerStatus
 import com.gesaracino.cithara.ui.server.SystemServerConnectionChecker
@@ -57,6 +58,9 @@ class SignInNegotiationContractTest {
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock, password = PASSWORD, serverId = SERVER_ID)
 
+    // The offline-mode state is process-wide: each test states it (online, server not known to be down) and puts it back.
+    private val offlineMode = OfflineModeState()
+
     private val nextcloudTokenRefused = FixtureLoader.load("nextcloud-music", "3.3.1", "ping", "token-refused")
     private val nextcloudPasswordOk = FixtureLoader.load("nextcloud-music", "3.3.1", "ping", "password-ok")
     private val navidromeOk = FixtureLoader.load("navidrome", "0.64.2", "ping", "ok")
@@ -67,11 +71,13 @@ class SignInNegotiationContractTest {
 
     @Before
     fun startServer() {
+        offlineMode.establish(online = true)
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
     }
 
     @After
     fun stopServer() {
+        offlineMode.restore()
         mock.shutdown()
     }
 

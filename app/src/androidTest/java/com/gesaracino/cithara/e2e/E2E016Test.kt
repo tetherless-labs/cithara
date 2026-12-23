@@ -15,6 +15,7 @@ import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.podcast.PodcastOutbox
 import com.gesaracino.cithara.library.radio.RadioOutbox
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.e2e.screens.AlbumMenuRobot
@@ -82,14 +83,17 @@ import retrofit2.Call
  *
  * **Run it as the administrator and as an ordinary account** (`run-e2e.sh <server> <serial> --reuse --class
  * com.gesaracino.cithara.e2e.E2E016Test --role ADMIN`, and `--role USER`): radio writes and podcast management
- * need the administrator on Navidrome, Gonic and Ampache (Nextcloud Music and LMS likewise for podcasts). The run's
+ * need the administrator on Navidrome, Gonic and Ampache (LMS and Gonic likewise for podcasts). The run's
  * role reaches the device as the instrumentation argument `e2eRole` ([E2eConfig.role]) and the radio cases are
  * role-aware: where the role may write radio stations
  * (`ServerExpectation.mayWriteRadio`) the add, edit and delete cases verify the success scenario (the server
  * holds the change, the row is reconciled, no `radio-write` outbox row is left); where it may not, the add is
  * verified as a refusal ([aStationAddedByAnAccountWithoutRadioRightsIsRefused]) and the cases that need a station
  * put on the server by the case itself are `not applicable` (the fixture would only get error 50), never
- * `needs configuration`. With another account the podcast cases that write skip with `needs configuration`.
+ * `needs configuration`. The podcast cases are role-aware the same way (`ServerExpectation.mayWritePodcasts`, LMS and
+ * Gonic: administrator only): the add case verifies the success scenario as the administrator and the refusal as an
+ * ordinary account, and the cases that need a channel put on the server by the case itself are `not applicable` for a role
+ * that may not.
  * Opt-in like every end-to-end class ([E2eRule]).
  *
  * **Shared servers.** Everything a case creates is named `e2e-e016-<random>` (stations, playlists,
@@ -861,6 +865,8 @@ class E2E016Test {
 
     private val mayWriteRadio: Boolean get() = e2e.config.server.mayWriteRadio(e2e.config.role)
 
+    private val mayWritePodcasts: Boolean get() = e2e.config.server.mayWritePodcasts(e2e.config.role)
+
     /**
      * Skips the calling case as `not applicable` when the run's role may not write radio stations on this server: the case
      * is a success scenario of a radio write. The permission scenario is [aStationAddedByAnAccountWithoutRadioRightsIsRefused].
@@ -1080,6 +1086,12 @@ class E2E016Test {
      * FEAT-POD-05 (TC-POD-05-E): "Add channel": the feed address typed in the dialog and saved; the server fetches the
      * feed and lists the channel, and the tab shows it after a refresh. The feed carries a `?run=` query of its own so
      * the channel can be told from others of the same feed. Ampache cannot take the local feed (FU-61).
+     *
+     * Role-aware ([mayWritePodcasts]): where the run's role may not manage podcasts (a USER on LMS and Gonic, where the
+     * writes are administrator-only: error 50) the case verifies the refusal instead, and the success scenario is the
+     * `--role ADMIN` run: the app shows the change at once as saved, the server refuses, the outbox row ends `refused`
+     * after exactly one request (never sent again), the person is told the change was not saved, and the server and the
+     * tab never list the channel. An authentication failure is another case (the row would end `auth`, with another message).
      */
     @Test
     fun aChannelIsAddedFromTheFeedAddress() {
@@ -1091,9 +1103,14 @@ class E2E016Test {
         launchApp()
         val tab = PodcastTabRobot().open()
         val dialog = tab.openAddDialog()
+        val window = RequestLog.mark()
         dialog.fill(feed)
         dialog.save()
         dialog.waitForClosed()
+        if (!mayWritePodcasts) {
+            assertChannelAddRefused(tab, before, window)
+            return
+        }
         val added = pollFor("the server to list the new channel", CHANNEL_TIMEOUT_S) { findChannel(feed, before) }
         assertNotNull("the server lists no channel for the feed", added.id)
         refreshUntil("the tab to list the channel", { tab.refresh() }) { tab.channelRows(FEED_TITLE).isNotEmpty() }
@@ -1230,6 +1247,12 @@ class E2E016Test {
      */
     @Test
     fun aDownloadedEpisodePlaysOffline() {
+        if (!e2e.config.server.downloadsPodcastEpisodeFiles) {
+            E2eRule.skip(
+                E2eSkipCategory.UNSUPPORTED,
+                "${e2e.config.server.displayName} does not serve a podcast episode through download (error 10, HTTP 400): the file cannot be saved on the phone; the episode plays by stream",
+            )
+        }
         val channel = podcastChannel()
         awaitCompleted(channel, FEED_EPISODES[0])
         val episode = api.episodes(channel.id!!).first { it.title == FEED_EPISODES[0] }
@@ -1365,6 +1388,42 @@ class E2E016Test {
 
     // ---- podcast fixtures
 
+    private fun podcastOutboxRows(): List<OutboxEntry> {
+        val serverId = ActiveServer.current() ?: throw AssertionError("no server is active in the app")
+        return AppDatabase.getInstance().outboxDao().forKindSync(serverId, PodcastOutbox.KIND)
+    }
+
+    /**
+     * The refusal scenario of [aChannelIsAddedFromTheFeedAddress]: the add was saved in the dialog by an account that the
+     * server does not let manage podcasts. The window opened before the save counts the requests.
+     */
+    private fun assertChannelAddRefused(tab: PodcastTabRobot, before: Set<String>, window: RequestLog.Window) {
+        // Told to the person: the server refused the change (a local save failure would say "Couldn't save podcast change").
+        Feedback.awaitShown(R.string.session_error_server_refused, SERVER_WRITE_MS)
+        // A refusal (the server's answer, error 50), not a failure to sign in ("auth") nor a delivery still to come.
+        Ui.until("the outbox row of the channel to end refused", SERVER_WRITE_MS) {
+            podcastOutboxRows().any { it.state == OutboxProcessor.REFUSED }
+        }
+        val refused = podcastOutboxRows().single { it.state == OutboxProcessor.REFUSED }
+        assertEquals("createPodcastChannel requests", 1, window.count("createPodcastChannel"))
+        // A server may list a channel under another address than the feed's (LMS): the channels are told apart by id.
+        assertTrue("the server lists a channel that its account may not add", api.channels().all { it.id in before })
+        // Another channel of the same title may be there already: the tab lists exactly the server's, none for the refused add.
+        val titled = api.channels().count { it.title == FEED_TITLE }
+        assertEquals("channels titled $FEED_TITLE on the tab (the server lists $titled)", titled, tab.channelRows(FEED_TITLE).size)
+
+        // Another delivery, asked for as the app asks for it: nothing is sent and the row stays as it was.
+        LibraryGraph.requestOutboxWork()
+        val unchanged = remainsFor(RETRY_WATCH_MS) {
+            val row = podcastOutboxRows().singleOrNull { it.operationId == refused.operationId }
+            row != null && row.state == refused.state && row.revision == refused.revision && row.attempts == refused.attempts
+        }
+        assertTrue("the refused row changed after another delivery request (state, revision or attempts)", unchanged)
+        assertEquals("createPodcastChannel requests after the refusal", 1, window.count("createPodcastChannel"))
+        assertTrue("the server lists the refused channel", api.channels().all { it.id in before })
+        step("podcast add refused")
+    }
+
     /** Skips the case when a channel of the local feed cannot be added on this server, and says why. */
     private fun requireChannelCreation() {
         e2e.config.assumeOperationSupported("getPodcasts")
@@ -1376,11 +1435,26 @@ class E2E016Test {
     }
 
     /**
+     * Skips the calling case as `not applicable` when the run's role may not manage podcasts on this server: the case needs a
+     * channel that the case itself puts on the server (the fixture would only get error 50), and the refusal is
+     * [aChannelIsAddedFromTheFeedAddress]'s. The success scenarios are the `--role ADMIN` run.
+     */
+    private fun requirePodcastWriter() {
+        if (!mayWritePodcasts) {
+            E2eRule.skip(
+                E2eSkipCategory.NOT_APPLICABLE,
+                "role ${e2e.config.role} may not manage podcasts on ${e2e.config.server.displayName}: the case needs a channel put on the server by the case itself (run with --role ADMIN); the refusal is covered by aChannelIsAddedFromTheFeedAddress",
+            )
+        }
+    }
+
+    /**
      * Provisions the account and adds a channel of the local feed through the app's client (with a `?run=` query of its
      * own), waits for the server to list it with the feed's three episodes, and deletes it when the case ends.
      */
     private fun podcastChannel(): PodcastChannel {
         requireChannelCreation()
+        requirePodcastWriter()
         provisioning.signIn(e2e.config)
         val feed = "$FEED_URL?run=${runId()}"
         val before = api.channels().mapNotNull { it.id }.toSet()

@@ -3,7 +3,9 @@
 # Prepare a started Nextcloud: switch off everything that reaches the internet,
 # set the trusted domains, install the Music app offline, create the test user,
 # give the admin and the user a Music API password, copy the dataset into the
-# user's files, scan it (occ files:scan, then occ music:scan), and write the
+# files of each of them (Music's libraries are per account: the administrator
+# test account needs its own to run the cases that need music), scan it (occ
+# files:scan, then occ music:scan), and write the
 # credentials to .secrets/nextcloud.env (git-ignored). No browser, no manual step.
 # Safe to run twice: when every account still signs in and the library holds
 # songs, it only re-checks the trusted domains and does nothing else.
@@ -59,12 +61,10 @@ DATASET_DIR="$ROOT/dataset/out"
 CACHE_DIR="$DATA_ROOT/cache/nextcloud"
 ARCHIVE="$CACHE_DIR/nc-music-${NEXTCLOUD_MUSIC_VERSION}.tar.gz"
 APPS_DIR="/var/www/html/custom_apps"
-SCAN_USER="$LIBRARY_OWNER"
 # Container side of the dataset mount and the user's folder for it
 # (compose.yaml; design section 6: init.sh copies the dataset into
 # data/<user>/files/Music).
 DATASET_IN_CONTAINER="/dataset/music"
-LIBRARY_DIR="/var/www/html/data/${LIBRARY_OWNER}/files/${LIBRARY_FOLDER}"
 # Music's API password: the characters and the length its own settings page
 # uses (SettingController.php:40-43: length 12, URL-safe charset without
 # look-alike characters).
@@ -334,10 +334,10 @@ if [ -f "$SECRETS_FILE" ]; then
 fi
 
 songs_in_db() {
-  printf "SELECT COUNT(*) FROM oc_music_tracks WHERE user_id = '%s';\n" "$LIBRARY_OWNER" | sql
+  printf "SELECT COUNT(*) FROM oc_music_tracks WHERE user_id = '%s';\n" "${1:-$LIBRARY_OWNER}" | sql
 }
 
-if [ "$accounts_ok" -eq 1 ] && [ "$(songs_in_db)" -gt 0 ]; then
+if [ "$accounts_ok" -eq 1 ] && [ "$(songs_in_db)" -gt 0 ] && [ "$(songs_in_db "$(name_of ADMIN)")" -gt 0 ]; then
   say "accounts, API passwords and the scanned library are already in place (every account signs in): nothing to do"
   ensure_trusted_domains
   check_trusted_domains
@@ -497,25 +497,30 @@ say "credentials written to .secrets/nextcloud.env (variables: SERVER SERVER_VER
 
 # --- 6. dataset and scans ----------------------------------------------------------
 
-# files:scan first creates the user's home folder the way Nextcloud wants it
-# (a folder made by hand first gave "mkdir(): File exists" in DOCKER-009).
-occ files:scan "$LIBRARY_OWNER" >/dev/null
-in_nextcloud sh -c "mkdir -p '${LIBRARY_DIR}' && cp -a '${DATASET_IN_CONTAINER}/.' '${LIBRARY_DIR}/'"
-copied="$(in_nextcloud sh -c "find '${LIBRARY_DIR}' -type f | wc -l" | tr -d '[:space:]')"
-[ "$copied" = "$MANIFEST_FILES" ] ||
-  die "the dataset copy has ${copied} files, the manifest lists ${MANIFEST_FILES}"
-say "dataset copied into the files of ${LIBRARY_OWNER}/${LIBRARY_FOLDER} (${copied} files)"
-
+# One library per account, the same dataset: the user's (the one wait-ready.sh and the integration
+# suites read) and the administrator's (the end-to-end cases that need music, run with --role ADMIN).
 scan_out="$WORK/files-scan.txt"
-occ files:scan "$LIBRARY_OWNER" >"$scan_out" 2>&1 || die "occ files:scan failed"
-grep -q '^Error' "$scan_out" && die "occ files:scan reported an error"
-say "files:scan done"
+for library_login in "$LIBRARY_OWNER" "$(name_of ADMIN)"; do
+  library_dir="/var/www/html/data/${library_login}/files/${LIBRARY_FOLDER}"
+  # files:scan first creates the account's home folder the way Nextcloud wants it
+  # (a folder made by hand first gave "mkdir(): File exists" in DOCKER-009).
+  occ files:scan "$library_login" >/dev/null
+  in_nextcloud sh -c "mkdir -p '${library_dir}' && cp -a '${DATASET_IN_CONTAINER}/.' '${library_dir}/'"
+  copied="$(in_nextcloud sh -c "find '${library_dir}' -type f | wc -l" | tr -d '[:space:]')"
+  [ "$copied" = "$MANIFEST_FILES" ] ||
+    die "the dataset copy for ${library_login} has ${copied} files, the manifest lists ${MANIFEST_FILES}"
+  say "dataset copied into the files of ${library_login}/${LIBRARY_FOLDER} (${copied} files)"
 
-# music:scan indexes the audio files of the user's library path; it blocks
-# until finished. Its output lists file paths only.
-scan_start="$(date +%s)"
-occ music:scan "$SCAN_USER" >"$scan_out" 2>&1 || die "occ music:scan failed"
-say "music:scan done in $(($(date +%s) - scan_start)) s: $(grep -E '^Added or updated' "$scan_out" | head -n 1)"
+  occ files:scan "$library_login" >"$scan_out" 2>&1 || die "occ files:scan failed"
+  grep -q '^Error' "$scan_out" && die "occ files:scan reported an error"
+  say "files:scan done for ${library_login}"
+
+  # music:scan indexes the audio files of the account's library path; it blocks
+  # until finished. Its output lists file paths only.
+  scan_start="$(date +%s)"
+  occ music:scan "$library_login" >"$scan_out" 2>&1 || die "occ music:scan failed"
+  say "music:scan for ${library_login} done in $(($(date +%s) - scan_start)) s: $(grep -E '^Added or updated' "$scan_out" | head -n 1)"
+done
 
 # --- 7. report ------------------------------------------------------------------------
 

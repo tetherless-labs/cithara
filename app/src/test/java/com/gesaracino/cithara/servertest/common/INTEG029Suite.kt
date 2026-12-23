@@ -49,6 +49,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -536,6 +537,66 @@ class INTEG029Suite {
         }
     }
 
+    /**
+     * A gateway timeout after the add was applied: the route forwards the add (the server applies it) and hands the client a
+     * 504 without a Subsonic body. The add is `uncertain`, never sent again, and the fresh channel list settles it: where the
+     * list shows the feed's own address exactly once (and an address for every channel) the row is confirmed and gone; where
+     * it cannot prove the add (LMS shows the web site's address, not the feed's) the row stays `uncertain`. Either way the
+     * route saw one request and the server holds one channel of the feed.
+     */
+    @Test
+    @SpecRequirement("SUB-POD-001", "SUB-ERR-001")
+    fun aPodcastAddAnsweredWith504AfterItWasAppliedIsNeverSentAgainAndTheServerHoldsOneChannel() = addAnsweredWithAGatewayError(504)
+
+    /** The same with a 502 (a reverse proxy that lost the upstream's answer): the same outcome as [aPodcastAddAnsweredWith504AfterItWasAppliedIsNeverSentAgainAndTheServerHoldsOneChannel]. */
+    @Test
+    @SpecRequirement("SUB-POD-001", "SUB-ERR-001")
+    fun aPodcastAddAnsweredWith502AfterItWasAppliedIsNeverSentAgainAndTheServerHoldsOneChannel() = addAnsweredWithAGatewayError(502)
+
+    private fun addAnsweredWithAGatewayError(status: Int) {
+        sut.assumeOperationSupported("createPodcastChannel")
+        sut.assumeOperationSupported("deletePodcastChannel")
+        requireFeedCanBeAdded()
+        val client = live.client(admin())
+        val feed = "$FEED_URL?run=${unique()}"
+        val before = channelsOf(client).mapNotNull { it.id }.toSet()
+        OutboxLifecycleHarness.open(live, admin()).use { h ->
+            try {
+                val outbox = PodcastOutbox(dao = h.db.outboxDao(), store = h.store, remote = h.factory, writer = h.writer)
+                val processor = h.processor(outbox)
+                drain()
+                live.replaceAnswers(setOf("createPodcastChannel"), times = 1, status = status)
+                assertTrue("the add was not saved", runBlocking { outbox.add(h.serverId, h.epoch(), feed) })
+                h.deliver(processor)
+                assertEquals("answers replaced", 1, live.replacedAnswers)
+                val afterGateway = h.rows(PodcastOutbox.KIND).singleOrNull()
+                assertNotNull("the add left no row after a $status: it was taken as delivered", afterGateway)
+                assertEquals("state after a $status", OutboxProcessor.UNCERTAIN, afterGateway!!.state)
+                poll(h, "the channel in the server's list", 60) { channelOfFeed(client, feed, before) != null }
+
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                h.deliver(processor)
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                h.deliver(processor)
+                assertEquals("createPodcastChannel requests over the passes", 1, requestsOf("createPodcastChannel"))
+                assertEquals("channels of the feed on the server", 1, channelsOfFeed(client, feed, before).size)
+                val listed = channelsOf(client)
+                val provable = listed.none { it.url.isNullOrBlank() } && listed.count { it.url == feed } == 1
+                val after = h.rows(PodcastOutbox.KIND).singleOrNull()
+                measure("a podcast add answered with $status after it was applied: ${after?.state ?: "confirmed by the fresh list, row acknowledged"}; the list proves it: $provable")
+                if (provable) {
+                    assertNull("the fresh list shows the feed once: the add is confirmed, the row gone (state ${after?.state})", after)
+                } else {
+                    assertNotNull("the list cannot prove the add: the row stays", after)
+                    assertEquals("state when the list cannot prove the add", OutboxProcessor.UNCERTAIN, after!!.state)
+                }
+            } finally {
+                live.clearFaults()
+                removeChannelsOfFeed(client, feed, before)
+            }
+        }
+    }
+
     // ---- plays and the play queue ----------------------------------------------------------------------------------
 
     /** Ampache stores `current` of a queue save only some time after the previous save, and ignores a scrobble just after one (INTEG-025). */
@@ -837,7 +898,8 @@ class INTEG029Suite {
      * is made and deleted raw; a visibility change is queued on it. The row ends `refused` after one request; the local
      * visibility goes back to the value the playlist had (a refused visibility is never shown as the server's); a later pass,
      * the clock past any backoff, sends nothing and changes nothing (a refused visibility is never resent implicitly);
-     * Discard removes the row.
+     * Discard removes the row. Gonic answers the update with error 0 (`uncertain`): the row is not resent, the next pass reconciles it by
+     * a read whose fresh error 70 refuses it and marks the playlist missing, and the same assertions then hold.
      */
     @Test
     @SpecRequirement("SUB-PLAYLIST-001", "SUB-ERR-001")
@@ -861,15 +923,23 @@ class INTEG029Suite {
             assertNotNull("the change left no row", row)
             if (sut.name in ANSWERS_ERROR_0_FOR_A_MISSING_PLAYLIST) {
                 assertEquals("state of the row on a server that answers error 0: ${h.describe(PlaylistMetadataOutbox.KIND)}", OutboxProcessor.UNCERTAIN, row!!.state)
-                // Gonic answers error 0 (not 70) for a missing playlist; error 0 is `uncertain` by the documented table: the row is
-                // reconciled by a read, never resent. The row's end state after that read is not asserted here.
-                measure("a visibility change of a deleted playlist: error 0, the row is uncertain")
+                // Gonic answers error 0 (not 70) for a missing playlist; error 0 is `uncertain` by the documented table, so the
+                // update is never resent. The next pass reconciles it by a read, and the read's fresh error 70 settles it as on the
+                // other servers: the row is refused, the playlist is marked missing, and nothing more is sent.
+                measure("a visibility change of a deleted playlist: error 0, the row is uncertain, then refused by the reconciling read")
                 h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
                 runPlaylists(h, outbox)
                 assertEquals("updatePlaylist requests in total after a later pass", 1, requestsOf("updatePlaylist"))
                 val later = h.rows(PlaylistMetadataOutbox.KIND).single()
                 assertEquals("the revision changed on a later pass (resent?)", row.revision, later.revision)
-                assertTrue("Discard did not remove the uncertain row", runBlocking { outbox.discard(later, h.epoch()) })
+                assertEquals("state of the row after the reconciling read: ${h.describe(PlaylistMetadataOutbox.KIND)}", OutboxProcessor.REFUSED, later.state)
+                assertNotNull("the playlist was not marked missing", h.db.librarySavedSongListDao().getSync(h.serverId, PlaylistDetailStore.missingKey(id)))
+                assertEquals("a refused visibility is not shown", false, localPlaylist(h, id).isUniversal)
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                runPlaylists(h, outbox)
+                assertEquals("updatePlaylist requests in total after one more pass", 1, requestsOf("updatePlaylist"))
+                assertEquals("the row changed on a later pass", later, h.rows(PlaylistMetadataOutbox.KIND).single())
+                assertTrue("Discard did not remove the refused row", runBlocking { outbox.discard(later, h.epoch()) })
                 assertEquals("rows left after Discard", 0, h.rows(PlaylistMetadataOutbox.KIND).size)
                 return@use
             }

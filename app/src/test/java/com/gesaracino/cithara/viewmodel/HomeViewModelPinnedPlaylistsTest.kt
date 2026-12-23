@@ -14,6 +14,7 @@ import com.gesaracino.cithara.library.catalogue.CatalogueState
 import com.gesaracino.cithara.repository.PlaylistRepository
 import com.gesaracino.cithara.subsonic.models.Playlist
 import com.gesaracino.cithara.model.HomeSector
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.ui.section.SectionState
 import com.gesaracino.cithara.util.Constants
@@ -55,6 +56,9 @@ class HomeViewModelPinnedPlaylistsTest {
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock, serverId = "home-pinned-playlists")
 
+    // The offline-mode state is process-wide: each test states it (online, server not known to be down) and puts it back.
+    private val offlineMode = OfflineModeState()
+
     @get:Rule
     val instantTaskExecutor = InstantTaskExecutorRule()
 
@@ -75,6 +79,7 @@ class HomeViewModelPinnedPlaylistsTest {
 
     @Before
     fun startServer() {
+        offlineMode.establish(online = true)
         mock.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request
@@ -87,6 +92,7 @@ class HomeViewModelPinnedPlaylistsTest {
 
     @After
     fun stopServer() {
+        offlineMode.restore()
         mock.shutdown()
     }
 

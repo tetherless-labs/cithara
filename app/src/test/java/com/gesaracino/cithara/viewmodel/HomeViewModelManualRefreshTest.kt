@@ -21,6 +21,7 @@ import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.model.HomeSector
 import com.gesaracino.cithara.repository.PlaylistRepository
 import com.gesaracino.cithara.subsonic.models.Playlist
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.Constants
 import com.gesaracino.cithara.util.Preferences
@@ -28,6 +29,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -71,8 +73,17 @@ class HomeViewModelManualRefreshTest {
         override val lifecycle: Lifecycle get() = registry
     }
 
+    // The offline-mode state is process-wide: each test states it (online, server not known to be down) and puts it back.
+    private val offlineMode = OfflineModeState()
+
+    @Before
+    fun online() {
+        offlineMode.establish(online = true)
+    }
+
     @After
     fun stopServer() {
+        offlineMode.restore()
         mock.shutdown()
     }
 

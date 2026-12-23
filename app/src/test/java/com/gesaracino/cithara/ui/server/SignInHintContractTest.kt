@@ -7,6 +7,7 @@ import com.gesaracino.cithara.repository.SystemRepository
 import com.gesaracino.cithara.subsonic.NotSubsonicAnswerException
 import com.gesaracino.cithara.testutil.subsonic.FixtureDispatcher
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -40,13 +41,18 @@ class SignInHintContractTest {
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock, password = "a test password", serverId = "hint-server")
 
+    // The offline-mode state is process-wide: each test states it (online, server not known to be down) and puts it back.
+    private val offlineMode = OfflineModeState()
+
     @Before
     fun startServer() {
+        offlineMode.establish(online = true)
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
     }
 
     @After
     fun stopServer() {
+        offlineMode.restore()
         mock.shutdown()
     }
 

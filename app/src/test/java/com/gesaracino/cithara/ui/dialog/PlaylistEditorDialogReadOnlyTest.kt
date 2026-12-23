@@ -14,6 +14,7 @@ import com.gesaracino.cithara.database.dao.PlaylistSongDao
 import com.gesaracino.cithara.database.dao.SyncedPlaylistDao
 import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.subsonic.models.Playlist
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.Constants
 import com.gesaracino.cithara.util.Preferences
@@ -61,6 +62,9 @@ class PlaylistEditorDialogReadOnlyTest {
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock, serverId = "playlist-editor-readonly-test-server")
 
+    // The offline-mode state is process-wide: each test states it (online, server not known to be down) and puts it back.
+    private val offlineMode = OfflineModeState()
+
     private val database: AppDatabase = mock(AppDatabase::class.java).also {
         whenever(it.playlistDao()).thenReturn(mock(PlaylistDao::class.java))
         whenever(it.playlistSongDao()).thenReturn(mock(PlaylistSongDao::class.java))
@@ -72,6 +76,7 @@ class PlaylistEditorDialogReadOnlyTest {
 
     @Before
     fun startServer() {
+        offlineMode.establish(online = true)
         mock.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request.requestUrl!!.pathSegments.last()
@@ -93,6 +98,7 @@ class PlaylistEditorDialogReadOnlyTest {
 
     @After
     fun stopServer() {
+        offlineMode.restore()
         mock.shutdown()
         runBlocking(Dispatchers.IO) {
             val libraryDatabase = LibraryGraph.database

@@ -61,6 +61,14 @@ data class DatasetCounts(
  * @property radioWriters the account roles that may create, update and delete radio stations, with the evidence in the comment of each server below. A role that is not listed
  * is refused by the server. Empty for a server without radio. A real run that contradicts this is a failing case; the
  * set is corrected only with evidence, never to make a case pass.
+ * @property podcastWriters the account roles that may add and remove podcast channels and episodes. A role that is not
+ * listed is refused by the server (Subsonic error 50). Every role unless the server is known to restrict it; a restriction
+ * is recorded only with evidence.
+ * @property downloadsPodcastEpisodeFiles false when the `download` operation refuses the stream id of a podcast episode
+ * (the id the app downloads it by), although `stream` accepts it. LMS 3.82.0 answers it with Subsonic error 10 ("required
+ * parameter 'id' is missing") and HTTP 400: its handler takes only ids of its own music entities. The specification
+ * describes the `id` of `download` as a file obtained from `getMusicDirectory`, and the `streamId` of an episode as the id "used
+ * for streaming", so neither says that `download` takes it.
  */
 class ServerExpectation internal constructor(
     val name: String,
@@ -77,6 +85,8 @@ class ServerExpectation internal constructor(
     val unsettledAlbumCases: Set<String>,
     val unsettledSongCases: Set<String>,
     val radioWriters: Set<AccountRole> = emptySet(),
+    val podcastWriters: Set<AccountRole> = AccountRole.entries.toSet(),
+    val downloadsPodcastEpisodeFiles: Boolean = true,
 ) {
     /** False when the matrix says the server has no handler for [operation] (`getPodcasts.view` is `getPodcasts`). */
     fun supportsOperation(operation: String): Boolean = operation.removeSuffix(".view") !in unsupportedOperations
@@ -86,6 +96,9 @@ class ServerExpectation internal constructor(
 
     /** True when an account of [role] may create, update and delete radio stations on this server (see [radioWriters]). */
     fun mayWriteRadio(role: AccountRole): Boolean = role in radioWriters
+
+    /** True when an account of [role] may add and remove podcast channels and episodes on this server (see [podcastWriters]). */
+    fun mayWritePodcasts(role: AccountRole): Boolean = role in podcastWriters
 
     /** True when `init.sh` creates the account [role] on this server. */
     fun hasAccount(role: AccountRole): Boolean = role in accounts
@@ -144,6 +157,11 @@ object ServerExpectations {
         unsettledSongCases = UNSETTLED_FORMATS,
         // Radio: none. Every radio operation is "not supported" (matrix; INTEG-026 aServerWithoutRadioAnswersNotSupportedOnEveryRadioOperation).
         radioWriters = emptySet(),
+        // Podcast writes: administrator only. SubsonicResource.cpp restricts createPodcastChannel and the other podcast writes
+        // to UserType::ADMIN; a USER gets error 50 (device run of 2026-12-20, LMS log "code = 50").
+        podcastWriters = setOf(AccountRole.ADMIN),
+        // `download` of an episode's stream id: error 10 / HTTP 400 (raw request on 2026-12-20); `stream` of it works.
+        downloadsPodcastEpisodeFiles = false,
     )
 
     val NAVIDROME = ServerExpectation(
@@ -188,6 +206,8 @@ object ServerExpectations {
         // Radio writes: administrator only. USER, SPECIAL and LIMITED get Subsonic error 50 on a create (real-server run of
         // 2026-12-16, a raw createInternetRadioStation per role, status failed, error 50).
         radioWriters = setOf(AccountRole.ADMIN),
+        // Podcast writes: administrator only (device run of E2E016 as USER, 2026-12-20: the add is refused after one request).
+        podcastWriters = setOf(AccountRole.ADMIN),
     )
 
     val AMPACHE = ServerExpectation(

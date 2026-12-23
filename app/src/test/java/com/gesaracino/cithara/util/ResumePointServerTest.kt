@@ -233,6 +233,25 @@ class ResumePointServerTest {
         assertEquals(900, Preferences.getResumePoint("new"))
     }
 
+    @Test fun aSaveThatSaysLessKeepsTheDetailsOfThePointItReplaces() = store { switch, _ ->
+        fun details(point: Preferences.ResumePoint) =
+            listOf(point.title, point.album, point.artist, point.albumId, point.coverArtId)
+        fun saveSong(position: Long, title: String?, album: String?, artist: String?, albumId: String?, cover: String?) =
+            Preferences.saveResumePoint("song", position, title, album, artist, albumId, cover, "music", 900_000)!!
+        saveSong(100, "Song", "Album", "Artist", "al-1", "cover-1")
+
+        val less = saveSong(200, "Renamed", null, null, null, null)
+        assertEquals(listOf("Renamed", "Album", "Artist", "al-1", "cover-1"), details(less))
+        assertEquals(200L, Preferences.getResumePoint("song"))
+
+        val more = saveSong(300, null, "New album", "New artist", "al-2", "cover-2")
+        assertEquals(listOf("Renamed", "New album", "New artist", "al-2", "cover-2"), details(more))
+
+        // Another server's point of the same song is not taken over.
+        switch("b")
+        assertEquals(listOf(null, null, null, null, null), details(saveSong(400, null, null, null, null, null)))
+    }
+
     @Test fun capAppliesIndependentlyToEachServer() = store { switch, _ ->
         repeat(201) { save("a-$it", it + 1L) }
         switch("b")

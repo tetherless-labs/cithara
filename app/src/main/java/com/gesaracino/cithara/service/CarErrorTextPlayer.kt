@@ -1,9 +1,11 @@
 package com.gesaracino.cithara.service
 
 import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.gesaracino.cithara.util.PlaybackDiagnostics
@@ -17,8 +19,9 @@ import com.gesaracino.cithara.util.PlaybackDiagnostics
  * classification fields of [PlaybackDiagnostics]; the original message, cause and extras stay with the raw player's
  * error inside the app. So [getPlayerError], the state and the listeners' `onPlayerError` / `onPlayerErrorChanged`
  * agree (Media3's documented way to customize a fatal error, a [ForwardingSimpleBasePlayer]). The rest of the state,
- * the audio session id included, is the wrapped player's, as [ForwardingSimpleBasePlayer] forwards it. Controllers
- * receive the wrapper's changes as Media3 merges them for the session.
+ * the audio session id included, is the wrapped player's, as [ForwardingSimpleBasePlayer] forwards it, except for the
+ * items shown differently ([shown]); items a controller gives pass through [named]. Controllers receive the wrapper's
+ * changes as Media3 merges them for the session.
  *
  * The wrapper follows [wrapped] through the listener the superclass adds to it; [refresh] asks the wrapper to read
  * [wrapped] again (`invalidateState()`, documented for "something changes independent of Player method calls").
@@ -36,9 +39,38 @@ class CarErrorTextPlayer(
     private var original: PlaybackException? = null
     private var translated: PlaybackException? = null
 
+    /** What an item given by a controller becomes before the player gets it. */
+    var named: (MediaItem) -> MediaItem = { it }
+
+    /** What a controller is shown for an item of the player's queue; null: the player's own state. */
+    var shown: ((MediaItem) -> MediaItem)? = null
+
+    override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long) =
+        super.handleSetMediaItems(mediaItems.map(named), startIndex, startPositionMs)
+
+    override fun handleAddMediaItems(index: Int, mediaItems: List<MediaItem>) =
+        super.handleAddMediaItems(index, mediaItems.map(named))
+
+    override fun handleReplaceMediaItems(fromIndex: Int, toIndex: Int, mediaItems: List<MediaItem>) =
+        super.handleReplaceMediaItems(fromIndex, toIndex, mediaItems.map(named))
+
+    // A new playlist only when it holds an item to show differently: else the very state the superclass built.
+    private fun asShown(state: SimpleBasePlayer.State): SimpleBasePlayer.State {
+        val show = shown ?: return state
+        val window = Timeline.Window()
+        val differs = (0 until state.timeline.windowCount).any {
+            state.timeline.getWindow(it, window).mediaItem.let { item -> show(item) !== item }
+        }
+        if (!differs) return state
+        return state.buildUpon().setPlaylist(state.playlist.map { data ->
+            val item = show(data.mediaItem)
+            if (item === data.mediaItem) data else data.buildUpon().setMediaItem(item).setMediaMetadata(null).build()
+        }).build()
+    }
+
     override fun getState(): SimpleBasePlayer.State {
         // Once: the superclass consumes its one-time flags (a pending discontinuity, the first frame) while it builds.
-        val state = super.getState()
+        val state = asShown(super.getState())
         val error = state.playerError
         if (error == null) {
             original = null

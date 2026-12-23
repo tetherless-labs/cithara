@@ -37,6 +37,7 @@ import androidx.lifecycle.Observer
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.core.network.NetworkSnapshot
 import com.gesaracino.cithara.library.server.ActiveServer
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.equalizer.BuiltinBackend
 import com.gesaracino.cithara.equalizer.EqualizerBackend
 import com.gesaracino.cithara.equalizer.EqualizerManager
@@ -112,7 +113,11 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     /** The player the session is given for [player]: its error carries the sentence the phone shows. */
     private fun wrap(player: Player): CarErrorTextPlayer =
-        sessionWrappers.getOrPut(player) { CarErrorTextPlayer(player, ::genericFailureText, ::failureText) }
+        sessionWrappers.getOrPut(player) { CarErrorTextPlayer(player, ::genericFailureText, ::failureText) }.also {
+            it.named = ::named
+            // Only a Cast receiver gives back a queue the app did not keep, which can be another account's.
+            if (player !== exoplayer && player !is UpnpPlayer) it.shown = ::withoutForeignData
+        }
 
     /**
      * Releases a UPnP player and drops its wrapper, whose listener on it the release removed. The ExoPlayer's and the
@@ -155,6 +160,15 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     @Volatile private var serviceDestroyed = false
     private var lastResumeSaveAt = 0L
     private var finishedMediaId: String? = null
+    // A player and the (window uid, media id) of every item it still showed when a hand-over loaded a queue into it,
+    // until it reports one of them removed or the next hand-over. They are from before, so nothing it reports about
+    // them is recorded or sent.
+    private var held: Pair<Player, Set<Pair<Any, String>>>? = null
+    // The name of the last hand-over, and whether it loaded a queue: only then is an item under another name from an
+    // earlier queue. A Cast receiver is sent this name with an item added after the hand-over.
+    protected var handOverName = HandOverName.random()
+        private set
+    private var handOverLoadedAQueue = false
     // One "now playing" notice per song, not one per rebuffer or pause (see NowPlayingGate).
     private val nowPlayingGate = NowPlayingGate()
     private val resumeSaveRunnable = object : Runnable {
@@ -167,7 +181,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             // Keep the resume point (and server bookmark) live during playback so it
             // never sits stale if a track is let to play without pausing or switching.
             lastResumeSaveAt = SystemClock.elapsedRealtime()
-            MediaManager.setResumePoint(player.currentMediaItem, player.currentPosition)
+            saveResumePoint(player, player.currentMediaItem, currentWindowUid(player), player.currentPosition)
             widgetUpdateHandler.postDelayed(this, ResumeSaveSchedule.INTERVAL_MS)
         }
     }
@@ -302,16 +316,17 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                         i > player.currentMediaItemIndex
                             && i < player.mediaItemCount
                             && player.getMediaItemAt(i).mediaId == mapped.mediaId
+                            && !isHeld(player, windowUid(player, i), player.getMediaItemAt(i))
                     }
                     if (valid.isEmpty()) return@post
-                    val byIndex = valid.toMap()
+                    val byIndex = valid.associate { (i, mapped) -> i to named(mapped) }
                     val from = valid.first().first
                     val to = valid.last().first + 1
-                    val items = (from until to).map { byIndex[it] ?: player.getMediaItemAt(it) }
+                    val items = (from until to).map { byIndex[it] ?: withoutForeignData(player.getMediaItemAt(it)) }
                     if (items.all { it.localConfiguration != null }) {
                         player.replaceMediaItems(from, to, items)
                     } else {
-                        valid.forEach { (i, mapped) -> player.replaceMediaItem(i, mapped) }
+                        byIndex.forEach { (i, mapped) -> player.replaceMediaItem(i, mapped) }
                     }
                 }
             }
@@ -396,6 +411,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         val live = proposals.filter { p ->
             p.index < player.mediaItemCount && player.getMediaItemAt(p.index).let {
                 it.mediaId == p.mediaId && it.requestMetadata.mediaUri?.toString() == p.oldUri
+                    && !isHeld(player, windowUid(player, p.index), it)
             }
         }
         val current = player.currentMediaItemIndex
@@ -408,11 +424,11 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         var run = ArrayList<RemapProposal>()
         fun flush() {
             if (run.isEmpty()) return
-            val items = run.map { mapped.getValue(it.index) }
+            val items = run.map { named(mapped.getValue(it.index)) }
             if (items.all { it.localConfiguration != null }) {
                 player.replaceMediaItems(run.first().index, run.last().index + 1, items)
             } else {
-                run.forEach { player.replaceMediaItem(it.index, mapped.getValue(it.index)) }
+                run.forEachIndexed { i, p -> player.replaceMediaItem(p.index, items[i]) }
             }
             run = ArrayList()
         }
@@ -432,6 +448,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     // MediaManager.QueueTarget: null once the service is destroyed, so a queue edit that
     // arrives after that is dropped instead of reaching a released player.
     override fun livePlayer(): Player? = if (serviceDestroyed) null else sessionPlayer
+
+    override fun named(items: List<MediaItem>): List<MediaItem> = items.map(::named)
 
     // "Play next" under shuffle: items are inserted at current+1 on the timeline, and the
     // service splices them into shuffle position current+1. Inserts land asynchronously,
@@ -516,7 +534,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     restorePlayerFromQueue(player)
                     return@post
                 }
-                player.setMediaItems(mediaItems, lastIndex, lastPosition)
+                player.setMediaItems(mediaItems.map(::named), lastIndex, lastPosition)
                 player.prepare()
                 updateWidget(player)
             }
@@ -852,7 +870,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     }
                 }
                 // --- End add for AA ---
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                if ((reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) &&
+                    !showsHeldItem(player)) {
                     MediaManager.setLastPlayedTimestamp(mediaItem)
                 }
 
@@ -899,15 +918,17 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 val currentMediaItem = player.currentMediaItem
                 if (currentMediaItem != null) {
                     val item = MappingUtil.mapMediaItem(currentMediaItem)
-                    // "Now playing" is for media files only: never a radio station or a podcast episode.
-                    if (MediaManager.isScrobbleable(item) && nowPlayingGate.shouldSend(currentMediaItem.mediaId))
+                    val fromBefore = isFromBefore(player, currentWindowUid(player), currentMediaItem)
+                    // "Now playing" is for media files only: never a radio station or a podcast episode. A held item
+                    // is not announced, nor remembered by the gate: the new queue may hold the same song.
+                    if (!fromBefore && MediaManager.isScrobbleable(item) && nowPlayingGate.shouldSend(currentMediaItem.mediaId))
                         MediaManager.scrobble(item, false)
 
                     val handled = MediaServiceExtensionRegistry.handler
                         ?.handle(player, currentMediaItem, this@BaseMediaService)
                         ?: false
 
-                    if (player.nextMediaItemIndex == C.INDEX_UNSET) {
+                    if (!fromBefore && player.nextMediaItemIndex == C.INDEX_UNSET) {
                         val type = currentMediaItem.mediaMetadata.extras?.getString("type")
                         if (PlayerChoiceGate.shouldContinuePlay(
                                 Preferences.isContinuousPlayEnabled(), handled, type, currentMediaItem.mediaId)) {
@@ -1032,16 +1053,17 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     hasPlayedSinceRestore = true
                     storedCopyTried.clear()
                     PlaybackFailureNotices.clear()
-                    finishedMediaId = null
+                    // Playing again starts a new listening session, except what another player or a held item reports.
+                    if (reportsTheSessionsItem(player)) finishedMediaId = null
                 }
                 if (!isPlaying) {
-                    MediaManager.setResumePoint(
-                        player.currentMediaItem,
+                    saveResumePoint(
+                        player, player.currentMediaItem, currentWindowUid(player),
                         if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
                     )
                 } else {
                     val nowPlayingItem = player.currentMediaItem
-                    if (nowPlayingItem != null && MediaManager.isScrobbleable(nowPlayingItem) &&
+                    if (nowPlayingItem != null && !showsHeldItem(player) && MediaManager.isScrobbleable(nowPlayingItem) &&
                         nowPlayingGate.shouldSend(nowPlayingItem.mediaId))
                         MediaManager.scrobble(nowPlayingItem, false)
                 }
@@ -1067,7 +1089,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 super.onPlaybackStateChanged(playbackState)
                 if (playbackState != Player.STATE_IDLE) stoppedSinceError = false
                 if (player === exoplayer) recovery.onPlaybackStateChanged(player, playbackState)
-                if (!player.hasNextMediaItem() && playbackState == Player.STATE_ENDED) {
+                // Not from another player (an emptied renderer reports an end too), nor about a held item.
+                if (!player.hasNextMediaItem() && playbackState == Player.STATE_ENDED && reportsTheSessionsItem(player)) {
                     if (player.mediaMetadata.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                         MediaManager.scrobble(player.currentMediaItem, true)
                         MediaManager.saveChronology(player.currentMediaItem)
@@ -1087,6 +1110,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 Log.d(TAG, "onPositionDiscontinuity reason=$reason old=${oldPosition.mediaItemIndex} new=${newPosition.mediaItemIndex}")
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) scheduleQueueSync()
+                val leavesHeld = isHeld(player, oldPosition.windowUid, oldPosition.mediaItem)
                 // Save the resume point of the track we're leaving whenever we move to a
                 // different track, so coming back to it later resumes where it was. (Pause
                 // is handled separately in onIsPlayingChanged; this covers switching tracks
@@ -1095,13 +1119,13 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 // resume point.
                 if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex &&
                     reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
-                    oldPosition.mediaItem?.let {
-                        if (it.mediaId != finishedMediaId) {
-                            MediaManager.setResumePoint(it, oldPosition.positionMs)
-                        }
-                    }
+                    saveResumePoint(player, oldPosition.mediaItem, oldPosition.windowUid, oldPosition.positionMs)
                 }
-                finishedMediaId = null
+                // Only then does leaving the item finish a listening session, a play or a song.
+                val leavesSessionsItem = player === sessionPlayer && !leavesHeld
+                if (leavesSessionsItem) finishedMediaId = null
+                if (reason == Player.DISCONTINUITY_REASON_REMOVE &&
+                    isShownFromBefore(player, oldPosition.windowUid, oldPosition.mediaItem)) held = null
 
                 // Re-apply gain whenever we stay on the same track for any reason
                 // except an automatic transition to the next track.
@@ -1117,6 +1141,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     ReplayGainUtil.reapplyCurrentTrackGain(player)
                 }
 
+                if (!leavesSessionsItem) return
+
                 if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                     if (oldPosition.mediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                         MediaManager.scrobble(oldPosition.mediaItem, true)
@@ -1125,7 +1151,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     // The old track played to completion - drop it from Continue listening.
                     MediaManager.deleteResumePoint(oldPosition.mediaItem)
 
-                    if (newPosition.mediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
+                    if (newPosition.mediaItem?.mediaMetadata?.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC &&
+                        !isHeld(player, newPosition.windowUid, newPosition.mediaItem)) {
                         MediaManager.setLastPlayedTimestamp(newPosition.mediaItem)
                     }
                 } else if (reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.mediaItemIndex != newPosition.mediaItemIndex) {
@@ -1236,9 +1263,20 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             val currentPosition = oldPlayer.currentPosition
             val isPlaying = oldPlayer.playWhenReady
             oldPlayer.stop()
+            // Judged before the name is renewed.
+            val queue = currentQueue.map(::withoutForeignData)
+            // Set after the stop, whose own pause save still follows the previous hand-over, and before the load.
+            // Every loaded item carries the new name, which also removes an older one. A Cast player keeps its queue
+            // when its session is gone, and can show it before the receiver answers: those items are also held here,
+            // some without a name. With an empty queue nothing replaces what the receiver plays: it is then the real
+            // session.
+            handOverName = HandOverName.random(SignedInAccount.current())
+            handOverLoadedAQueue = currentQueue.isNotEmpty()
+            held = if (currentQueue.isEmpty()) null else newPlayer to windowsOf(newPlayer)
             val repeatFrom = if (oldPlayer.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE)) oldPlayer else exoplayer
             if (oldPlayer is UpnpPlayer || newPlayer is UpnpPlayer) newPlayer.repeatMode = repeatFrom.repeatMode
-            newPlayer.setMediaItems(currentQueue, currentIndex, currentPosition)
+            val namedQueue = queue.map { it.buildUpon().setTag(handOverName).build() }
+            newPlayer.setMediaItems(namedQueue, currentIndex, currentPosition)
             newPlayer.playWhenReady = isPlaying
             newPlayer.prepare()
         }
@@ -1247,8 +1285,92 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         handOverSession(
             mediaLibrarySession, oldPlayer?.let(::wrap), wrap(newPlayer),
         ) { from, to -> (sessionCallback as? BaseSessionCallback)?.handlePlayerChanged(from, to) }
+        // The player that is no longer the session's gives up its queue, so a later load into it has no item to
+        // report as removed, whenever a listener runs. What the clear itself reports comes from a player that is
+        // no longer current, which the position saves ignore. A player that cannot be emptied (a Cast player
+        // without a session) keeps its items; they carry an older name, which the next hand-over to it refuses.
+        if (oldPlayer != null && oldPlayer.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) oldPlayer.clearMediaItems()
         // The widget's tick follows the session's player, which just changed.
         reevaluateWidgetTick()
+    }
+
+    /**
+     * Every save of a resume point. Refused from a player that is not the session's (it holds a stale position), for an
+     * item that is not recorded ([isHeld]), and past the start for the item that just finished, whose bookmark stays deleted.
+     */
+    private fun saveResumePoint(player: Player, item: MediaItem?, windowUid: Any?, positionMs: Long) {
+        if (player !== sessionPlayer || item == null || isHeld(player, windowUid, item)) return
+        if (positionMs != 0L && item.mediaId == finishedMediaId) return
+        MediaManager.setResumePoint(item, positionMs)
+    }
+
+    /** Whether nothing about [item] is recorded or sent: it is not known as the app's, or it is from before. */
+    private fun isHeld(player: Player, windowUid: Any?, item: MediaItem?): Boolean =
+        isUnknown(item) || isFromBefore(player, windowUid, item)
+
+    // Apart from what is recorded: a queue from before does not start continuous play either.
+    private fun isFromBefore(player: Player, windowUid: Any?, item: MediaItem?): Boolean =
+        isFromAnEarlierQueue(item) || isShownFromBefore(player, windowUid, item)
+
+    // Every item the app loads says its type. One without it is another sender's, or a Cast receiver's that could not
+    // be verified for the server and account in use: it plays, and changes nothing the app keeps.
+    private fun isUnknown(item: MediaItem?): Boolean =
+        item != null && item.mediaMetadata.extras?.getString("type") == null
+
+    // A receiver repeats the name it was sent with an item, so this holds whatever the order of the reports.
+    private fun isFromAnEarlierQueue(item: MediaItem?): Boolean {
+        val name = item?.localConfiguration?.tag as? HandOverName ?: return false
+        return (handOverLoadedAQueue && name != handOverName) || isForAnotherAccount(item)
+    }
+
+    // Under the current name the item was given in this queue, which an edit of the address or of the user name in
+    // place keeps. Under any other it must be for the very account in use.
+    private fun isForAnotherAccount(item: MediaItem): Boolean {
+        val name = item.localConfiguration?.tag as? HandOverName ?: return false
+        val account = SignedInAccount.current()
+        return if (name == handOverName) name.account?.server != account?.server else name.account != account
+    }
+
+    // Every item this service or its session gives a player says which account it was given for. The name is renewed
+    // for another server entry, so that two entries never send the same song under the same content id.
+    private fun named(item: MediaItem): MediaItem {
+        if (item.localConfiguration?.tag is HandOverName) return item
+        val account = SignedInAccount.current()
+        if (account?.server != handOverName.account?.server) handOverName = HandOverName.random(account)
+        return item.buildUpon().setTag(HandOverName(handOverName.value, account)).build()
+    }
+
+    // Without its data an item is like one that cannot be verified: a screen that gives it back changes nothing.
+    private fun withoutForeignData(item: MediaItem): MediaItem =
+        if (!isForAnotherAccount(item)) item else item.buildUpon()
+            .setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(null).build())
+            .setRequestMetadata(item.requestMetadata.buildUpon().setExtras(null).build())
+            .build()
+
+    // The media id too: a receiver can restart its window ids in a new session, so an id can name another song.
+    private fun isShownFromBefore(player: Player, windowUid: Any?, item: MediaItem?): Boolean =
+        held?.let { (holder, items) -> holder === player && (windowUid to item?.mediaId) in items } == true
+
+    private fun showsHeldItem(player: Player): Boolean =
+        isHeld(player, currentWindowUid(player), player.currentMediaItem)
+
+    private fun reportsTheSessionsItem(player: Player): Boolean = player === sessionPlayer && !showsHeldItem(player)
+
+    private fun windowsOf(player: Player): Set<Pair<Any, String>> {
+        val timeline = player.currentTimeline
+        val window = Timeline.Window()
+        return (0 until timeline.windowCount).mapTo(HashSet()) { index ->
+            timeline.getWindow(index, window).let { it.uid to it.mediaItem.mediaId }
+        }
+    }
+
+    private fun windowUid(player: Player, index: Int): Any =
+        player.currentTimeline.getWindow(index, Timeline.Window()).uid
+
+    private fun currentWindowUid(player: Player): Any? {
+        val timeline = player.currentTimeline
+        val index = player.currentMediaItemIndex
+        return if (index < timeline.windowCount) timeline.getWindow(index, Timeline.Window()).uid else null
     }
 
     /** Offers renderers as routes and moves playback onto one through [setPlayer], as Cast does. */
@@ -1270,9 +1392,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 val player = upnpPlayer ?: return
                 if (player.device != device) return
                 upnpPlayer = null
-                setPlayer(player, exoplayer)
-                // Paused, as when Bluetooth headphones drop, so ending the cast does not start the phone's speaker.
-                exoplayer.playWhenReady = false
+                // Only if it still plays: Cast may have taken over before this route is left.
+                if (sessionPlayer === player) {
+                    setPlayer(player, exoplayer)
+                    // Paused, as when Bluetooth headphones drop, so ending the cast does not start the phone's speaker.
+                    exoplayer.playWhenReady = false
+                }
                 releaseUpnpPlayer(player)
             }
         }
@@ -1343,7 +1468,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             UpnpRoutesGate.Change.RELEASE -> {
                 // Bring playback home first, or the renderer keeps playing with nothing left to control it.
                 // Paused there, since a settings switch should not start the phone's speaker by itself.
-                upnpPlayer?.let {
+                upnpPlayer?.takeIf { it === sessionPlayer }?.let {
                     setPlayer(it, exoplayer)
                     exoplayer.playWhenReady = false
                 }
@@ -1381,7 +1506,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             // point (and server bookmark) reflect exactly where the user stopped.
             if (player.currentMediaItem != null && player.currentPosition > 0 &&
                 player.playbackState != Player.STATE_ENDED) {
-                MediaManager.setResumePoint(player.currentMediaItem, player.currentPosition)
+                saveResumePoint(player, player.currentMediaItem, currentWindowUid(player), player.currentPosition)
             }
             stopSelf()
         }
@@ -1648,6 +1773,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     private fun saveQueueNow() {
         val player = sessionPlayer
+        // A queue from before a hand-over must not become the server's play queue.
+        if (showsHeldItem(player)) return
         player.currentMediaItem?.mediaId?.let { id ->
             QueueRepository().savePlayQueueToServer(id, player.currentPosition)
         }

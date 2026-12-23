@@ -3,6 +3,7 @@ package com.gesaracino.cithara.library.server
 import androidx.lifecycle.LiveData
 import androidx.preference.PreferenceManager
 import com.gesaracino.cithara.App
+import com.gesaracino.cithara.util.Preferences
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -32,4 +33,17 @@ object ActiveServer {
     /** The active server id as a [LiveData], for Java callers. */
     @JvmStatic
     fun serverIdLiveData(): LiveData<String?> = observer.asLiveData()
+}
+
+/** The account in use. An edit of a server entry keeps its id: the address and the user name tell accounts apart. */
+data class SignedInAccount(val server: String, val address: String, val user: String) {
+    override fun toString() = "SignedInAccount($server)" // the address and the user name stay out of logs
+
+    companion object {
+        /** Null when there is no active server, address or user name. */
+        fun current(): SignedInAccount? {
+            val server = ActiveServer.current()?.takeIf { it.isNotEmpty() } ?: return null
+            return SignedInAccount(server, Preferences.getServer() ?: return null, Preferences.getUser() ?: return null)
+        }
+    }
 }

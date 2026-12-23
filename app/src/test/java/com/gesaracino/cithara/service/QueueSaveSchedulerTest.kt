@@ -225,7 +225,8 @@ class QueueSaveSchedulerTest {
         assertTrue(destroy.contains("queueSaves.cancel()"))
         assertTrue(
             "the resume point stays immediate",
-            pause.contains("MediaManager.setResumePoint("),
+            pause.contains("saveResumePoint(") &&
+                body(source, "private fun saveResumePoint(").contains("MediaManager.setResumePoint("),
         )
     }
 

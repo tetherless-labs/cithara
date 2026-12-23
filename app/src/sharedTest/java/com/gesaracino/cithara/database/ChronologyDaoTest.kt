@@ -111,6 +111,43 @@ class ChronologyDaoTest {
         assertEquals(live.map { it.id }, dao.getLastPlayedSync("server-a", 2).map { it.id })
     }
 
+    // ---- savePlay for an item that says no album (one a Cast receiver gave back)
+
+    private fun songRow(server: String, id: String) = dao.getLastPlayedSync(server, 10).single { it.id == id }
+        .let { listOf(it.title, it.artist, it.album, it.albumId, it.timestamp) }
+
+    private fun song(timestamp: Long, album: String?, server: String = "server-a") =
+        Chronology(id = "t1", timestamp = timestamp, server = server).apply {
+            title = "Song"
+            if (album != null) { artist = "Artist"; this.album = album; albumId = "id of $album" }
+        }
+
+    @Test
+    fun aPlayWithNoAlbumKeepsWhatTheSongsRowSays_andMovesItUp() {
+        dao.savePlay(song(100, "Album"))
+        dao.savePlay(song(150, "Other", server = "server-b"))
+        played("server-a", "t2", 200)
+
+        dao.savePlay(song(300, album = null))
+
+        assertEquals(listOf("t1", "t2"), dao.getLastPlayedSync("server-a", 10).map { it.id })
+        assertEquals(listOf("Song", "Artist", "Album", "id of Album", 300L), songRow("server-a", "t1"))
+        assertEquals(listOf("Song", "Artist", "Other", "id of Other", 150L), songRow("server-b", "t1"))
+        assertEquals(listOf("t1" to 100L, "t2" to 200L, "t1" to 300L), playRows("server-a"))
+    }
+
+    @Test
+    fun aPlayWithAnAlbumReplacesTheRow_andOneWithNoneMakesTheFirstRow() {
+        dao.savePlay(song(100, album = null))
+        assertEquals(listOf("Song", null, null, null, 100L), songRow("server-a", "t1"))
+
+        dao.savePlay(song(200, "Album"))
+        dao.savePlay(song(300, "Renamed"))
+
+        assertEquals(listOf("Song", "Artist", "Renamed", "id of Renamed", 300L), songRow("server-a", "t1"))
+        assertEquals(3, playRows("server-a").size)
+    }
+
     // ---- getTopSince: Home's "Your top songs"
 
     private fun top(server: String, since: Long) = dao.getTopSince(server, since).getOrAwaitValue().map { it.id }

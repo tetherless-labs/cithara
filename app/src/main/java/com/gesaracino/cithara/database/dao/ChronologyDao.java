@@ -43,18 +43,23 @@ public interface ChronologyDao {
     @Insert
     void insertPlay(ChronologyPlay play);
 
+    /** Moves a song's row to a later play, keeping its details. Returns 0 when the song has no row. */
+    @Query("UPDATE chronology SET timestamp = :timestamp WHERE server == :server AND id == :id")
+    int touch(String server, String id, long timestamp);
+
     /** The plays of a server older than a time. */
     @Query("DELETE FROM chronology_play WHERE server == :server AND timestamp < :before")
     void deletePlaysBefore(String server, long before);
 
     /**
-     * Saves one play: the {@code chronology} row (one per song and server, replaced as before), one
+     * Saves one play: the {@code chronology} row (one per song and server: replaced, or only moved to this time when the
+     * item has no album id, as one given back by a Cast receiver, so that it does not erase what the row knows), one
      * {@code chronology_play} row, and the deletion of the server's plays older than
      * {@link ChronologyPlay#KEEP_DAYS} days before this one, all in one transaction. Call it off the main thread.
      */
     @Transaction
     default void savePlay(Chronology item) {
-        insert(item);
+        if (item.getAlbumId() != null || touch(item.getServer(), item.getId(), item.getTimestamp()) == 0) insert(item);
         insertPlay(new ChronologyPlay(0, item.getServer(), item.getId(), item.getTimestamp()));
         deletePlaysBefore(item.getServer(), item.getTimestamp() - ChronologyPlay.KEEP_DAYS * 24L * 60L * 60L * 1000L);
     }

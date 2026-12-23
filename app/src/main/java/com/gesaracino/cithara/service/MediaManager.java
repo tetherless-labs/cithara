@@ -97,6 +97,11 @@ public class MediaManager {
         Player livePlayer();
 
         void requestPlayNextFixup(int insertPos, int count, int targetCount);
+
+        /** The service names what it adds to its own player; what a controller adds its session names. */
+        default List<MediaItem> named(List<MediaItem> items) {
+            return items;
+        }
     }
 
     private static QueueTarget queueTargetFor(MediaBrowser browser) {
@@ -574,7 +579,7 @@ public class MediaManager {
             insertPlayNext(queueTarget, player, MappingUtil.mapMediaItems(media));
         } else {
             enqueueDatabase(media, false, player.getMediaItemCount());
-            player.addMediaItems(MappingUtil.mapMediaItems(media));
+            player.addMediaItems(queueTarget.named(MappingUtil.mapMediaItems(media)));
         }
     }
 
@@ -613,7 +618,7 @@ public class MediaManager {
 
         int at = Math.max(0, Math.min(index, player.getMediaItemCount()));
         database.accept(media, at);
-        player.addMediaItems(at, MappingUtil.mapMediaItems(media));
+        player.addMediaItems(at, queueTarget.named(MappingUtil.mapMediaItems(media)));
     }
 
     public static void enqueue(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, Child media, boolean playImmediatelyAfter) {
@@ -655,7 +660,7 @@ public class MediaManager {
         int insertPos = player.getCurrentMediaItemIndex() + 1;
         int targetCount = player.getMediaItemCount() + items.size();
         queueTarget.requestPlayNextFixup(insertPos, items.size(), targetCount);
-        player.addMediaItems(insertPos, items);
+        player.addMediaItems(insertPos, queueTarget.named(items));
     }
 
     public static void requestPlayNextFixup(MediaBrowser browser, int insertPos, int count, int targetCount) {

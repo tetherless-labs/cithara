@@ -37,7 +37,7 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
                     // The cast context arrives asynchronously and can come after onDestroy, for instance when Media3
                     // stops a restarted service at once; a player created then would never be released.
                     if (lifecycle.currentState == Lifecycle.State.DESTROYED) return@addOnSuccessListener
-                    castPlayer = CastPlayer(castContext, CastMediaItemConverter())
+                    castPlayer = CastPlayer(castContext, CastMediaItemConverter { handOverName })
                     castPlayer.setSessionAvailabilityListener(this@MediaService)
                     initializePlayerListener(castPlayer)
                     if (castPlayer.isCastSessionAvailable)
@@ -103,11 +103,14 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
     }
 
     override fun onCastSessionAvailable() {
-        if (exoplayer.playWhenReady) castPlayer.playWhenReady = true
-        setPlayer(exoplayer, castPlayer)
+        // From the session's player: a renderer may be the one playing, and the phone player is then empty.
+        val current = sessionPlayer
+        if (current.playWhenReady) castPlayer.playWhenReady = true
+        setPlayer(current, castPlayer)
     }
 
     override fun onCastSessionUnavailable() {
-        setPlayer(castPlayer, exoplayer)
+        // A renderer selected from Cast already plays: it stays.
+        if (sessionPlayer === castPlayer) setPlayer(castPlayer, exoplayer)
     }
 }

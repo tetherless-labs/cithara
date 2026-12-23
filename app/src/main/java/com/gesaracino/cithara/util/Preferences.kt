@@ -253,8 +253,12 @@ object Preferences {
         if (id.isBlank() || position <= 0L || blockedResumeServers().contains(server)) return null
         val pts = getResumePoints(server)
         val remoteId = bookmarkId ?: id
-        pts.entries.removeAll { it.value.serverId == server && (it.value.id == id || (it.value.bookmarkId ?: it.value.id) == remoteId) }
-        val point = ResumePoint(id, position, title, album, artist, albumId, coverArtId, type, System.currentTimeMillis(), durationMs, server, true, java.util.UUID.randomUUID().toString(), remoteId, resumeIdentities()[server])
+        val same = { point: ResumePoint -> point.serverId == server && (point.id == id || (point.bookmarkId ?: point.id) == remoteId) }
+        // An item can know less than the point it replaces (one given back by a Cast receiver): those details stay.
+        val known = pts.values.firstOrNull(same)
+        pts.entries.removeAll { same(it.value) }
+        val point = ResumePoint(id, position, title ?: known?.title, album ?: known?.album, artist ?: known?.artist,
+            albumId ?: known?.albumId, coverArtId ?: known?.coverArtId, type, System.currentTimeMillis(), durationMs, server, true, java.util.UUID.randomUUID().toString(), remoteId, resumeIdentities()[server])
         pts[key(server, id)] = point
         // No generation bump: a read in flight still merges, and the merge keeps pending points. Only
         // acknowledgements, completions and deletions make an older answer outdated.

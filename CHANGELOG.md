@@ -39,6 +39,11 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - Retry and Discard on a playlist change that is being sent answer at once, instead of waiting for the server.
 - A change the server answers with "forbidden" (403) is listed as "Not accepted" instead of asking you to sign in again, and so is a like or unlike. A radio change still asks you to sign in.
 - A bookmark deletion that the server refuses shows the bookmark again.
+- A change that the server answers with error 60 (trial over) shows as "Not accepted", for likes too. A radio change keeps its own handling: the app checks with the server first.
+- A podcast change that the server refuses says "The server refused the change".
+- A refused playlist rename no longer shows as the playlist's name: the last confirmed name is shown, and Retry makes the rename effective again.
+- A change to a playlist that was deleted on the server is marked as such, and you can discard it.
+- The podcast "waiting to sync" label is translated.
 
 ### Fixed
 
@@ -47,6 +52,12 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - The radio editor's Save and a rating are released when you switch server while they wait, instead of staying busy.
 - Loading the play queue right after switching server no longer loads the old server's queue.
 - Opening a playlist while changes to its tracks are waiting no longer briefly shows it empty.
+- A stale position no longer overwrites or clears the resume point after Cast or UPnP, and a finished item stays finished after a hand-back to the phone.
+- Plays, history and resume positions are kept on Cast also when the app has to read the queue back from the Cast device, for example after the app was closed or when a new queue repeats songs.
+- After you switch server or account, what a Cast device still plays from the other account is no longer recorded for the new one.
+- Switching between Cast and a UPnP renderer keeps the queue, and leaving the old one no longer moves playback to the phone.
+- A rating changed on the phone is no longer overwritten by an older answer from the server.
+- A podcast channel is not added twice after a gateway timeout.
 
 ### Removed
 

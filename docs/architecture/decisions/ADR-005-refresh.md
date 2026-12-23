@@ -1,0 +1,61 @@
+# ADR-005: A pull asks the server; an automatic refresh stays quiet
+
+| | |
+| --- | --- |
+| **Status** | Accepted on 2026-12-23 |
+| **Decided** | 2026-12-19 |
+| **Related** | [ADR-001](ADR-001-offline-first.md), [ADR-006](ADR-006-no-circuit-breaker.md) |
+| **Compliance** | **Not met everywhere today:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-005). A screen that does not meet it has a defect, not an exception |
+
+## Context
+
+A user who pulls a list down wants to know what the server has now. An answer from a cache, or a spinner that turns for a whole network timeout, does not give them that.
+
+## Decision
+
+An explicit pull to refresh always tries to get new content from the server, and gives clear feedback within three seconds. A refresh that the app starts by itself keeps its caching rules and does not interrupt.
+
+## Invariants
+
+| Id | Rule | Why |
+| --- | --- | --- |
+| **005-1** | One pull starts one refresh. It sends the content request, or each of the requests the screen needs, to the server whenever the device has a network. Without one it sends nothing and says so at once | The user asked for it. A known limitation of the code never weakens this rule |
+| **005-2** | The spinner of a pull stops after at most 3 seconds. Saved content stays visible and usable, and the user learns the result. A slow server is never called offline | Nobody should watch a network timeout |
+| **005-3** | An automatic refresh reports quietly and never opens a dialog because a server cannot be reached | The user did not ask for it |
+
+### 005-1 in detail
+
+- **Screens:** every screen with server content that can be refreshed, including folders, the podcast catalogue and podcast channel pages. Not the sign-in screen: its refresh checks the server, not content.
+- **Freshness:** a pull ignores the app's freshness times and waiting times, and the HTTP cache where necessary. Asking the server "has this changed?" and getting a 304 is fine. Accepting a cached answer without asking is not.
+- **A check is not a refresh.** Asking whether the server is there never replaces the content request. When the check answers, the content request follows by itself.
+- **No duplicates:** a screen that needs several endpoints may ask each of them, once. One pull causes no duplicate content request and at most one dialog.
+
+### 005-2 in detail
+
+| Case | Spinner | Content | Message |
+| --- | --- | --- | --- |
+| Success within 3 s | Stops | Updated | None |
+| The connection definitely failed | Stops at once | Saved content stays | Dialog: the server cannot be reached |
+| No answer yet after 3 s | Stops | Saved content stays. The request goes on where that is useful, and a valid late answer is applied | Dialog: the server is taking longer than expected |
+| Nothing saved | Stops as above | Empty state that says what happened | With a retry action |
+
+- Dialogs can be dismissed and offer a retry where it helps.
+- **A late answer** is applied only if it is still valid: for the same server and account ([ADR-004](ADR-004-server-and-account-isolation.md)), not older than what is already saved, and never over a waiting local change ([ADR-003](ADR-003-outcomes-and-answers.md)).
+- **The 3 seconds concern only how the screen responds.** They never set, shorten or replace a network timeout.
+
+## Not invariants
+
+| Kind | Item |
+| --- | --- |
+| Design decision | The requirement is met with the existing mechanisms: no circuit breaker, no new retry framework, no stored availability |
+| Mechanism | How a screen combines the reachability check, the request and its message |
+
+## Rejected alternatives
+
+| Alternative | Reason |
+| --- | --- |
+| Let cached content satisfy a pull | The user could not tell whether the server was asked (2026-12-19) |
+
+## Where it applies
+
+All screens named above. Waiting local changes and the outbox are never affected by a refresh ([ADR-003](ADR-003-outcomes-and-answers.md)). Today's behaviour, screen by screen: [Offline-first architecture](../OFFLINE_FIRST.md) §6.3 and §10.5.

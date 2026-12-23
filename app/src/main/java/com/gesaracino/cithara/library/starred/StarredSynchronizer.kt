@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.starred
 
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import android.util.Log
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
@@ -86,6 +87,7 @@ class StarredSynchronizer(
         val serverId = key.serverId
         val state = stateStore.get(key)
         val startedAt = clock()
+        val ratingVersion = RatingConfirmationVersion.current(serverId) // before any request: see recordServerRatings
 
         if (!force) {
             if (!policy.shouldAttempt(state, startedAt, false)) return skipped("cooldown")
@@ -137,8 +139,8 @@ class StarredSynchronizer(
             if (artists.isNotEmpty()) artistDao.upsertArtists(artists)
             if (songs.isNotEmpty()) songDao.upsertSongs(songs)
             userItemStateDao?.let { dao ->
-                dao.recordServerRatings(serverId, RatingItemType.ALBUM.name, starred.albums.orEmpty().mapNotNull { a -> a.id?.let { it to a.userRating } }, startedAt)
-                dao.recordServerRatings(serverId, RatingItemType.SONG.name, starred.songs.orEmpty().mapNotNull { s -> (s.id as String?)?.let { it to s.userRating } }, startedAt)
+                dao.recordServerRatings(serverId, RatingItemType.ALBUM.name, starred.albums.orEmpty().mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
+                dao.recordServerRatings(serverId, RatingItemType.SONG.name, starred.songs.orEmpty().mapNotNull { s -> (s.id as String?)?.let { it to s.userRating } }, ratingVersion)
             }
             for (row in newest) {
                 val starredAt = if (row.toStar) row.timestamp else null

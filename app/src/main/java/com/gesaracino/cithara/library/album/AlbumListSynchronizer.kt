@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.album
 
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import android.util.Log
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
@@ -96,6 +97,7 @@ class AlbumListSynchronizer(
         val serverId = key.serverId
         val state = stateStore.get(key)
         val startedAt = clock()
+        val ratingVersion = RatingConfirmationVersion.current(serverId) // before any request: see recordServerRatings
 
         if (!force) {
             if (!policy.shouldAttempt(state, startedAt, false)) return skipped("cooldown")
@@ -124,7 +126,7 @@ class AlbumListSynchronizer(
         if (!serverExists(serverId)) return skipped("server-gone")
         tx.run {
             albumDao.upsertPageKeepingStars(serverId, albums, entries)
-            userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, startedAt)
+            userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
             albumDao.deleteEntriesOlderThan(serverId, key.scope, generation)
             stateStore.markSuccess(key, fullPass = true, changeToken = null)
         }

@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import com.gesaracino.cithara.subsonic.models.Child
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -31,8 +32,8 @@ class PlaybackSongSaveTest {
     private fun song(rating: Int?, starredAt: Long? = null) =
         Child(id = "s1", title = "T", albumId = "al1", userRating = rating, starred = starredAt?.let(::Date))
 
-    private suspend fun save(song: Child, requestedAt: Long = 100, mayApply: Boolean = true) =
-        db.withTransaction { savePlaybackSong(db, "srv", "s1", song, requestedAt) { mayApply } }
+    private suspend fun save(song: Child, readVersion: Long = RatingConfirmationVersion.current("srv"), mayApply: Boolean = true) =
+        db.withTransaction { savePlaybackSong(db, "srv", "s1", song, readVersion) { mayApply } }
 
     @Test fun aNewSongIsSavedWithItsRating() = runBlocking {
         assertTrue(save(song(4)))
@@ -55,15 +56,16 @@ class PlaybackSongSaveTest {
     }
 
     @Test fun anAnswerOlderThanAnAcknowledgementDoesNotOverwriteIt() = runBlocking {
+        val readVersion = RatingConfirmationVersion.current("srv") // the read began here
         db.userItemStateDao().confirm("srv", "SONG", "s1", 5, now = 500)
-        save(song(1), requestedAt = 100)
+        save(song(1), readVersion = readVersion)
         assertEquals(5, db.userItemStateDao().get("srv", "SONG", "s1")!!.rating)
     }
 
     // The Rate dialog's refresh: only the rating is recorded.
 
-    private suspend fun saveRating(song: Child, requestedAt: Long = 100) =
-        db.withTransaction { saveSongRating(db, "srv", "s1", song, requestedAt) }
+    private suspend fun saveRating(song: Child, readVersion: Long = RatingConfirmationVersion.current("srv")) =
+        db.withTransaction { saveSongRating(db, "srv", "s1", song, readVersion) }
 
     @Test fun theRatingRefreshRecordsTheRatingAndNothingElse() = runBlocking {
         saveRating(song(4, starredAt = 7_000L))
@@ -79,10 +81,11 @@ class PlaybackSongSaveTest {
     }
 
     @Test fun theRatingRefreshDoesNotOverwriteARatingAcknowledgedAfterItWasRequested() = runBlocking {
+        val readVersion = RatingConfirmationVersion.current("srv")
         db.userItemStateDao().confirm("srv", "SONG", "s1", 5, now = 500)
-        saveRating(song(1), requestedAt = 100)
+        saveRating(song(1), readVersion = readVersion)
         assertEquals(5, db.userItemStateDao().get("srv", "SONG", "s1")!!.rating)
-        saveRating(song(2), requestedAt = 600)
+        saveRating(song(2)) // a read begun after the confirmation
         assertEquals(2, db.userItemStateDao().get("srv", "SONG", "s1")!!.rating)
     }
 

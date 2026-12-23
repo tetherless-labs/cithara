@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.album.toSongEntity
 import com.gesaracino.cithara.library.rating.RatingItemType
@@ -40,7 +41,7 @@ object PlaybackSongRefresh {
         AppCoroutines.applicationScope.launch(DefaultDispatcherProvider.io) {
             try {
                 val db = LibraryGraph.database
-                val requestedAt = System.currentTimeMillis()
+                val ratingVersion = RatingConfirmationVersion.current(server)
                 val state = db.librarySyncStateDao().get(server, "STARRED", "all")
                 val version = FavoriteMutationVersion.current(server)
                 val client = LibraryGraph.remoteFactory.clientForServer(server) ?: return@launch
@@ -49,7 +50,7 @@ object PlaybackSongRefresh {
                 var applied = false
                 val committed = changes.commitIfCurrentSuspending(server, epoch) {
                     db.withTransaction {
-                        applied = savePlaybackSong(db, server, id, song, requestedAt) {
+                        applied = savePlaybackSong(db, server, id, song, ratingVersion) {
                             val latest = db.librarySyncStateDao().get(server, "STARRED", "all")
                             val newestRequest = requests[key] == request
                             ActiveServer.current() == server && stillCurrent.asBoolean && newestRequest &&
@@ -86,12 +87,12 @@ object PlaybackSongRefresh {
         AppCoroutines.applicationScope.launch(DefaultDispatcherProvider.io) {
             try {
                 val db = LibraryGraph.database
-                val requestedAt = System.currentTimeMillis()
+                val ratingVersion = RatingConfirmationVersion.current(server)
                 val client = LibraryGraph.remoteFactory.clientForServer(server) ?: return@launch
                 val response = client.browsingClient.getSongForPlayback(id).awaitResponse()
                 val song = freshSongAnswer(response, id) ?: return@launch
                 changes.commitIfCurrentSuspending(server, epoch) {
-                    db.withTransaction { saveSongRating(db, server, id, song, requestedAt) }
+                    db.withTransaction { saveSongRating(db, server, id, song, ratingVersion) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -108,10 +109,10 @@ internal fun freshSongAnswer(response: retrofit2.Response<com.gesaracino.cithara
     return response.body()?.subsonicResponse?.song?.takeIf { it.id == id }
 }
 
-/** Records the song's rating from a fresh answer, guarded by [requestedAt]; call inside the caller's transaction. */
+/** Records the song's rating from a fresh answer, guarded by [ratingVersion]; call inside the caller's transaction. */
 @OptIn(UnstableApi::class)
-internal suspend fun saveSongRating(db: AppDatabase, server: String, id: String, song: Child, requestedAt: Long) {
-    db.userItemStateDao().recordServerRatings(server, RatingItemType.SONG.name, listOf(id to song.userRating), requestedAt)
+internal suspend fun saveSongRating(db: AppDatabase, server: String, id: String, song: Child, ratingVersion: Long) {
+    db.userItemStateDao().recordServerRatings(server, RatingItemType.SONG.name, listOf(id to song.userRating), ratingVersion)
 }
 
 /**
@@ -125,10 +126,10 @@ internal suspend fun savePlaybackSong(
     server: String,
     id: String,
     song: Child,
-    requestedAt: Long,
+    ratingVersion: Long,
     mayApplyFavorite: suspend () -> Boolean,
 ): Boolean {
-    saveSongRating(db, server, id, song, requestedAt)
+    saveSongRating(db, server, id, song, ratingVersion)
     if (!mayApplyFavorite()) return false
     val pending = db.favoriteDao().getPendingForServer(server).lastOrNull { it.songId == id }
     val starred = pending?.let { if (it.toStar) it.timestamp else null } ?: if (pending == null) song.starred?.time else null

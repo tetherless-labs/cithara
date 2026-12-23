@@ -174,9 +174,11 @@ class AlbumDetailRefreshTest {
 
     @Test
     fun aRatingAcknowledgedAfterTheRefreshStartedSurvivesTheAnswer() = runBlocking {
-        // The answer is requested at `clock`; the acknowledgement is stamped later than that.
-        api.albumHandler = { albumDetailCall("al1", listOf("t1"), trackRatings = mapOf("t1" to 1)) }
-        db.userItemStateDao().confirm(serverId, "SONG", "t1", 5, now = clock + 1)
+        // The rating is acknowledged while the request is in flight; the answer it began before reports the old value.
+        api.albumHandler = {
+            runBlocking { db.userItemStateDao().confirm(serverId, "SONG", "t1", 5, now = clock + 1) }
+            albumDetailCall("al1", listOf("t1"), trackRatings = mapOf("t1" to 1))
+        }
 
         assertEquals(SyncOutcome.Success, repository().refreshAlbum("al1", force = false))
 

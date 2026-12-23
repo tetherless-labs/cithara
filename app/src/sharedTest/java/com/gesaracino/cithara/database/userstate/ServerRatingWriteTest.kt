@@ -22,34 +22,43 @@ class ServerRatingWriteTest {
     @Before fun open() { db = TestDatabases.inMemory(InstrumentationRegistry.getInstrumentation().targetContext) }
     @After fun close() { db.close() }
 
+    /** The version a read takes before its request. */
+    private fun readStart(server: String) = RatingConfirmationVersion.current(server)
+
     @Test fun aServerAnswerCreatesTheRowAndSetsTheRating() = runBlocking {
-        dao.recordServerRatings("a", "SONG", listOf("s" to 4), requestedAt = 100)
+        dao.recordServerRatings("a", "SONG", listOf("s" to 4), readStart("a"))
         assertEquals(4, dao.get("a", "SONG", "s")!!.rating)
         assertNull(dao.get("b", "SONG", "s"))
         assertNull(dao.get("a", "ALBUM", "s"))
     }
 
     @Test fun anAnswerRequestedBeforeAnAcknowledgementDoesNotOverwriteIt() = runBlocking {
+        val read = readStart("a")
         dao.confirm("a", "SONG", "s", 5, now = 200)
-        dao.recordServerRatings("a", "SONG", listOf("s" to 2), requestedAt = 100)
+        dao.recordServerRatings("a", "SONG", listOf("s" to 2), read)
         assertEquals(5, dao.get("a", "SONG", "s")!!.rating)
-        dao.recordServerRatings("a", "SONG", listOf("s" to null), requestedAt = 100)
+        dao.recordServerRatings("a", "SONG", listOf("s" to null), read)
         assertEquals(5, dao.get("a", "SONG", "s")!!.rating)
     }
 
     @Test fun anAnswerRequestedAfterAnAcknowledgementReplacesIt() = runBlocking {
         dao.confirm("a", "SONG", "s", 5, now = 200)
-        dao.recordServerRatings("a", "SONG", listOf("s" to 2), requestedAt = 300)
+        dao.recordServerRatings("a", "SONG", listOf("s" to 2), readStart("a"))
         assertEquals(2, dao.get("a", "SONG", "s")!!.rating)
-        dao.confirm("a", "SONG", "t", 5, now = 200)
-        dao.recordServerRatings("a", "SONG", listOf("t" to 3), requestedAt = 200) // equal: not older, applies
-        assertEquals(3, dao.get("a", "SONG", "t")!!.rating)
+    }
+
+    /** Was "equal: not older, applies": a tie of the two wall-clock stamps no longer decides; the order of the operations does. */
+    @Test fun anOlderAnswerDoesNotApplyEvenWhenTheStampsAreEqual() = runBlocking {
+        val read = readStart("a") // taken "at 200"
+        dao.confirm("a", "SONG", "t", 5, now = 200) // acknowledged "at 200"
+        dao.recordServerRatings("a", "SONG", listOf("t" to 3), read)
+        assertEquals(5, dao.get("a", "SONG", "t")!!.rating)
     }
 
     @Test fun aPendingRatingIsNeverTouchedAndStaysShown() = runBlocking {
         dao.confirm("a", "SONG", "s", 3, now = 10)
         dao.setPending("a", "SONG", "s", 5)
-        dao.recordServerRatings("a", "SONG", listOf("s" to 1), requestedAt = 500)
+        dao.recordServerRatings("a", "SONG", listOf("s" to 1), readStart("a"))
         val row = dao.get("a", "SONG", "s")!!
         assertEquals(1, row.confirmedRating)
         assertEquals(5, row.pendingRating)
@@ -57,11 +66,11 @@ class ServerRatingWriteTest {
     }
 
     @Test fun aNullOrZeroRatingCreatesNoRowButClearsAnExistingOne() = runBlocking {
-        dao.recordServerRatings("a", "ALBUM", listOf("x" to null, "y" to 0), requestedAt = 100)
+        dao.recordServerRatings("a", "ALBUM", listOf("x" to null, "y" to 0), readStart("a"))
         assertEquals(0, db.countRows("user_item_state", "a"))
 
-        dao.recordServerRatings("a", "ALBUM", listOf("x" to 4, "y" to 2), requestedAt = 100)
-        dao.recordServerRatings("a", "ALBUM", listOf("x" to null, "y" to 0), requestedAt = 200)
+        dao.recordServerRatings("a", "ALBUM", listOf("x" to 4, "y" to 2), readStart("a"))
+        dao.recordServerRatings("a", "ALBUM", listOf("x" to null, "y" to 0), readStart("a"))
         assertNull(dao.get("a", "ALBUM", "x")!!.rating)
         assertEquals(0, dao.get("a", "ALBUM", "y")!!.rating)
         assertEquals(2, db.countRows("user_item_state", "a"))

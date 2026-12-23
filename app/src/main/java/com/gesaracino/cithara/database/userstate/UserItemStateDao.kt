@@ -27,24 +27,32 @@ interface UserItemStateDao {
     /** The server acknowledged [rating]: it becomes the confirmed value and nothing stays queued. */
     @Transaction
     suspend fun confirm(serverId: String, itemType: String, itemId: String, rating: Int, now: Long) {
+        RatingConfirmationVersion.changed(serverId) // before the write: a read that began earlier cannot apply after it
         createIfAbsent(serverId, itemType, itemId)
         updateConfirmed(serverId, itemType, itemId, rating, now)
     }
 
-    @Query("UPDATE user_item_state SET rating = :rating WHERE server_id = :serverId AND item_type = :itemType AND item_id = :itemId AND rating_confirmed_at <= :requestedAt")
-    suspend fun updateConfirmedIfNotNewer(serverId: String, itemType: String, itemId: String, rating: Int?, requestedAt: Long)
+    @Query("UPDATE user_item_state SET rating = :rating WHERE server_id = :serverId AND item_type = :itemType AND item_id = :itemId")
+    suspend fun updateServerRating(serverId: String, itemType: String, itemId: String, rating: Int?)
+
+    /** A write that changes nothing: it takes SQLite's writer lock, so the version check that follows is made under it. */
+    @Query("UPDATE user_item_state SET rating = rating WHERE 0")
+    suspend fun takeWriterLock()
 
     /**
      * Records the ratings a server reported for [itemType] items, in the caller's transaction.
-     * [requestedAt] is the wall-clock time taken before the request: an acknowledgement stamped after it
-     * is newer than the answer and wins. A null or 0 rating creates no row (catalogue pages would add one
-     * per album); it only updates an existing row, with the same guard. `pending_rating` is never touched.
+     * [readVersion] is [RatingConfirmationVersion.current] taken before the request: if a rating was confirmed
+     * since, the answer may be older than it and is not applied (a later read refreshes it). A null or 0 rating
+     * creates no row (catalogue pages would add one per album); it only updates an existing row, with the same
+     * guard. `pending_rating` is never touched.
      */
     @Transaction
-    suspend fun recordServerRatings(serverId: String, itemType: String, ratings: List<Pair<String, Int?>>, requestedAt: Long) {
+    suspend fun recordServerRatings(serverId: String, itemType: String, ratings: List<Pair<String, Int?>>, readVersion: Long) {
+        takeWriterLock()
+        if (RatingConfirmationVersion.current(serverId) != readVersion) return
         for ((itemId, rating) in ratings) {
             if (rating != null && rating > 0) createIfAbsent(serverId, itemType, itemId)
-            updateConfirmedIfNotNewer(serverId, itemType, itemId, rating, requestedAt)
+            updateServerRating(serverId, itemType, itemId, rating)
         }
     }
 

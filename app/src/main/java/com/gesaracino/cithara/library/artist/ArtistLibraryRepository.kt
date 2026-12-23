@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.artist
 
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import com.gesaracino.cithara.database.dao.FavoriteDao
 import com.gesaracino.cithara.library.favorites.FavoriteMutationVersion
 import com.gesaracino.cithara.library.favorites.itemKey
@@ -397,6 +398,7 @@ class ArtistLibraryRepository(
         val artistId = key.scope
         val state = stateStore.get(key)
         val startedAt = clock()
+        val ratingVersion = RatingConfirmationVersion.current(serverId) // before any request: see recordServerRatings
         if (!force) {
             if (!policy.shouldAttempt(state, startedAt, false)) return artistSkipped("cooldown")
             if (policy.freshness(state, startedAt) == Freshness.FRESH) return artistSkipped("fresh")
@@ -425,7 +427,7 @@ class ArtistLibraryRepository(
                     if (FavoriteMutationVersion.current(serverId) != favoriteVersion) return@run false
                     artistDao.upsertArtists(listOf(artistEntity))
                     albumDao.upsertAlbums(albumEntities)
-                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, albums.map { it.id!! to it.userRating }, startedAt)
+                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, albums.map { it.id!! to it.userRating }, ratingVersion)
                     artistDao.replaceArtistAlbums(serverId, listKey, entries)
                     favoriteDao?.getPendingForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
                         val row = rows.maxBy { it.timestamp }

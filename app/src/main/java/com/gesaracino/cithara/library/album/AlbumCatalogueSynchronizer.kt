@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.album
 
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import android.util.Log
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
@@ -85,6 +86,7 @@ class AlbumCatalogueSynchronizer(
         val listKey = listKey(key.scope)
         val state = stateStore.get(key)
         val startedAt = clock()
+        val ratingVersion = RatingConfirmationVersion.current(serverId) // before any request: see recordServerRatings
 
         if (!force) {
             if (!policy.shouldAttempt(state, startedAt, false)) return skipped("cooldown")
@@ -141,8 +143,8 @@ class AlbumCatalogueSynchronizer(
             if (!serverExists(serverId)) return skipped("server-gone")
             tx.run {
                 albumDao.upsertPageKeepingStars(serverId, albums, entries)
-                // startedAt precedes every request of the pass, so it is a safe `requestedAt`.
-                userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, startedAt)
+                // ratingVersion precedes every request of the pass, so a rating confirmed meanwhile is kept.
+                userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
             }
             total += page.size
             if (page.size < pageSize) break

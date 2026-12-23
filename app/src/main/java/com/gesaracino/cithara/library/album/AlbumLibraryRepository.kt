@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.album
 
+import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import com.gesaracino.cithara.database.dao.FavoriteDao
 import com.gesaracino.cithara.library.favorites.FavoriteMutationVersion
 import com.gesaracino.cithara.library.favorites.itemKey
@@ -446,6 +447,7 @@ class AlbumLibraryRepository(
         val albumId = key.scope
         val state = stateStore.get(key)
         val startedAt = clock()
+        val ratingVersion = RatingConfirmationVersion.current(serverId) // before any request: see recordServerRatings
         if (!force) {
             if (!policy.shouldAttempt(state, startedAt, false)) return albumSkipped("cooldown")
             if (policy.freshness(state, startedAt) == Freshness.FRESH) return albumSkipped("fresh")
@@ -469,9 +471,9 @@ class AlbumLibraryRepository(
                     if (FavoriteMutationVersion.current(serverId) != favoriteVersion) return@run false
                     albumDao.upsertAlbums(listOf(albumEntity))
                     songDao.replaceAlbumTracks(serverId, albumId, songEntities)
-                    // startedAt precedes the request, so an acknowledgement stamped after it keeps its rating.
-                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, listOf(albumId to album.userRating), startedAt)
-                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.SONG.name, album.songs.orEmpty().map { it.id to it.userRating }, startedAt)
+                    // ratingVersion precedes the request, so a rating confirmed meanwhile keeps its value.
+                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, listOf(albumId to album.userRating), ratingVersion)
+                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.SONG.name, album.songs.orEmpty().map { it.id to it.userRating }, ratingVersion)
                     favoriteDao?.getPendingForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
                         val row = rows.maxBy { it.timestamp }
                         val value = if (row.toStar) row.timestamp else null

@@ -248,6 +248,7 @@
     <string name="podcast_channel_page_title_description_section">Descripció</string>
     <string name="podcast_channel_page_title_episode_section">Episodis</string>
     <string name="podcast_channel_page_title_no_episode_available">No hi ha cap episodi disponible</string>
+    <string name="podcast_channel_pending_title">%1$s (en espera de sincronització)</string>
     <string name="podcast_episode_download_request_snackbar">S\'ha enviat la sol·licitud al servidor</string>
     <string name="podcast_info_empty_button">Amaga la pestanya</string>
     <string name="podcast_info_empty_title">No s\'ha trobat cap pòdcast.</string>

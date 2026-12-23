@@ -210,6 +210,7 @@
     <string name="podcast_channel_page_title_description_section">描述</string>
     <string name="podcast_channel_page_title_episode_section">劇集</string>
     <string name="podcast_channel_page_title_no_episode_available">沒有可用的劇集</string>
+    <string name="podcast_channel_pending_title">%1$s (等待同步)</string>
     <string name="podcast_episode_download_request_snackbar">您的請求已發送至伺服器</string>
     <string name="podcast_info_empty_button">隱藏分頁</string>
     <string name="podcast_info_empty_title">未找到播客！</string>

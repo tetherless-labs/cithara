@@ -177,6 +177,7 @@
     <string name="podcast_channel_page_title_description_section">Açıklama</string>
     <string name="podcast_channel_page_title_episode_section">Bölümler</string>
     <string name="podcast_channel_page_title_no_episode_available">Bölüm mevcut değil</string>
+    <string name="podcast_channel_pending_title">%1$s (eşitlenmeyi bekliyor)</string>
     <string name="podcast_episode_download_request_snackbar">İsteğiniz sunucuya gönderildi</string>
     <string name="podcast_info_empty_button">Sekmeyi gizle</string>
     <string name="podcast_info_empty_title">Podcast bulunamadı!</string>

@@ -253,6 +253,7 @@
     <string name="podcast_channel_page_title_description_section">Deskribapena</string>
     <string name="podcast_channel_page_title_episode_section">Atalak</string>
     <string name="podcast_channel_page_title_no_episode_available">Ez dago atalik erabilgarri</string>
+    <string name="podcast_channel_pending_title">%1$s (sinkronizatzeko zain)</string>
     <string name="podcast_episode_download_request_snackbar">Zure eskaera zerbitzariari bidali zaio</string>
     <string name="podcast_info_empty_button">Ezkutatu fitxa</string>
     <string name="podcast_info_empty_title">Ez da podcastik aurkitu!</string>

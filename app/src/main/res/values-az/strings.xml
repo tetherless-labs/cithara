@@ -285,6 +285,7 @@
     <string name="podcast_channel_page_title_description_section">Təsvir</string>
     <string name="podcast_channel_page_title_episode_section">Epizodlar</string>
     <string name="podcast_channel_page_title_no_episode_available">Epizod yoxdur</string>
+    <string name="podcast_channel_pending_title">%1$s (sinxronlaşma gözlənilir)</string>
     <string name="podcast_episode_download_request_snackbar">Sorğunuz serverə göndərildi</string>
     <string name="podcast_info_empty_button">Bölməni gizlət</string>
     <string name="podcast_info_empty_title">Podkast tapılmadı!</string>

@@ -318,6 +318,7 @@
     <string name="podcast_channel_page_title_description_section">説明</string>
     <string name="podcast_channel_page_title_episode_section">エピソード</string>
     <string name="podcast_channel_page_title_no_episode_available">利用可能なエピソードがありません</string>
+    <string name="podcast_channel_pending_title">%1$s (同期待ち)</string>
     <string name="podcast_episode_download_request_snackbar">リクエストをサーバーに送信しました</string>
     <string name="podcast_info_empty_button">タブを非表示</string>
     <string name="podcast_info_empty_title">ポッドキャストが見つかりません</string>

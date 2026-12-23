@@ -342,6 +342,7 @@
     <string name="podcast_channel_page_title_description_section">Opis</string>
     <string name="podcast_channel_page_title_episode_section">Odcinki</string>
     <string name="podcast_channel_page_title_no_episode_available">Brak dostępnych odcinków</string>
+    <string name="podcast_channel_pending_title">%1$s (oczekuje na synchronizację)</string>
     <string name="podcast_episode_download_request_snackbar">Twoje zapytanie zostało wysłane do serwera</string>
     <string name="podcast_info_empty_button">Ukryj zakładkę</string>
     <string name="podcast_info_empty_title">Nie znaleziono podcastów!</string>

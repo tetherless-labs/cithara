@@ -200,6 +200,7 @@
     <string name="podcast_channel_page_title_description_section">Descriere</string>
     <string name="podcast_channel_page_title_episode_section">Episoade</string>
     <string name="podcast_channel_page_title_no_episode_available">Niciun episod disponibil</string>
+    <string name="podcast_channel_pending_title">%1$s (în așteptarea sincronizării)</string>
     <string name="podcast_episode_download_request_snackbar">Solicitarea dvs. a fost trimisă la server</string>
     <string name="podcast_info_empty_button">Ascundeți fila</string>
     <string name="podcast_info_empty_title">Niciun podcast încă</string>

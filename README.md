@@ -126,13 +126,16 @@ Useful checks:
 ./gradlew lintFullDebug
 ```
 
-See [AGENTS.md](AGENTS.md) for the full toolchain, flavour, test, database-migration, and device-test conventions.
+See the [regression coverage](docs/testing/REGRESSION_COVERAGE.md) for the tests of each architecture decision, and [`tools/api-compat/README.md`](tools/api-compat/README.md) for the test servers and device tests.
 
 ## Documentation
 
 - [Offline-first architecture](docs/architecture/OFFLINE_FIRST.md)
 - [API client architecture](docs/architecture/API_CLIENT_ARCHITECTURE.md)
 - [Android Auto messages](docs/architecture/ANDROID_AUTO_MESSAGES.md)
+- [Architecture decisions](docs/architecture/decisions/README.md)
+- [CI/CD architecture](docs/architecture/CI_CD_ARCHITECTURE.md)
+- [Regression coverage](docs/testing/REGRESSION_COVERAGE.md)
 - [Changelog](CHANGELOG.md)
 
 ## Contributing

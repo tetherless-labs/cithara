@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Describes** | `main` at `fb20c8f4` (2026-12-14), Room schema 37. Checked against the source code. |
-| **Related** | [API client architecture](API_CLIENT_ARCHITECTURE.md) covers requests, sign-in, the HTTP cache and answer classification. [AGENTS.md](../../AGENTS.md) holds the contributor rules. |
+| **Describes** | `main` at `04c90cdd` (2026-12-23), Room schema 37. Checked against the source code. |
+| **Related** | [API client architecture](API_CLIENT_ARCHITECTURE.md) covers requests, sign-in, the HTTP cache and answer classification. The [decision index](decisions/README.md) lists the architecture decisions; the [regression coverage](../testing/REGRESSION_COVERAGE.md) lists the tests that protect them. |
 | **Paths** | `M/` is `app/src/main/java/com/gesaracino/cithara/`. `F/` is `app/src/full/java/com/gesaracino/cithara/` (Full and Play flavours only). |
 
 **Contents:** [1 Overview](#1-overview) · [2 Architecture](#2-architecture) · [3 Components](#3-components) · [4 Local data](#4-local-data) · [5 Connectivity and reachability](#5-connectivity-and-reachability) · [6 Reading data](#6-reading-data) · [7 Writing data](#7-writing-data) · [8 Playback and downloads](#8-playback-and-downloads) · [9 Design patterns](#9-design-patterns) · [10 Applicability, boundaries and gaps](#10-applicability-boundaries-and-gaps) · [11 End-to-end scenarios](#11-end-to-end-scenarios) · [12 Architectural decisions](#12-architectural-decisions) · [13 Open inconsistencies](#13-open-inconsistencies) · [14 Glossary](#14-glossary)
@@ -147,7 +147,7 @@ There is no dependency-injection framework. `LibraryGraph` and `NetworkGraph` ar
 | Streaming cache | Media3 `SimpleCache`, least recently used. Size 0 turns it off; radio bypasses it. | Stream key | Songs cached whole play offline. |
 | Downloads | Media3 download index with app-storage files, or files in a chosen folder. | Media3 id `<serverId>\|<songId>` | Offline playback ([§8](#8-playback-and-downloads)). |
 
-The schema is `M/database/AppDatabase.java`, version 37. The rules for schema changes are in AGENTS.md, "Database changes".
+The schema is `M/database/AppDatabase.java`, version 37. The rules for schema changes are in [ADR-001](decisions/ADR-001-offline-first.md) (001-5).
 
 The two meanings of **rating** are kept apart. `user_item_state` holds the confirmed rating and a `pending_rating`. The `effective_rating` view shows the pending value while one is queued and not refused; otherwise it shows the confirmed one. A server read records ratings under a **confirmation counter** (`RatingConfirmationVersion`, in memory, per server): the read captures it before its request, and every acknowledgement of a rating raises it. An answer whose counter moved meanwhile records no rating, so an older answer never overwrites a newer acknowledgement. No clock takes part, and the next refresh fills what was skipped.
 
@@ -160,7 +160,7 @@ The two meanings of **rating** are kept apart. `user_item_state` holds the confi
 | Edit only `http`↔`https` (same host, port, path and user), or save the redirect fix ([§5.3](#53-server-conditions-and-sign-in)) | Kept | Kept, then delivered | Kept |
 | Delete the server | Purged | Purged, after a confirmation | Deleted, including files in a chosen folder |
 
-Signing out asks first when changes are waiting or the server is not online. Waiting changes are kept and sent after the next sign-in. `recent_search` and Android Auto's `session_media_item` are not server-scoped and are never purged.
+Signing out asks first when changes are waiting or the server is not online. Waiting changes are kept and sent after the next sign-in. `recent_search` and Android Auto's `session_media_item` are not server-scoped, and a purge leaves them. `session_media_item` is emptied when the playback service releases its players (`MediaService.releasePlayers`, Full and Play).
 
 A **purge** advances the server's **epoch** (`ServerChangeCounter.beginPurge`/`endPurge`), a counter of how many times its saved data was replaced. Reads and deliveries capture the epoch before their request. They commit only while it is unchanged and no purge is open (`commitIfCurrent`, `deliverIfCurrent`). An answer that was in flight during a purge therefore cannot bring the data back.
 
@@ -401,7 +401,7 @@ flowchart TD
     Late -. "probe answers later" .-> Quiet["onBackOnline: quiet forced pass, no spinner"]
 ```
 
-**Manual refresh requirement.** An explicit pull on a screen with refreshable server-backed content must attempt to retrieve updated content from the server. That covers every such screen except sign-in (its refresh concerns server availability, not content), including the folder screens, the podcast catalogue and the channel page, which have no pull yet (G-11). Automatic and background refreshes keep the caching and quiet feedback above and never show a connectivity dialog. The spinner of a pull stops within 3 s at most, without changing the HTTP timeouts. The diagram and the table above describe the current implementation; it meets the requirement only in part (G-21).
+**Manual refresh requirement.** An explicit pull on a screen with refreshable server-backed content must attempt to retrieve updated content from the server. That covers every such screen except sign-in (its refresh concerns server availability, not content), including the folder screens, the podcast catalogue and the channel page, which have no pull yet (G-11). Automatic and background refreshes keep the caching and quiet feedback above and never show a connectivity dialog. The spinner of a pull stops within 3 s at most, without changing the HTTP timeouts. The diagram and the table above describe the current implementation; it meets the requirement only in part (G-21). The decision is [ADR-005](decisions/ADR-005-refresh.md).
 
 | Requirement | Current implementation |
 | --- | --- |
@@ -473,7 +473,7 @@ flowchart LR
 | Generic | `outbox_entry` | Rating; bookmark position and deletion; share edit and revoke; podcast add, channel and episode removal; radio create, edit and delete; play report; play-queue snapshot | `OutboxProcessor`, with one `OutboxHandler` per kind | FIFO per ordering key. A row that is not delivered blocks later rows with its key. |
 | Playlist | `outbox_entry` | Create, delete, name and visibility, tracks | `PlaylistMetadataOutbox`'s own loop | Per playlist. A temporary id must resolve before dependent edits. Deletion supersedes edits. |
 | Likes | `favorite` | Star, unstar | `FavoriteOutboxProcessor` | Latest intent per item. No `auth` state. A definitive refusal is kept on the row (`refusal_code`), and the row is no longer sent by itself. |
-| Legacy plays | `pending_play` | Plays queued by older versions | Imported into the generic outbox (`play-outbox` job) | — |
+| Legacy plays | `pending_play` | Plays queued by older versions | Imported into the generic outbox, in process (`LibraryGraph.requestPlayFlush`) | — |
 
 Each enqueue saves the change and its visible **projection** (a pending rating, a filled heart, playlist tracks) in one transaction. A change is delivered only to the server on which it was made, while that server is active. ViewModels never flush outboxes.
 
@@ -508,8 +508,7 @@ stateDiagram-v2
 | Engine | Where | Constraint |
 | --- | --- | --- |
 | In-process: `requestOutboxWork` runs the playlist pass and `runOutboxInProcess`; the like flush | App process | None, so it works on a LAN-only Wi-Fi |
-| `favorite-outbox` (`OutboxWorker`): likes, then the generic pass, then the playlist pass | WorkManager, `KEEP`, at most 3 attempts | `CONNECTED`, a validated network |
-| `outbox-held-retry` (`HeldRetryWorker`) | WorkManager, `REPLACE` | `CONNECTED` |
+| `favorite-outbox` and `outbox-held-retry` | WorkManager ([background jobs](#background-jobs)) | `CONNECTED`, a validated network |
 
 **Offline gate:** every pass returns before sending while `OfflineMode.current()` is true. It counts no attempt and arms no wake-up. A change made away from the server therefore starts no chain of failing writes.
 
@@ -526,11 +525,25 @@ stateDiagram-v2
 
 These triggers request attempts; they do not guarantee delivery. Nothing polls to learn that a long gateway error has cleared.
 
-- **`favorite-outbox`** runs one worker at a time (`KEEP`). A request that arrives during a run makes the running worker go round again, within a bounded number of passes. At its third attempt a retry maps to success, and the waiting rows are left to the next trigger.
+- **`favorite-outbox`** runs one worker at a time (`KEEP`). A request that arrives during a run makes the running worker go round again, within a bounded number of passes. The job repeats at most three times after its first run; on the fourth run a retry maps to success, and the waiting rows are left to the next trigger.
 - **`outbox-held-retry`** has its own unique name, so it never waits under the `KEEP` of `favorite-outbox`.
 - **The offline gate** reads `OfflineMode` when the work runs, never at app start.
 - **`gatewayCleared`** goes to `FavoriteOutboxProcessor.onGatewayCleared`, which keeps the likes' attempt counts. A like below its cap is due at once; an exhausted like is sent once (`sendOnce`) and keeps its count. So the wake-up's own ping, answered with a 2xx, cannot restart the attempts of a like whose writes alone get a gateway error.
 - **A 502, 503, 504, 429 or redirect** never takes the app offline, so no counted reconnect follows them. `gatewayCleared` covers the gateway case.
+
+#### Background jobs
+
+All WorkManager jobs, the library refresh and downloads included. The first five carry the tag `library-sync` (`SyncScheduler.kt`).
+
+| Unique name | Worker | Policy, network | Requested by |
+| --- | --- | --- | --- |
+| `library-sync` | `LibrarySyncWorker` | Periodic 24 h (6 h flex), `UPDATE`; `CONNECTED`, or `UNMETERED` with Wi-Fi only or data saving; battery not low | `BackgroundSyncController`, which also cancels it |
+| `library-sync-now` | `LibrarySyncWorker` | One catch-up run, `KEEP`; same network type | `CatchUpRouter`, after a retryable sync failure; cancelled by `BackgroundSyncController` |
+| `favorite-outbox` | `OutboxWorker`: likes, then the generic pass, then the playlist pass | `KEEP`, at most 3 retries; `CONNECTED` | The outbox triggers (`LibraryGraph`) and `CatchUpRouter` |
+| `play-outbox` | `PlayOutboxWorker`: only imports plays queued by old versions | `KEEP`; `CONNECTED` | `CatchUpRouter` and `PlayFlushWork` can, but no current code path reaches either; the import runs in process (`LibraryGraph.requestPlayFlush`) |
+| `outbox-held-retry` | `HeldRetryWorker` | `REPLACE`, one delayed wake-up; `CONNECTED` | The end of an outbox pass or a like flush (`LibraryGraph`) |
+| `folder-download:<serverId>\|<songId>`, one per song, tag `folder-download` | `FolderDownloadWorker` | `KEEP` (`REPLACE` when a waiting one is rescheduled); no network constraint while a network exists, else `CONNECTED`, or `UNMETERED` with Wi-Fi only | `FolderDownloads` |
+| `download-retry` | `DownloadRetryWorker` | `KEEP`; no network constraint | `DownloadRetryWork` |
 
 ### 7.4 Retry and wake-up
 
@@ -680,9 +693,20 @@ sequenceDiagram
 
 | Kind | Operations |
 | --- | --- |
-| Direct request, never queued | "Now playing" (`scrobble`, `submission=false`), `createShare`, `startScan` and `getScanStatus`, `downloadPodcastEpisode`. They are sent even while offline, and pick the offline text after the failure (G-09). |
+| Direct request, never queued | "Now playing", share creation, library scan and server-side podcast download. They are direct by decision ([ADR-002](decisions/ADR-002-outgoing-changes.md), 002-8 and its "Not invariants"). Details below. |
 | Refused on the phone | <ul><li>a radio change when the server is known not to support it (`NOT_SUPPORTED`: the API version predates the operation, or the server's documentation says so), or on another server's station;</li><li>a share edit while a revoke is queued;</li><li>a playlist edit while its deletion is queued;</li><li>an episode removal while its channel removal is queued;</li><li>Add to playlist when the online pre-read says the playlist is gone;</li><li>the track editor offline with no saved tracks.</li></ul> |
 | Phone only | Pins, local radio stations, downloads, settings. |
+
+The direct requests are also sent without a connection (G-09, G-01):
+
+| Operation | Sending | What the user sees on failure |
+| --- | --- | --- |
+| `createShare` | Once. Not sent when the server is recorded as not supporting it. | A message: offline, not supported, or failed. If the answer is lost, the link can exist on the server. |
+| `downloadPodcastEpisode` | Once. Not sent when recorded as not supported. | A message: offline, not supported, or failed. |
+| `startScan`, then `getScanStatus` | The start once; the status again while the scan runs and Settings shows it. Not sent when recorded as not supported. | A message. Start: not an administrator, not supported, offline, or failed. Status: offline or failed. |
+| "Now playing" (`scrobble`, `submission=false`) | Once, when scrobbling is on. | Nothing: it is dropped, as it only describes this moment. |
+
+These requests use the normal HTTP client, which keeps OkHttp's default retry on a broken connection; only the outbox's write client switches it off (`OutboxWriteClient.kt`).
 
 ## 8. Playback and downloads
 
@@ -772,17 +796,17 @@ A podcast episode is downloaded like a song, by its stream id with `type` = `pod
 
 | Pattern | Category | Problem solved | Application and participants | Why | Code |
 | --- | --- | --- | --- | --- | --- |
-| Offline-first, Room as single source of truth (SSOT) | Architectural | Screens must work without the server | Repositories expose Room flows. Synchronizers alone write server answers into them. | AGENTS.md: "Room is the source shown by cached screens" | `M/library/album/AlbumLibraryRepository.kt` |
+| Offline-first, Room as single source of truth (SSOT) | Architectural | Screens must work without the server | Repositories expose Room flows. Synchronizers alone write server answers into them. | Saved content shows at once ([ADR-001](decisions/ADR-001-offline-first.md), 001-1) | `M/library/album/AlbumLibraryRepository.kt` |
 | Layered architecture with Repository | Architectural | Keep the UI unaware of data sources | Screen → ViewModel → repository → Room, synchronizer or remote client | Testable layers; Java and Kotlin callers share one data API | `M/library/`, `M/repository/` |
-| Composition root (manual dependency injection) | Architectural | Wire long-lived components without a framework | `LibraryGraph`, `NetworkGraph`: lazy objects; constructors take dependencies | AGENTS.md: no dependency-injection framework | `M/library/LibraryGraph.kt` |
+| Composition root (manual dependency injection) | Architectural | Wire long-lived components without a framework | `LibraryGraph`, `NetworkGraph`: lazy objects; constructors take dependencies | No framework: few objects, no generated code | `M/library/LibraryGraph.kt` |
 | Stale-while-revalidate (SWR) | Data management | Instant content plus eventual freshness | Saved rows first, then a pass if one is due ([§6.2](#62-a-revalidation-pass)) | Show data at once, ask the server only when useful | `SyncPolicy`, repositories |
 | Outbox (durable intent) | Data management | Changes must survive restarts, offline periods and server outages | Rows in `outbox_entry` and `favorite`, delivered only by processors | Changes made offline are never lost or refused for being offline | `M/library/outbox/` |
 | Optimistic local projection | Data management | Show a change before the server confirms it | `effective_rating`, hearts, playlist summary projection, share and station drafts; reverted on refusal or Discard | The phone's state is visible offline | `M/database/userstate/`, `PlaylistSummaryProjection` |
-| Data partitioning by server | Data management | Several servers on one phone | `server_id` prefix on every key; server-scoped purge | A server switch selects a partition, no re-download | AGENTS.md "Offline-first data rules" |
+| Data partitioning by server | Data management | Several servers on one phone | `server_id` prefix on every key; server-scoped purge | A server switch selects a partition, no re-download | [ADR-004](decisions/ADR-004-server-and-account-isolation.md) (004-3) |
 | Coalescing (latest intent wins) | Data management | Avoid sending stale intermediate states | Likes per item, latest queue snapshot, share edits per share, deletion supersedes edits | Fewer writes; the server ends in the user's final state | `FavoriteOutboxProcessor`, `QueueSnapshotOutbox` |
 | Reconciliation by authoritative read | Data management | A lost reply leaves the outcome unknown | `OutboxHandler.reconcile` checks a fresh server read before resending | Avoid duplicates for operations that are not safe to repeat | handlers per feature |
 | Evidence-based failure detection | Resilience | One slow endpoint must not turn the app offline | Connect-phase failure = evidence; mid-exchange failure → one confirming probe | Stability on slow links | `FailureCause`, `ServerReachabilityInterceptor` |
-| Circuit breaker, event-driven variant | Resilience | Stop hammering a server that is away | Open = `UNREACHABLE`: synchronizers and outboxes skip, network-only reads come from the HTTP cache. Half-open only on the pings of [§5.4](#54-pings), never on a timer. Closed on any answer. Some requests ignore it (G-01). | No polling (P4); battery | `OfflineMode`, `ServerReachability` |
+| Reachability check (not a circuit breaker) | Resilience | Do not wait for a server that did not answer | While the server is `UNREACHABLE`, automatic passes and outboxes wait, and network-only reads come from the HTTP cache. Any answer ends that state. It is in memory only, changes on evidence from real requests, counts no failures and never asks on a timer. Limits: [ADR-006](decisions/ADR-006-no-circuit-breaker.md) (006-2). Some requests ignore it (G-01). | No polling (P4); battery | `OfflineMode`, `ServerReachability` |
 | Single-flight | Resilience | Duplicate concurrent requests | `SyncCoordinator` per sync key; `probeNow` per profile; the shared pull probe; `KEEP` work | One request serves all waiting callers | `M/library/sync/SyncCoordinator.kt` |
 | Exponential backoff with attempt cap | Resilience | Retry transient failures without endless traffic | Outbox 30 s → 15 min with 8 wake-up attempts; likes 8 or 3; `download-retry` 6 runs; playback recovery 5 retries (0, 1, 2, 4, 4 s) inside an 8 s or 12 s silence budget | Bounded retries instead of polling | `OutboxProcessor.backoffMillis` |
 | Fencing token | Resilience | Late answers overwriting newer state | Server epoch for purges; revision per change | Correctness across purges and re-edits | `ServerChangeCounter`, `OutboxStore` |
@@ -791,17 +815,16 @@ A podcast episode is downloaded like a song, by its stream id with `type` = `pod
 | State machine | Design | Consistent states and transitions | Screen states ([§6.4](#64-screen-states)), outbox rows ([§7.2](#72-row-lifecycle-generic-and-playlist-outboxes)), reachability ([§5.2](#52-reachability-and-evidence)) | One rule per concern; no hand-rolled states | `SectionAvailability`, `OutboxProcessor` |
 | Strategy | Design | Per-feature delivery rules in one processor | One `OutboxHandler` per kind: `send`, `reconcile`, `confirmed`, `refusalState`, `isReady` | One processor for many change kinds | `OutboxProcessor.kt` |
 | Interceptor chain (Chain of Responsibility) | Design | Cross-cutting request handling | OkHttp interceptors: reachability evidence, offline cache, probe timeout | Every request feeds evidence without changes at the callers | [API client §4](API_CLIENT_ARCHITECTURE.md#4-one-api-call-end-to-end) |
-| Adapter | Design | Java screens cannot call suspend APIs | `*Bridge` classes and `LiveData` wrappers | AGENTS.md interop rules | `PlaylistMetadataBridge`, `RadioOutboxBridge` |
+| Adapter | Design | Java screens cannot call suspend APIs | `*Bridge` classes and `LiveData` wrappers | Java screens stay in Java | `PlaylistMetadataBridge`, `RadioOutboxBridge` |
 
 ## 10. Applicability, boundaries and gaps
 
 | Status | Meaning |
 | --- | --- |
 | **Full** | Saved data shown offline and changes queued, within the stated scope |
-| **Partial (by design)** | Applies under conditions, or to part of the feature. The limit is deliberate: a decision or a reason is recorded in the code or AGENTS.md. |
+| **Partial (by design)** | Applies under conditions, or to part of the feature. The limit is deliberate: a decision or a reason is recorded in an ADR or in the code. |
 | **Partial (gap)** | Partial only because of a gap ([§10.5](#105-implementation-gaps)) |
-| **Excluded** | Deliberately not applied, for a reason stated in the code or AGENTS.md |
-| **Excluded (no rationale)** | Deliberately direct, but no reason is recorded |
+| **Excluded** | Deliberately not applied, for a reason stated in an ADR or in the code |
 | **N/A** | Phone-only, or no server involved |
 | **Gap** | Should follow the architecture but does not ([§10.5](#105-implementation-gaps)) |
 
@@ -843,15 +866,15 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | Load queue from the server | Excluded | "Can't be loaded offline" | "A stale saved queue must not answer in place of the offline text" (`BookmarksService`) |
 | Instant mix (notification), continuous play | Excluded | Refused offline | "A mix needs the server" (`BaseSessionCallback`); "no server to ask" (`ContinuousPlayRun`) |
 | Instant mix (player chip) | Partial (by design) | Sent anyway; offline or failure text | "An answer also brings the app back online" (`PlayerInstantMix`) |
-| Share link creation, library scan, server-side podcast download | Excluded (no rationale) | Sent, then the offline or failure text; nothing queued | G-09 |
-| "Now playing" | Excluded (no rationale) | Sent on every song change, even offline; lost on failure | G-01 |
+| Share link creation, library scan, server-side podcast download | Excluded | Sent, then the offline or failure text; nothing queued | [ADR-002](decisions/ADR-002-outgoing-changes.md): they work only as an immediate request to the server; each deals with its own failure. Gap: G-09. |
+| "Now playing" | Excluded | Sent on every song change, even offline; lost on failure | [ADR-002](decisions/ADR-002-outgoing-changes.md): it only describes this moment, so a late report would be wrong. Gap: G-01. |
 
 ### 10.3 Playback, media and devices
 
 | Feature | Status | Offline behaviour | Rationale or note |
 | --- | --- | --- | --- |
 | Phone playback | Partial (by design) | Stored and fully cached songs play. A song with no copy fails at once; a silent server fails it after 8 or 12 s, with a Retry message ([§8.1](#81-playback)) | Audio must be on the phone (`OfflinePlayability`) |
-| Downloads (app storage) | Full | Gated, bounded retry, credential refresh ([§8.2](#82-downloads)) | AGENTS.md, "Playback, downloads, and background work" |
+| Downloads (app storage) | Full | Gated, bounded retry, credential refresh ([§8.2](#82-downloads)) | [ADR-011](decisions/ADR-011-downloads.md) |
 | Downloads to a chosen folder | Partial (gap) | Files play | G-15 |
 | Streaming cache, queue pre-cache | Partial (gap) | Whole cached songs play. The pre-cache ignores offline mode. | G-05 |
 | Artwork | Partial (by design) | Cached covers; another cached size; the album cover in the player; a placeholder | Covers are cached as shown; a downloaded song keeps its covers (SCR-18, `DownloadArtwork`) |
@@ -872,8 +895,8 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | Backup and restore, crash reporter, diagnostics, account card | N/A | Phone only | — |
 | Play trial and purchase (Play flavour) | N/A | Access works offline; buying needs Google Play | "So a paying user is not locked while offline" (`PlayUnlock`) |
 | Background library sync | Partial (gap) | Not on a LAN-only Wi-Fi; the starred step is not offline-gated | G-06, G-01 |
-| Outbox jobs | Full | In-process delivery covers a LAN-only Wi-Fi | AGENTS.md |
-| Download works | Full | No network constraint while a network exists | AGENTS.md |
+| Outbox jobs | Full | In-process delivery covers a LAN-only Wi-Fi | [ADR-001](decisions/ADR-001-offline-first.md) (001-3), [ADR-002](decisions/ADR-002-outgoing-changes.md) |
+| Download works | Full | No network constraint while a network exists | [ADR-011](decisions/ADR-011-downloads.md) (011-1) |
 
 ### 10.5 Implementation gaps
 
@@ -884,11 +907,11 @@ These are observed in code. None is backed by a recorded decision.
 | G-01 | Some requests ignore offline mode:<ul><li>the starred, album-detail and artist-detail passes;</li><li>the playlist page, song lists and album notes;</li><li>the player's `getSong`;</li><li>"Now playing", the LAN receiver, and the requests that extend an Android Auto mix already playing.</li></ul> | <ul><li>Wasted requests and waits.</li><li>After the 1 h window, empty starred sections show the offline text instead of "No content", because the failed pass sets `lastError`.</li></ul> | `StarredRepository.kt` (`cachedItems`), `AlbumLibraryRepository.refreshAlbum`, `ArtistLibraryRepository.refreshArtist`, `BaseMediaService.kt`, `F/service/TracksChangedExtension.kt` |
 | G-03 | An offline start stores an empty server profile for the whole session; there is no reconnect hook. | Until a server change or sign-in: no song lyrics by id, no artist top songs by id, no transcode-offset seeking. | `M/subsonic/profile/ServerProfileRefresher.kt` |
 | G-04 | `ServerChangeCounter.changed()` has no production caller, so every `ServerChangeGate.changed()` returns false. `ReconnectRevalidator.onServerChanged` has no caller either. | The "server changed" reloads of Home, the pages, Radio and the catalogues never run. The impact depends on whether a switch recreates the ViewModels (not verified). | `M/library/sync/ServerChangeCounter.kt`, `M/ui/section/ServerChangeGate.kt` |
-| G-05 | Connectivity checks outside the shared snapshot:<ul><li>`QueuePreloader` (`activeNetwork != null`);</li><li>`isActiveNetworkMetered` in the Home starred-download row and the download notification;</li><li>`MusicUtil.getActiveTransport`;</li><li>`CarBrowseFallback`, which composes its own offline state.</li></ul> | <ul><li>Two definitions of "metered".</li><li>The pre-cache tries while the server is away.</li></ul> | AGENTS.md "UI and offline-state rules" acknowledges the first three |
+| G-05 | Connectivity checks outside the shared snapshot:<ul><li>`QueuePreloader` (`activeNetwork != null`);</li><li>`isActiveNetworkMetered` in the Home starred-download row and the download notification;</li><li>`MusicUtil.getActiveTransport`;</li><li>`CarBrowseFallback`, which composes its own offline state.</li></ul> | <ul><li>Two definitions of "metered".</li><li>The pre-cache tries while the server is away.</li></ul> | `QueuePreloader.kt`, `HomeTabMusicFragment.java`, `DownloadProgressState.java`, `MusicUtil.java`, `CarBrowseFallback.kt` |
 | G-06 | `library-sync`, `library-sync-now`, `favorite-outbox` and `outbox-held-retry` require `CONNECTED`, a validated network. | On a LAN-only Wi-Fi, no background refresh, and no delivery while the app is not running. | `M/library/sync/SyncScheduler.kt` |
 | G-07 | The playlist outbox has its own loop with a copied backoff. Its rows neither arm nor postpone the wake-up, and are not capped at 8 attempts. | Playlist retries depend on other passes and triggers. | `M/library/playlist/PlaylistMetadataOutbox.kt`, `OutboxProcessor.postponeUnanswered` |
 | G-09 | Direct actions are sent before checking offline mode, although `ActionFeedback.blockedOffline` exists. Folder Play and Download are refused offline although the folder is shown from the cache. | A wait, then the offline text; or a refusal that is not needed. | `LegacyActionMessages.kt`, `DirectoryFragment.java` |
-| G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against AGENTS.md. | `SearchFragment.java` |
+| G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against the shared screen states ([§6.4](#64-screen-states)). | `SearchFragment.java` |
 | G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. They are screens of refreshable server-backed content, so the manual-refresh requirement ([§6.3](#63-refresh-triggers)) applies to them. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
 | G-12 | Shares, podcasts and radio always show the pending text, even online. | "Waiting to sync" when the change is about to be sent. | `OfflineNotice.queuedMessage` callers |
 | G-14 | Cast, UPnP and the LAN receiver get none of the offline playback rules. The LAN receiver has no saved fallback. | Playback on these devices stops on the first failure. | `BaseMediaService.kt`, `M/lan/LanReceiverService.kt` |
@@ -1067,7 +1090,7 @@ sequenceDiagram
 **Patterns:**
 - evidence-based detection;
 - single-flight probe;
-- circuit breaker (open).
+- reachability check (server marked unreachable).
 
 ```mermaid
 sequenceDiagram
@@ -1304,47 +1327,23 @@ sequenceDiagram
 
 ## 12. Architectural decisions
 
-The repository has no Architecture Decision Records (ADRs). The decisions behind this architecture are recorded in three places:
-- **AGENTS.md:** the binding rules.
-- **Code comments:** they cite decision and task ids (D-1…D-6, OD-3, OUX-…, COR-…, SCR-17, SYNC-003, ARCH-004). These ids come from planning documents removed from the tree. The offline UX plans were removed in `71f52f0c` and remain in git history at `4eaa8aa5`.
-- **`CHANGELOG.md`:** user-visible changes.
+Decisions are recorded in the [ADR index](decisions/README.md), each with a status. The tests for each decision are in the [regression coverage](../testing/REGRESSION_COVERAGE.md).
 
-| Decision | Where it is recorded today |
+Code comments cite ids of planning documents removed from the tree (D-1…D-6, OD-3, OUX-…, COR-…, SCR-17, SYNC-003, ARCH-004). These documents, the offline UX plans among them, are not published.
+
+Decisions that no ADR contains:
+
+| Decision | Where it is recorded |
 | --- | --- |
-| Room is the source of cached screens; failures keep the saved copy | AGENTS.md "Offline-first data rules" |
-| One offline definition; never gate on a validated network | AGENTS.md "UI and offline-state rules"; `ConnectivityAgreementTest` |
-| No polling; only bounded retries | `ServerReachability` KDoc; AGENTS.md WorkManager section |
-| Network-only reads come from the HTTP cache when the server is away | `CacheUtil` comment (SCR-17) |
 | A partial track list is never the album | `AlbumDetail` KDoc (D-3) |
-| A server switch selects a partition; an identity edit purges; downloads survive | AGENTS.md "Server and network boundaries" |
-| Downloads carry no Media3 or WorkManager network requirement | AGENTS.md "Playback, downloads, and background work" |
-| Ratings live only in `user_item_state` | AGENTS.md "Offline-first data rules" |
-| An uncertain play is retried once; a duplicate is accepted | `PlayReportOutbox` |
-
-Candidate ADRs:
-- the offline definition and evidence model;
-- the outbox model and its retry bounds;
-- server partitioning and the epoch fence;
-- the HTTP-cache answer for network-only reads;
-- the decision not to queue direct actions. Its rationale is not recorded today;
-- why the lists behind decision OUX-2.04 and the offline Search (OUX-3.01) are not saved in full. These reasons are not recorded today.
+| Ratings live only in `user_item_state` | [§4.1](#41-stores), `M/database/userstate/` |
 
 ## 13. Open inconsistencies
 
-Each of these documents disagrees with the code. Where they disagree, the code decides (AGENTS.md, "Working rules").
+These comments disagree with the code. The code is right.
 
-| Document | Statement | Code |
+| Comment | Statement | Code |
 | --- | --- | --- |
-| AGENTS.md | Schema version 35 | 37 (`AppDatabase.java`) |
-| AGENTS.md | Rows past the attempt cap wait for, among other triggers, "an app start" | App start requests delivery but does not make backed-off rows due |
-| AGENTS.md | Likes have the 8-attempt cap | 8 for transient failures, 3 for permanent ones; in memory |
-| AGENTS.md | `OfflineMode` collects `networkSnapshot` | It observes `isConnected` |
-| AGENTS.md | No other "are we online" check | `CarBrowseFallback`, `QueuePreloader`, and `CacheUtil`, which has a documented reason |
-| AGENTS.md | Album, artist and playlist pages and plain lists have pull to refresh | Folder screens, podcast catalogue and channel page have none (G-11); the manual-refresh requirement covers them |
-| AGENTS.md | An explicit pull attempts the server (a probe alone is not enough), revalidates over HTTP, stops its spinner within 3 s and shows a dialog when the server cannot be reached or is slow | Partly: plain GETs on some pulls, a probe without a content request while offline, and message bars instead of dialogs (G-21; [§6.3](#63-refresh-triggers)) |
-| AGENTS.md | New library code reads `ActiveServer` | `TopSongsSection` reads `Preferences.getServerId()` |
-| AGENTS.md | Pending Continue listening uploads are kept until a fresh bookmark answer resolves them | The upload acknowledgement clears them (`BookmarkPositionOutbox`) |
-| AGENTS.md | Sections use the shared state components | Search has its own states (G-10) |
 | `AttentionPrompts` KDoc | A restart never repeats a message | An open queue conflict repeats after a restart if its revision moved |
 | `FavoriteOutboxWorker` KDoc | Enqueued by `starLater` | Never enqueued |
 | `SavedSongListStore` KDoc | Holds Discovery | Also holds playlist snapshots and "missing" markers |
@@ -1354,7 +1353,7 @@ Each of these documents disagrees with the code. Where they disagree, the code d
 | Term | Meaning in Cithara |
 | --- | --- |
 | Active server | The saved server in use. Only its data is shown and only its changes are delivered. |
-| ADR | Architecture Decision Record. None exist yet ([§12](#12-architectural-decisions)). |
+| ADR | Architecture Decision Record: one accepted decision with its invariants ([index](decisions/README.md)). |
 | Baseline (queue) | The last server queue the phone synced with. A server queue that differs from it means a conflict. |
 | Counted reconnect | One rise of the reconnect count: the app left offline mode. |
 | Effective rating | The rating shown: the pending one while queued and not refused, else the confirmed one. |

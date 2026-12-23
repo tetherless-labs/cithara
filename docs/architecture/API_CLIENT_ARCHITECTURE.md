@@ -1,12 +1,12 @@
 # How the API client works
 
-Date: 2026-12-04. Code: `offline-ux-remediation` at 80b6e243.
+Date: 2026-12-23. Code: `main` at 04c90cdd.
 
 This document explains how Cithara talks to its music server. It describes the code as it is, not a plan: it holds no gap analysis and no target design. The one requirement it states, for a user's pull to refresh (section 6), is cross-referenced to the gaps of `OFFLINE_FIRST.md`. Every statement was checked against the source unless it is marked "library behaviour" (what Retrofit or OkHttp does by itself) or "inference".
 
 Path shorthand: `M/` = `app/src/main/java/com/gesaracino/cithara/`, `S/` = `M/subsonic/`, `T/` = `app/src/test/`.
 
-Related documents: [`OFFLINE_FIRST.md`](OFFLINE_FIRST.md) (what the app does with the answers: saved copies, outboxes, offline state) and `docs/api/` (the server compatibility assessment the client's rules cite).
+Related documents: [`OFFLINE_FIRST.md`](OFFLINE_FIRST.md) (what the app does with the answers: saved copies, outboxes, offline state), [`docs/api/upstream-issues/`](../api/upstream-issues/README.md) (defects of single servers) and the [architecture decision records](decisions/README.md).
 
 ## 1. The idea in one page
 
@@ -72,7 +72,7 @@ flowchart TB
 | `S/lyrics/` | `LyricsChoice` | Chooses the lyrics variant to show |
 | `S/utils/` | `CacheUtil`, `EmptyDateTypeAdapter`, `StringUtil` | HTTP cache rules, lenient dates, MD5 |
 
-Libraries (`gradle/libs.versions.toml`): Retrofit 2.11.0 with the Gson converter, OkHttp's logging interceptor 5.0.0-alpha.14, Media3 1.9.2. The build declares no OkHttp version of its own; the client uses an OkHttp 5 API (`cacheUrlOverride`), so OkHttp 5.0.0-alpha.14 arrives with the logging interceptor (inference from the version catalog).
+Libraries (`gradle/libs.versions.toml`): Retrofit 2.11.0 with the Gson converter, OkHttp's logging interceptor 5.0.0-alpha.14, Media3 1.11.1. The build declares no OkHttp version of its own; the client uses an OkHttp 5 API (`cacheUrlOverride`), so OkHttp 5.0.0-alpha.14 arrives with the logging interceptor (inference from the version catalog).
 
 ### The pieces inside the client
 
@@ -428,7 +428,7 @@ flowchart TB
 
 Old `unsupportedOperations` records of the radio operations are ignored and removed. Evidence categories: `Ok`, `CacheOnly`, `NoRoute` (404, 410 or 501 without a Subsonic body), `HttpError` (any other failed status without one), `Authentication` (a 401 or 403 unless its Subsonic body carries error 50; error 40 to 44), `Authorization` (error 50, under any status), `MissingParameter` (10), `VersionMismatch` (20, 30), `NotFound` (70), `ServerError` (any other code, 0 included), `Malformed`, `Network`. A body code decides otherwise, under any status; 401 and 403 come first. How radio uses them: [`OFFLINE_FIRST.md` S10](OFFLINE_FIRST.md#s10-a-radio-change-and-an-unclear-server-answer).
 
-**Boundary.** Radio is the only feature on the evidence-based decision; podcasts, shares and library scan keep the 7-day record, whose rule can still read a failure as "not supported". This is partial adoption, not a decision that they need the old rule: a separate planned activity will move them.
+**Boundary.** Radio is the only feature on the evidence-based decision; podcasts, shares and library scan keep the 7-day record, whose rule can still read a failure as "not supported". This is partial adoption, not a decision that they need the old rule: a separate planned activity will move them. The rule behind it: [ADR-007](decisions/ADR-007-servers-and-capabilities.md) (007-3).
 
 ### Server-specific behaviour lives in one place
 

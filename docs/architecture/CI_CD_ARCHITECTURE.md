@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Describes** | The workflows of `main` in this repository and the version rules of its tags, checked against the files in `.github/workflows/`. |
-| **Related** | [AGENTS.md](../../AGENTS.md) is the engineering guide for the maintainer and coding agents. |
+| **Related** | The [regression coverage](../testing/REGRESSION_COVERAGE.md) says which tests protect which decision. |
 | **Paths** | `S/` is `.github/workflows/` in this repository. |
 
 **Contents:** [1 Overview](#1-overview) · [2 Architecture](#2-architecture) · [3 Security boundaries](#3-security-boundaries) · [4 Version management](#4-version-management) · [5 Design patterns](#5-design-patterns) · [6 Applicability, boundaries and gaps](#6-applicability-boundaries-and-gaps) · [7 End-to-end scenarios](#7-end-to-end-scenarios) · [8 Public exposure](#8-public-exposure) · [9 References and glossary](#9-references-and-glossary)
@@ -24,7 +24,7 @@ Signed release files are built outside this repository, by a separate private re
 
 ```mermaid
 flowchart LR
-    subgraph Src["This repository (public once published)"]
+    subgraph Src["This repository (public)"]
         Code["App code and tags v*"]
         CI["ci.yml, server-integration.yml, offline-suite.yml"]
     end
@@ -41,7 +41,7 @@ flowchart LR
 
 | Aspect | Rule |
 | --- | --- |
-| Who runs here | Only the owner's pushes and same-repository pull requests. Once the repository setting `pull_request_creation_policy` is applied, outside users cannot open pull requests at all (issues stay open). As a second line of defence, jobs skip fork pull requests (`github.event.pull_request.head.repo.full_name == github.repository`), and outside contributors also need approval before a run starts. |
+| Who runs here | Only the owner's pushes and same-repository pull requests. The repository setting `pull_request_creation_policy` lets collaborators only open pull requests; issues are open to everyone. As a second line of defence, jobs skip fork pull requests (`github.event.pull_request.head.repo.full_name == github.repository`), and runs of all external contributors need approval before they start. |
 | Credentials | Read-only `GITHUB_TOKEN` (`contents: read` at workflow level), `persist-credentials: false` on checkout, no repository secret. The suites generate their test accounts at run time and mask them in the log. |
 | Uploads | No installable package. `check` uploads `app/build/reports/` on failure. The suites upload only `tools/api-compat/results/`, never `.secrets/` or `.data/`. |
 | Reach | No workflow here can start or read the release process. |
@@ -84,7 +84,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Secret isolation | Source workflows | Applicable | They hold no repository secret (none at repository, environment or organization level). Signing material must never be made available to this repository. |
 | | Release workflow | Applicable | None exists on the current `main`: a `v*` tag pushed on a current commit starts nothing. |
-| | Older commits | Implementation gap | Older commits (including the commit of tag v4.33.0) still contain a former tag-triggered `release.yml`. A `v*` tag pushed on such a commit runs that old file. It stops at its keystore step, because this repository has no signing secret, before it creates anything. Tag rules, once set (see the "Rules for `main` and `v*` tags" row), will limit who can push `v*` tags. |
+| | Older commits | Implementation gap | Older commits (including the commit of tag v4.33.0) still contain a former tag-triggered `release.yml`. A `v*` tag pushed on such a commit runs that old file. It stops at its keystore step, because this repository has no signing secret, before it creates anything. A ruleset limits who can create `v*` tags (see the "Rules for `main` and `v*` tags" row). |
 | SHA pinning of actions | Third-party actions | Applicable | Pinned by SHA. |
 | | GitHub-owned actions (major tags) | Partially applicable | No secret is available and the token is read-only, so the major tag is accepted for easy updates. |
 | Fork pull requests | `ci.yml` | Applicable | Jobs skip them. Contributors see no CI result on a fork pull request; the owner runs it from a branch of this repository if wanted. |
@@ -92,39 +92,38 @@ flowchart LR
 | Gradle cache | `ci.yml` | Applicable | Read-only for pull requests from another repository (they run no job). |
 | Artifact uploads | `build-release` | Applicable (none) | Builds unsigned and uploads nothing. |
 | | `check`, suites | Partially applicable | Reports or results only, never packages or credentials. |
-| Pull request creation | Repository setting | Not verified | Limited to collaborators: outside users can open issues but not pull requests. To set before publication (today it is still "all"). |
-| Fork-workflow approval for outside contributors | Repository setting | Not verified | To set after publication, so that no run starts without the owner's approval. |
-| Rules for `main` and `v*` tags | Repository rulesets | Not verified | To set after publication: protect `main`, and limit who can create `v*` tags. |
+| Pull request creation | Repository setting | Applicable | Collaborators only; issues are open to everyone (read on 2026-12-23). |
+| Fork-workflow approval for outside contributors | Repository setting | Applicable | Runs of all external contributors need approval (read on 2026-12-23). |
+| Rules for `main` and `v*` tags | Repository rulesets | Applicable | `main`: no force push, no deletion, no exceptions; no status check and no review is required. `v*` tags: only the repository owner's role can create them; they cannot be moved or deleted (read on 2026-12-23). |
 
 ## 7. End-to-end scenarios
 
-### 7.1 External pull request
+### 7.1 Pull request from a fork
 
-Objective: a fork pull request, possible only for a collaborator once pull request creation is limited. Patterns: least privilege, fail-closed trigger (second line of defence).
+Objective: a fork pull request, possible only for a collaborator. Patterns: least privilege, fail-closed trigger (second line of defence).
 
 ```mermaid
 sequenceDiagram
-    actor X as External contributor
+    actor X as Collaborator
     participant S as This repository
     participant C as ci.yml
     participant E as Release process
     X->>S: Open pull request from a fork
     S->>C: Run requested
-    Note over S,C: Waits for the owner's approval (outside contributor)
     C->>C: Jobs skipped: the head repository is a fork
     C-->>S: No job ran
     Note over C,E: No credential and no trigger reach the release process
 ```
 
-Outcome: outside users cannot open the pull request; for a collaborator's fork pull request, no code of the fork runs in this repository, even after approval. The owner reviews the change and runs it from a branch of this repository if wanted. Issues stay open to everyone.
+Outcome: outside users cannot open the pull request; for a collaborator's fork pull request, the jobs are skipped, so no code of the fork runs here. The owner reviews the change and runs it from a branch of this repository if wanted. Issues stay open to everyone.
 
 ## 8. Public exposure
 
-What becomes public with this repository:
+What is public with this repository:
 
-| Asset | Public after publication | Note |
+| Asset | Public | Note |
 | --- | --- | --- |
-| Git history | Yes | A dedicated secret scan is a pre-publication step. |
+| Git history | Yes | A dedicated secret scan was a step before publication. |
 | Tags | Only pushed tags | A `v*` tag on a current commit starts no workflow here. Older commits: [§6](#6-applicability-boundaries-and-gaps). |
 | Release files | None produced here | No workflow in this repository builds or uploads release files. |
 | Secrets | None | None is set in this repository. |

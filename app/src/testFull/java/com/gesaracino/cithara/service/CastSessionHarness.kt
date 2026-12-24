@@ -23,6 +23,7 @@ import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.provider.AlbumArtContentProvider
 import com.gesaracino.cithara.repository.ChronologyRepository
+import com.gesaracino.cithara.repository.QueueRepository
 import com.gesaracino.cithara.repository.ResumeBookmarkSync
 import com.gesaracino.cithara.util.Preferences
 import com.google.android.gms.cast.framework.CastContext
@@ -35,8 +36,12 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -119,8 +124,8 @@ abstract class CastSessionHarness {
         // The active server is answered on the test thread only, so nothing is sent over the network.
         activeServer = Mockito.mockStatic(ActiveServer::class.java)
         activeServer.`when`<String?> { ActiveServer.current() }.thenReturn(server)
+        emptyDatabase()
         io {
-            LibraryGraph.database.clearAllTables()
             LibraryGraph.database.serverDao().insertNew(Server(server, server, "user", "secret", "https://example.invalid", 0, false, null))
             LibraryGraph.database.queueDao().insertAll(listOf("A", "L", "M").mapIndexed { i, id -> Queue(id, i, 0, 0, null, server) })
         }
@@ -182,13 +187,55 @@ abstract class CastSessionHarness {
         controllers.forEach { runCatching { it.destroy() } }
         runCatching { manager.close() }; runCatching { castContextStatic.close() }
         runCatching { availability.close() }; runCatching { activeServer.close() }
-        runCatching { drain() }
-        runCatching { io { LibraryGraph.database.clearAllTables() } }
+        val ended = runCatching { endWhatIsUnderWay() }
         App.getInstance().preferences.edit().clear().commit()
         App.getSubsonicClientInstance(true)
         // The address signed in to resolves to nothing, so the app can have recorded the server as unreachable, which
         // the process would keep: every later test would start in offline mode. Left as a new process has it.
         OfflineModeState().forgetServer()
+        ended.getOrThrow()
+    }
+
+    /**
+     * Empties the database behind the fence the app itself closes when it leaves a library. The tests use the same server
+     * ids in one process: a send that is still under way, whose answer comes later, then writes nothing for the next one.
+     */
+    protected fun emptyDatabase() = io {
+        val servers = (LibraryGraph.database.serverDao().allSync.map { it.serverId } + server).distinct()
+        val fence = LibraryGraph.serverChangeCounter
+        servers.forEach { fence.beginPurge(it) }
+        try {
+            LibraryGraph.database.clearAllTables()
+        } finally {
+            servers.forEach { fence.endPurge(it) }
+        }
+    }
+
+    /** Nothing this test has started for its queue goes on in the next one: the writes, the timer of the edits, the send. */
+    private fun endWhatIsUnderWay() {
+        localWritesDone()
+        val timer = LibraryGraph::class.java.getDeclaredField("queueEditSend").apply { isAccessible = true }.get(LibraryGraph) as Job?
+        io { timer?.cancelAndJoin() }
+        emptyDatabase()
+        // One pass runs at a time: this one has nothing to send, and returns once a pass still under way has ended.
+        io { withTimeout(20_000) { LibraryGraph.outboxProcessor.run(server) } }
+    }
+
+    /** The writes asked for so far, of the queue and of the positions, have run. */
+    private fun localWritesDone() {
+        for ((owner, name) in listOf(MediaManager::class.java to "backgroundExecutor", QueueRepository::class.java to "dbExecutor")) {
+            val executor = owner.getDeclaredField(name).apply { isAccessible = true }.get(null) as ExecutorService
+            executor.submit {}.get(20, TimeUnit.SECONDS)
+        }
+        drain()
+    }
+
+    /** Returns when every change made so far is written and the app counts none as unsent, however long the server takes. */
+    protected fun awaitEverythingSent(of: String = server) {
+        // Twice: what the background prepares is written only after the main thread had its turn.
+        repeat(2) { idle(); localWritesDone() }
+        val sent = io { withTimeoutOrNull(20_000) { LibraryGraph.database.pendingChangesDao().observeCount(of).first { it == 0 } } }
+        assertTrue("never sent: ${outbox(of).map { "${it.kind} ${it.state}" }}", sent != null)
     }
 
     protected fun effect(what: String, item: MediaItem?): Any? {

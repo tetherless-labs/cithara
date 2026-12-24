@@ -775,6 +775,25 @@ class QueueEditDurabilityTest : CastSessionHarness() {
 
     // ---- the harness
 
+    /** What the end of a test does, with the answer to a send held back: it changes nothing in the emptied database. */
+    @Test
+    fun aSendStillUnderWayWritesNothingOnceTheDatabaseIsEmptied() {
+        playThenPause()
+        val answer = CountDownLatch(1)
+        fake.holds["savePlayQueue"] = answer
+        MediaManager.enqueue(service, listOf(child("N")), false)
+        await("the save is on its way") { fake.asked.count { it == "savePlayQueue" } == 2 }
+
+        emptyDatabase()
+        io { LibraryGraph.database.serverDao().insertNew(Server(server, server, "user", "secret", fake.address, 0, false, null)) }
+        answer.countDown()
+        // Runs once the send under way has ended.
+        io { kotlinx.coroutines.withTimeout(20_000) { LibraryGraph.outboxProcessor.run(server) } }
+
+        assertEquals("the server got it", "A L M N", fake.ids())
+        assertEquals("written for the next test", emptyList<String>(), outbox().map { it.kind })
+    }
+
     private fun child(id: String) = Child(id).apply {
         title = id; artist = "Artist $id"; album = "Album $id"; duration = 200; type = "music"
     }
@@ -906,7 +925,8 @@ class QueueEditDurabilityTest : CastSessionHarness() {
         phone.setMediaItems(listOf(a, l, m), at, 30_000); phone.playWhenReady = true; idle()
         phoneReports().onIsPlayingChanged(true); pass(3)
         phone.playWhenReady = false; idle(); phoneReports().onIsPlayingChanged(false)
-        waitSeconds(5)
+        pass(5)
+        awaitEverythingSent()
         assertEquals("the queue reached the server before the edit ${outbox().map { it.kind + " " + it.state + " " + it.attempts }} purge=${LibraryGraph.serverChangeCounter.current(server)} saved=${saved()}", "A L M", fake.ids())
         assertEquals(null, waiting())
     }

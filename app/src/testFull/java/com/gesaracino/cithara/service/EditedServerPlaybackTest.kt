@@ -1136,7 +1136,9 @@ class EditedServerPlaybackTest : CastSessionHarness() {
 
     // ---- the form
 
+    /** [answer]: the button for the form's question. Without one nothing may be unsent, or the form rightly asks. */
     private fun edit(field: Int, value: String, entry: String = server, forResult: Boolean = false, answer: Int? = null) {
+        if (answer == null) awaitEverythingSent(entry)
         val intent = SignInAgain.editIntent(context, entry).putExtra(LoginActivity.EXTRA_FOR_RESULT, forResult)
         form = Robolectric.buildActivity(LoginActivity::class.java, intent).setup()
         val activity = form.get()

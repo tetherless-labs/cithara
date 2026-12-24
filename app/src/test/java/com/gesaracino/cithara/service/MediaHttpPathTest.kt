@@ -68,6 +68,7 @@ class MediaHttpPathTest {
         x.recordRefusals()
         web.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (DownloadHarness.isAboutTheServer(request)) return DownloadHarness.aboutTheServer()
                 requests += request
                 return answer(request)
             }
@@ -135,13 +136,12 @@ class MediaHttpPathTest {
         }
         x.run()
         x.download("S", "42")
-        x.until("broken off") { x.state("S", "42") == Download.STATE_FAILED }
-        x.idle()
+        x.awaitState("S", "42", Download.STATE_FAILED)
         requests.clear()
 
         answer = ::ranged
         x.download("S", "42")
-        x.until("completed") { x.state("S", "42") == Download.STATE_COMPLETED }
+        x.awaitState("S", "42", Download.STATE_COMPLETED)
         val from = requests.single().headers["Range"].orEmpty().removePrefix("bytes=").substringBefore("-").toLongOrNull()
         assertTrue("the rest only was asked for, was from $from", from != null && from > 0)
         val stored = read(spec(uri = x.request("S", "42").uri), DownloadUtil.getUpstreamDataSourceFactory(x.context).createDataSource())
@@ -164,8 +164,7 @@ class MediaHttpPathTest {
         val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start)
         assertTimedOut(failure)
         assertTrue("after $seconds s", seconds in 7..12)
-        // Only the song's own requests: the app may ask the signed-in server other things meanwhile.
-        assertEquals("asked once", listOf("/rest/stream"), requests.map { it.requestUrl!!.encodedPath }.filter { "stream" in it })
+        assertEquals("asked once", listOf("/rest/stream"), requests.map { it.requestUrl!!.encodedPath })
     }
 
     @Test

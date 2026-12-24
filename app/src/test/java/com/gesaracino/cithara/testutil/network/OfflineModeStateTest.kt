@@ -55,8 +55,7 @@ class OfflineModeStateTest {
         val later = Observer<Boolean> { seen += it }
         live.observeForever(later)
         NetworkGraph.serverReachability.recordUnreachable(FailureCause.OTHER)
-        until("the state") { mode.isOffline.value }
-        repeat(20) { looper.idle(); Thread.sleep(5) }
+        until("the delivery") { looper.idle(); seen.size > 1 }
         live.removeObserver(later)
 
         assertEquals(listOf(false, true), seen)

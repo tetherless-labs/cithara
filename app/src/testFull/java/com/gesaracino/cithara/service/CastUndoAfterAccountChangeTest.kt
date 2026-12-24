@@ -433,9 +433,7 @@ class CastUndoAfterAccountChangeTest : CastAccountHarness() {
     }
 
     private fun waitSeconds(seconds: Int) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds.toLong())
-        pass(seconds.toLong())
-        while (System.nanoTime() < end) { idle(); Thread.sleep(20) }
+        passAndFinish(seconds.toLong())
         settleWrites()
     }
 

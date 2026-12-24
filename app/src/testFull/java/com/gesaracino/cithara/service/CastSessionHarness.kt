@@ -13,17 +13,19 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
 import com.gesaracino.cithara.App
+import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.bookmark.BookmarkDeletionOutbox
 import com.gesaracino.cithara.library.bookmark.BookmarkPositionOutbox
+import com.gesaracino.cithara.library.outbox.runOutboxInProcess
 import com.gesaracino.cithara.library.plays.PlayReportOutbox
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.model.Server
+import com.gesaracino.cithara.testutil.library.LibraryWork
 import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.provider.AlbumArtContentProvider
 import com.gesaracino.cithara.repository.ChronologyRepository
-import com.gesaracino.cithara.repository.QueueRepository
 import com.gesaracino.cithara.repository.ResumeBookmarkSync
 import com.gesaracino.cithara.util.Preferences
 import com.google.android.gms.cast.framework.CastContext
@@ -36,8 +38,6 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -187,7 +187,7 @@ abstract class CastSessionHarness {
         controllers.forEach { runCatching { it.destroy() } }
         runCatching { manager.close() }; runCatching { castContextStatic.close() }
         runCatching { availability.close() }; runCatching { activeServer.close() }
-        val ended = runCatching { endWhatIsUnderWay() }
+        val ended = runCatching { LibraryWork.end(server) }
         App.getInstance().preferences.edit().clear().commit()
         App.getSubsonicClientInstance(true)
         // The address signed in to resolves to nothing, so the app can have recorded the server as unreachable, which
@@ -196,43 +196,32 @@ abstract class CastSessionHarness {
         ended.getOrThrow()
     }
 
-    /**
-     * Empties the database behind the fence the app itself closes when it leaves a library. The tests use the same server
-     * ids in one process: a send that is still under way, whose answer comes later, then writes nothing for the next one.
-     */
-    protected fun emptyDatabase() = io {
-        val servers = (LibraryGraph.database.serverDao().allSync.map { it.serverId } + server).distinct()
-        val fence = LibraryGraph.serverChangeCounter
-        servers.forEach { fence.beginPurge(it) }
-        try {
-            LibraryGraph.database.clearAllTables()
-        } finally {
-            servers.forEach { fence.endPurge(it) }
-        }
-    }
-
-    /** Nothing this test has started for its queue goes on in the next one: the writes, the timer of the edits, the send. */
-    private fun endWhatIsUnderWay() {
-        localWritesDone()
-        val timer = LibraryGraph::class.java.getDeclaredField("queueEditSend").apply { isAccessible = true }.get(LibraryGraph) as Job?
-        io { timer?.cancelAndJoin() }
-        emptyDatabase()
-        // One pass runs at a time: this one has nothing to send, and returns once a pass still under way has ended.
-        io { withTimeout(20_000) { LibraryGraph.outboxProcessor.run(server) } }
-    }
+    /** As a test leaves the database: a send still under way writes nothing in it. */
+    protected fun emptyDatabase() = LibraryWork.emptyDatabase(server)
 
     /** The writes asked for so far, of the queue and of the positions, have run. */
-    private fun localWritesDone() {
-        for ((owner, name) in listOf(MediaManager::class.java to "backgroundExecutor", QueueRepository::class.java to "dbExecutor")) {
-            val executor = owner.getDeclaredField(name).apply { isAccessible = true }.get(null) as ExecutorService
-            executor.submit {}.get(20, TimeUnit.SECONDS)
+    private fun localWritesDone() = LibraryWork.localWritesDone(server)
+
+    /**
+     * [seconds] pass for the player and the main thread. Then what the app has started for the queue has ended, however
+     * long it takes: the writes, the timer that sends a series of edits, and the send itself.
+     */
+    protected fun passAndFinish(seconds: Long) {
+        pass(seconds)
+        // Twice: what the background prepares is written only after the main thread had its turn.
+        repeat(2) { idle(); localWritesDone() }
+        LibraryWork.queueEditTimerDone()
+        // What the app does when the timer ends. One pass runs at a time, so this also waits for one under way.
+        io {
+            withTimeout(20_000) {
+                runOutboxInProcess(ActiveServer::current, { NetworkGraph.offlineMode.current() }, LibraryGraph.outboxProcessor)
+            }
         }
-        drain()
+        repeat(2) { idle(); localWritesDone() }
     }
 
     /** Returns when every change made so far is written and the app counts none as unsent, however long the server takes. */
     protected fun awaitEverythingSent(of: String = server) {
-        // Twice: what the background prepares is written only after the main thread had its turn.
         repeat(2) { idle(); localWritesDone() }
         val sent = io { withTimeoutOrNull(20_000) { LibraryGraph.database.pendingChangesDao().observeCount(of).first { it == 0 } } }
         assertTrue("never sent: ${outbox(of).map { "${it.kind} ${it.state}" }}", sent != null)

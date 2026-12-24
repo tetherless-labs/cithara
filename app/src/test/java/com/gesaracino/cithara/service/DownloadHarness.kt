@@ -21,6 +21,8 @@ import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.repository.ServerRepository
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.utils.StringUtil
+import com.gesaracino.cithara.testutil.library.LibraryWork
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.ui.server.EditedServerSession
 import com.gesaracino.cithara.util.AppAccess
 import com.gesaracino.cithara.util.DownloadIds
@@ -29,6 +31,7 @@ import com.gesaracino.cithara.util.MappingUtil
 import com.gesaracino.cithara.util.Preferences
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
@@ -40,6 +43,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketPolicy
 import okio.Buffer
+import org.junit.Assert.assertEquals
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
 
@@ -62,11 +66,31 @@ class DownloadHarness {
         val host: String, val id: String?, val user: String, val secret: String,
         val legacy: Boolean = false, val customHeader: Boolean = false,
     ) {
-        override fun toString() = "$host id=$id user=$user secret=$secret" +
+        /** The operation asked for; two requests are compared without it. */
+        var operation = ""
+
+        override fun toString() = listOf(host, operation).filter { it.isNotEmpty() }.joinToString(" ") + " id=$id user=$user secret=$secret" +
             (if (legacy) " legacy" else "") + (if (customHeader) " customHeader" else "")
     }
 
+    /** The requests that name something to do or to read, in the order they arrived. */
     val seen = CopyOnWriteArrayList<Seen>()
+
+    /** What the app asks a server about itself ([isAboutTheServer]), kept apart: it comes when the app sees fit. */
+    val aboutTheServer = CopyOnWriteArrayList<Seen>()
+
+    /** The address, user and secret of every entry a test has made, and their ids. */
+    private val made = CopyOnWriteArrayList<Triple<String, String, String>>()
+    private val madeIds = CopyOnWriteArraySet<String>()
+
+    /** Whatever the test edits or switches: a server is asked about itself with the data of an entry of its own address. */
+    fun assertServersAreAskedWithTheirOwnData() {
+        val wrong = aboutTheServer.filterNot { call ->
+            val address = hosts.single { it.label == call.host }.address
+            made.any { (of, user, secret) -> of.trimEnd('/').equals(address, ignoreCase = true) && user == call.user && secret == call.secret }
+        }
+        assertEquals("asked with the data of another entry", emptyList<Seen>(), wrong)
+    }
 
     private val hosts = ArrayList<Host>()
 
@@ -102,8 +126,8 @@ class DownloadHarness {
                         secretLabel(password, token, salt),
                         legacy = password != null,
                         customHeader = request.headers["X-Harness"] != null,
-                    )
-                    seen += entry
+                    ).apply { operation = operationOf(request) }
+                    if (isAboutTheServer(request)) aboutTheServer += entry else seen += entry
                     hold?.await(30, TimeUnit.SECONDS)
                     redirect?.let { return MockResponse.Builder().code(302).addHeader("Location", it(url.encodedQuery.orEmpty())).build() }
                     if (down) return MockResponse.Builder().code(503).build()
@@ -141,6 +165,7 @@ class DownloadHarness {
         id: String, address: String, user: String = "account1", secret: String? = user,
         legacy: Boolean = false, customHeaders: String? = null,
     ) = Server(id, id, users.getValue(user), secret?.let { secrets.getValue(it) } ?: "", address, 0L, legacy, null, customHeaders)
+        .also { made += Triple(address, user, secret ?: "none"); madeIds += id }
 
     fun <T> io(body: suspend () -> T): T = runBlocking(Dispatchers.IO) { body() }
 
@@ -156,18 +181,22 @@ class DownloadHarness {
         check(AppAccess.isDownloadAllowed()) { "new downloads are refused" }
         resetDownloadUtil()
         App.getInstance().preferences.edit().clear().commit()
-        io { LibraryGraph.database.clearAllTables() }
+        LibraryWork.emptyDatabase()
     }
 
     fun tearDown() {
         hosts.forEach { it.hold?.countDown() }
         resetDownloadUtil()
-        io { LibraryGraph.database.clearAllTables() }
+        // With no server in use nothing new is asked for; what is under way ends while its server still answers.
         storeServerId(null)
+        val ended = runCatching { LibraryWork.end(*madeIds.toTypedArray()) }
         App.getInstance().preferences.edit().clear().commit()
         App.getSubsonicClientInstance(true)
         hosts.forEach { it.close() }
+        // A server that did not answer is recorded as unreachable for the whole process: every later test would start offline.
+        OfflineModeState().forgetServer()
         installTimeBefore?.let { packageInfo().firstInstallTime = it }
+        ended.getOrThrow()
     }
 
     /**
@@ -326,8 +355,7 @@ class DownloadHarness {
         host.down = true
         run()
         download(serverId, songId)
-        until("$songId to fail") { state(serverId, songId) == Download.STATE_FAILED }
-        idle()
+        awaitState(serverId, songId, Download.STATE_FAILED)
         host.down = false
     }
 
@@ -357,6 +385,12 @@ class DownloadHarness {
 
     fun state(serverId: String, songId: String): Int? = stored(serverId, songId)?.state
 
+    /** The download has reached [state], and the app has been told: the manager stores a state before it reports it. */
+    fun awaitState(serverId: String, songId: String, state: Int) {
+        until("$songId of $serverId to reach state $state") { state(serverId, songId) == state }
+        idle()
+    }
+
     fun request(serverId: String, songId: String): DownloadRequest = stored(serverId, songId)!!.request
 
     fun rows(serverId: String) = io { LibraryGraph.database.downloadDao().getEveryRowSync(serverId) }
@@ -376,6 +410,8 @@ class DownloadHarness {
             "dataSourceFactory", "httpDataSourceFactory", "databaseProvider", "streamingCacheDirectory", "downloadDirectory",
             "downloadCache", "streamingCache", "downloadManager", "downloaderManager", "downloadNotificationHelper",
         ).forEach { field(it).set(null, null) }
+        // Kept by the class, not by the manager: a new process has asked for nothing yet.
+        (DownloaderManager::class.java.getDeclaredField("requested").apply { isAccessible = true }.get(null) as MutableSet<*>).clear()
         MappingUtil.invalidateDownloadCache()
     }
 
@@ -406,5 +442,19 @@ class DownloadHarness {
 
     fun restoreRefusalReporter() {
         DownloaderManager.authRefusalReporter = productionReporter
+    }
+
+    companion object {
+        fun operationOf(request: RecordedRequest) = request.requestUrl!!.pathSegments.last().removeSuffix(".view")
+
+        /**
+         * The app asks the server in use about itself a second after a sign-in, and before it reports a play. When that
+         * arrives depends on how fast a test runs, and it names no song: it is no part of what a test counts.
+         */
+        fun isAboutTheServer(request: RecordedRequest) = operationOf(request) in setOf("ping", "getOpenSubsonicExtensions")
+
+        /** What a server of a test answers to [isAboutTheServer]. */
+        fun aboutTheServer(): MockResponse = MockResponse.Builder().addHeader("Content-Type", "application/json")
+            .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""").build()
     }
 }

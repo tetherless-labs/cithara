@@ -66,6 +66,7 @@ class DownloadCredentialDestinationTest {
         // A redirect edit builds the connectivity monitor, which the process then keeps. Read by itself it finds no
         // network here, so it is left saying "online": what a later test gets when it never builds it.
         OfflineModeState().establish(online = true)
+        x.assertServersAreAskedWithTheirOwnData()
     }
 
     /** The entry "S" signed in at the old host as account 1. */
@@ -202,7 +203,7 @@ class DownloadCredentialDestinationTest {
         old.refused = setOf("account1")
         x.run()
         x.download("S", "42")
-        x.until("refused") { x.state("S", "42") == Download.STATE_FAILED }
+        x.awaitState("S", "42", Download.STATE_FAILED)
         x.seen.clear()
         x.saveEditedForm(edited(Edit.PASSWORD))
         x.idle()
@@ -325,10 +326,9 @@ class DownloadCredentialDestinationTest {
         x.saveEditedForm(x.server("S", old.address, "account1", "account1-newpw"))
         sendAgainEveryWay()
         assertTrue("the request is left exactly as it was", before.uri == x.request("S", "42").uri)
-        // The server here speaks plain HTTP only, so a request still sent over https never reaches it. What may reach it
-        // is the signed-in session's own call, which names no song.
+        // The server here speaks plain HTTP only, so a request still sent over https never reaches it.
         x.run()
-        assertEquals(emptyList<Seen>(), x.seen.filter { it.id != null })
+        assertEquals(emptyList<Seen>(), x.seen.toList())
     }
 
     @Test
@@ -402,8 +402,7 @@ class DownloadCredentialDestinationTest {
         old.cutOff = true
         x.run()
         x.download("S", "42")
-        x.until("broken off") { x.state("S", "42") == Download.STATE_FAILED }
-        x.idle()
+        x.awaitState("S", "42", Download.STATE_FAILED)
         assertEquals("a part of the song is stored", 1, x.storedKeys().size)
         old.cutOff = false
         x.saveEditedForm(edited(Edit.ALL))
@@ -527,7 +526,7 @@ class DownloadCredentialDestinationTest {
         old.refused = setOf("account1")
         withoutEntry(entry) {
             x.run()
-            x.until("refused") { x.state("S", "42") == Download.STATE_FAILED }
+            x.awaitState("S", "42", Download.STATE_FAILED)
             x.afterWrites() // the refusal is judged on the writer thread, before this
         }
         assertEquals(emptyList<String>(), x.refusals.toList())
@@ -696,8 +695,7 @@ class DownloadCredentialDestinationTest {
         com.gesaracino.cithara.repository.ServerRepository().findById("") { written.countDown() }
         assertTrue(written.await(15, TimeUnit.SECONDS))
         old.hold!!.countDown()
-        x.until("completed") { x.state("S", "42") == Download.STATE_COMPLETED }
-        x.idle()
+        x.awaitState("S", "42", Download.STATE_COMPLETED)
         assertEquals(listOf(account1AtOld), x.seen.toList())
     }
 
@@ -711,7 +709,7 @@ class DownloadCredentialDestinationTest {
         x.saveEditedForm(edited(Edit.ALL))
         x.seen.clear()
         x.run() // the waiting one is sent once, with its own data, and refused
-        x.until("refused") { x.state("S", "43") == Download.STATE_FAILED }
+        x.awaitState("S", "43", Download.STATE_FAILED)
         repeat(2) { sendAgainEveryWay() } // what a sign-in of the account in use starts, twice
 
         assertEquals("the sign-in state is not told of these refusals", emptyList<String>(), x.refusals.toList())
@@ -731,7 +729,7 @@ class DownloadCredentialDestinationTest {
         old.refused = setOf("account1")
         x.saveEditedForm(edited(Edit.USER))
         x.run()
-        x.until("refused") { x.state("S", "42") == Download.STATE_FAILED }
+        x.awaitState("S", "42", Download.STATE_FAILED)
         sendAgainEveryWay()
         assertEquals("the sign-in state is not told of this refusal", emptyList<String>(), x.refusals.toList())
         assertEquals(listOf(account1AtOld), x.seen.toList())

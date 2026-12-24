@@ -310,7 +310,7 @@ class MediaRedirectTest {
         signInAt(origin)
         x.run()
         x.download("S", "7")
-        x.until("7 completed") { x.state("S", "7") == Download.STATE_COMPLETED }
+        x.awaitState("S", "7", Download.STATE_COMPLETED)
 
         origin.redirect { other.url("/rest/download?" + it.query()) }
         x.download("S", "42")
@@ -331,7 +331,7 @@ class MediaRedirectTest {
         origin.redirect { other.url("/episode.mp3") }
         x.run()
         x.download("S", "42")
-        x.until("completed") { x.state("S", "42") == Download.STATE_COMPLETED }
+        x.awaitState("S", "42", Download.STATE_COMPLETED)
         assertNothingOfTheSignIn(other.requests.single())
     }
 
@@ -413,6 +413,7 @@ class MediaRedirectTest {
             if (https) web.useHttps(synthetic.first)
             web.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (DownloadHarness.isAboutTheServer(request)) return DownloadHarness.aboutTheServer()
                     requests += request
                     return answer(request)
                 }

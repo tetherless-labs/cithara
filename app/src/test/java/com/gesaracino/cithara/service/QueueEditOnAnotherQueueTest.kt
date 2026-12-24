@@ -13,6 +13,7 @@ import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.repository.QueueRepository
 import com.gesaracino.cithara.subsonic.models.Child
+import com.gesaracino.cithara.testutil.library.LibraryWork
 import com.gesaracino.cithara.ui.queue.upcomingStart
 import com.google.common.util.concurrent.Futures
 import kotlinx.coroutines.Dispatchers
@@ -58,8 +59,8 @@ class QueueEditOnAnotherQueueTest {
     @After
     fun tearDown() {
         player.release()
-        io { AppDatabase.getInstance().clearAllTables() }
         preferences.edit().remove("server_id").commit()
+        LibraryWork.end(server)
     }
 
     // The object that reads the active server outlives a test, with the preferences of the first one.

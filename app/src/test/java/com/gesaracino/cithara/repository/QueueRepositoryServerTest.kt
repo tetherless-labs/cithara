@@ -93,7 +93,7 @@ class QueueRepositoryServerTest {
         repository.setLastPlayedTimestamp("x")
         repository.setResumePoint("x", 1L)
 
-        Thread.sleep(200) // the writes would have gone to the executor
+        QueueRepository.awaitWrites()
         verifyNoInteractions(dao)
     }
 }

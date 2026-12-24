@@ -16,6 +16,7 @@ import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.repository.SongRepository
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.repository.QueueRepository
+import com.gesaracino.cithara.testutil.library.LibraryWork
 import com.gesaracino.cithara.util.MappingUtil
 import com.gesaracino.cithara.util.Preferences
 import org.json.JSONArray
@@ -459,12 +460,14 @@ class CastAccountSequencesTest : CastAccountHarness() {
 
     /** The addresses of the upcoming songs change (a network change, new credentials), as the service makes them anew. */
     private fun readdressUpcoming() {
-        service.updateMediaItems(cast) { old ->
-            val uri = android.net.Uri.parse("https://example.invalid/readdressed/${old.mediaId}.mp3")
-            old.buildUpon().setTag(null).setUri(uri)
-                .setRequestMetadata(old.requestMetadata.buildUpon().setMediaUri(uri).build()).build()
+        LibraryWork.withItsThreads(LibraryWork.OWN_EXECUTOR) {
+            service.updateMediaItems(cast) { old ->
+                val uri = android.net.Uri.parse("https://example.invalid/readdressed/${old.mediaId}.mp3")
+                old.buildUpon().setTag(null).setUri(uri)
+                    .setRequestMetadata(old.requestMetadata.buildUpon().setMediaUri(uri).build()).build()
+            }
         }
-        repeat(50) { Thread.sleep(10); idle() }
+        idle()
     }
 
     @Test
@@ -476,8 +479,8 @@ class CastAccountSequencesTest : CastAccountHarness() {
         applyRemap(2)
         Preferences.setPassword("renewed")
         App.getSubsonicClientInstance(true)
-        QueueRemapSignals.credentialsChanged()
-        repeat(20) { Thread.sleep(10); idle() }
+        LibraryWork.withItsThreads(LibraryWork.OWN_EXECUTOR) { QueueRemapSignals.credentialsChanged(); idle() }
+        idle()
         assertEquals("another account's items are left as they are", emptyList<String>(),
             sent.map { it.getString("type") }.filter { it.startsWith("QUEUE_") && it != "QUEUE_GET_ITEM_IDS" && it != "QUEUE_GET_ITEMS" })
         val shown = session().getMediaItemAt(1)

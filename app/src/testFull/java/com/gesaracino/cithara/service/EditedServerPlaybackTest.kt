@@ -51,6 +51,7 @@ import com.gesaracino.cithara.ui.queue.PlayerQueueBridge
 import com.gesaracino.cithara.viewmodel.MixStart
 import com.gesaracino.cithara.viewmodel.PlayerBottomSheetViewModel
 import com.gesaracino.cithara.viewmodel.PlayerInstantMix
+import com.gesaracino.cithara.testutil.library.LibraryWork
 import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.ui.itemmenu.ServerActions
 import com.gesaracino.cithara.ui.login.LoginActivity
@@ -294,8 +295,8 @@ class EditedServerPlaybackTest : CastSessionHarness() {
         playing()
 
         mixAskedFor()()
-        settle(); waitSeconds(2)
 
+        await("the mix") { inThePlayer() == "A L" }
         assertEquals("A L", saved())
     }
 
@@ -467,8 +468,7 @@ class EditedServerPlaybackTest : CastSessionHarness() {
     @Test
     fun theSavedQueueReadAtTheServiceStartForTheEarlierAccountIsNotRestored() {
         idle()
-        service.restorePlayerFromQueue(session())
-        awaitPosted()
+        LibraryWork.withItsThreads { service.restorePlayerFromQueue(session()) }
 
         theOtherAccountHasSavedN()
 
@@ -819,8 +819,15 @@ class EditedServerPlaybackTest : CastSessionHarness() {
         idle()
     }
 
+    /** The held answer arrives, and what the app does with it has ended. */
     private fun answer(held: CountDownLatch) {
-        held.countDown()
+        // OkHttp names the thread of a call after its address, until the call and its callback have ended.
+        fun underWay() = Thread.getAllStackTraces().keys.any { it.name.startsWith("OkHttp ${fake.address}/") }
+        assertTrue("the request is under way", underWay())
+        LibraryWork.withItsThreads {
+            held.countDown()
+            await("the end of the request") { !underWay() }
+        }
         waitSeconds(3)
     }
 
@@ -992,15 +999,6 @@ class EditedServerPlaybackTest : CastSessionHarness() {
         MediaManager.shuffle(browser(), shown, listOf(shown[0], shown[2], shown[1]), 1, 2)
     }
 
-    private fun awaitPosted() {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
-        while (shadowOf(Looper.getMainLooper()).isIdle) {
-            assertTrue("nothing was posted", System.nanoTime() < end)
-            Thread.sleep(20)
-        }
-        Thread.sleep(200)
-    }
-
     /** The other account signs in, without the main looper running, and N is what is saved for it. */
     private fun theOtherAccountHasSavedN() {
         signInTo("another-user")
@@ -1024,11 +1022,12 @@ class EditedServerPlaybackTest : CastSessionHarness() {
     /** The service asks for new addresses of the upcoming songs, and they are computed before the main thread runs. */
     private fun remapTheUpcoming() {
         idle()
-        service.updateMediaItems(session()) { old ->
-            val uri = Uri.parse("https://example.invalid/new/${old.mediaId}")
-            old.buildUpon().setUri(uri).setRequestMetadata(old.requestMetadata.buildUpon().setMediaUri(uri).build()).build()
+        LibraryWork.withItsThreads(LibraryWork.OWN_EXECUTOR) {
+            service.updateMediaItems(session()) { old ->
+                val uri = Uri.parse("https://example.invalid/new/${old.mediaId}")
+                old.buildUpon().setUri(uri).setRequestMetadata(old.requestMetadata.buildUpon().setMediaUri(uri).build()).build()
+            }
         }
-        awaitPosted()
     }
 
     /** "Undo", then what a player and a person do with what it put back. */
@@ -1181,9 +1180,7 @@ class EditedServerPlaybackTest : CastSessionHarness() {
     }
 
     private fun waitSeconds(seconds: Int) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds.toLong())
-        pass(seconds.toLong())
-        while (System.nanoTime() < end) { idle(); Thread.sleep(20) }
+        passAndFinish(seconds.toLong())
         settle()
     }
 

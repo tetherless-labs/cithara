@@ -31,6 +31,8 @@ import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.repository.AutomotiveRepository
 import com.gesaracino.cithara.repository.ServerRepository
 import com.gesaracino.cithara.subsonic.models.Child
+import com.gesaracino.cithara.testutil.library.LibraryWork
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.ui.server.EditedServerSession
 import com.gesaracino.cithara.util.Constants
@@ -93,6 +95,11 @@ class CarListsOfTheServerInUseTest {
     @get:Rule
     val subsonic = SubsonicClientRule({ one.address })
 
+    private val observerDelegate =
+        ActiveServer::class.java.getDeclaredField("observer\$delegate").apply { isAccessible = true }.get(null)!!
+    private val observer = observerDelegate.javaClass.getDeclaredField("_value").apply { isAccessible = true }
+    private var processObserver: Any? = null
+
     private val secret = UUID.randomUUID().toString()
     private val notices = mutableListOf<SessionError>()
     private val session by lazy {
@@ -149,13 +156,17 @@ class CarListsOfTheServerInUseTest {
         try {
             repository.deleteMetadata()
             ShadowLooper.idleMainLooper()
-            io { LibraryGraph.database.clearAllTables() }
+            LibraryWork.end()
         } finally {
             // a static mock left open would fail every test after this one
             availability.close()
             MediaServiceExtensionRegistry.handler = null
+            (observer.get(observerDelegate) as ServerIdObserver).close()
+            observer.set(observerDelegate, processObserver)
             one.stop()
             two.stop()
+            // A request that found its server gone leaves the process offline.
+            OfflineModeState().forgetServer()
         }
     }
 
@@ -478,7 +489,7 @@ class CarListsOfTheServerInUseTest {
         val mix = idOnly(ConstantsAA.INSTANTMIX_SOURCE + "[12]ar1")
 
         assertRefused(set(mix), context.getString(R.string.home_mix_failed))
-        assertEquals("requests to the server in use", 0, two.asked.size)
+        assertEquals("requests to the server in use", emptyList<String>(), two.mixRequests())
 
         shows(ARTIST)
         val played = await(set(mix))
@@ -593,7 +604,7 @@ class CarListsOfTheServerInUseTest {
 
         assertNotNull("the handler waits for the next mix", MediaServiceExtensionRegistry.handler)
         assertTrue("a mix is being built", !isRunning(repository.instantMixBuilder))
-        assertEquals("requests to the server in use", emptyList<String>(), two.asked.filter { it in MIX_REQUESTS })
+        assertEquals("requests to the server in use", emptyList<String>(), two.mixRequests())
         assertEquals("added to the queue", emptyList<String>(), describe(running.added))
 
         running.playsMixOpener()
@@ -717,16 +728,16 @@ class CarListsOfTheServerInUseTest {
         one.awaitAsked(held.first())
 
         switch()
-        val asked = one.asked.size
+        val asked = one.mixRequests()
         two.asked.clear()
         answer.countDown()
 
         awaitThat("the end of the build") { !build.running() }
         assertEquals("added to the queue", emptyList<String>(), describe(added))
-        assertEquals("requests to the other server", emptyList<String>(), two.asked.filter { it in MIX_REQUESTS })
+        assertEquals("requests to the other server", emptyList<String>(), two.mixRequests())
         if (!next) {
             // the entry in use now names another account at the same address
-            assertEquals("further requests", asked, one.asked.size)
+            assertEquals("further requests", asked, one.mixRequests())
             return
         }
         build.start(queue)
@@ -881,13 +892,13 @@ class CarListsOfTheServerInUseTest {
 
     /**
      * The process-wide observer of the server in use holds the preferences of the first test's application; this test's
-     * replaces it, as in a running app where there is one.
+     * replaces it, as in a running app where there is one. What the app started once per process goes on listening to the
+     * first one, so it is put back for the tests after this.
      */
     private fun observeThisTestsPreferences() {
         ActiveServer.current()
-        val lazy = ActiveServer::class.java.getDeclaredField("observer\$delegate").apply { isAccessible = true }.get(null)!!
-        lazy.javaClass.getDeclaredField("_value").apply { isAccessible = true }
-            .set(lazy, ServerIdObserver(PreferenceManager.getDefaultSharedPreferences(App.getContext())))
+        processObserver = observer.get(observerDelegate)
+        observer.set(observerDelegate, ServerIdObserver(PreferenceManager.getDefaultSharedPreferences(App.getContext())))
     }
 
     private fun forgetCachedDownloads() {
@@ -906,9 +917,16 @@ class CarListsOfTheServerInUseTest {
     private class FakeServer(val label: String) {
         private val server = MockWebServer()
         val asked = CopyOnWriteArrayList<String>()
+
+        /** Without what the app asks a server on its own, when it sees fit. */
+        fun mixRequests() = asked.filter { it in MIX_REQUESTS }
+
         val hold = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
         private val received = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
         private val lists = mapOf("p1" to listOf("41", "42", "43"), "p2" to listOf("50", "42"), "p3" to listOf("60", "61"))
+
+        // More songs than the longest mix of a test takes: with too few, the app asks a hundred times before it gives up.
+        private val albums = mapOf("al1" to (100..109).map { "$it" }, "al2" to (110..119).map { "$it" })
         var port = 0
             private set
         val address get() = "http://127.0.0.1:$port"
@@ -946,7 +964,7 @@ class CarListsOfTheServerInUseTest {
             hold[what]?.await(20, TimeUnit.SECONDS)
             val content = when (operation) {
                 "getPlaylist" -> ""","playlist":{"id":"$id","name":"$id","entry":[${songs(id, lists[id].orEmpty())}]}"""
-                "getAlbum" -> ""","album":{"id":"$id","name":"$id","song":[${songs(id, listOf("70", "71"))}]}"""
+                "getAlbum" -> ""","album":{"id":"$id","name":"$id","song":[${songs(id, albums[id].orEmpty())}]}"""
                 "getArtist" -> ""","artist":{"id":"$id","name":"$id","album":[{"id":"al1","name":"al1","songCount":40},{"id":"al2","name":"al2","songCount":40}]}"""
                 "getInternetRadioStations" -> ""","internetRadioStations":{"internetRadioStation":[{"id":"ir-1","name":"$label station 1","streamUrl":"$address/radio/ir-1"},{"id":"ir-2","name":"$label station 2","streamUrl":"$address/radio/ir-2"}]}"""
                 "search3" -> ""","searchResult3":{"song":[${songs("found", listOf("42"))}]}"""

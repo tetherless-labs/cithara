@@ -24,6 +24,7 @@ import com.gesaracino.cithara.model.PendingPlay
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.repository.ServerRepository
 import com.gesaracino.cithara.service.DownloadHarness
+import com.gesaracino.cithara.service.DownloadHarness.Seen
 import com.gesaracino.cithara.service.DownloaderManager
 import com.gesaracino.cithara.service.MediaManager
 import com.gesaracino.cithara.testutil.network.OfflineModeState
@@ -132,17 +133,29 @@ class ServerEditFlowTest {
         h.seen.clear()
         host.hold!!.countDown()
         heard(item)
-        assertTrue("streamed with the new account: ${h.seen}", h.seen.any { it.id == "42" && it.user == "account2" })
+        assertTrue("streamed with the new account: ${h.seen}", h.seen.any { it.operation == "stream" && it.id == "42" && it.user == "account2" })
         MediaManager.scrobble(item, true)
         h.until("the play of the new account") { playsOf(added.serverId) == listOf("42") }
         assertEquals("nothing recorded for the old account", emptyList<String>(), playsOf("S"))
 
+        // The downloads that ran and waited end before the server goes.
+        for (id in listOf("43", "45")) h.awaitState("S", id, StoredDownload.STATE_COMPLETED)
+
         // The old account still plays its download, with no server.
-        h.signIn(old)
         host.down = true
         h.seen.clear()
+        h.signIn(old)
         assertEquals("oldHost", heard(map("42")))
-        assertEquals("no request", 0, h.seen.size)
+        // What waited for the account may go out at any moment from the sign-in on. Now it has, and nothing else did.
+        h.io {
+            LibraryGraph.favoriteOutboxProcessor.flush()
+            LibraryGraph.outboxProcessor.run("S")
+        }
+        assertEquals("no request for audio", emptyList<Seen>(), h.seen.filter { it.operation == "stream" || it.operation == "download" })
+        val itsOwn = Seen("oldHost", "7", "account1", "account1") to "star"
+        val ofTheOther = Seen("oldHost", "42", "account2", "account2") to "scrobble"
+        assertEquals("only changes that waited, each with its own account", emptyList<Any>(),
+            h.seen.map { it to it.operation }.filterNot { it == itsOwn || it == ofTheOther })
     }
 
     @Test
@@ -271,6 +284,7 @@ class ServerEditFlowTest {
         h.until("a change to be sent to the new address") { h.seen.any { it.host == "newHost" && it.id != "43" } }
         assertTrue("with the entry's account: ${h.seen}", h.seen.all { it.user == "account1" && it.secret == "account1" })
         assertTrue("nothing to the old address: ${h.seen}", h.seen.none { it.host == "oldHost" })
+        assertTrue("with the entry's account: ${h.aboutTheServer}", h.aboutTheServer.all { it.user == "account1" && it.secret == "account1" })
 
         h.seen.clear()
         assertEquals("oldHost", heard(map("42")))
@@ -606,8 +620,7 @@ class ServerEditFlowTest {
     private fun finishedDownload(server: Server, songId: String) {
         h.run()
         h.download(server.serverId, songId)
-        h.until("$songId to finish") { h.state(server.serverId, songId) == StoredDownload.STATE_COMPLETED }
-        h.idle()
+        h.awaitState(server.serverId, songId, StoredDownload.STATE_COMPLETED)
     }
 
     private fun queueFolderDownload(serverId: String, songId: String) {

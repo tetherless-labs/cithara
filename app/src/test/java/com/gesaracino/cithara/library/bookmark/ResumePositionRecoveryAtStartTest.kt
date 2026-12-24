@@ -19,6 +19,7 @@ import com.gesaracino.cithara.library.server.ServerIdentity
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.repository.ResumeBookmarkSync
 import com.gesaracino.cithara.subsonic.models.Playlist
+import com.gesaracino.cithara.testutil.library.LibraryWork
 import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.util.Preferences
 import java.util.UUID
@@ -113,8 +114,8 @@ class ResumePositionRecoveryAtStartTest {
         hostA.hold?.countDown()
         processEnds()
         observedServer(null)
+        LibraryWork.end(a, b)
         App.getInstance().preferences.edit().clear().commit()
-        io { LibraryGraph.database.clearAllTables() }
         hostA.web.close()
         hostB.web.close()
         network.restore()

@@ -18,10 +18,13 @@ import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.dao.DownloadDao
 import com.gesaracino.cithara.database.dao.ServerDao
 import com.gesaracino.cithara.library.server.ActiveServer
+import com.gesaracino.cithara.repository.DownloadRepository
+import com.gesaracino.cithara.repository.ServerRepository
 import com.gesaracino.cithara.subsonic.media.MediaAnswerException
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.util.DownloadIds
+import com.gesaracino.cithara.util.DownloadRetryWork
 import com.gesaracino.cithara.util.DownloadUtil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,6 +44,8 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import org.robolectric.Shadows.shadowOf
 import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import com.gesaracino.cithara.model.Download as DownloadRow
 import com.gesaracino.cithara.model.Server
 
@@ -61,6 +66,8 @@ class DownloaderManagerRequestIdTest {
     private lateinit var manager: DownloaderManager
 
     private val refusals = mutableListOf<String>()
+    private val productionReporter = DownloaderManager.authRefusalReporter
+    private val productionRefresher = DownloaderManager.credentialRefresher
 
     @Before
     fun setUp() {
@@ -92,9 +99,25 @@ class DownloaderManagerRequestIdTest {
 
     @After
     fun tearDown() {
+        DownloaderManager.authRefusalReporter = productionReporter
+        DownloaderManager.credentialRefresher = productionRefresher
         active.close()
         database.close()
     }
+
+    /** What was given to the threads that write rows, and that judge a refusal by the saved server, has run. */
+    private fun writesDone() {
+        executor(DownloadRepository::class.java, "DOWNLOAD_WRITE_EXECUTOR").submit {}.get(20, TimeUnit.SECONDS)
+        executor(ServerRepository::class.java, "WRITES").submit {}.get(20, TimeUnit.SECONDS)
+    }
+
+    /** The retry work asked for so far is enqueued: that runs on a thread of its own. */
+    private fun retryScheduled() {
+        executor(DownloadRetryWork::class.java, "executor").submit {}.get(20, TimeUnit.SECONDS)
+    }
+
+    private fun executor(owner: Class<*>, name: String) =
+        owner.getDeclaredField(name).apply { isAccessible = true }.get(null) as ExecutorService
 
     private fun completed(requestId: String, state: Int = Download.STATE_COMPLETED): Download {
         val request = DownloadRequest.Builder(requestId, Uri.parse("https://music.example.test/rest/download?u=x&id=x")).build()
@@ -144,7 +167,7 @@ class DownloaderManagerRequestIdTest {
             IOException("Unable to connect"),
         )
 
-        Thread.sleep(200) // a delete would have gone to the executor
+        writesDone()
         verify(dao, never()).deleteFailed(any(), any())
         verify(dao, never()).delete(any(), any())
         assertTrue(DownloaderManager.isFailed("B", "s1"))
@@ -159,7 +182,7 @@ class DownloaderManagerRequestIdTest {
     fun aFailureWithNoKnownCauseIsATransportFailure() {
         DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("B", "s1"), Download.STATE_FAILED))
 
-        Thread.sleep(200)
+        writesDone()
         verify(dao, never()).deleteFailed(any(), any())
         assertTrue(DownloaderManager.isFailed("B", "s1"))
     }
@@ -172,7 +195,7 @@ class DownloaderManagerRequestIdTest {
             refusal(ApiOutcome.ServerError(0, "busy")),
         )
 
-        Thread.sleep(200)
+        writesDone()
         verify(dao, never()).deleteFailed(any(), any())
         assertTrue(DownloaderManager.isFailed("B", "s1"))
     }
@@ -275,11 +298,12 @@ class DownloaderManagerRequestIdTest {
             DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("A", "s$index"), Download.STATE_FAILED), cause)
         }
 
-        Thread.sleep(300)
+        writesDone()
         verify(dao, never()).deleteFailed(any(), any())
         assertEquals(setOf("s0", "s1", "s2", "s3", "s4"), DownloaderManager.failedSongIds("A"))
         assertEquals("the sign-in state is told once per refusal", causes.size, refusals.size)
         assertTrue(refusals.all { it == "A" })
+        retryScheduled()
         assertTrue("no retry of its own: the same credentials cannot work", retryWorkInfos(workManager).isEmpty())
     }
 
@@ -440,14 +464,12 @@ class DownloaderManagerRequestIdTest {
         val workManager = initWorkManager()
 
         DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("B", "s1"), Download.STATE_FAILED), IOException("reset"))
-        Thread.sleep(300) // the enqueue runs on a thread of its own
+        retryScheduled()
         assertTrue("another server's failure schedules nothing", retryWorkInfos(workManager).isEmpty())
 
         DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("A", "s1"), Download.STATE_FAILED), IOException("reset"))
         DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("A", "s2"), Download.STATE_FAILED), IOException("reset"))
-        val deadline = System.currentTimeMillis() + 5000
-        while (retryWorkInfos(workManager).isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        Thread.sleep(300)
+        retryScheduled()
 
         val live = retryWorkInfos(workManager).filter { it.state == androidx.work.WorkInfo.State.ENQUEUED }
         assertEquals("one chain for every failed track", 1, live.size)
@@ -462,7 +484,7 @@ class DownloaderManagerRequestIdTest {
             completed(DownloadIds.requestId("A", "s1"), Download.STATE_FAILED),
             IOException("wrapped", refusal(ApiOutcome.NotFound)),
         )
-        Thread.sleep(300)
+        retryScheduled()
 
         assertTrue(retryWorkInfos(workManager).isEmpty())
     }
@@ -482,7 +504,7 @@ class DownloaderManagerRequestIdTest {
         DownloaderManager.failRequestDownload(old)
         assertNull(DownloaderManager.getDownloadNotificationMessage("song-1"))
 
-        Thread.sleep(200) // a write would have gone to the executor
+        writesDone()
         verify(dao, never()).update(any(), any())
         verify(dao, never()).delete(any(), any())
         verify(dao, never()).deleteFailed(any(), any())
@@ -667,7 +689,7 @@ class DownloaderManagerRequestIdTest {
 
         // B's f2 is a download Media3 still holds, A's f1 is not: only f1 goes.
         verify(dao, timeout(5000)).deleteFailed("A", "f1")
-        Thread.sleep(200)
+        writesDone()
         verify(dao, never()).deleteFailed("B", "f2")
     }
 }

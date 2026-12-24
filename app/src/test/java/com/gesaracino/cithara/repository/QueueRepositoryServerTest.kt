@@ -89,7 +89,7 @@ class QueueRepositoryServerTest {
         repository.delete(0)
         repository.deleteAll()
         repository.deleteAll(null)
-        repository.deleteRange(0, 1)
+        repository.deleteRange(0, listOf("x"))
         repository.setLastPlayedTimestamp("x")
         repository.setResumePoint("x", 1L)
 

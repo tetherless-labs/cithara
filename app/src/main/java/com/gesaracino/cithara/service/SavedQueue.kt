@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.repository.QueueRepository
+import com.gesaracino.cithara.repository.SavedQueueRows
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.util.MappingUtil
 import com.gesaracino.cithara.util.Preferences
@@ -51,7 +52,8 @@ class SavedQueueSource(
         var index = 0
         var position = 0L
         if (last != null) {
-            val found = MappingUtil.indexOfMediaId(items, last.id)
+            // The same occurrence of a song that is in the queue more than once.
+            val found = SavedQueueRows.indexOfSaved(items, stored, last)
             if (found >= 0) {
                 index = found
                 position = resumePosition(last)

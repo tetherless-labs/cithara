@@ -12,8 +12,11 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
+import com.gesaracino.cithara.App
 import com.gesaracino.cithara.core.search.PlaylistMatcher
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.repository.AutomotiveRepository
+import com.gesaracino.cithara.repository.CarLists
 import com.gesaracino.cithara.repository.QueueRepository
 import com.gesaracino.cithara.util.Constants
 import com.gesaracino.cithara.util.ConstantsAA
@@ -23,12 +26,11 @@ import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import com.google.common.util.concurrent.SettableFuture
 import java.util.concurrent.Callable
 import java.util.concurrent.CancellationException
-import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "MediaLibrarySessionCallback"
-private val queueSourceCache = ConcurrentHashMap<String, List<MediaItem>>()
 
 @UnstableApi
 class MediaLibrarySessionCallback(
@@ -73,12 +75,13 @@ class MediaLibrarySessionCallback(
         Log.d(TAG, "onGetChildren parentId = $parentId")
 
         return guarded(CarBrowseFallback.needsServer(parentId), CarBrowseFallback.servesSaved(parentId)) {
+            val asked = CarLists.origin()
             val paged = Futures.transform(MediaBrowserTree.getChildren(parentId), { result ->
                 if (result.resultCode != LibraryResult.RESULT_SUCCESS) return@transform result
 
                 val items = result.value ?: emptyList()
                 // the whole list is what a tapped song builds its queue from, whatever page is shown
-                queueSourceCache[ConstantsAA.QUEUE_CACHED_SOURCE] = items
+                CarLists.browsed(asked, items, CarBrowseFallback.needsServer(parentId))
 
                 val paged = ChildrenPaging.slice(items, page, pageSize)
                 if (paged === items) result else LibraryResult.ofItemList(paged, result.params)
@@ -202,8 +205,15 @@ class MediaLibrarySessionCallback(
         Log.d(TAG, "mediaId = ${firstItem.mediaId}, startIndex = $startIndex, startPositionMs = $startPositionMs")
 
         if (isRadio(firstItem)) {
-            QueueRepository().deleteAll()
-            return super.onSetMediaItems(mediaSession, controller, mediaItems, 0, 0)
+            // the saved queue gives way to the station only once there is one to play
+            return Futures.transform(
+                super.onSetMediaItems(mediaSession, controller, mediaItems, 0, 0),
+                { resolved ->
+                    QueueRepository().deleteAll()
+                    resolved
+                },
+                MoreExecutors.directExecutor()
+            )
         }
 
         val voiceRequest = voiceRequestOf(firstItem)
@@ -211,19 +221,26 @@ class MediaLibrarySessionCallback(
             return Futures.transform(
                 resolveVoiceQuery(mediaSession, voiceRequest),
                 { resolved ->
-                    saveQueue(resolved.mediaItems)
+                    saveQueue(resolved.mediaItems, resolved.startIndex, resolved.startPositionMs)
                     resolved
                 },
                 MoreExecutors.directExecutor()
             )
         }
 
-        val futureQueue = resolveQueueForItem(mediaSession, firstItem, mediaItems)
+        val futureQueue = resolveQueueForItem(mediaSession, controller, firstItem, mediaItems)
+
+        // The app's screens and its remote control save the queues they give, as they must where no session does; the
+        // saved queue they put back into an empty player is not a new one. An episode asks to be saved here.
+        val saves = controller.packageName != context.packageName ||
+            (mediaItems.size == 1 && firstItem.requestMetadata.extras?.getBoolean(Constants.SESSION_SAVES_QUEUE) == true)
 
         return Futures.transform(
             futureQueue,
             { resolvedItems ->
-                if (!resolvedItems.isNullOrEmpty()) saveQueue(resolvedItems)
+                if (saves && !resolvedItems.isNullOrEmpty()) {
+                    saveQueue(resolvedItems, startIndex, startPositionMs)
+                }
                 MediaSession.MediaItemsWithStartPosition(
                     resolvedItems ?: emptyList(),
                     startIndex,
@@ -234,9 +251,17 @@ class MediaLibrarySessionCallback(
         )
     }
 
-    private fun saveQueue(items: List<MediaItem>) {
+    /** The new queue of a controller, saved with the song it starts at. */
+    private fun saveQueue(items: List<MediaItem>, startIndex: Int, startPositionMs: Long) {
         val children = items.map { detagForQueue(it) }.mapNotNull { MappingUtil.mapToChild(it) }
-        if (children.isNotEmpty()) QueueRepository().insertAll(children, true, 0)
+        if (children.isEmpty()) return
+        // a tapped song after the first is named by the first item, and the service starts it from its beginning
+        val tapped = items.first().mediaMetadata.extras?.getInt(Constants.AA_START_INDEX, C.INDEX_UNSET) ?: C.INDEX_UNSET
+        QueueRepository().replaceWith(
+            children,
+            if (tapped != C.INDEX_UNSET) tapped else startIndex,
+            if (tapped == C.INDEX_UNSET) startPositionMs else 0
+        )
     }
 
     private fun detagForQueue(item: MediaItem): MediaItem {
@@ -266,7 +291,7 @@ class MediaLibrarySessionCallback(
 
         if (isRadio(firstItem)) {
             Log.d(TAG, "Radio")
-            return fetchRadioItem(firstItem)
+            return fetchRadioItem(mediaSession, controller, firstItem)
         }
 
         val voiceRequest = voiceRequestOf(firstItem)
@@ -278,7 +303,7 @@ class MediaLibrarySessionCallback(
             )
         }
 
-        return resolveQueueForItem(mediaSession, firstItem, mediaItems)
+        return resolveQueueForItem(mediaSession, controller, firstItem, mediaItems)
     }
 
     private fun isRadio(item: MediaItem): Boolean {
@@ -287,29 +312,100 @@ class MediaLibrarySessionCallback(
                 item.requestMetadata.extras?.getString("type", "") == Constants.MEDIA_TYPE_RADIO
     }
 
-    private fun fetchRadioItem(firstItem: MediaItem): ListenableFuture<List<MediaItem>> {
-        val radioFuture = Futures.transformAsync(
-            automotiveRepository.internetRadioStations,
-            { result ->
-                val selected = result?.value?.find { it.mediaId == firstItem.mediaId }
-                if (selected != null) {
-                    val updated = selected.buildUpon()
-                        .setMimeType(selected.localConfiguration?.mimeType)
-                        .build()
-                    Futures.immediateFuture(listOf(updated))
-                } else {
-                    Futures.immediateFuture(listOf(firstItem))
+    /**
+     * The station [firstItem] names, as the server lists it now, else the item as it came when it brings
+     * its own address. By id alone it needs a list of the server in use, and an answer of that server.
+     */
+    private fun fetchRadioItem(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        firstItem: MediaItem
+    ): ListenableFuture<List<MediaItem>> {
+        val hasAddress = hasAddress(firstItem)
+        if (!mayPlayAsSent(controller, firstItem) || (!hasAddress && automotiveRepository.hasShownNoList())) {
+            return refuse(mediaSession)
+        }
+        val asked = CarLists.origin()
+        val askedBy = SignedInAccount.current()
+        val mainExecutor = androidx.core.content.ContextCompat.getMainExecutor(context)
+        val listed: ListenableFuture<List<MediaItem>> = Futures.catching(
+            Futures.transform(
+                automotiveRepository.internetRadioStations,
+                { result ->
+                    val selected = result?.value?.find { it.mediaId == firstItem.mediaId }
+                    listOfNotNull(selected?.buildUpon()?.setMimeType(selected.localConfiguration?.mimeType)?.build())
+                },
+                mainExecutor
+            ),
+            Exception::class.java,
+            { emptyList() },
+            mainExecutor
+        )
+        return Futures.transformAsync(
+            listed,
+            { found ->
+                val stations = if (CarLists.isCurrent(asked)) found else emptyList()
+                when {
+                    // An answer that arrives after a change of account is for the account that asked, and is dropped.
+                    !SignedInAccount.isInUse(askedBy) ->
+                        // The app's page that asked is closed by the change of account. Its "prepare" and "play" wait
+                        // behind this answer, and after a refusal they would start the queue of the new account.
+                        if (controller.packageName == context.packageName) SettableFuture.create() else refuse(mediaSession)
+                    stations.isNotEmpty() -> Futures.immediateFuture(stations)
+                    hasAddress -> Futures.immediateFuture(listOf(firstItem))
+                    else -> refuse(mediaSession)
                 }
             },
-            androidx.core.content.ContextCompat.getMainExecutor(context)
-        )
-        return Futures.catchingAsync(
-            radioFuture,
-            Exception::class.java,
-            { Futures.immediateFuture(listOf(firstItem)) },
-            androidx.core.content.ContextCompat.getMainExecutor(context)
+            mainExecutor
         )
     }
+
+    private fun hasAddress(item: MediaItem): Boolean = !item.localConfiguration?.uri?.toString().isNullOrEmpty()
+
+    /**
+     * The app's own screens send what they hold, and "Undo" brings back a queue as it was, whatever account
+     * made it (ADR-010). Any other controller plays an address only when the account in use made it.
+     */
+    private fun mayPlayAsSent(controller: MediaSession.ControllerInfo, item: MediaItem): Boolean =
+        controller.packageName == context.packageName || isOfTheAccountInUse(item)
+
+    /**
+     * False for a stream or download address of another server or account. A file on the phone and a
+     * station's address name no account; a completed download keeps the address it was stored with.
+     */
+    private fun isOfTheAccountInUse(item: MediaItem): Boolean {
+        val uri = item.localConfiguration?.uri ?: return true
+        val user = if (uri.isHierarchical) uri.getQueryParameter("u") else null
+        if (user == null || uri.path?.contains("/rest/") != true) return true
+        val client = App.getSubsonicClientInstance(false)
+        if (uri.toString().startsWith(client.url) && user == client.params["u"]) return true
+        return MappingUtil.getCachedDownloads()[item.mediaId]?.downloadUri == uri.toString()
+    }
+
+    /**
+     * A selection that cannot be played: a failed request, which Media3 ignores, so that what plays goes
+     * on and the saved queue stays, and the driver is told. Never an empty queue, never an item without
+     * an address.
+     */
+    private fun <T : Any> refuse(mediaSession: MediaSession): ListenableFuture<T> {
+        Log.w(TAG, "No list of the server in use holds the selection")
+        sendError(mediaSession, carMessages.cannotPlay())
+        return Futures.immediateFailedFuture(IllegalStateException("selection not available"))
+    }
+
+    /**
+     * [answer], refused when it arrives with another server or library in use than at [asked], taken as the
+     * request was made: its ids would be read as that one's songs (004-2).
+     */
+    private fun <T : Any> unlessSwitched(
+        mediaSession: MediaSession,
+        asked: CarLists.Request?,
+        answer: ListenableFuture<T>
+    ): ListenableFuture<T> = Futures.transformAsync(
+        answer,
+        { value -> if (asked?.isCurrent() == false) refuse(mediaSession) else Futures.immediateFuture(value) },
+        MoreExecutors.directExecutor()
+    )
 
     /**
      * The queue a tapped item stands for. A mix started from the car (Made for you, an artist's
@@ -320,19 +416,26 @@ class MediaLibrarySessionCallback(
      */
     private fun resolveQueueForItem(
         mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
         firstItem: MediaItem,
         mediaItems: List<MediaItem>
     ): ListenableFuture<List<MediaItem>> {
         Log.d(TAG, "Resolve queue for item")
 
+        if (!mediaItems.all { mayPlayAsSent(controller, it) }) return refuse(mediaSession)
+
         val extras = firstItem.requestMetadata.extras ?: firstItem.mediaMetadata.extras
         val parentId = extras?.getString("parent_id")
+        val browsed = if (parentId?.startsWith(ConstantsAA.QUEUE_CACHED_SOURCE) == true) {
+            CarLists.browsedWith(firstItem.mediaId)
+        } else {
+            null
+        }
 
         val futureQueue: ListenableFuture<List<MediaItem>> = when {
-            parentId?.startsWith(ConstantsAA.QUEUE_CACHED_SOURCE) == true -> {
+            browsed != null -> {
                 Log.d(TAG, "Fetching AA list source tracks for $parentId")
-                val cachedItems = queueSourceCache[ConstantsAA.QUEUE_CACHED_SOURCE] ?: emptyList()
-                Futures.immediateFuture(cachedItems)
+                Futures.immediateFuture(browsed)
             }
 
             firstItem.mediaId.startsWith(ConstantsAA.INSTANTMIX_SOURCE) -> {
@@ -343,6 +446,11 @@ class MediaLibrarySessionCallback(
                 val artistId = withoutPrefix.substringAfter("]")
                 val count = countStr.toIntOrNull() ?: ConstantsAA.NUMBER_OF_TRACKS_IN_SMALL_MIX
 
+                // the row names an artist by id only: an id of the server in use, or nothing
+                if (automotiveRepository.hasShownNoList()) {
+                    tellAboutMixFailure(mediaSession)
+                    return Futures.immediateFailedFuture(IllegalStateException("selection not available"))
+                }
                 resolveMix(mediaSession) { automotiveRepository.getInstantMix(artistId, count) }
             }
 
@@ -359,21 +467,11 @@ class MediaLibrarySessionCallback(
 
             else -> {
                 Log.d(TAG, "Fallback queue for item ${firstItem.mediaId}")
-                val resolvedItems = ArrayList<MediaItem>()
-                mediaItems.forEach { item ->
-                    val sessionItem = item.localConfiguration?.uri?.let { item }
-                        ?: automotiveRepository.getSessionMediaItem(item.mediaId)?.let { session ->
-                            automotiveRepository.getMetadatas(session.timestamp!!)
-                        }
-                    sessionItem?.let { resolved ->
-                        when (resolved) {
-                            is List<*> -> resolvedItems.addAll(resolved.filterIsInstance<MediaItem>())
-                            is MediaItem -> resolvedItems.add(resolved)
-                            else -> { /* ignore */ }
-                        }
-                    }
+                // an item known by its id only stands for the newest list of the server in use that holds it
+                val resolvedItems = mediaItems.flatMap { item ->
+                    if (hasAddress(item)) listOf(item) else automotiveRepository.getNewestListWith(item.mediaId)
                 }
-                if (resolvedItems.isEmpty()) resolvedItems.add(firstItem)
+                if (resolvedItems.isEmpty()) return refuse(mediaSession)
                 Futures.immediateFuture(resolvedItems)
             }
         }
@@ -417,6 +515,7 @@ class MediaLibrarySessionCallback(
         mediaSession: MediaSession,
         request: () -> ListenableFuture<LibraryResult<ImmutableList<MediaItem>>>
     ): ListenableFuture<List<MediaItem>> {
+        val asked: CarLists.Request? = automotiveRepository.newList()
         val resolved: ListenableFuture<List<MediaItem>> = try {
             if (carInputs.isOffline()) {
                 Futures.immediateFailedFuture(VoiceQueryFailure(VoiceFailureReason.SERVER))
@@ -438,7 +537,7 @@ class MediaLibrarySessionCallback(
                 if (signedOut) tellAboutSignIn(mediaSession) else tellAboutMixFailure(mediaSession)
             }
         }, MoreExecutors.directExecutor())
-        return resolved
+        return unlessSwitched(mediaSession, asked, resolved)
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -501,6 +600,7 @@ class MediaLibrarySessionCallback(
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         Log.d(TAG, "Resolving voice query \"${request.query}\" focus=${request.focus}")
 
+        val asked: CarLists.Request? = automotiveRepository.newList()
         val resolved: ListenableFuture<MediaSession.MediaItemsWithStartPosition> = try {
             when {
                 !carInputs.isSignedIn() ->
@@ -519,7 +619,7 @@ class MediaLibrarySessionCallback(
                 if (t !is CancellationException) tellTheDriver(mediaSession, request.query, t)
             }
         }, MoreExecutors.directExecutor())
-        return resolved
+        return unlessSwitched(mediaSession, asked, resolved)
     }
 
     /**

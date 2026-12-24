@@ -18,6 +18,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Rating
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -30,6 +31,7 @@ import com.gesaracino.cithara.R
 import com.gesaracino.cithara.core.network.ConnectionStatus
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.ui.feedback.OfflineNotice
 import com.gesaracino.cithara.library.favorites.FavoriteOutcomePolicy
 import com.gesaracino.cithara.library.favorites.SavedFavorite
@@ -439,6 +441,7 @@ open class BaseSessionCallback(
         }
 
         val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+        val askedBy = SignedInAccount.current()
         resumptionExecutor.execute {
             try {
                 // The first ping of a restart is still outstanding; its answer settles the session.
@@ -447,10 +450,13 @@ open class BaseSessionCallback(
                     Thread.sleep(25)
                 }
                 val saved = savedQueue.load()
-                if (saved == null) {
-                    result.setException(IllegalStateException("No queue is saved"))
-                } else {
-                    result.set(saved)
+                Util.postOrRun(Handler(Looper.getMainLooper())) {
+                    // An answer that arrives after a change of account is for the account that asked, and is dropped.
+                    if (saved == null || !SignedInAccount.isInUse(askedBy)) {
+                        result.setException(IllegalStateException("No queue is saved"))
+                    } else {
+                        result.set(saved)
+                    }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "onPlaybackResumption failed", e)

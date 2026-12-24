@@ -9,6 +9,7 @@ import com.gesaracino.cithara.cast.CastMediaItemConverter
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.core.network.leftSignInNeeded
+import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.repository.AutomotiveRepository
 import com.gesaracino.cithara.util.ConstantsAA
@@ -18,6 +19,7 @@ import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 @UnstableApi
@@ -25,6 +27,7 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
     private val automotiveRepository = AutomotiveRepository()
     private lateinit var castPlayer: CastPlayer
     private var activeServerJob: Job? = null
+    private var listsJob: Job? = null
     private var signInJob: Job? = null
 
     @Suppress("DEPRECATION")
@@ -62,6 +65,12 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
         activeServerJob = AppCoroutines.applicationScope.launch(Dispatchers.Main.immediate) {
             ActiveServer.serverId.drop(1).collect { reloadRootAfterSignInChange() }
         }
+        listsJob?.cancel()
+        listsJob = AppCoroutines.applicationScope.launch(Dispatchers.Main.immediate) {
+            // another server in use, or the entry in use now another library (its purge): their lists are dropped
+            merge(ActiveServer.serverId, LibraryGraph.serverChangeCounter.purgeStarts)
+                .collect { automotiveRepository.forgetOtherLists() }
+        }
         signInJob?.cancel()
         signInJob = AppCoroutines.applicationScope.launch(Dispatchers.Main.immediate) {
             var previous = NetworkGraph.offlineMode.status.value
@@ -80,6 +89,8 @@ class MediaService : BaseMediaService(), SessionAvailabilityListener {
     override fun onDestroy() {
         activeServerJob?.cancel()
         activeServerJob = null
+        listsJob?.cancel()
+        listsJob = null
         signInJob?.cancel()
         signInJob = null
         super.onDestroy()

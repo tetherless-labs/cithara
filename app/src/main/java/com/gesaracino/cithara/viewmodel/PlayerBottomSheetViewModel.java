@@ -369,13 +369,11 @@ public class PlayerBottomSheetViewModel extends AndroidViewModel {
             return true;
         }
         Child media = getLiveMedia().getValue();
-        List<Child> queue = queueRepository.getMedia();
-        List<String> ids = queue.stream().map(Child::getId).collect(Collectors.toList());
 
         if (media != null) {
             long position = Preferences.getResumePoint(media.getId());
-            Log.d(TAG, "Saving play queue - Current: " + media.getId() + ", Items: " + ids.size() + ", Position: " + position);
-            queueRepository.savePlayQueue(ids, media.getId(), position);
+            Log.d(TAG, "Saving play queue - Current: " + media.getId() + ", Position: " + position);
+            queueRepository.saveStoredQueue(media.getId(), position);
             return true;
         }
         return false;

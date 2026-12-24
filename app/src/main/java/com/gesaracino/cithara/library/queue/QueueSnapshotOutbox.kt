@@ -16,6 +16,7 @@ import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.google.gson.Gson
 import java.util.UUID
+import java.util.function.Supplier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
@@ -37,10 +38,13 @@ class QueueSnapshotOutbox(
     private val scope: CoroutineScope = AppCoroutines.applicationScope,
     // "Play queue sync" (queue_syncing). Off: saved snapshots wait, and go out if it is turned back on.
     private val enabled: () -> Boolean = { true },
+    // The send asked for by an edit, which waits for the end of a series of edits.
+    private val scheduleAfterEdit: () -> Unit = schedule,
 ) : OutboxHandler {
     constructor(db: AppDatabase, changes: ServerChangeCounter, reader: QueueSnapshotReader,
-        writer: OutboxWriteClient, schedule: () -> Unit, enabled: () -> Boolean = { true }) :
-        this(db, changes, reader::read, writer::send, schedule, enabled = enabled)
+        writer: OutboxWriteClient, schedule: () -> Unit, enabled: () -> Boolean = { true },
+        scheduleAfterEdit: () -> Unit = schedule) :
+        this(db, changes, reader::read, writer::send, schedule, enabled = enabled, scheduleAfterEdit = scheduleAfterEdit)
 
     override val kind = KIND
     override fun isReady() = enabled()
@@ -50,28 +54,66 @@ class QueueSnapshotOutbox(
     private fun intent(row: OutboxEntry) = gson.fromJson(row.payload, QueueIntent::class.java)
     private fun snapshot(row: OutboxEntry) = gson.fromJson(row.payload, QueueSnapshot::class.java)
 
-    suspend fun enqueue(server: String, epoch: Long, desired: QueueSnapshot): Boolean {
-        require(desired.ids.none { it.isBlank() } && desired.position != null && desired.position >= 0)
+    suspend fun enqueue(server: String, epoch: Long, desired: QueueSnapshot): Boolean = save(server, epoch) { desired }
+
+    /**
+     * Runs [desired], which reads or changes the saved queue and returns what the server is to get (null: nothing), and
+     * writes that to the outbox, in one transaction under the commit fence: the saved queue and its entry are written
+     * together or not at all, and neither for a library that was replaced since [epoch]. [desired] runs inside the
+     * fence, so it must not call back into the outbox.
+     *
+     * [edit]: a change of the queue and not a save during playback. It writes an entry only while sync is on and there
+     * is something to keep up to date, a queue already exchanged with the server or a change that waits. Otherwise the
+     * first save during playback writes the first one, and that can replace the queue the server holds.
+     */
+    suspend fun save(server: String, epoch: Long, edit: Boolean = false, desired: () -> QueueSnapshot?): Boolean {
         var saved = false
         changes.commitIfCurrentSuspending(server, epoch) {
             db.withTransaction {
+                val snapshot = desired() ?: return@withTransaction
+                require(snapshot.ids.none { it.isBlank() } && snapshot.position != null && snapshot.position >= 0)
                 if (db.serverDao().getById(server) == null) return@withTransaction
                 val old = db.outboxDao().get(server, OPERATION)
                 val previous = old?.takeIf { it.kind == kind }?.let(::intent)
+                if (edit && (!enabled() || (previous == null && db.outboxDao().get(server, BASELINE) == null))) return@withTransaction
                 val conflict = if (old?.state == CONFLICT) previous?.conflict else null
                 // `approved` is the server queue the person accepted ("Keep device copy"): the baseline this snapshot may
                 // overwrite. A snapshot that replaces one being sent keeps it, since that send may not be confirmed; if it
                 // is, [confirmedAfterReplacement] replaces it by the confirmed value.
                 val approved = if (old?.state == OutboxProcessor.SENDING) previous?.approved else null
-                val value = QueueIntent(desired, approved = approved, conflict = conflict)
+                val value = QueueIntent(snapshot, approved = approved, conflict = conflict)
                 val now = System.currentTimeMillis()
                 db.outboxDao().put(OutboxEntry(server, OPERATION, UUID.randomUUID().toString(), kind,
                     OPERATION, gson.toJson(value), now, now, 0, if (conflict != null) CONFLICT else OutboxProcessor.PENDING))
                 saved = true
             }
         }
-        if (saved) schedule()
+        if (saved) if (edit) scheduleAfterEdit() else schedule()
         return saved
+    }
+
+    /** [save] for the queue's own thread. */
+    fun saveBlocking(server: String, epoch: Long, edit: Boolean, desired: Supplier<QueueSnapshot?>) {
+        kotlinx.coroutines.runBlocking { save(server, epoch, edit) { desired.get() } }
+    }
+
+    /**
+     * The person emptied the whole queue ([write]): the change that waits is dropped with it, in the same transaction.
+     * Not one in conflict, whose question stays, and not one being sent. Nothing else that empties the queue drops a
+     * change: no entry is written for an empty queue, and the server keeps the one it holds.
+     */
+    fun clearBlocking(server: String, epoch: Long, write: Runnable) {
+        kotlinx.coroutines.runBlocking {
+            changes.commitIfCurrentSuspending(server, epoch) {
+                db.withTransaction {
+                    write.run()
+                    val row = db.outboxDao().get(server, OPERATION) ?: return@withTransaction
+                    if (row.kind == kind && row.state != CONFLICT && row.state != OutboxProcessor.SENDING) {
+                        db.outboxDao().acknowledge(server, OPERATION, row.revision)
+                    }
+                }
+            }
+        }
     }
 
     fun observeConflict(server: String): LiveData<QueueConflict?> =

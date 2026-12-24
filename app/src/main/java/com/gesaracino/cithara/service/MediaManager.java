@@ -21,6 +21,7 @@ import androidx.media3.session.MediaBrowser;
 import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionResult;
 
+import com.gesaracino.cithara.library.server.SignedInAccount;
 import com.gesaracino.cithara.database.dao.QueueDao;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
 import com.gesaracino.cithara.lan.LanRemoteSession;
@@ -30,6 +31,7 @@ import com.gesaracino.cithara.model.Chronology;
 import com.gesaracino.cithara.model.Queue;
 import com.gesaracino.cithara.repository.ChronologyRepository;
 import com.gesaracino.cithara.repository.QueueRepository;
+import com.gesaracino.cithara.repository.SavedQueueRows;
 import com.gesaracino.cithara.repository.SongRepository;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation;
@@ -274,6 +276,7 @@ public class MediaManager {
 
     public static void init(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, List<Child> media) {
         if (mediaBrowserListenableFuture != null) {
+            SignedInAccount askedBy = SignedInAccount.Companion.current();
             mediaBrowserListenableFuture.addListener(() -> {
                 try {
                     if (mediaBrowserListenableFuture.isDone()) {
@@ -283,20 +286,22 @@ public class MediaManager {
                             final List<MediaItem> items = MappingUtil.mapMediaItems(media);
                             final Queue lastPlayed = getQueueRepository().getLastPlayedMedia();
                             final int found = lastPlayed != null
-                                    ? MappingUtil.indexOfMediaId(items, lastPlayed.getId())
+                                    ? SavedQueueRows.indexOfSaved(items, media, lastPlayed)
                                     : -1;
 
                             final int index = found >= 0 ? found : 0;
                             final long position = found >= 0 ? resumePosition(lastPlayed) : 0;
 
                             new Handler(Looper.getMainLooper()).post(() -> {
+                                // An answer that arrives after a change of account is for the account that asked, and is dropped.
+                                if (!SignedInAccount.isInUse(askedBy)) return;
                                 if (LanRemoteSession.isActive()) return;
                                 // The user can start something while we map, and check() only
                                 // tested this before the mapping began. Do not stomp their pick.
                                 if (browser.getMediaItemCount() > 0) return;
                                 browser.clearMediaItems();
-                                browser.setMediaItems(items);
-                                browser.seekTo(index, position);
+                                // With its start at once: by way of the first song, that one would count as played last.
+                                browser.setMediaItems(items, index, position);
                                 browser.prepare();
                             });
                         });
@@ -306,6 +311,13 @@ public class MediaManager {
                 }
             }, MoreExecutors.directExecutor());
         }
+    }
+
+    // For an episode, whose start saves no queue itself: the session saves what carries this (Full and Play).
+    private static MediaItem savedByTheSession(MediaItem item) {
+        Bundle extras = item.requestMetadata.extras == null ? new Bundle() : new Bundle(item.requestMetadata.extras);
+        extras.putBoolean(Constants.SESSION_SAVES_QUEUE, true);
+        return item.buildUpon().setRequestMetadata(item.requestMetadata.buildUpon().setExtras(extras).build()).build();
     }
 
     @OptIn(markerClass = UnstableApi.class)
@@ -320,6 +332,7 @@ public class MediaManager {
         nextQueueGeneration();
         if (LanRemoteSession.routeSongs(media, "replace", startIndex, startPositionMs)) return;
         if (mediaBrowserListenableFuture != null) {
+            SignedInAccount askedBy = SignedInAccount.Companion.current();
 
             mediaBrowserListenableFuture.addListener(() -> {
                 try {
@@ -336,7 +349,11 @@ public class MediaManager {
                             final long effectivePositionMs = startPositionMs;
 
                             new Handler(Looper.getMainLooper()).post(() -> {
+                                // An answer that arrives after a change of account is for the account that asked, and is dropped. Nobody asked: nothing starts.
+                                if (askedBy == null || !SignedInAccount.isInUse(askedBy)) return;
                                 if (LanRemoteSession.isActive()) return;
+                                // Saved here, with the player, so that both or neither happen.
+                                newQueueDatabase(media, effectiveIndex, effectivePositionMs);
                                 // Playback starts below, once the new timeline is in.
                                 replaceQueue(browser, items, effectiveIndex, effectivePositionMs, false);
 
@@ -357,8 +374,6 @@ public class MediaManager {
 
                                 browser.addListener(timelineListener);
                             });
-
-                            if (!LanRemoteSession.isActive()) enqueueDatabase(media, true, 0);
                         });
                     }
                 } catch (ExecutionException | InterruptedException e) {
@@ -380,7 +395,7 @@ public class MediaManager {
                         MediaBrowser browser = mediaBrowserListenableFuture.get();
                         MediaItem item = MappingUtil.mapMediaItem(media);
                         replaceQueue(browser, Collections.singletonList(item), 0, C.TIME_UNSET, true);
-                        enqueueDatabase(media, true, 0);
+                        newQueueDatabase(Collections.singletonList(media), 0, 0);
                     }
                 } catch (ExecutionException | InterruptedException e) {
                     e.printStackTrace();
@@ -441,6 +456,7 @@ public class MediaManager {
     /**
      * Puts back the queue that {@link QueueSnapshot} kept: the songs, the current one at the position
      * it was, playing or paused as it was, and the saved queue (the one that survives a restart).
+     * A queue kept under another account is only put back to play: nothing of it is saved or recorded.
      */
     public static void restoreQueue(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, @NonNull QueueSnapshot snapshot) {
         nextQueueGeneration();
@@ -454,25 +470,51 @@ public class MediaManager {
                     // The stream addresses carry a token: build them again, as the saved queue does.
                     final List<MediaItem> items = new ArrayList<>(snapshot.items.size());
                     final List<Child> children = new ArrayList<>(snapshot.items.size());
-                    for (MediaItem old : snapshot.items) {
+                    // Only the app's own items go into the saved queue: where the current one is not, the next that is.
+                    int savedIndex = 0;
+                    boolean savedCurrent = false;
+                    for (int i = 0; i < snapshot.items.size(); i++) {
+                        MediaItem old = snapshot.items.get(i);
                         try {
                             items.add(MappingUtil.mapMediaItem(old));
-                            Child child = MappingUtil.mapToChild(old);
-                            if (child != null) children.add(child);
+                            Child child = SavedQueueRows.isSavable(old) ? MappingUtil.mapToChild(old) : null;
+                            if (child != null) {
+                                if (i < snapshot.index) savedIndex++;
+                                if (i == snapshot.index) savedCurrent = true;
+                                children.add(child);
+                            }
                         } catch (Exception e) {
                             Log.e(TAG, "restoreQueue: skipping a song that cannot be mapped: " + old.mediaId, e);
                         }
                     }
+                    final int startIndex = Math.min(savedIndex, children.size() - 1);
+                    final long startPositionMs = savedCurrent ? snapshot.positionMs : 0;
                     new Handler(Looper.getMainLooper()).post(() -> {
                         if (LanRemoteSession.isActive()) return;
-                        restoreOnPlayer(browser, items, snapshot);
+                        // Asked where the write is queued: the account can change while the songs are read.
+                        boolean another = isOfAnotherAccount(snapshot);
+                        if (!another && !children.isEmpty()) newQueueDatabase(children, startIndex, startPositionMs);
+                        // Without its data an item is recorded and saved nowhere.
+                        restoreOnPlayer(browser, another ? items.stream().map(MediaManager::withoutData).collect(Collectors.toList()) : items, snapshot);
                     });
-                    if (!LanRemoteSession.isActive()) enqueueDatabase(children, true, 0);
                 });
             } catch (ExecutionException | InterruptedException e) {
                 Log.e(TAG, "Error in restoreQueue: " + e.getMessage(), e);
             }
         }, MoreExecutors.directExecutor());
+    }
+
+    // Kept under another account, or holding items of one that the player still showed after the change.
+    @OptIn(markerClass = UnstableApi.class)
+    private static boolean isOfAnotherAccount(QueueSnapshot snapshot) {
+        return !SignedInAccount.isInUse(snapshot.account) || snapshot.items.stream().anyMatch(BaseMediaService::isOfAnotherAccount);
+    }
+
+    private static MediaItem withoutData(MediaItem item) {
+        return item.buildUpon()
+                .setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(null).build())
+                .setRequestMetadata(item.requestMetadata.buildUpon().setExtras(null).build())
+                .build();
     }
 
     @VisibleForTesting
@@ -497,6 +539,7 @@ public class MediaManager {
                         if (LanRemoteSession.isActive()) return;
                         MediaBrowser mediaBrowser = mediaBrowserListenableFuture.get();
                         justStarted.set(true);
+                        // The file can come from another app: it does not become the saved queue, which is cleared.
                         mediaBrowser.setMediaItem(mediaItem);
                         mediaBrowser.prepare();
                         mediaBrowser.play();
@@ -540,7 +583,8 @@ public class MediaManager {
                         if (LanRemoteSession.isActive()) return;
                         MediaBrowser browser = mediaBrowserListenableFuture.get();
                         // An episode replaces a queue of songs as a song does: Undo brings the songs back.
-                        replaceQueue(browser, Collections.singletonList(MappingUtil.mapMediaItem(podcastEpisode)), 0, C.TIME_UNSET, true);
+                        MediaItem episode = savedByTheSession(MappingUtil.mapMediaItem(podcastEpisode));
+                        replaceQueue(browser, Collections.singletonList(episode), 0, C.TIME_UNSET, true);
                     }
                 } catch (ExecutionException | InterruptedException e) {
                     e.printStackTrace();
@@ -575,10 +619,10 @@ public class MediaManager {
         Log.d(TAG, "enqueue");
         int current = player.getCurrentMediaItemIndex();
         if (playImmediatelyAfter && current != C.INDEX_UNSET) {
-            enqueueDatabase(media, false, current + 1);
+            playNextDatabase(media, player, current);
             insertPlayNext(queueTarget, player, MappingUtil.mapMediaItems(media));
         } else {
-            enqueueDatabase(media, false, player.getMediaItemCount());
+            enqueueDatabase(media, false, Integer.MAX_VALUE);
             player.addMediaItems(queueTarget.named(MappingUtil.mapMediaItems(media)));
         }
     }
@@ -607,6 +651,34 @@ public class MediaManager {
         insert(queueTarget, media, index, (items, at) -> enqueueDatabase(items, false, at));
     }
 
+    /**
+     * The undo of a removal on the screen that shows [shown]: the rows return at {@code index} of the saved queue. The
+     * player gets the songs back only where it holds the shown songs around that place; where it does not, it never
+     * lost them, and adding them would repeat them. Nothing, when another account is in use than [removedFrom].
+     */
+    public static void undoRemoval(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, List<Child> shown, List<Child> media, int index,
+                                   @Nullable SignedInAccount removedFrom) {
+        if (mediaBrowserListenableFuture != null) {
+            mediaBrowserListenableFuture.addListener(() -> {
+                try {
+                    if (mediaBrowserListenableFuture.isDone()) {
+                        if (LanRemoteSession.isActive() || media.isEmpty() || !SignedInAccount.isInUse(removedFrom)) return;
+                        MediaBrowser browser = mediaBrowserListenableFuture.get();
+                        if (holdsAround(browser, shown, index)) insert(queueTargetFor(browser), media, index);
+                        else enqueueDatabase(media, false, index);
+                    }
+                } catch (ExecutionException | InterruptedException e) {
+                    e.printStackTrace();
+                }
+            }, MoreExecutors.directExecutor());
+        }
+    }
+
+    private static boolean holdsAround(Player player, List<Child> shown, int index) {
+        if (index < 0 || index > shown.size() || (index > 0 && !holds(player, shown, index - 1, index))) return false;
+        return index < shown.size() ? holds(player, shown, index, index + 1) : player.getMediaItemCount() == index;
+    }
+
     @VisibleForTesting
     static void insert(QueueTarget queueTarget, List<Child> media, int index, BiConsumer<List<Child>, Integer> database) {
         Player player = queueTarget.livePlayer();
@@ -632,10 +704,10 @@ public class MediaManager {
                         MediaBrowser browser = mediaBrowserListenableFuture.get();
                         int current = browser.getCurrentMediaItemIndex();
                         if (playImmediatelyAfter && current != C.INDEX_UNSET) {
-                            enqueueDatabase(media, false, current + 1);
+                            playNextDatabase(Collections.singletonList(media), browser, current);
                             insertPlayNext(queueTargetFor(browser), browser, Collections.singletonList(MappingUtil.mapMediaItem(media)));
                         } else {
-                            enqueueDatabase(media, false, mediaBrowserListenableFuture.get().getMediaItemCount());
+                            enqueueDatabase(media, false, Integer.MAX_VALUE);
                             mediaBrowserListenableFuture.get().addMediaItem(MappingUtil.mapMediaItem(media));
                         }
                     }
@@ -667,9 +739,29 @@ public class MediaManager {
         queueTargetFor(browser).requestPlayNextFixup(insertPos, count, targetCount);
     }
 
-    public static void shuffle(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, List<Child> media, int startIndex, int endIndex) {
+    // The screen's indices are those of the saved queue. The player can hold another list (after Cast or a renderer),
+    // so it is edited only where it holds the shown songs.
+    private static boolean holds(Player player, List<Child> shown, int from, int to) {
+        if (from < 0 || from >= to || to > player.getMediaItemCount() || to > shown.size()) return false;
+        for (int i = from; i < to; i++) {
+            if (!player.getMediaItemAt(i).mediaId.equals(shown.get(i).getId())) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Whether removing the row at {@code index} of the shown queue goes ahead. Where the player holds that song there,
+     * the current and the last entry stay; where it does not, only the saved queue changes.
+     */
+    public static boolean canRemove(Player player, List<Child> shown, int index) {
+        return !holds(player, shown, index, index + 1)
+                || (player.getMediaItemCount() > 1 && player.getCurrentMediaItemIndex() != index);
+    }
+
+    public static void shuffle(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, List<Child> shown, List<Child> media, int startIndex, int endIndex) {
         if (LanRemoteSession.routeSongs(media, "reorder", 0)) return;
         if (mediaBrowserListenableFuture != null) {
+            SignedInAccount askedBy = SignedInAccount.Companion.current();
             mediaBrowserListenableFuture.addListener(() -> {
                 try {
                     if (mediaBrowserListenableFuture.isDone()) {
@@ -680,11 +772,13 @@ public class MediaManager {
                             final List<MediaItem> mapped = MappingUtil.mapMediaItems(media);
 
                             new Handler(Looper.getMainLooper()).post(() -> {
+                                // An answer that arrives after a change of account is for the account that asked, and is dropped.
+                                if (!SignedInAccount.isInUse(askedBy)) return;
+                                editDatabase(shown, media);
+                                if (!holds(browser, shown, startIndex, endIndex + 1)) return;
                                 browser.removeMediaItems(startIndex, endIndex + 1);
                                 browser.addMediaItems(mapped.subList(startIndex, endIndex + 1));
                             });
-
-                            swapDatabase(media);
                         });
                     }
                 } catch (ExecutionException | InterruptedException e) {
@@ -701,8 +795,12 @@ public class MediaManager {
                 try {
                     if (mediaBrowserListenableFuture.isDone()) {
                         Log.e(TAG, "swap");
-                        mediaBrowserListenableFuture.get().moveMediaItem(from, to);
-                        swapDatabase(media);
+                        MediaBrowser browser = mediaBrowserListenableFuture.get();
+                        // [media] is the queue after the move.
+                        List<Child> shown = new ArrayList<>(media);
+                        shown.add(from, shown.remove(to));
+                        if (holds(browser, shown, Math.min(from, to), Math.max(from, to) + 1)) browser.moveMediaItem(from, to);
+                        editDatabase(shown, media);
                     }
                 } catch (ExecutionException | InterruptedException e) {
                     e.printStackTrace();
@@ -718,12 +816,10 @@ public class MediaManager {
                 try {
                     if (mediaBrowserListenableFuture.isDone()) {
                         Log.e(TAG, "remove");
-                        if (mediaBrowserListenableFuture.get().getMediaItemCount() > 1 && mediaBrowserListenableFuture.get().getCurrentMediaItemIndex() != toRemove) {
-                            mediaBrowserListenableFuture.get().removeMediaItem(toRemove);
-                            removeDatabase(media, toRemove);
-                        } else {
-                            removeDatabase(media, -1);
-                        }
+                        MediaBrowser browser = mediaBrowserListenableFuture.get();
+                        if (!canRemove(browser, media, toRemove)) return;
+                        if (holds(browser, media, toRemove, toRemove + 1)) browser.removeMediaItem(toRemove);
+                        removeDatabase(media, toRemove);
                     }
                 } catch (ExecutionException | InterruptedException e) {
                     e.printStackTrace();
@@ -739,7 +835,8 @@ public class MediaManager {
                 try {
                     if (mediaBrowserListenableFuture.isDone()) {
                         Log.e(TAG, "remove range");
-                        mediaBrowserListenableFuture.get().removeMediaItems(fromItem, toItem);
+                        MediaBrowser browser = mediaBrowserListenableFuture.get();
+                        if (holds(browser, media, fromItem, toItem)) browser.removeMediaItems(fromItem, toItem);
                         removeRangeDatabase(media, fromItem, toItem);
                     }
                 } catch (ExecutionException | InterruptedException e) {
@@ -756,8 +853,10 @@ public class MediaManager {
             return;
         }
 
+        List<String> removed = new ArrayList<>();
+        for (int i = fromItem; i < Math.min(toItem, player.getMediaItemCount()); i++) removed.add(player.getMediaItemAt(i).mediaId);
         player.removeMediaItems(fromItem, toItem);
-        getQueueRepository().deleteRange(fromItem, toItem);
+        getQueueRepository().deleteRange(fromItem, removed);
     }
 
     public static void getCurrentIndex(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, MediaIndexCallback callback) {
@@ -776,10 +875,28 @@ public class MediaManager {
     }
 
     public static void setLastPlayedTimestamp(MediaItem mediaItem) {
-        if (mediaItem != null) getQueueRepository().setLastPlayedTimestamp(mediaItem.mediaId);
+        markLastPlayed(mediaItem, C.INDEX_UNSET);
+    }
+
+    /** {@code index}: the place of the item in the player, which tells the occurrences of a repeated song apart. */
+    public static void setLastPlayedTimestamp(MediaItem mediaItem, int index) {
+        markLastPlayed(mediaItem, index);
+    }
+
+    private static void markLastPlayed(MediaItem mediaItem, int index) {
+        if (mediaItem != null) getQueueRepository().setLastPlayedTimestamp(mediaItem.mediaId, index);
     }
 
     public static void setResumePoint(MediaItem mediaItem, long ms) {
+        storeResumePoint(mediaItem, ms, C.INDEX_UNSET);
+    }
+
+    /** As {@link #setResumePoint(MediaItem, long)}, with the place of the item in the player. */
+    public static void setResumePoint(MediaItem mediaItem, long ms, int index) {
+        storeResumePoint(mediaItem, ms, index);
+    }
+
+    private static void storeResumePoint(MediaItem mediaItem, long ms, int index) {
         if (mediaItem == null) return;
         MediaMetadata metadata = mediaItem.mediaMetadata;
         String type = metadata.extras != null ? metadata.extras.getString("type") : null;
@@ -792,7 +909,7 @@ public class MediaManager {
 
         // Queue-row restore (#1055): the position that brings a song back where it stopped on
         // the next play-from-queue. Applies to every ordinary track, short or long.
-        getQueueRepository().setResumePoint(mediaItem.mediaId, ms);
+        getQueueRepository().setResumePoint(mediaItem.mediaId, ms, index);
 
         // DSub model: don't auto-bookmark radio/video; the durable Continue-listening surface
         // (store + server bookmark) is scoped to podcasts, audiobooks, and long music tracks
@@ -979,6 +1096,8 @@ public class MediaManager {
                 ? mediaItem.mediaMetadata.extras.getString("artistId")
                 : null;
 
+        // An answer that arrives after a change of account is for the account that asked, and is dropped.
+        SignedInAccount askedBy = SignedInAccount.Companion.current();
         LiveData<List<Child>> instantMix =
                 getSongRepository().getContinuousMix(trackId, artistId, 25);
 
@@ -986,6 +1105,10 @@ public class MediaManager {
             @Override
             public void onChanged(List<Child> media) {
                 instantMix.removeObserver(this);
+                if (!SignedInAccount.isInUse(askedBy)) {
+                    run.finish();
+                    return;
+                }
 
                 // Filter against current queue before deciding if we need fallback.
                 // getSimilarSongs2 doesn't know what's already queued, so it may
@@ -1010,7 +1133,7 @@ public class MediaManager {
                         @Override
                         public void onChanged(List<Child> random) {
                             randomSongs.removeObserver(this);
-                            if (random != null && !random.isEmpty()) {
+                            if (SignedInAccount.isInUse(askedBy) && random != null && !random.isEmpty()) {
                                 List<Child> filtered = dedupAgainstQueue(com.gesaracino.cithara.util.MusicUtil.ratingFiltered(random), queueTarget);
                                 if (!filtered.isEmpty()) {
                                     Log.d(TAG, "Continuous Play: adding " + filtered.size() + " random tracks");
@@ -1061,6 +1184,7 @@ public class MediaManager {
                 ? current.mediaMetadata.extras.getString("artistId")
                 : null;
         boolean byArtist = artistId != null && !artistId.isEmpty();
+        SignedInAccount askedBy = SignedInAccount.Companion.current();
         LiveData<List<Child>> mix = getSongRepository().getInstantMixReporting(
                 byArtist ? artistId : current.mediaId,
                 byArtist ? Constants.SeedType.ARTIST : Constants.SeedType.TRACK,
@@ -1079,7 +1203,7 @@ public class MediaManager {
             public void onChanged(List<Child> songs) {
                 mix.removeObserver(this);
                 try {
-                    replaceUpcoming(queueTarget, songs);
+                    if (SignedInAccount.isInUse(askedBy)) replaceUpcoming(queueTarget, songs);
                 } finally {
                     run.finish();
                     if (onComplete != null) onComplete.run();
@@ -1149,23 +1273,30 @@ public class MediaManager {
         getQueueRepository().insert(media, reset, afterIndex);
     }
 
-    private static void swapDatabase(List<Child> media) {
-        getQueueRepository().insertAll(media, true, 0);
+    private static void newQueueDatabase(List<Child> media, int startIndex, long positionMs) {
+        getQueueRepository().replaceWith(media, startIndex, positionMs);
+    }
+
+    private static void playNextDatabase(List<Child> media, Player player, int current) {
+        MediaItem item = player.getCurrentMediaItem();
+        getQueueRepository().insertAfterCurrent(media, item == null ? null : item.mediaId, current);
+    }
+
+    private static void editDatabase(List<Child> shown, List<Child> media) {
+        getQueueRepository().edit(shown, media);
     }
 
     private static void removeDatabase(List<Child> media, int toRemove) {
-        if (toRemove != -1) {
-            media.remove(toRemove);
-            getQueueRepository().insertAll(media, true, 0);
-        }
+        List<Child> shown = new ArrayList<>(media);
+        media.remove(toRemove);
+        editDatabase(shown, media);
     }
 
     private static void removeRangeDatabase(List<Child> media, int fromItem, int toItem) {
-        List<Child> toRemove = media.subList(fromItem, toItem);
-
-        media.removeAll(toRemove);
-
-        getQueueRepository().insertAll(media, true, 0);
+        // By position: removing by value would also take the other entries of a repeated song.
+        List<Child> shown = new ArrayList<>(media);
+        media.subList(fromItem, toItem).clear();
+        editDatabase(shown, media);
     }
 
     /** Clears the saved queue of the active server. */

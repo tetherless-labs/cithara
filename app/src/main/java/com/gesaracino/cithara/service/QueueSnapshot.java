@@ -8,6 +8,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 
+import com.gesaracino.cithara.library.server.SignedInAccount;
 import com.gesaracino.cithara.util.Constants;
 
 import java.util.ArrayList;
@@ -26,6 +27,9 @@ public final class QueueSnapshot {
     public final int index;
     public final long positionMs;
     public final boolean playWhenReady;
+    /** The account in use when the queue was kept. */
+    @Nullable
+    final SignedInAccount account = SignedInAccount.Companion.current();
 
     QueueSnapshot(@NonNull List<MediaItem> items, int index, long positionMs, boolean playWhenReady) {
         this.items = Collections.unmodifiableList(items);

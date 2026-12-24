@@ -45,6 +45,8 @@ public class MadeForYouBuilder {
     private final AutomotiveRepository repository;
     private final ChronologyDao chronologyDao = AppDatabase.getInstance().chronologyDao();
     private final AtomicBoolean isRunning = new AtomicBoolean(false);
+    // What the running build records; one build at a time.
+    private CarLists.Request list;
     private enum MixStep { RECENT, STARRED_ALBUM, STARRED_ARTIST, STARRED_TRACKS}
     private static final int MAX_CYCLES = 100; // safetyBreak
 
@@ -73,6 +75,7 @@ public class MadeForYouBuilder {
             return;
         }
 
+        list = repository.newList();
         Log.d(TAG, mixType + " Building remaining " + count + " tracks");
 
         // QUICK_MIX : only recent albums needed
@@ -365,6 +368,7 @@ public class MadeForYouBuilder {
 
             case STARRED_ARTIST:
                 if (!starredArtists.isEmpty()) {
+                    if (stopped()) return;
                     ArtistID3 artist = starredArtists.get(starredArtistIdx % starredArtists.size());
                     Log.d(TAG, mixType + " Step STARRED_ARTIST cycle=" + cycleIndex + ": " + artist.getName());
                     App.getSubsonicClientInstance(false)
@@ -459,6 +463,8 @@ public class MadeForYouBuilder {
             int count, String mixType,
             Set<String> recentTrackIds,
             MediaManager.QueueTarget queueTarget) {
+
+        if (stopped()) return;
 
         App.getSubsonicClientInstance(false)
                 .getBrowsingClient()
@@ -595,6 +601,8 @@ public class MadeForYouBuilder {
             return;
         }
 
+        if (stopped()) return;
+
         final String finalSongId = songIdForSimilar;
         App.getSubsonicClientInstance(false)
                 .getBrowsingClient()
@@ -657,12 +665,15 @@ public class MadeForYouBuilder {
             String usedTrackId,
             MediaManager.QueueTarget queueTarget) {
 
+        if (stopped()) return;
+
         App.getSubsonicClientInstance(false)
                 .getAlbumSongListClient()
                 .getRandomSongs(count, null, null)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                        if (stopped()) return;
                         if (response.isSuccessful()
                                 && response.body() != null
                                 && response.body().getSubsonicResponse().getRandomSongs() != null
@@ -675,7 +686,7 @@ public class MadeForYouBuilder {
                             MusicUtil.ratingFilter(songs);
 
                             Log.d(TAG, "Fallback random songs: " + songs.size());
-                            repository.setChildrenMetadata(songs);
+                            list.setChildrenMetadata(songs);
                             enqueue(queueTarget, songs, true);
                         } else {
                             Log.w(TAG, "Fallback random songs failed");
@@ -692,18 +703,29 @@ public class MadeForYouBuilder {
     }
 
     /**
+     * True, and the build over, once another server or library is in use than the one it was asked for: what it
+     * holds are that one's ids, so nothing more is asked with them and nothing is added to the queue (004-2).
+     */
+    private boolean stopped() {
+        if (list.isCurrent()) return false;
+        isRunning.set(false);
+        return true;
+    }
+
+    /**
      * Enqueues complete mix
      */
     private void enqueueMix(
             List<Child> mixTracks,
             String mixType,
             MediaManager.QueueTarget queueTarget) {
+        if (stopped()) return;
         Log.d(TAG, mixType + " complete with " + mixTracks.size() + " tracks, enqueuing");
 
         if(mixType.equals(ConstantsAA.DISCOVERYMIX_ID))
             Collections.shuffle(mixTracks);
 
-        repository.setChildrenMetadata(mixTracks);
+        list.setChildrenMetadata(mixTracks);
         enqueue(queueTarget, mixTracks, true);
 
         isRunning.set(false);

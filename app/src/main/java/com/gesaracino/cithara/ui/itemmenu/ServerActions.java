@@ -11,6 +11,7 @@ import androidx.lifecycle.LiveData;
 
 import com.gesaracino.cithara.R;
 import com.gesaracino.cithara.core.network.NetworkGraph;
+import com.gesaracino.cithara.library.server.SignedInAccount;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
@@ -80,7 +81,10 @@ public final class ServerActions {
                                 @NonNull Consumer<List<Child>> onSongs) {
         if (blockedOffline(activity, inSheet)) return;
         say(activity, inSheet, R.string.bottom_sheet_generating_instant_mix);
+        // An answer that arrives after a change of account is for the account that asked, and is dropped.
+        SignedInAccount askedBy = SignedInAccount.Companion.current();
         run(source, (failed, songs) -> {
+            if (!SignedInAccount.isInUse(askedBy)) return;
             if (failed) {
                 failed(activity, inSheet, R.string.home_mix_failed);
             } else if (songs.isEmpty()) {

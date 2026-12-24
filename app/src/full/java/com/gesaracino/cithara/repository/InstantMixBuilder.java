@@ -30,6 +30,8 @@ public class InstantMixBuilder {
     private static final String TAG = "InstantMixBuilder";
     private final AutomotiveRepository repository;
     private final AtomicBoolean isRunning = new AtomicBoolean(false);
+    // What the running build records; one build at a time.
+    private CarLists.Request list;
 
     public InstantMixBuilder(AutomotiveRepository repository) {
         this.repository = repository;
@@ -56,6 +58,7 @@ public class InstantMixBuilder {
             return;
         }
 
+        list = repository.newList();
         Log.d(TAG, "Building remaining " + count + " tracks for artist " + artistId);
 
         App.getSubsonicClientInstance(false)
@@ -130,6 +133,12 @@ public class InstantMixBuilder {
             int attemptsLeft,
             MediaManager.QueueTarget queueTarget) {
 
+        // another server or library since the build was asked for: nothing more is asked or added
+        if (!list.isCurrent()) {
+            isRunning.set(false);
+            return;
+        }
+
         if (mixTracks.size() >= maxTracks || attemptsLeft <= 0) {
             if (mixTracks.isEmpty()) {
                 Log.w(TAG, "No tracks collected, nothing to enqueue");
@@ -138,7 +147,7 @@ public class InstantMixBuilder {
             }
             Log.d(TAG, "Mix complete with " + mixTracks.size() + "/" + maxTracks + " tracks, enqueuing");
             try {
-                repository.setChildrenMetadata(mixTracks);
+                list.setChildrenMetadata(mixTracks);
                 enqueue(queueTarget, mixTracks, true);
             } finally {
                 isRunning.set(false);

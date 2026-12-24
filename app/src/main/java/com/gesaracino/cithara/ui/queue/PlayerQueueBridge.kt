@@ -21,10 +21,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.Player
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.lan.LanRemoteSession
 import com.gesaracino.cithara.library.server.ActiveServer
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.ui.feedback.OfflineNotice
 import com.gesaracino.cithara.util.UnavailableOfflineRows
 import com.gesaracino.cithara.library.favorites.SavedFavorite
@@ -272,11 +274,12 @@ class PlayerQueueBridge @JvmOverloads constructor(
                             removed?.let { QueueRemoval(listOf(it), removeIndex) }
                         } else {
                             val browser = browserSnapshot()
-                            val realIndex = browser?.currentMediaItemIndex
-                            val count = browser?.mediaItemCount ?: currentRawSongs.size
-                            if (realIndex != null && removeIndex != realIndex && count > 1 &&
-                                removeIndex in currentRawSongs.indices
-                            ) {
+                            val goesAhead = if (browser != null) {
+                                MediaManager.canRemove(browser, currentRawSongs, removeIndex)
+                            } else {
+                                currentRawSongs.size > 1 && removeIndex != currentIndex
+                            }
+                            if (browser != null && goesAhead && removeIndex in currentRawSongs.indices) {
                                 watchConvergence(latestRaw.map { it.id })
                                 queueState = queueState.toMutableList().also { it.removeAt(removeIndex) }
                             }
@@ -288,8 +291,7 @@ class PlayerQueueBridge @JvmOverloads constructor(
                             // The player refuses the current song and the last one left, which the
                             // row already does not offer to swipe. Only a removal that goes
                             // ahead is announced.
-                            removed?.takeIf { count > 1 && removeIndex != (realIndex ?: currentIndex) }
-                                ?.let { QueueRemoval(listOf(it), removeIndex) }
+                            removed?.takeIf { goesAhead }?.let { QueueRemoval(listOf(it), removeIndex) }
                         }
                     },
                     onRestoreTracks = { removal ->
@@ -297,16 +299,14 @@ class PlayerQueueBridge @JvmOverloads constructor(
                         // not offer the undo there. Same bookkeeping as a remove or a clear: the
                         // list shows the songs at once and watchConvergence puts the player's
                         // list back if it never confirms.
-                        if (!LanRemoteSession.isActive()) {
+                        if (!LanRemoteSession.isActive() && SignedInAccount.isInUse(removal.account)) {
                             val browserFuture = fragment.mediaBrowserListenableFuture
                             if (browserFuture != null) {
-                                val queueSize = browserSnapshot()?.mediaItemCount ?: queueState.size
-                                val at = removal.index.coerceIn(0, queueSize)
+                                val shown = ArrayList(queueState)
+                                val at = removal.index.coerceIn(0, shown.size)
                                 watchConvergence(latestRaw.map { it.id })
-                                queueState = queueState.toMutableList().also {
-                                    it.addAll(at.coerceAtMost(it.size), removal.songs)
-                                }
-                                MediaManager.insert(browserFuture, ArrayList(removal.songs), at)
+                                queueState = queueState.toMutableList().also { it.addAll(at, removal.songs) }
+                                MediaManager.undoRemoval(browserFuture, shown, ArrayList(removal.songs), at, removal.account)
                             }
                         }
                     },
@@ -340,7 +340,7 @@ class PlayerQueueBridge @JvmOverloads constructor(
                         val startPos = if (LanRemoteSession.isActive()) {
                             LanRemoteSession.current().index + 1
                         } else {
-                            (browserSnapshot()?.currentMediaItemIndex ?: curIdx) + 1
+                            upcomingStart(browserSnapshot(), songs, curIdx) ?: return@PlayerQueueSheet null
                         }
                         val endPos = songs.size
                         if (startPos in 1..endPos) {
@@ -360,7 +360,7 @@ class PlayerQueueBridge @JvmOverloads constructor(
                         val startPos = if (LanRemoteSession.isActive()) {
                             LanRemoteSession.current().index + 1
                         } else {
-                            (browserSnapshot()?.currentMediaItemIndex ?: curIdx) + 1
+                            upcomingStart(browserSnapshot(), songs, curIdx) ?: return@PlayerQueueSheet
                         }
                         val endPos = songs.size - 1
                         if (startPos in 1..endPos && startPos < endPos) {
@@ -370,7 +370,7 @@ class PlayerQueueBridge @JvmOverloads constructor(
                                 watchConvergence(latestRaw.map { it.id })
                                 queueState = ArrayList(childList)
                             }
-                            MediaManager.shuffle(browserFuture, childList, startPos, endPos)
+                            MediaManager.shuffle(browserFuture, ArrayList(songs), childList, startPos, endPos)
                         }
                     },
                     onSaveToPlaylist = ::saveToPlaylist,
@@ -508,10 +508,13 @@ class PlayerQueueBridge @JvmOverloads constructor(
         if (fragment.context == null) return
         // The repository reports how the call ended just before it posts the queue.
         var outcome: ActionResult = ActionResult.FAILED
+        val askedBy = SignedInAccount.current()
         val liveData = playerBottomSheetViewModel.getPlayQueue { outcome = it }
         val observer = object : Observer<PlayQueue?> {
             override fun onChanged(value: PlayQueue?) {
                 liveData.removeObserver(this)
+                // An answer that arrives after a change of account is for the account that asked, and is dropped.
+                if (!SignedInAccount.isInUse(askedBy)) return
                 if (fragment.reviewQueueConflict()) return
                 val entries = value?.entries
                 if (!entries.isNullOrEmpty()) {
@@ -528,4 +531,15 @@ class PlayerQueueBridge @JvmOverloads constructor(
         }
         liveData.observe(fragment.viewLifecycleOwner, observer)
     }
+}
+
+/**
+ * The first upcoming row of the shown queue: the one after the current song, which is found by its id because the
+ * player's index means another list where the two differ. Null when that song is not shown.
+ */
+internal fun upcomingStart(player: Player?, shown: List<Child>, screenIndex: Int): Int? {
+    val song = player?.currentMediaItem?.mediaId ?: return screenIndex + 1
+    val current = listOf(player.currentMediaItemIndex, screenIndex, shown.indexOfFirst { it.id == song })
+        .firstOrNull { shown.getOrNull(it)?.id == song }
+    return current?.plus(1)
 }

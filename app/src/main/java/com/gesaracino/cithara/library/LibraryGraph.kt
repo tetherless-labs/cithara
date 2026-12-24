@@ -180,7 +180,18 @@ object LibraryGraph {
         com.gesaracino.cithara.library.queue.QueueSnapshotOutbox(database, serverChangeCounter,
             com.gesaracino.cithara.library.queue.QueueSnapshotReader(remoteFactory),
             com.gesaracino.cithara.library.outbox.OutboxWriteClient(remoteFactory), ::requestOutboxWork,
-            { Preferences.isSyncronizationEnabled() })
+            { Preferences.isSyncronizationEnabled() }, ::sendAfterQueueEdits)
+    }
+    private var queueEditSend: kotlinx.coroutines.Job? = null
+
+    // One timer for a series of queue edits, restarted by each: not a poll, and the change waits in the outbox already.
+    @Synchronized
+    private fun sendAfterQueueEdits() {
+        queueEditSend?.cancel()
+        queueEditSend = AppCoroutines.applicationScope.launch {
+            kotlinx.coroutines.delay(QUEUE_EDIT_SEND_DELAY_MILLIS)
+            requestOutboxWork()
+        }
     }
     val podcastOutbox by lazy {
         com.gesaracino.cithara.library.podcast.PodcastOutbox(database.outboxDao(), outboxStore, remoteFactory,
@@ -261,6 +272,8 @@ object LibraryGraph {
             outboxStore.resumeAuthentication(serverId, System.currentTimeMillis())
         }
     }
+    private const val QUEUE_EDIT_SEND_DELAY_MILLIS = 3_000L
+
     fun requestOutboxWork() {
         com.gesaracino.cithara.core.coroutines.AppCoroutines.applicationScope.launch {
             val server = ActiveServer.current()

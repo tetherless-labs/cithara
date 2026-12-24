@@ -15,6 +15,7 @@ import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.repository.SongRepository
 import com.gesaracino.cithara.subsonic.models.Child
+import com.gesaracino.cithara.repository.QueueRepository
 import com.gesaracino.cithara.util.MappingUtil
 import com.gesaracino.cithara.util.Preferences
 import org.json.JSONArray
@@ -800,6 +801,64 @@ class CastAccountSequencesTest : CastAccountHarness() {
         assertEquals("$saves $completed", 0, saves.size + completed.size)
         assertEquals(before.substringBefore("\nqueue "), storedOf("other").substringBefore("\nqueue "))
         assertEquals(a, storedOf("srv"))
+    }
+
+    /** The whole "Undo", which also writes the saved queue: the kept songs of another account are not written. */
+    @Test
+    fun undoOfAnotherAccountsReturnedQueue_leavesTheSavedQueueAndWhatWaits() {
+        returnedAppSongs(other).lose()
+        val before = storedOf("srv")
+        val screen = controller()
+        idle()
+        val kept = QueueSnapshot.captureBeforeReplacing(screen, listOf(n))!!
+        assertEquals("the kept songs come without their data", listOf<String?>(null, null, null),
+            kept.items.map { it.mediaMetadata.extras?.getString("type") })
+        val browser = org.mockito.Mockito.mock(androidx.media3.session.MediaBrowser::class.java,
+            org.mockito.AdditionalAnswers.delegatesTo<androidx.media3.session.MediaBrowser>(screen))
+        // "Undo" writes off the test thread, which reads the stored server in use; the harness replaces it here only.
+        val observer = ActiveServer::class.java.declaredMethods.first { it.name.contains("getObserver") }
+            .apply { isAccessible = true }.invoke(ActiveServer)
+        val stored = observer.javaClass.declaredFields.first { android.content.SharedPreferences::class.java.isAssignableFrom(it.type) }
+            .apply { isAccessible = true }.get(observer) as android.content.SharedPreferences
+        stored.edit().putString("server_id", server).commit()
+        try {
+            MediaManager.restoreQueue(com.google.common.util.concurrent.Futures.immediateFuture(browser), kept)
+            (MediaManager::class.java.getDeclaredField("backgroundExecutor").apply { isAccessible = true }.get(null) as java.util.concurrent.ExecutorService)
+                .submit {}.get(20, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(before, storedOf("srv"))
+        } finally {
+            stored.edit().remove("server_id").commit()
+        }
+    }
+
+    /**
+     * The same, with the stored server in use left at the new account. The player takes back the songs, which come
+     * without their data and record nothing; the new account's saved queue does not get them.
+     */
+    @Test
+    fun undoOfAnotherAccountsReturnedQueue_leavesTheNewAccountsSavedQueue() {
+        returnedAppSongs(other).lose()
+        val screen = controller()
+        idle()
+        val kept = QueueSnapshot.captureBeforeReplacing(screen, listOf(n))!!
+        // The new account's queue as a screen starts one: it saves it itself and gives it to the session.
+        QueueRepository().replaceWith(listOf(MappingUtil.mapToChild(appSong(n))), 0, 0)
+        screen.setMediaItems(listOf(appSong(n)), 0, 0); idle()
+        settle()
+        fun saved() = io { com.gesaracino.cithara.library.LibraryGraph.database.queueDao().getAllSimple("other") }.map { it.id }
+        assertEquals(listOf("N"), saved())
+        val browser = org.mockito.Mockito.mock(androidx.media3.session.MediaBrowser::class.java,
+            org.mockito.AdditionalAnswers.delegatesTo<androidx.media3.session.MediaBrowser>(screen))
+
+        MediaManager.restoreQueue(com.google.common.util.concurrent.Futures.immediateFuture(browser), kept)
+        (MediaManager::class.java.getDeclaredField("backgroundExecutor").apply { isAccessible = true }.get(null) as java.util.concurrent.ExecutorService)
+            .submit {}.get(20, java.util.concurrent.TimeUnit.SECONDS)
+        idle()
+        settle()
+
+        assertEquals(listOf("N"), saved())
+        assertEquals(listOf<String?>(null, null, null),
+            (0 until screen.mediaItemCount).map { screen.getMediaItemAt(it).mediaMetadata.extras?.getString("type") })
     }
 
     @Test

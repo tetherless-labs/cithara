@@ -10,8 +10,10 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.PlayQueue
+import com.gesaracino.cithara.util.Preferences
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -20,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.Shadows.shadowOf
 
 /**
@@ -77,6 +80,42 @@ class SavedQueueOfferTest {
         entries = listOf("a", "b", "c").map { Child(id = it) }
         this.current = current
         this.position = position
+    }
+
+    /** A tap on the button shown for the answer, after [meanwhile]; signed in as "user" when it was asked for. */
+    private fun tapAfter(meanwhile: () -> Unit) {
+        val address = Preferences.getServer()
+        val user = Preferences.getUser()
+        Mockito.mockStatic(ActiveServer::class.java).use { active ->
+            active.`when`<String?> { ActiveServer.current() }.thenReturn("server-1")
+            try {
+                Preferences.setServer("http://library.invalid")
+                Preferences.setUser("user")
+                offer().start()
+                answer.value = queue()
+                meanwhile()
+                button.performClick()
+            } finally {
+                Preferences.setServer(address)
+                Preferences.setUser(user)
+            }
+        }
+    }
+
+    @Test
+    fun aTapForTheSameAccountResumesTheSavedQueue() {
+        tapAfter { }
+
+        assertEquals(1, resumed.size)
+        assertEquals(View.GONE, button.visibility)
+    }
+
+    @Test
+    fun aTapAfterAChangeOfAccountStartsNothingAndTheButtonGoes() {
+        tapAfter { Preferences.setUser("another-user") }
+
+        assertEquals(emptyList<Any>(), resumed)
+        assertEquals(View.GONE, button.visibility)
     }
 
     @Test

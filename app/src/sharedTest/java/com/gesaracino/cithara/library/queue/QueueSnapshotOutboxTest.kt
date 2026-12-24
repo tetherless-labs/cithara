@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
@@ -236,6 +237,142 @@ class QueueSnapshotOutboxTest {
         assertEquals(1, writes)
         assertNull(db.outboxDao().get("a", QueueSnapshotOutbox.OPERATION))
         db.close()
+    }
+
+    // ---- a server that leaves a position of 0 out of its answers ("position" is optional)
+
+    /** [distort] is what the server keeps of a save; [writes] counts the saves it got. */
+    private inner class QueueServer(private val leavesZeroOut: Boolean = true) {
+        var queue = empty
+        var distort: (QueueSnapshot) -> QueueSnapshot = { it }
+        var writes = 0
+
+        fun read() = QueueRead.Fresh(if (leavesZeroOut && queue.position == 0L) queue.copy(position = null) else queue)
+
+        fun save(params: List<Pair<String, String>>) {
+            writes++
+            queue = distort(QueueSnapshot(params.filter { it.first == "id" }.map { it.second },
+                params.firstOrNull { it.first == "current" }?.second,
+                params.firstOrNull { it.first == "position" }?.second?.toLong(), "change-$writes"))
+        }
+    }
+
+    private class Phone(val db: AppDatabase, val outbox: QueueSnapshotOutbox, private val processor: OutboxProcessor) {
+        suspend fun row() = db.outboxDao().get("a", QueueSnapshotOutbox.OPERATION)
+        suspend fun deliver() = processor.run("a")
+        suspend fun send(queue: QueueSnapshot): OutboxEntry? {
+            outbox.enqueue("a", 0, queue)
+            deliver()
+            return row()
+        }
+    }
+
+    private fun onServer(remote: QueueServer, case: suspend Phone.() -> Unit) = runBlocking {
+        val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
+        val changes = ServerChangeCounter(); val store = OutboxStore(db, changes)
+        val outbox = QueueSnapshotOutbox(db, changes, { remote.read() },
+            { _, revision, _, params -> remote.save(params); WriteResult.Confirmed(revision) }, {})
+        Phone(db, outbox, OutboxProcessor(db.outboxDao(), store, changes, listOf(outbox))).case()
+        db.close()
+    }
+
+    private fun queue(ids: String, current: String, position: Long) = QueueSnapshot(ids.split(" "), current, position)
+
+    /** Each save is confirmed by one write: nothing waits and nothing is asked. */
+    private fun eachSaveIsConfirmed(remote: QueueServer, vararg saves: QueueSnapshot) = onServer(remote) {
+        saves.forEachIndexed { i, saved ->
+            assertNull("save ${i + 1} $saved", send(saved)?.state)
+            assertEquals("writes after save ${i + 1}", i + 1, remote.writes)
+        }
+    }
+
+    @Test fun pausedAtTheStartAndThenPlaying() =
+        eachSaveIsConfirmed(QueueServer(), queue("a b c", "a", 0), queue("a b c", "a", 5_000))
+
+    @Test fun nextWhilePaused() = eachSaveIsConfirmed(QueueServer(),
+        queue("a b c", "a", 12_000), queue("a b c", "b", 0), queue("a b c", "c", 0), queue("a b c", "c", 3_000))
+
+    @Test fun aNewQueueThatStartsSlowlyAndIsLeftAtItsStart() =
+        eachSaveIsConfirmed(QueueServer(), queue("a b c", "a", 12_000), queue("x y z", "x", 0), queue("x y z", "y", 2_000))
+
+    @Test fun theCurrentSongRemovedWhilePaused() =
+        eachSaveIsConfirmed(QueueServer(), queue("a b c", "b", 12_000), queue("a c", "c", 0), queue("a c d", "c", 0))
+
+    @Test fun aServerThatAnswersAPositionOfZeroIsConfirmedAsBefore() = eachSaveIsConfirmed(QueueServer(leavesZeroOut = false),
+        queue("a b c", "a", 0), queue("a b c", "b", 0), queue("a b c", "b", 3_000))
+
+    @Test fun aQueueTheServerAlreadyHoldsAtItsStartIsNotWrittenAgain() {
+        val remote = QueueServer()
+        remote.queue = queue("a b a", "b", 0)
+        onServer(remote) {
+            assertNull(send(queue("a b a", "b", 0))?.state)
+            assertEquals(0, remote.writes)
+        }
+    }
+
+    @Test fun aLeftOutPositionDoesNotHideAnotherDifference() {
+        val differences = mapOf<String, (QueueSnapshot) -> QueueSnapshot>(
+            "other songs" to { it.copy(ids = listOf("a", "c", "a")) },
+            "another order" to { it.copy(ids = listOf("b", "a", "a")) },
+            "another current song" to { it.copy(current = "a") },
+            "a repeated song less" to { it.copy(ids = listOf("a", "b")) },
+        )
+        for ((name, difference) in differences) {
+            val remote = QueueServer()
+            remote.distort = difference
+            onServer(remote) {
+                assertEquals(name, QueueSnapshotOutbox.CONFLICT, send(queue("a b a", "b", 0))?.state)
+                assertEquals(name, 1, remote.writes)
+            }
+        }
+    }
+
+    @Test fun aMissingPositionIsNotAPositionOtherThanZero() {
+        val remote = QueueServer()
+        remote.distort = { it.copy(position = null) }
+        onServer(remote) {
+            assertEquals(QueueSnapshotOutbox.CONFLICT, send(queue("a b", "a", 12_000))?.state)
+        }
+    }
+
+    @Test fun anExpectedStartIsNotAnotherKnownPosition() {
+        val remote = QueueServer()
+        remote.distort = { it.copy(position = 5_000) }
+        onServer(remote) {
+            assertEquals(QueueSnapshotOutbox.CONFLICT, send(queue("a b", "a", 0))?.state)
+        }
+    }
+
+    @Test fun anotherDevicesQueueAtItsStartIsNotOverwritten() {
+        val remote = QueueServer()
+        onServer(remote) {
+            assertNull(send(queue("a b c", "a", 100))?.state)
+            val others = queue("x y", "x", 0)
+            remote.queue = others
+            assertEquals(QueueSnapshotOutbox.CONFLICT, send(queue("a b c", "b", 0))?.state)
+            assertEquals(1, remote.writes)
+            assertEquals(others, remote.queue)
+
+            // "Keep server copy": the answer without a position is the recorded state the next save is compared with.
+            assertTrue(outbox.resolve("a", 0, row()!!.revision, keepDevice = false))
+            assertNull(send(queue("a b c", "c", 7_000))?.state)
+            assertEquals(2, remote.writes)
+        }
+    }
+
+    @Test fun keepingTheDevicesQueueAtItsStartIsConfirmed() {
+        val remote = QueueServer()
+        onServer(remote) {
+            assertNull(send(queue("a b c", "a", 100))?.state)
+            remote.queue = queue("x y", "x", 0)
+            assertEquals(QueueSnapshotOutbox.CONFLICT, send(queue("a b c", "b", 0))?.state)
+
+            assertTrue(outbox.resolve("a", 0, row()!!.revision, keepDevice = true))
+            deliver()
+            assertNull(row()?.state)
+            assertEquals(2, remote.writes)
+            assertEquals(listOf("a", "b", "c"), remote.queue.ids)
+        }
     }
 
 }

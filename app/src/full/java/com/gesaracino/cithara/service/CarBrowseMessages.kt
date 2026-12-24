@@ -13,7 +13,9 @@ import androidx.media3.session.SessionError
 import com.gesaracino.cithara.BuildConfig
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.core.network.ConnectionStatus
+import com.gesaracino.cithara.ui.feedback.PlaybackFailureText
 import com.gesaracino.cithara.util.ConstantsAA
+import com.gesaracino.cithara.util.PlaybackFailureReason
 import com.google.common.collect.ImmutableList
 
 /** What [CarBrowseFallback] decides to show, built from the app's strings. */
@@ -39,6 +41,10 @@ class CarBrowseMessages(private val context: Context) {
 
     /** A mix that failed with the phone online and the server not marked unreachable. */
     fun mixFailed(): SessionError = notices.mixFailed()
+
+    /** A selection that no list of the server in use can be built from: the phone's "couldn't play" sentence. */
+    fun cannotPlay(): SessionError =
+        notices.playbackFailed(PlaybackFailureText.text(context, PlaybackFailureReason.OTHER, null))
 
     private fun resolutionExtras(openAppIntent: PendingIntent) = Bundle().apply {
         putString(

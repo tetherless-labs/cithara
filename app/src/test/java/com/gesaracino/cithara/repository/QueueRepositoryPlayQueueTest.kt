@@ -258,9 +258,11 @@ class QueueRepositoryPlayQueueTest {
     @SpecRequirement("SUB-QUEUE-001", "OS-REQ-001")
     fun theAutomaticSaveCapsTheLocalQueueToo() {
         val ids = manyIds(1500)
-        val window = QueueRepository.automaticQueueWindow(ids, ids[1400])!!
-        assertNull(QueueRepository.automaticQueueWindow(ids, "not-in-queue"))
-        sendWindow(window, ids[1400], 1_000L, true)
+        val rows = ids.mapIndexed { i, id -> Queue(id, i, 0, 0, null, "s") }
+        // The automatic save sends nothing for an item that has no place in the saved rows.
+        assertEquals(-1, SavedQueueRows.occurrence(rows, "not-in-queue", -1))
+        val saved = SavedQueueRows.snapshot(rows, ids[1400], SavedQueueRows.occurrence(rows, ids[1400], -1), 1_000L)
+        sendWindow(saved.ids, saved.current!!, saved.position!!, true)
         val request = takeRequest()
         assertEquals("POST", request.method)
         assertEquals(ids.subList(500, 1500), sentIds(request))

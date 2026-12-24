@@ -24,7 +24,12 @@ import retrofit2.http.Url
 
 @Keep
 data class QueueSnapshot(val ids: List<String>, val current: String?, val position: Long?, val changed: String? = null) {
-    fun sameContent(other: QueueSnapshot) = ids == other.ids && current == other.current && position == other.position
+    /**
+     * Whether this answer of the server is the queue [expected]. "position" is optional in the answer and some servers
+     * leave it out when it is 0, so a missing one stands for an expected 0 and for no other position.
+     */
+    fun sameContent(expected: QueueSnapshot) = ids == expected.ids && current == expected.current &&
+        (position == expected.position || (position == null && expected.position == 0L))
 }
 
 sealed interface QueueRead {

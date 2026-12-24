@@ -11,7 +11,9 @@ import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.R
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.repository.QueueRepository
+import com.gesaracino.cithara.repository.SavedQueueRows
 import com.gesaracino.cithara.service.MediaService
 import com.gesaracino.cithara.service.MediaManager
 import com.gesaracino.cithara.util.LocalizedResources
@@ -81,6 +83,9 @@ class LanReceiverService : Service() {
     private var registered = false
     private lateinit var browserFuture: com.google.common.util.concurrent.ListenableFuture<MediaBrowser>
     private var serverIdentity: String? = null
+    // The account the receiver was started for: an edit of its server entry can keep the address and change the user.
+    private var account: SignedInAccount? = null
+    private fun isForItsAccount() = account != null && SignedInAccount.isInUse(account)
 
     private val registration = object : NsdManager.RegistrationListener {
         override fun onServiceRegistered(info: NsdServiceInfo) {
@@ -99,6 +104,7 @@ class LanReceiverService : Service() {
         localizedResources.start(App.getInstance().preferences)
         LanDiagnostics.record("Receiver starting")
         serverIdentity = Preferences.getServer()
+        account = SignedInAccount.current()
         val notifications = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) notifications.createNotificationChannel(
             NotificationChannel("lan_receiver", getString(R.string.lan_title), NotificationManager.IMPORTANCE_LOW))
@@ -173,7 +179,7 @@ class LanReceiverService : Service() {
                 LanDiagnostics.record("Receiver pairing code sent; awaiting approval")
                 return
             }
-            require(Preferences.getServer() == serverIdentity && !serverIdentity.isNullOrEmpty())
+            require(isForItsAccount() && !serverIdentity.isNullOrEmpty())
             if (command == "watch") {
                 require(watchers.tryAcquire())
                 try { watch(socket, fingerprint) } finally { watchers.release() }
@@ -288,7 +294,7 @@ class LanReceiverService : Service() {
         try {
             while (alive && !Thread.currentThread().isInterrupted) {
                 val state = onMain {
-                    require(alive && trusted(this).contains(fingerprint) && Preferences.getServer() == serverIdentity)
+                    require(alive && trusted(this).contains(fingerprint) && isForItsAccount())
                     snapshot(browserFuture.get())
                 }
                 LanWire.write(socket, state)
@@ -312,7 +318,7 @@ class LanReceiverService : Service() {
         val deadline = SystemClock.elapsedRealtime() + 90000
         val songs = (0 until ids.length()).map { i ->
             require(alive && !Thread.currentThread().isInterrupted && SystemClock.elapsedRealtime() < deadline)
-            require(trusted(this).contains(fingerprint) && Preferences.getServer() == serverIdentity)
+            require(trusted(this).contains(fingerprint) && isForItsAccount())
             val id = ids.getString(i)
             require(id.length in 1..512)
             val call = App.getSubsonicClientInstance(false).browsingClient.getSong(id)
@@ -323,13 +329,14 @@ class LanReceiverService : Service() {
         }
         val items = songs.map { MappingUtil.mapMediaItem(it) }
         onMain {
-            require(alive && trusted(this).contains(fingerprint) && Preferences.getServer() == serverIdentity)
+            require(alive && trusted(this).contains(fingerprint) && isForItsAccount())
             val player = browserFuture.get()
             player.setMediaItems(items, index, position)
             player.prepare()
             player.play()
+            // Asked again where the write is queued, as "Undo" does: nothing is saved for an account that came meanwhile.
+            if (isForItsAccount()) QueueRepository().replaceWith(songs, index, position)
         }
-        QueueRepository().insertAll(songs, true, 0)
         return JSONObject().put("ok", true)
     }
 
@@ -340,7 +347,7 @@ class LanReceiverService : Service() {
         require(request.getString("server") == LanWire.fingerprint(serverIdentity!!.trimEnd('/').toByteArray()))
         val action = request.getString("action")
         val authorized = {
-            require(alive && trusted(this).contains(fingerprint) && Preferences.getServer() == serverIdentity)
+            require(alive && trusted(this).contains(fingerprint) && isForItsAccount())
         }
         val added = if (action in setOf("replace", "append", "next")) {
             val json = request.getJSONArray("ids")
@@ -364,12 +371,20 @@ class LanReceiverService : Service() {
             if (action !in setOf("replace", "append", "next") && !LanQueuePolicy.matchesRevision(request.optString("revision"), queueRevision(player))) {
                 return@onMain JSONObject().put("error", "queue_changed")
             }
+            // The saved queue takes the app's own items only. The edit is made on these entries as on the player, one per
+            // item and null for an item of another sender, so that each entry of a repeated song stays itself.
+            fun entryOf(item: androidx.media3.common.MediaItem) =
+                if (SavedQueueRows.isSavable(item)) MappingUtil.mapToChild(item) else null
+            val entries = (0 until player.mediaItemCount).mapTo(ArrayList()) { entryOf(player.getMediaItemAt(it)) }
+            val before = entries.filterNotNull()
             when (action) {
                 "replace" -> {
                     val index = request.getInt("index")
                     require(index in added.indices)
                     val position = request.optLong("position", 0).coerceAtLeast(0)
                     player.setMediaItems(added, index, position)
+                    entries.clear()
+                    added.mapTo(entries, ::entryOf)
                     player.prepare()
                     player.play()
                 }
@@ -380,7 +395,11 @@ class LanReceiverService : Service() {
                         val index = player.currentMediaItemIndex + 1
                         MediaManager.requestPlayNextFixup(browserFuture.get(), index, added.size, player.mediaItemCount + added.size)
                         player.addMediaItems(index, added)
-                    } else player.addMediaItems(added)
+                        entries.addAll(index, added.map(::entryOf))
+                    } else {
+                        player.addMediaItems(added)
+                        added.mapTo(entries, ::entryOf)
+                    }
                     if (empty) player.prepare()
                 }
                 "select" -> {
@@ -395,12 +414,14 @@ class LanReceiverService : Service() {
                     val to = request.getInt("to")
                     LanQueuePolicy.validateRange(player.mediaItemCount, from, to)
                     player.removeMediaItems(from, to)
+                    entries.subList(from, to).clear()
                 }
                 "move" -> {
                     val from = request.getInt("from")
                     val to = request.getInt("to")
                     LanQueuePolicy.validateMove(player.mediaItemCount, from, to)
                     player.moveMediaItem(from, to)
+                    entries.add(to, entries.removeAt(from))
                 }
                 "reorder" -> {
                     val ids = request.getJSONArray("ids")
@@ -409,14 +430,25 @@ class LanReceiverService : Service() {
                     LanQueuePolicy.validateReorder(original, ordered)
                     ordered.forEachIndexed { destination, id ->
                         val source = (destination until player.mediaItemCount).first { player.getMediaItemAt(it).mediaId == id }
-                        if (source != destination) player.moveMediaItem(source, destination)
+                        if (source != destination) {
+                            player.moveMediaItem(source, destination)
+                            entries.add(destination, entries.removeAt(source))
+                        }
                     }
                 }
-                "clear" -> player.clearMediaItems()
+                "clear" -> {
+                    player.clearMediaItems()
+                    entries.clear()
+                }
                 else -> error("Unknown queue edit")
             }
-            val songs = (0 until player.mediaItemCount).map { MappingUtil.mapToChild(player.getMediaItemAt(it)) }
-            QueueRepository().insertAll(songs, true, 0)
+            val after = entries.filterNotNull()
+            when {
+                action == "clear" -> QueueRepository().clearByUser()
+                action == "replace" -> QueueRepository().replaceWith(after, request.getInt("index"), request.optLong("position", 0))
+                // Nothing of the app's own left in a player that still holds something: the saved queue stays.
+                after.isNotEmpty() || (player.mediaItemCount == 0 && before.isNotEmpty()) -> QueueRepository().edit(before, after)
+            }
             snapshot(player)
         }
     }

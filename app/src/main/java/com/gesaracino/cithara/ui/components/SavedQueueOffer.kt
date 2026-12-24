@@ -7,6 +7,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.PlayQueue
 import com.gesaracino.cithara.util.Constants
@@ -44,6 +45,7 @@ class SavedQueueOffer @JvmOverloads constructor(
 
     private var cancelled = false
     private var started = false
+    private var askedBy: SignedInAccount? = null
 
     private val hide = Runnable { button.visibility = View.GONE }
 
@@ -65,6 +67,7 @@ class SavedQueueOffer @JvmOverloads constructor(
     fun start() {
         if (started || cancelled) return
         started = true
+        askedBy = SignedInAccount.current()
         button.setOnLongClickListener {
             hideNow()
             true
@@ -96,7 +99,8 @@ class SavedQueueOffer @JvmOverloads constructor(
 
         button.visibility = View.VISIBLE
         button.setOnClickListener {
-            onResume.resume(entries, index, playQueue.position ?: 0L)
+            // An answer that arrives after a change of account is for the account that asked, and is dropped.
+            if (SignedInAccount.isInUse(askedBy)) onResume.resume(entries, index, playQueue.position ?: 0L)
             hideNow()
         }
         // The time to see it starts when it is visible and the screen is resumed: on a slow start

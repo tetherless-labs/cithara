@@ -54,6 +54,7 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.gesaracino.cithara.R;
 import com.gesaracino.cithara.databinding.InnerFragmentPlayerControllerBinding;
+import com.gesaracino.cithara.library.server.SignedInAccount;
 import com.gesaracino.cithara.service.MediaManager;
 import com.gesaracino.cithara.service.MediaService;
 import com.gesaracino.cithara.subsonic.models.Child;
@@ -1151,6 +1152,7 @@ public class PlayerControllerFragment extends Fragment {
         if (song == null) return;
         // Said at every tap, also while a mix is already being generated, so a tap is never silent.
         ActionFeedback.show(getActivity(), R.string.bottom_sheet_generating_instant_mix);
+        SignedInAccount askedBy = SignedInAccount.Companion.current();
         LiveData<InstantMixResult> outcome = playerBottomSheetViewModel.startInstantMix(song);
         if (outcome == null) return;
         // A result that ends after the player view is gone has no observer: nothing is inserted or said.
@@ -1158,6 +1160,8 @@ public class PlayerControllerFragment extends Fragment {
             @Override
             public void onChanged(InstantMixResult result) {
                 outcome.removeObserver(this);
+                // An answer that arrives after a change of account is for the account that asked, and is dropped.
+                if (!SignedInAccount.isInUse(askedBy)) return;
                 if (result instanceof InstantMixResult.Insert) {
                     InstantMixResult.Insert insert = (InstantMixResult.Insert) result;
                     MediaManager.enqueue(mediaBrowserListenableFuture, insert.getSongs(), true);

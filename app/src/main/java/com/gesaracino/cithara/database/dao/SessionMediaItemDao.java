@@ -12,7 +12,7 @@ import java.util.List;
 
 @Dao
 public interface SessionMediaItemDao {
-    @Query("SELECT * FROM session_media_item WHERE id = :id")
+    @Query("SELECT * FROM session_media_item WHERE id = :id ORDER BY timestamp DESC LIMIT 1")
     SessionMediaItem get(String id);
 
     @Query("SELECT * FROM session_media_item WHERE timestamp = :timestamp")

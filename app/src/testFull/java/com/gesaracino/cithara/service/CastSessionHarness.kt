@@ -20,6 +20,7 @@ import com.gesaracino.cithara.library.plays.PlayReportOutbox
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.model.Server
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.provider.AlbumArtContentProvider
 import com.gesaracino.cithara.repository.ChronologyRepository
 import com.gesaracino.cithara.repository.ResumeBookmarkSync
@@ -185,6 +186,9 @@ abstract class CastSessionHarness {
         runCatching { io { LibraryGraph.database.clearAllTables() } }
         App.getInstance().preferences.edit().clear().commit()
         App.getSubsonicClientInstance(true)
+        // The address signed in to resolves to nothing, so the app can have recorded the server as unreachable, which
+        // the process would keep: every later test would start in offline mode. Left as a new process has it.
+        OfflineModeState().forgetServer()
     }
 
     protected fun effect(what: String, item: MediaItem?): Any? {
@@ -293,6 +297,28 @@ abstract class CastSessionHarness {
     protected fun Link.shows(items: JSONArray, firstId: Int, index: Int, seconds: Int, mediaSession: Int, answering: String) {
         status(items, firstId, index, seconds, mediaSession, request(answering).getInt("requestId"))
         queueIds(firstId, items.length())
+    }
+
+    /**
+     * The receiver plays [items] at [index] and describes only the entries at [described]: a real `MediaQueue` holds a
+     * part of its queue, and which part is not documented. Its ids number the whole queue from [firstId].
+     * [idsFirst]: the ids of the queue arrive before the description of those entries.
+     */
+    protected fun Link.describes(items: JSONArray, index: Int, seconds: Int, described: IntRange = index - 1..index + 1,
+        firstId: Int = 1, mediaSession: Int = 1, idsFirst: Boolean = false) {
+        val near = described.filter { it in 0 until items.length() }
+        val some = JSONArray()
+        near.forEach { some.put(items.getJSONObject(it)) }
+        val ids = near.map { firstId + it }
+        val answering = request("GET_STATUS").getInt("requestId")
+        if (idsFirst) {
+            // A status that names the current entry only, then the ids, then the status with the description.
+            val current = near.indexOf(index)
+            status(JSONArray().put(some.getJSONObject(current)), firstId, 0, seconds, mediaSession, answering, listOf(ids[current]))
+            queueIds(firstId, items.length())
+        }
+        status(some, firstId, near.indexOf(index), seconds, mediaSession, if (idsFirst) 0 else answering, ids)
+        if (!idsFirst) queueIds(firstId, items.length())
     }
 
     // ---- the story

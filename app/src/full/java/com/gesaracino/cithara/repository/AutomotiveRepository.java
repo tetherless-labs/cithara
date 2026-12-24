@@ -309,11 +309,11 @@ public class AutomotiveRepository {
         return items;
     }
 
-    private List<MediaItem> savedStarredSongItems() {
+    private List<MediaItem> savedStarredSongItems(CarLists.Request list) {
         String server = savedServer();
         if (server == null) return new ArrayList<>();
         List<Child> songs = new ArrayList<>(savedLibrary.starredSongs(server));
-        setChildrenMetadata(songs);
+        list.setChildrenMetadata(songs);
         songs = cutSongs(songs, Preferences.isAndroidAutoShuffleStarredTracksEnabled());
         return MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
     }
@@ -350,13 +350,13 @@ public class AutomotiveRepository {
                 .build();
     }
 
-    private List<MediaItem> savedAlbumTrackItems(String albumId) {
+    private List<MediaItem> savedAlbumTrackItems(String albumId, CarLists.Request list) {
         String server = savedServer();
         if (server == null) return new ArrayList<>();
         List<Child> tracks = new ArrayList<>(savedLibrary.albumTracks(server, albumId));
         if (tracks.isEmpty()) return new ArrayList<>();
         tracks = tracks.subList(0, Math.min(ConstantsAA.MAX_ITEMS, tracks.size()));
-        setChildrenMetadata(tracks);
+        list.setChildrenMetadata(tracks);
         List<MediaItem> items = MappingUtil.mapMediaItems(tracks, ConstantsAA.QUEUE_CACHED_SOURCE);
         setAlbumTrackSubtitles(tracks, tracks.get(0).getAlbumArtist(), items);
         setMultiDiscTitleGrouping(AppLocale.INSTANCE.localized(App.getContext()), null, items);
@@ -373,12 +373,12 @@ public class AutomotiveRepository {
         return items;
     }
 
-    private List<MediaItem> savedPlaylistSongItems(String playlistId) {
+    private List<MediaItem> savedPlaylistSongItems(String playlistId, CarLists.Request list) {
         String server = savedServer();
         if (server == null) return new ArrayList<>();
         List<Child> tracks = new ArrayList<>(savedLibrary.playlistSongs(server, playlistId));
         tracks = cutSongs(tracks, Preferences.isAndroidAutoShufflePlaylistsEnabled());
-        setChildrenMetadata(tracks);
+        list.setChildrenMetadata(tracks);
         return MappingUtil.mapMediaItems(tracks, ConstantsAA.QUEUE_CACHED_SOURCE);
     }
 
@@ -409,11 +409,12 @@ public class AutomotiveRepository {
      * The future fails when nothing was saved to read.
      */
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> searchSaved(String query) {
+        final CarLists.Request list = newList();
         return runSaved(() -> {
             String server = savedServer();
             if (server == null || query.trim().isEmpty()) return new ArrayList<>();
             List<Child> songs = new ArrayList<>(savedLibrary.downloadedMatches(server, query, SavedSearch.RESULT_LIMIT));
-            setChildrenMetadata(songs);
+            list.setChildrenMetadata(songs);
             return groupSearchResults(AppLocale.INSTANCE.localized(App.getContext()), new ArrayList<>(), new ArrayList<>(), MappingUtil.mapMediaItems(songs));
         });
     }
@@ -767,10 +768,12 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getStarredSongs() {
-        return savedOrServer(this::savedStarredSongItems, this::getStarredSongsFromServer);
+        final CarLists.Request list = newList();
+        return savedOrServer(() -> savedStarredSongItems(list), this::getStarredSongsFromServer);
     }
 
     private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getStarredSongsFromServer() {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -782,7 +785,7 @@ public class AutomotiveRepository {
                         if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse().getStarred2() != null && response.body().getSubsonicResponse().getStarred2().getSongs() != null) {
                             List<Child> songs = response.body().getSubsonicResponse().getStarred2().getSongs();
 
-                            setChildrenMetadata(songs);
+                            list.setChildrenMetadata(songs);
 
                             if( !Preferences.isAndroidAutoShuffleStarredTracksEnabled() ) {
                                 songs = songs.subList(0, Math.min(ConstantsAA.MAX_ITEMS, songs.size()));
@@ -813,6 +816,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getRandomSongs(int count) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -826,7 +830,7 @@ public class AutomotiveRepository {
 
                             // Random songs are a shuffle: the minimum star rating setting applies.
                             MusicUtil.ratingFilter(songs);
-                            setChildrenMetadata(songs);
+                            list.setChildrenMetadata(songs);
 
                             List<MediaItem> mediaItems = MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
 
@@ -848,6 +852,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getRecentlyPlayedSongs(String server, int count) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         // One read on a thread, like getDownloadedSongs: an observer would stay attached for the life
@@ -861,7 +866,7 @@ public class AutomotiveRepository {
                 if (chronology != null && !chronology.isEmpty()) {
                     List<Child> songs = new ArrayList<>(chronology);
 
-                    setChildrenMetadata(songs);
+                    list.setChildrenMetadata(songs);
 
                     List<MediaItem> mediaItems = MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
 
@@ -881,6 +886,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getDownloadedSongs() {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         new Thread(() -> {
@@ -904,7 +910,7 @@ public class AutomotiveRepository {
 
                     List<Child> songs = new ArrayList<>(downloads);
 
-                    setChildrenMetadata(songs);
+                    list.setChildrenMetadata(songs);
 
                     List<MediaItem> mediaItems = MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
 
@@ -1071,6 +1077,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getIndexes(String prefix, String id) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -1134,7 +1141,7 @@ public class AutomotiveRepository {
                                     mediaItems.add(mediaItem);
                                 }
 
-                                setChildrenMetadata(children);
+                                list.setChildrenMetadata(children);
                             }
 
                             LibraryResult<ImmutableList<MediaItem>> libraryResult = LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null);
@@ -1155,6 +1162,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getDirectories(String prefix, String id) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -1190,7 +1198,7 @@ public class AutomotiveRepository {
                                 mediaItems.add(mediaItem);
                             }
 
-                            setChildrenMetadata(directory.getChildren().stream().filter(child -> !child.isDir()).collect(Collectors.toList()));
+                            list.setChildrenMetadata(directory.getChildren().stream().filter(child -> !child.isDir()).collect(Collectors.toList()));
 
                             LibraryResult<ImmutableList<MediaItem>> libraryResult = LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null);
 
@@ -1282,19 +1290,21 @@ public class AutomotiveRepository {
             return empty;
         }
 
-        return savedOrServer(() -> savedPodcastEpisodeItems(count), () -> getNewestPodcastEpisodesFromServer(count));
+        final CarLists.Request list = newList();
+        return savedOrServer(() -> savedPodcastEpisodeItems(count, list), () -> getNewestPodcastEpisodesFromServer(count));
     }
 
-    private List<MediaItem> savedPodcastEpisodeItems(int count) {
+    private List<MediaItem> savedPodcastEpisodeItems(int count, CarLists.Request list) {
         String server = savedServer();
         if (server == null) return new ArrayList<>();
         List<Child> episodes = new ArrayList<>(savedLibrary.podcastEpisodes(server));
         episodes = new ArrayList<>(episodes.subList(0, Math.min(count, episodes.size())));
-        setChildrenMetadata(episodes);
+        list.setChildrenMetadata(episodes);
         return MappingUtil.mapMediaItems(episodes, ConstantsAA.QUEUE_CACHED_SOURCE);
     }
 
     private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getNewestPodcastEpisodesFromServer(int count) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -1333,7 +1343,7 @@ public class AutomotiveRepository {
                                 mediaItems.add(mediaItem);
                             }
 
-                            setPodcastEpisodesMetadata(episodes);
+                            list.setPodcastEpisodesMetadata(episodes);
 
                             LibraryResult<ImmutableList<MediaItem>> libraryResult = LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null);
 
@@ -1359,11 +1369,12 @@ public class AutomotiveRepository {
      * the error, and so does a failed answer when nothing is saved ({@link #savedOrServer}).
      */
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInternetRadioStations() {
-        return savedOrServer(this::savedRadioItems, this::getInternetRadioStationsFromServer);
+        final CarLists.Request list = newList();
+        return savedOrServer(() -> savedRadioItems(list), () -> getInternetRadioStationsFromServer(list));
     }
 
     /** The phone's saved stations (the server's and the phone-only ones), by name. Recorded so a tapped station resolves. */
-    private List<MediaItem> savedRadioItems() {
+    private List<MediaItem> savedRadioItems(CarLists.Request list) {
         // No active server reads the partition the phone uses for it ("" as in RadioRepository): the stations
         // stored on the device need no server.
         String server = savedServer();
@@ -1372,18 +1383,18 @@ public class AutomotiveRepository {
         for (InternetRadioStation station : stations) {
             items.add(MappingUtil.mapInternetRadioStation(station));
         }
-        setInternetRadioStationsMetadata(stations);
+        list.setInternetRadioStationsMetadata(stations);
         return items;
     }
 
-    private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInternetRadioStationsFromServer() {
+    private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInternetRadioStationsFromServer(CarLists.Request list) {
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         // The list is not asked only where the server's documented API version (or documentation) says it has none:
         // the node lists what is saved, as the phone does. An answer that merely looks like it is never remembered.
         OperationCapabilities radio = radioCapabilities();
         if (radio != null && radio.state(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
-            listenableFuture.setFuture(runSaved(this::savedRadioItems));
+            listenableFuture.setFuture(runSaved(() -> savedRadioItems(list)));
             return listenableFuture;
         }
 
@@ -1404,7 +1415,7 @@ public class AutomotiveRepository {
                             // The server did not serve the list (a server error, a missing route, an HTTP 5xx, 408 or 429, a malformed
                             // answer, "not found"): what is saved stands in for it, an empty list when nothing is saved, never an error.
                             if (AnswerEvidenceClassifier.INSTANCE.isServerFailure(evidence)) {
-                                listenableFuture.setFuture(runSaved(AutomotiveRepository.this::savedRadioItems));
+                                listenableFuture.setFuture(runSaved(() -> savedRadioItems(list)));
                                 return;
                             }
                             // Not an ok answer. A refused sign-in lists what is saved, as the phone does, and is
@@ -1412,7 +1423,7 @@ public class AutomotiveRepository {
                             // savedOrServer answers with what is saved, if any.
                             if (error.code == SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED) {
                                 listenableFuture.setFuture(orSaved(
-                                        AutomotiveRepository.this::savedRadioItems, LibraryResult.ofError(error), null));
+                                        () -> savedRadioItems(list), LibraryResult.ofError(error), null));
                             } else {
                                 listenableFuture.set(LibraryResult.ofError(error));
                             }
@@ -1428,7 +1439,7 @@ public class AutomotiveRepository {
                             serverStations.addAll(subsonicResponse.getInternetRadioStations().getInternetRadioStations());
                         }
 
-                        listLocalAndServerStations(listenableFuture, serverStations);
+                        listLocalAndServerStations(listenableFuture, serverStations, list);
                     }
 
                     @Override
@@ -1441,7 +1452,7 @@ public class AutomotiveRepository {
                             serverFailure = false;
                         }
                         if (serverFailure) {
-                            listenableFuture.setFuture(runSaved(AutomotiveRepository.this::savedRadioItems));
+                            listenableFuture.setFuture(runSaved(() -> savedRadioItems(list)));
                         } else {
                             listenableFuture.setException(t);
                         }
@@ -1455,7 +1466,8 @@ public class AutomotiveRepository {
     // The database is read off the calling thread.
     private void listLocalAndServerStations(
             SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture,
-            List<InternetRadioStation> serverStations) {
+            List<InternetRadioStation> serverStations,
+            CarLists.Request list) {
         new Thread(() -> {
             List<InternetRadioStation> localStations = new ArrayList<>();
             for (InternetRadioStationCache cache : AppDatabase.getInstance().internetRadioStationDao().getLocal()) {
@@ -1469,7 +1481,7 @@ public class AutomotiveRepository {
                 mediaItems.add(MappingUtil.mapInternetRadioStation(radioStation));
             }
 
-            setInternetRadioStationsMetadata(radioStations);
+            list.setInternetRadioStationsMetadata(radioStations);
 
             listenableFuture.set(LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null));
         }).start();
@@ -1491,10 +1503,12 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getAlbumTracks(String id) {
-        return savedOrServer(() -> savedAlbumTrackItems(id), () -> getAlbumTracksFromServer(id));
+        final CarLists.Request list = newList();
+        return savedOrServer(() -> savedAlbumTrackItems(id, list), () -> getAlbumTracksFromServer(id));
     }
 
     private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getAlbumTracksFromServer(String id) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -1507,7 +1521,7 @@ public class AutomotiveRepository {
                             AlbumWithSongsID3 album = response.body().getSubsonicResponse().getAlbum();
                             List<Child> tracks = album.getSongs();
 
-                            setChildrenMetadata(tracks);
+                            list.setChildrenMetadata(tracks);
 
                             List<MediaItem> mediaItems = MappingUtil.mapMediaItems(tracks, ConstantsAA.QUEUE_CACHED_SOURCE);
 
@@ -1710,6 +1724,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInstantMix(String artistId, int count) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         Log.d(TAG, "Instant Mix: Starting for artistId=" + artistId + " for " + count + " tracks");
@@ -1730,7 +1745,7 @@ public class AutomotiveRepository {
                             );
                             Log.d(TAG, "Instant Mix: Found " + albums.size() + " albums");
 
-                            queueInstantMixOpener(artistId, count, albums, listenableFuture);
+                            queueInstantMixOpener(artistId, count, albums, listenableFuture, list);
                         } else {
                             Log.e(TAG, "Instant Mix: Failed to retrieve artist albums for artistId=" + artistId);
                             listenableFuture.set(ResponseClassifier.emptyOrError(response));
@@ -1747,6 +1762,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getInstantMix(String artistId) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         Log.d(TAG, "Instant Mix: Starting for artistId=" + artistId + " with library-based track count");
@@ -1776,11 +1792,11 @@ public class AutomotiveRepository {
 
                             int count = instantMixTrackCount(albums.size(), totalTracks);
                             if (count > 0) {
-                                queueInstantMixOpener(artistId, count, albums, listenableFuture);
+                                queueInstantMixOpener(artistId, count, albums, listenableFuture, list);
                             } else {
                                 // Artist doesn't qualify for an Instant Mix: queue one of its albums in random order
                                 AlbumID3 album = albums.get(new Random().nextInt(albums.size()));
-                                queueAlbumShuffled(album.getId(), listenableFuture);
+                                queueAlbumShuffled(album.getId(), listenableFuture, list);
                             }
                         } else {
                             Log.e(TAG, "Instant Mix: Failed to retrieve artist albums for artistId=" + artistId);
@@ -1798,7 +1814,8 @@ public class AutomotiveRepository {
     }
 
     private void queueInstantMixOpener(String artistId, int count, List<AlbumID3> albums,
-                                       SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture) {
+                                       SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture,
+                                       CarLists.Request list) {
         if (albums.isEmpty()) {
             Log.e(TAG, "Instant Mix: Artist " + artistId + " has no albums");
             listenableFuture.set(LibraryResult.ofItemList(ImmutableList.of(), null));
@@ -1827,7 +1844,7 @@ public class AutomotiveRepository {
 
                             Log.d(TAG, "Instant Mix: First track: " + firstTrack.getTitle());
 
-                            setChildrenMetadata(List.of(firstTrack));
+                            list.setChildrenMetadata(List.of(firstTrack));
 
                             // Tag parent_id with artistId so handle() can resume the mix
                             MediaItem mediaItem = MappingUtil.mapMediaItem(firstTrack,
@@ -1849,7 +1866,8 @@ public class AutomotiveRepository {
     }
 
     private void queueAlbumShuffled(String albumId,
-                                    SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture) {
+                                    SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture,
+                                    CarLists.Request list) {
         App.getSubsonicClientInstance(false)
                 .getBrowsingClient()
                 .getAlbum(albumId)
@@ -1862,7 +1880,7 @@ public class AutomotiveRepository {
                             MusicUtil.ratingFilter(tracks);
                             Collections.shuffle(tracks);
 
-                            setChildrenMetadata(tracks);
+                            list.setChildrenMetadata(tracks);
 
                             List<MediaItem> mediaItems = MappingUtil.mapMediaItems(tracks, ConstantsAA.QUEUE_CACHED_SOURCE);
 
@@ -1880,10 +1898,12 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getPlaylistSongs(String id) {
-        return savedOrServer(() -> savedPlaylistSongItems(id), () -> getPlaylistSongsFromServer(id));
+        final CarLists.Request list = newList();
+        return savedOrServer(() -> savedPlaylistSongItems(id, list), () -> getPlaylistSongsFromServer(id));
     }
 
     private ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getPlaylistSongsFromServer(String id) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -1905,7 +1925,7 @@ public class AutomotiveRepository {
                                 tracks = tracks.subList(0, Math.min(ConstantsAA.MAX_SHUFFLE_ITEMS, tracks.size()));
                             }
 
-                            setChildrenMetadata(tracks);
+                            list.setChildrenMetadata(tracks);
 
                             List<MediaItem> mediaItems = MappingUtil.mapMediaItems(tracks, ConstantsAA.QUEUE_CACHED_SOURCE);
 
@@ -1927,6 +1947,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getMadeForYou(String mixType, int count) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -1945,7 +1966,7 @@ public class AutomotiveRepository {
 
                             if (recentAlbums.isEmpty()) {
                                 Log.w(TAG, "MadeForYou: No recent albums, falling back to random song");
-                                fallbackToFirstRandomSong(mixType, count, listenableFuture);
+                                fallbackToFirstRandomSong(mixType, count, listenableFuture, list);
                                 return;
                             }
 
@@ -1971,7 +1992,7 @@ public class AutomotiveRepository {
 
                                                 Log.d(TAG, "MadeForYou: First track: " + firstTrack.getTitle());
 
-                                                setChildrenMetadata(List.of(firstTrack));
+                                                list.setChildrenMetadata(List.of(firstTrack));
 
                                                 // Tag parent_id with mixType so handle() can resume the mix
                                                 MediaItem mediaItem = MappingUtil.mapMediaItem(firstTrack,
@@ -1981,7 +2002,7 @@ public class AutomotiveRepository {
                                                         ImmutableList.of(mediaItem), null));
                                             } else {
                                                 Log.e(TAG, "MadeForYou: Failed to fetch first album");
-                                                fallbackToFirstRandomSong(mixType, count, listenableFuture);                                            }
+                                                fallbackToFirstRandomSong(mixType, count, listenableFuture, list);                                            }
                                         }
                                         @Override
                                         public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
@@ -1991,7 +2012,7 @@ public class AutomotiveRepository {
                                     });
                         } else {
                             Log.w(TAG, "MadeForYou: Recent albums failed, falling back to random songs");
-                            fallbackToFirstRandomSong(mixType, count, listenableFuture);
+                            fallbackToFirstRandomSong(mixType, count, listenableFuture, list);
                         }
                     }
 
@@ -2008,7 +2029,8 @@ public class AutomotiveRepository {
     private void fallbackToFirstRandomSong(
             String mixType,
             int count,
-            SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture) {
+            SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture,
+            CarLists.Request list) {
 
         App.getSubsonicClientInstance(false)
                 .getAlbumSongListClient()
@@ -2027,7 +2049,7 @@ public class AutomotiveRepository {
 
                             Log.d(TAG, "MadeForYou: Fallback first track: " + firstTrack.getTitle());
 
-                            setChildrenMetadata(List.of(firstTrack));
+                            list.setChildrenMetadata(List.of(firstTrack));
 
                             MediaItem mediaItem = MappingUtil.mapMediaItem(firstTrack,
                                     ConstantsAA.MADE_FOR_YOU_SOURCE + "[" + count + "]" + mixType);
@@ -2047,6 +2069,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> search(String query, String albumPrefix, String artistPrefix) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         App.getSubsonicClientInstance(false)
@@ -2090,7 +2113,7 @@ public class AutomotiveRepository {
 
                             if (response.body().getSubsonicResponse().getSearchResult3().getSongs() != null) {
                                 List<Child> tracks = response.body().getSubsonicResponse().getSearchResult3().getSongs();
-                                setChildrenMetadata(tracks);
+                                list.setChildrenMetadata(tracks);
                                 songItems.addAll(MappingUtil.mapMediaItems(tracks));
                             }
 
@@ -2113,92 +2136,28 @@ public class AutomotiveRepository {
         return listenableFuture;
     }
 
-    @OptIn(markerClass = UnstableApi.class)
-    public void setChildrenMetadata(List<Child> children) {
-        long timestamp = System.currentTimeMillis();
-        ArrayList<SessionMediaItem> sessionMediaItems = new ArrayList<>();
-
-        for (Child child : children) {
-            SessionMediaItem sessionMediaItem = new SessionMediaItem(child);
-            sessionMediaItem.setTimestamp(timestamp);
-            sessionMediaItems.add(sessionMediaItem);
-        }
-
-        InsertAllThreadSafe insertAll = new InsertAllThreadSafe(sessionMediaItemDao, sessionMediaItems);
-        Thread thread = new Thread(insertAll);
-        thread.start();
+    /** A request for lists, made now: what it records belongs to the server and library in use (004-3). */
+    public CarLists.Request newList() {
+        return new CarLists.Request(sessionMediaItemDao);
     }
 
-    @OptIn(markerClass = UnstableApi.class)
-    public void setPodcastEpisodesMetadata(List<PodcastEpisode> podcastEpisodes) {
-        long timestamp = System.currentTimeMillis();
-        ArrayList<SessionMediaItem> sessionMediaItems = new ArrayList<>();
-
-        for (PodcastEpisode podcastEpisode : podcastEpisodes) {
-            SessionMediaItem sessionMediaItem = new SessionMediaItem(podcastEpisode);
-            sessionMediaItem.setTimestamp(timestamp);
-            sessionMediaItems.add(sessionMediaItem);
-        }
-
-        InsertAllThreadSafe insertAll = new InsertAllThreadSafe(sessionMediaItemDao, sessionMediaItems);
-        Thread thread = new Thread(insertAll);
-        thread.start();
+    /** The newest list the server in use has shown that holds the id; empty when there is none. */
+    public List<MediaItem> getNewestListWith(String id) {
+        return CarLists.INSTANCE.newestWith(sessionMediaItemDao, id);
     }
 
-    @OptIn(markerClass = UnstableApi.class)
-    public void setInternetRadioStationsMetadata(List<InternetRadioStation> internetRadioStations) {
-        long timestamp = System.currentTimeMillis();
-        ArrayList<SessionMediaItem> sessionMediaItems = new ArrayList<>();
-
-        for (InternetRadioStation internetRadioStation : internetRadioStations) {
-            SessionMediaItem sessionMediaItem = new SessionMediaItem(internetRadioStation);
-            sessionMediaItem.setTimestamp(timestamp);
-            sessionMediaItems.add(sessionMediaItem);
-        }
-
-        InsertAllThreadSafe insertAll = new InsertAllThreadSafe(sessionMediaItemDao, sessionMediaItems);
-        Thread thread = new Thread(insertAll);
-        thread.start();
+    /** Whether the server and library in use have shown the car no list yet. */
+    public boolean hasShownNoList() {
+        return !CarLists.INSTANCE.hasShownAList();
     }
 
-    public SessionMediaItem getSessionMediaItem(String id) {
-        SessionMediaItem sessionMediaItem = null;
-
-        GetMediaItemThreadSafe getMediaItemThreadSafe = new GetMediaItemThreadSafe(sessionMediaItemDao, id);
-        Thread thread = new Thread(getMediaItemThreadSafe);
-        thread.start();
-
-        try {
-            thread.join();
-            sessionMediaItem = getMediaItemThreadSafe.getSessionMediaItem();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        return sessionMediaItem;
-    }
-
-    public List<MediaItem> getMetadatas(long timestamp) {
-        List<MediaItem> mediaItems = Collections.emptyList();
-
-        GetMediaItemsThreadSafe getMediaItemsThreadSafe = new GetMediaItemsThreadSafe(sessionMediaItemDao, timestamp);
-        Thread thread = new Thread(getMediaItemsThreadSafe);
-        thread.start();
-
-        try {
-            thread.join();
-            mediaItems = getMediaItemsThreadSafe.getMediaItems();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        return mediaItems;
+    /** Drops the lists of a server or library that is no longer in use. */
+    public void forgetOtherLists() {
+        CarLists.INSTANCE.forgetOthers(sessionMediaItemDao);
     }
 
     public void deleteMetadata() {
-        DeleteAllThreadSafe delete = new DeleteAllThreadSafe(sessionMediaItemDao);
-        Thread thread = new Thread(delete);
-        thread.start();
+        CarLists.INSTANCE.forgetAll(sessionMediaItemDao);
     }
 
     private static MediaItem createGenre(String name, String prefix) {
@@ -2244,15 +2203,16 @@ public class AutomotiveRepository {
      * the server.
      */
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getSongsByGenreForBrowsing(String genre, int count, boolean shuffle) {
-        return savedOrServer(() -> savedGenreSongItems(genre, shuffle), () -> getSongsByGenre(genre, count, shuffle));
+        final CarLists.Request list = newList();
+        return savedOrServer(() -> savedGenreSongItems(genre, shuffle, list), () -> getSongsByGenre(genre, count, shuffle));
     }
 
-    private List<MediaItem> savedGenreSongItems(String genre, boolean shuffle) {
+    private List<MediaItem> savedGenreSongItems(String genre, boolean shuffle, CarLists.Request list) {
         String server = savedServer();
         if (server == null) return new ArrayList<>();
         List<Child> songs = new ArrayList<>(savedLibrary.genreSongs(server, genre));
         songs = cutSongs(songs, shuffle);
-        setChildrenMetadata(songs);
+        list.setChildrenMetadata(songs);
         return MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
     }
 
@@ -2299,6 +2259,7 @@ public class AutomotiveRepository {
     }
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getSongsByGenre(String genre, int count, boolean shuffle) {
+        final CarLists.Request list = newList();
         final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> listenableFuture = SettableFuture.create();
 
         // Where the server ignores the genre of getRandomSongs (LMS), the shuffle takes the genre's songs and mixes them here.
@@ -2336,7 +2297,7 @@ public class AutomotiveRepository {
                             songs = new ArrayList<>(songs);
                             Collections.shuffle(songs);
                         }
-                        setChildrenMetadata(songs);
+                        list.setChildrenMetadata(songs);
                         List<MediaItem> mediaItems = MappingUtil.mapMediaItems(songs, ConstantsAA.QUEUE_CACHED_SOURCE);
                         LibraryResult<ImmutableList<MediaItem>> libraryResult = LibraryResult.ofItemList(ImmutableList.copyOf(mediaItems), null);
                         listenableFuture.set(libraryResult);
@@ -2359,76 +2320,5 @@ public class AutomotiveRepository {
 
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getSongsByGenre(String genre, int count) {
         return getSongsByGenre(genre, count, false);
-    }
-
-    private static class GetMediaItemThreadSafe implements Runnable {
-        private final SessionMediaItemDao sessionMediaItemDao;
-        private final String id;
-
-        private SessionMediaItem sessionMediaItem;
-
-        public GetMediaItemThreadSafe(SessionMediaItemDao sessionMediaItemDao, String id) {
-            this.sessionMediaItemDao = sessionMediaItemDao;
-            this.id = id;
-        }
-
-        @Override
-        public void run() {
-            sessionMediaItem = sessionMediaItemDao.get(id);
-        }
-
-        public SessionMediaItem getSessionMediaItem() {
-            return sessionMediaItem;
-        }
-    }
-
-    @OptIn(markerClass = UnstableApi.class)
-    private static class GetMediaItemsThreadSafe implements Runnable {
-        private final SessionMediaItemDao sessionMediaItemDao;
-        private final Long timestamp;
-        private final List<MediaItem> mediaItems = new ArrayList<>();
-
-        public GetMediaItemsThreadSafe(SessionMediaItemDao sessionMediaItemDao, Long timestamp) {
-            this.sessionMediaItemDao = sessionMediaItemDao;
-            this.timestamp = timestamp;
-        }
-
-        @Override
-        public void run() {
-            List<SessionMediaItem> sessionMediaItems = sessionMediaItemDao.get(timestamp);
-            sessionMediaItems.forEach(sessionMediaItem -> mediaItems.add(sessionMediaItem.getMediaItem()));
-        }
-
-        public List<MediaItem> getMediaItems() {
-            return mediaItems;
-        }
-    }
-
-    private static class InsertAllThreadSafe implements Runnable {
-        private final SessionMediaItemDao sessionMediaItemDao;
-        private final List<SessionMediaItem> sessionMediaItems;
-
-        public InsertAllThreadSafe(SessionMediaItemDao sessionMediaItemDao, List<SessionMediaItem> sessionMediaItems) {
-            this.sessionMediaItemDao = sessionMediaItemDao;
-            this.sessionMediaItems = sessionMediaItems;
-        }
-
-        @Override
-        public void run() {
-            sessionMediaItemDao.insertAll(sessionMediaItems);
-        }
-    }
-
-    private static class DeleteAllThreadSafe implements Runnable {
-        private final SessionMediaItemDao sessionMediaItemDao;
-
-        public DeleteAllThreadSafe(SessionMediaItemDao sessionMediaItemDao) {
-            this.sessionMediaItemDao = sessionMediaItemDao;
-        }
-
-        @Override
-        public void run() {
-            sessionMediaItemDao.deleteAll();
-        }
     }
 }

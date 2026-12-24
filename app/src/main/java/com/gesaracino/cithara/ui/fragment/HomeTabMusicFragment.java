@@ -42,6 +42,7 @@ import com.gesaracino.cithara.helper.recyclerview.CustomLinearSnapHelper;
 import com.gesaracino.cithara.helper.recyclerview.DotsIndicatorDecoration;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.interfaces.ScrollToTop;
+import com.gesaracino.cithara.library.server.SignedInAccount;
 import com.gesaracino.cithara.model.HomeSector;
 import com.gesaracino.cithara.repository.PlaylistRepository;
 import com.gesaracino.cithara.service.DownloaderManager;
@@ -1195,8 +1196,11 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
      */
     private void followMix(LiveData<MixStart> start, @StringRes int starting) {
         if (start.getValue() == null) ActionFeedback.show(activity, starting);
+        SignedInAccount askedBy = SignedInAccount.Companion.current();
 
         start.observe(getViewLifecycleOwner(), result -> {
+            // An answer that arrives after a change of account is for the account that asked, and is dropped.
+            if (!SignedInAccount.isInUse(askedBy)) return;
             if (result instanceof MixStart.Play) {
                 MediaManager.startQueue(mediaBrowserListenableFuture, ((MixStart.Play) result).getSongs(), 0);
                 activity.setBottomSheetInPeek(true);

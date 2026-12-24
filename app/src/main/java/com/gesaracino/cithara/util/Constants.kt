@@ -158,5 +158,6 @@ object Constants {
 
     // Android Auto start index extra
     const val AA_START_INDEX = "aa_start_index"
+    const val SESSION_SAVES_QUEUE = "session_saves_queue"
 
 }

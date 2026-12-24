@@ -10,11 +10,13 @@ import androidx.lifecycle.MutableLiveData
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.R
+import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.repository.AssetLookup
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.ui.feedback.OfflineNotice
 import com.gesaracino.cithara.util.AssetLinkOutcome
+import com.gesaracino.cithara.util.Preferences
 import com.google.android.material.snackbar.Snackbar
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,6 +27,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
@@ -159,6 +162,91 @@ class ItemActionFeedbackTest {
         report!!.accept(false)
 
         assertSame(songs, handed)
+    }
+
+    // ---- an instant mix answered after a change of account
+
+    @Test
+    fun aMixAnsweredAfterAChangeOfAccountHandsOverNothingAndSaysNothingMore() = signedIn {
+        val changes = listOf(
+            "another user" to { Preferences.setUser("another-user") },
+            "another address" to { Preferences.setServer("http://elsewhere.invalid") },
+            "another server" to { serverId = "server-2" },
+        )
+        val answers = listOf("songs" to (false to songs), "no songs" to (false to emptyList()), "failure" to (true to null))
+        val expected = mutableListOf<String>()
+        val seen = mutableListOf<String>()
+
+        for ((change, apply) in changes) {
+            for ((answer, outcome) in answers) {
+                signIn()
+                ShadowToast.reset()
+                val mix = LateMix()
+                var handed = 0
+                ServerActions.startMix(activity(), null, mix) { handed++ }
+
+                apply()
+                mix.answer(outcome.first, outcome.second)
+
+                expected += "$change, $answer: handed 0, said [${text(R.string.bottom_sheet_generating_instant_mix)}] 1"
+                seen += "$change, $answer: handed $handed, said [${toast()}] ${ShadowToast.shownToastCount()}"
+            }
+        }
+
+        assertEquals(expected.joinToString("\n"), seen.joinToString("\n"))
+    }
+
+    @Test
+    fun aMixAnsweredLateForTheSameAccountIsHandedOverOnce() = signedIn {
+        signIn()
+        val mix = LateMix()
+        val handed = mutableListOf<List<Child>>()
+        ServerActions.startMix(activity(), null, mix) { handed += it }
+        assertTrue(handed.isEmpty())
+
+        mix.answer(failed = false, posted = songs)
+
+        assertEquals(listOf(songs), handed)
+        assertEquals(1, ShadowToast.shownToastCount())
+    }
+
+    /** A mix that is answered when the test says. */
+    private class LateMix : ServerActions.Source {
+        private val live = MutableLiveData<List<Child>>()
+        private var report: Consumer<Boolean>? = null
+
+        override fun load(onOutcome: Consumer<Boolean>): LiveData<List<Child>> {
+            report = onOutcome
+            return live
+        }
+
+        fun answer(failed: Boolean, posted: List<Child>?) {
+            if (posted != null) live.value = posted
+            report!!.accept(failed)
+        }
+    }
+
+    private var serverId = "server-1"
+
+    private fun signIn() {
+        serverId = "server-1"
+        Preferences.setServer("http://library.invalid")
+        Preferences.setUser("user")
+    }
+
+    /** Runs [body] with [serverId] as the server in use, and puts the address and the user name back. */
+    private fun signedIn(body: () -> Unit) {
+        val address = Preferences.getServer()
+        val user = Preferences.getUser()
+        Mockito.mockStatic(ActiveServer::class.java).use { active ->
+            active.`when`<String?> { ActiveServer.current() }.thenAnswer { serverId }
+            try {
+                body()
+            } finally {
+                Preferences.setServer(address)
+                Preferences.setUser(user)
+            }
+        }
     }
 
     // ---- where the message goes: inside a sheet that stays open, on the activity otherwise

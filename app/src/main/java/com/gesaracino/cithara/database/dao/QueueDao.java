@@ -44,6 +44,14 @@ public interface QueueDao {
     @Query("UPDATE queue SET last_play=:timestamp, playing_changed=:positionMs WHERE server_id = :serverId AND id=:id")
     void setResumePoint(String serverId, String id, long timestamp, long positionMs);
 
+    /** As {@link #setLastPlay}, for one occurrence of the song: 0 when that row does not hold it. */
+    @Query("UPDATE queue SET last_play=:timestamp WHERE server_id = :serverId AND track_order=:row AND id=:id")
+    int setLastPlayAt(String serverId, int row, String id, long timestamp);
+
+    /** As {@link #setResumePoint}, for one occurrence of the song: 0 when that row does not hold it. */
+    @Query("UPDATE queue SET last_play=:timestamp, playing_changed=:positionMs WHERE server_id = :serverId AND track_order=:row AND id=:id")
+    int setResumePointAt(String serverId, int row, String id, long timestamp, long positionMs);
+
     @Query("SELECT * FROM queue WHERE server_id = :serverId ORDER BY last_play DESC LIMIT 1")
     Queue getLastPlayed(String serverId);
 

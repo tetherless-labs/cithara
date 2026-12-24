@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.gesaracino.cithara.R
+import com.gesaracino.cithara.library.server.SignedInAccount
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.ui.components.CitharaTypography
 import com.gesaracino.cithara.ui.feedback.ActionFeedback
@@ -66,7 +67,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
  * Songs that just left the queue, and where they were, so an undo can put them back. [index] is
  * the first position they held.
  */
-data class QueueRemoval(val songs: List<Child>, val index: Int)
+data class QueueRemoval(val songs: List<Child>, val index: Int, val account: SignedInAccount? = SignedInAccount.current())
 
 /** The part of the available height the queue sheet takes. */
 private const val SHEET_HEIGHT_FRACTION = 0.86f

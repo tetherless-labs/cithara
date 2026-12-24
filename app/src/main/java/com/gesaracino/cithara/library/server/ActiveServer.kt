@@ -40,6 +40,10 @@ data class SignedInAccount(val server: String, val address: String, val user: St
     override fun toString() = "SignedInAccount($server)" // the address and the user name stay out of logs
 
     companion object {
+        /** Whether [asked] is still the account in use (nobody then and nobody now counts too): what was asked for under another one is dropped. */
+        @JvmStatic
+        fun isInUse(asked: SignedInAccount?): Boolean = asked == current()
+
         /** Null when there is no active server, address or user name. */
         fun current(): SignedInAccount? {
             val server = ActiveServer.current()?.takeIf { it.isNotEmpty() } ?: return null

@@ -1157,6 +1157,25 @@
     </plurals>
     <string name="server_edit_discard_title">Renunțați la modificările netrimise?</string>
     <string name="server_edit_discard_confirm">Salvați și renunțați</string>
+    <string name="server_edit_unencrypted_title">Dezactivați criptarea?</string>
+    <string name="server_edit_unencrypted">Conexiunea cu acest server nu va mai fi criptată. Descărcările în așteptare vor folosi și ele conexiunea necriptată.</string>
+    <string name="server_edit_save">Salvați</string>
+    <string name="server_edit_same_library_title">Aceeași bibliotecă?</string>
+    <string name="server_edit_same_library_message">Este aceeași bibliotecă la o adresă nouă? Alegeți „Aceeași bibliotecă” numai dacă sunt aceeași bibliotecă și același cont.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d modificare făcută pe acest telefon nu a ajuns încă la server. Va fi trimisă la această adresă.</item>
+        <item quantity="few">%d modificări făcute pe acest telefon nu au ajuns încă la server. Vor fi trimise la această adresă.</item>
+        <item quantity="other">%d de modificări făcute pe acest telefon nu au ajuns încă la server. Vor fi trimise la această adresă.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Modificările făcute pe acest telefon care nu au ajuns încă la server vor fi trimise la această adresă.</string>
+    <string name="server_edit_same_library_confirm">Aceeași bibliotecă</string>
+    <string name="server_edit_another_library">Altă bibliotecă</string>
+    <string name="server_edit_other_account_title">Alt cont</string>
+    <string name="server_edit_other_account_message">Acesta este alt cont. Este salvat ca server nou, iar acesta rămâne neschimbat.</string>
+    <string name="server_edit_save_as_new">Salvați ca nou</string>
+    <string name="server_edit_discard_unknown">Modificările făcute pe acest telefon care nu au ajuns încă la server vor fi eliminate.</string>
+    <string name="server_edit_exists_title">Server deja salvat</string>
+    <string name="server_edit_exists_message">%1$s are deja această adresă și acest nume de utilizator. Nu s-a modificat nimic.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Modificare în așteptarea sincronizării (%d)</item>
         <item quantity="few">Modificări în așteptarea sincronizării (%d)</item>

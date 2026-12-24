@@ -22,17 +22,18 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
 import androidx.core.view.doOnNextLayout
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.databinding.DialogServerOptionBinding
 import com.gesaracino.cithara.databinding.FragmentLoginServerBinding
 import com.gesaracino.cithara.core.network.NetworkGraph
-import com.gesaracino.cithara.library.outbox.UnsentChanges
 import com.gesaracino.cithara.library.server.ServerIdentity
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.ui.activity.MainActivity
@@ -52,6 +53,7 @@ import com.gesaracino.cithara.viewmodel.ServerViewModel
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.launch
 
 private const val ARG_SINGLE_PAGE_MODE = "single_page_mode"
 private const val ARG_MODE = "mode"
@@ -86,6 +88,10 @@ class LoginServerFragment : Fragment() {
     // Fields are being set by the code, or restored: not something the user typed.
     private var typedByUser = false
     private var saving = false
+
+    // The question about a save that is on screen: it goes with the view, unanswered.
+    private var question: AlertDialog? = null
+    private val editCounts = ServerEditCounts.Source()
 
     // The "Allow access" hint is on screen, so coming back to the form can run the test again.
     private var localNetworkHintShown = false
@@ -149,6 +155,11 @@ class LoginServerFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        // A question left open goes with its screen, unanswered: nothing is written.
+        question?.setOnDismissListener(null)
+        question?.dismiss()
+        question = null
+        saving = false
         typedByUser = false
         _binding = null // release from memory
     }
@@ -639,47 +650,129 @@ class LoginServerFragment : Fragment() {
         // An edited one keeps its original primary key, whatever it is set to.
         val id = if (editing) formViewModel.original?.serverId ?: serverId.orEmpty() else formViewModel.idForNewServer()
         val server = ServerForm.toServer(input, id, System.currentTimeMillis())
-
-        val stored = formViewModel.original
-        if (editing && stored != null && !ServerIdentity.isSameLibraryAfterEdit(stored, server, redirectOrigin)) {
-            // A different library: unsent changes of this server would be deleted. Count first (off the main thread).
-            UnsentChanges.shared.countAsync(server.serverId) { unsent ->
-                if (!isAdded || view == null) return@countAsync
-                if (ServerEditConfirmation.needed(stored, server, unsent, redirectOrigin)) {
-                    confirmDiscard(unsent) { commit(server, signIn, editing) }
-                } else {
-                    commit(server, signIn, editing)
-                }
-            }
-            return
-        }
-        commit(server, signIn, editing)
+        if (editing) saveEdit(server, signIn) else commit(server, signIn, editing = false)
     }
 
-    /** Asks before a save that deletes unsent changes. Cancel returns to the form with nothing saved. */
-    private fun confirmDiscard(unsent: Int, onConfirmed: () -> Unit) {
-        var confirmed = false
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.server_edit_discard_title)
-            .setMessage(resources.getQuantityString(R.plurals.unsent_changes_discarded, unsent, unsent))
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.server_edit_discard_confirm) { _, _ ->
-                confirmed = true
-                onConfirmed()
+    /** Nothing is written before what the edit could mix or delete is counted and, where there is something, asked about. */
+    private fun saveEdit(server: Server, signIn: Boolean) {
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            // The entry as saved now, which may not be the one the form was filled from.
+            val stored = serverViewModel.savedServers()?.firstOrNull { it.serverId == server.serverId }
+                ?: formViewModel.original
+            if (stored == null) {
+                commit(server, signIn, editing = true)
+                return@launch
             }
-            .setOnDismissListener {
-                if (!confirmed) {
-                    saving = false
-                    _binding?.serverSaveSignInButton?.isEnabled = true
-                    _binding?.serverSaveButton?.isEnabled = true
-                }
+            val counts = editCounts.count(context, server.serverId)
+            val decision = ServerEditConfirmation.decide(stored, server, redirectOrigin, counts.downloads, counts.unsent)
+            if (decision.asks) ask(decision, counts.unsent, stored, server, signIn)
+            else commit(server, signIn, editing = true, stored = stored)
+        }
+    }
+
+    /** One dialog for what the save would do. Every way out of it but a button that saves returns to the form. */
+    private fun ask(
+        decision: ServerEditConfirmation.Decision,
+        unsent: Int?,
+        stored: Server,
+        server: Server,
+        signIn: Boolean,
+    ) {
+        var answered = false
+        fun answer(action: () -> Unit) {
+            if (answered) return
+            answered = true
+            action()
+        }
+        val keep = { sameLibrary: Boolean ->
+            answer {
+                commit(server, signIn, editing = true, stored, sameLibrary = sameLibrary, plainHttp = decision.unencrypted)
             }
+        }
+        val addNew = { answer { addAsNew(server, signIn) } }
+
+        val builder = MaterialAlertDialogBuilder(requireContext()).setNegativeButton(android.R.string.cancel, null)
+        val text = when (decision.question) {
+            ServerEditConfirmation.Question.NONE -> {
+                builder.setTitle(R.string.server_edit_unencrypted_title)
+                    .setPositiveButton(R.string.server_edit_save) { _, _ -> keep(false) }
+                null
+            }
+            ServerEditConfirmation.Question.SAME_LIBRARY -> {
+                builder.setTitle(R.string.server_edit_same_library_title)
+                    .setPositiveButton(R.string.server_edit_same_library_confirm) { _, _ -> keep(true) }
+                    .setNeutralButton(R.string.server_edit_another_library) { _, _ -> addNew() }
+                listOfNotNull(
+                    getString(R.string.server_edit_same_library_message),
+                    when {
+                        unsent == null -> getString(R.string.server_edit_same_library_unsent_unknown)
+                        unsent > 0 -> resources.getQuantityString(R.plurals.server_edit_same_library_unsent, unsent, unsent)
+                        else -> null
+                    },
+                ).joinToString("\n\n")
+            }
+            ServerEditConfirmation.Question.OTHER_ACCOUNT -> {
+                builder.setTitle(R.string.server_edit_other_account_title)
+                    .setPositiveButton(R.string.server_edit_save_as_new) { _, _ -> addNew() }
+                getString(R.string.server_edit_other_account_message)
+            }
+            ServerEditConfirmation.Question.DISCARD -> {
+                builder.setTitle(R.string.server_edit_discard_title)
+                    .setPositiveButton(R.string.server_edit_discard_confirm) { _, _ -> keep(false) }
+                if (unsent == null) getString(R.string.server_edit_discard_unknown)
+                else resources.getQuantityString(R.plurals.unsent_changes_discarded, unsent, unsent)
+            }
+        }
+        val unencrypted = getString(R.string.server_edit_unencrypted).takeIf { decision.unencrypted }
+        question = builder
+            .setMessage(listOfNotNull(unencrypted, text).joinToString("\n\n"))
+            .setOnDismissListener { if (!answered) releaseSave() }
             .show()
     }
 
-    private fun commit(server: Server, signIn: Boolean, editing: Boolean) {
+    /** "Another library", or another account: a new entry. The edited one and all that is saved for it stay as they are. */
+    private fun addAsNew(edited: Server, signIn: Boolean) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val entry = edited.copy(serverId = formViewModel.idForNewServer())
+            val existing = serverViewModel.savedServers()
+                ?.firstOrNull { it.serverId != edited.serverId && ServerIdentity.isSameLibrary(it, entry) }
+            if (existing != null) {
+                releaseSave()
+                question = MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.server_edit_exists_title)
+                    .setMessage(getString(R.string.server_edit_exists_message, existing.serverName))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@launch
+            }
+            // The list that opened the form signs in to the entry it is answered with; opened from the app in use,
+            // the main screen has to leave the server in use first.
+            if (signIn && !forResult) PendingServerSignIn.request(entry.serverId)
+            commit(entry, signIn, editing = false)
+        }
+    }
+
+    private fun releaseSave() {
+        saving = false
+        _binding?.serverSaveSignInButton?.isEnabled = true
+        _binding?.serverSaveButton?.isEnabled = true
+    }
+
+    private fun commit(
+        server: Server,
+        signIn: Boolean,
+        editing: Boolean,
+        stored: Server? = null,
+        sameLibrary: Boolean = false,
+        plainHttp: Boolean = false,
+    ) {
         if (editing) {
-            serverViewModel.updateServer(server, redirectOrigin)
+            // Another account or library in the server in use: nothing of it may meet what is playing or listed now.
+            if (stored != null && !ServerIdentity.keepsLibrary(stored, server, redirectOrigin, sameLibrary)) {
+                leaveChangedServer(server.serverId)
+            }
+            serverViewModel.updateServer(server, redirectOrigin, sameLibrary, plainHttp)
             // The server in use is read from the preferences, so they follow the edit. What was recorded about the old
             // address (a redirect, a gateway error) says nothing about the new one.
             if (EditedServerSession.applyIfSignedIn(server)) {
@@ -694,6 +787,13 @@ class LoginServerFragment : Fragment() {
         )
 
         finishWith(server, signIn)
+    }
+
+    private fun leaveChangedServer(id: String) {
+        if (!EditedServerSession.leaveIfSignedIn(requireContext().applicationContext, id)) return
+        NetworkGraph.serverReachability.clearServerProblem()
+        // The main screen ends its part and the list signs in again. Opened by the list, the list does that itself.
+        if (!forResult) PendingServerSignIn.request(id)
     }
 
     @OptIn(UnstableApi::class)

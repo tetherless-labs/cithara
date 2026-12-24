@@ -1162,6 +1162,25 @@
     </plurals>
     <string name="server_edit_discard_title">Abandonner les modifications non envoyées ?</string>
     <string name="server_edit_discard_confirm">Enregistrer et abandonner</string>
+    <string name="server_edit_unencrypted_title">Désactiver le chiffrement ?</string>
+    <string name="server_edit_unencrypted">La connexion à ce serveur ne sera plus chiffrée. Les téléchargements en attente utiliseront aussi la connexion non chiffrée.</string>
+    <string name="server_edit_save">Enregistrer</string>
+    <string name="server_edit_same_library_title">La même bibliothèque ?</string>
+    <string name="server_edit_same_library_message">Est-ce la même bibliothèque à une nouvelle adresse ? Ne choisissez « Même bibliothèque » que si c’est la même bibliothèque et le même compte.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d modification faite sur ce téléphone n’a pas encore atteint le serveur. Elle sera envoyée à cette adresse.</item>
+        <item quantity="many">%d de modifications faites sur ce téléphone n’ont pas encore atteint le serveur. Elles seront envoyées à cette adresse.</item>
+        <item quantity="other">%d modifications faites sur ce téléphone n’ont pas encore atteint le serveur. Elles seront envoyées à cette adresse.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Les modifications faites sur ce téléphone qui n’ont pas encore atteint le serveur seront envoyées à cette adresse.</string>
+    <string name="server_edit_same_library_confirm">Même bibliothèque</string>
+    <string name="server_edit_another_library">Autre bibliothèque</string>
+    <string name="server_edit_other_account_title">Autre compte</string>
+    <string name="server_edit_other_account_message">C’est un autre compte. Il est enregistré comme nouveau serveur, et celui-ci reste tel quel.</string>
+    <string name="server_edit_save_as_new">Ajouter comme nouveau</string>
+    <string name="server_edit_discard_unknown">Les modifications faites sur ce téléphone qui n’ont pas encore atteint le serveur seront abandonnées.</string>
+    <string name="server_edit_exists_title">Serveur déjà enregistré</string>
+    <string name="server_edit_exists_message">%1$s a déjà cette adresse et ce nom d’utilisateur. Rien n’a été modifié.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Modification en attente de synchronisation (%d)</item>
         <item quantity="many">Modifications en attente de synchronisation (%d)</item>

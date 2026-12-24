@@ -1164,6 +1164,25 @@
     </plurals>
     <string name="server_edit_discard_title">Voleu descartar els canvis no enviats?</string>
     <string name="server_edit_discard_confirm">Desa i descarta</string>
+    <string name="server_edit_unencrypted_title">Voleu desactivar el xifratge?</string>
+    <string name="server_edit_unencrypted">La connexió amb aquest servidor deixarà d’estar xifrada. Les baixades en espera també faran servir la connexió sense xifrar.</string>
+    <string name="server_edit_save">Desa</string>
+    <string name="server_edit_same_library_title">La mateixa biblioteca?</string>
+    <string name="server_edit_same_library_message">És la mateixa biblioteca en una adreça nova? Trieu “La mateixa biblioteca” només si són la mateixa biblioteca i el mateix compte.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d canvi fet en aquest telèfon encara no ha arribat al servidor. S’enviarà a aquesta adreça.</item>
+        <item quantity="many">%d de canvis fets en aquest telèfon encara no han arribat al servidor. S’enviaran a aquesta adreça.</item>
+        <item quantity="other">%d canvis fets en aquest telèfon encara no han arribat al servidor. S’enviaran a aquesta adreça.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Els canvis fets en aquest telèfon que encara no han arribat al servidor s’enviaran a aquesta adreça.</string>
+    <string name="server_edit_same_library_confirm">La mateixa biblioteca</string>
+    <string name="server_edit_another_library">Una altra biblioteca</string>
+    <string name="server_edit_other_account_title">Un altre compte</string>
+    <string name="server_edit_other_account_message">Aquest és un altre compte. Es desa com a servidor nou i aquest es queda com està.</string>
+    <string name="server_edit_save_as_new">Desa com a nou</string>
+    <string name="server_edit_discard_unknown">Els canvis fets en aquest telèfon que encara no han arribat al servidor es descartaran.</string>
+    <string name="server_edit_exists_title">El servidor ja està desat</string>
+    <string name="server_edit_exists_message">%1$s ja té aquesta adreça i aquest nom d’usuari. No s’ha canviat res.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Canvi en espera de sincronització (%d)</item>
         <item quantity="many">Canvis en espera de sincronització (%d)</item>

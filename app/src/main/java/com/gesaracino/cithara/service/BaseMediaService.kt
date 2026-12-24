@@ -267,7 +267,19 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     // Registered while the service lives (see QueueRemapSignals); the edit runs in another activity of the same process.
     private val credentialsChangedSignal = Runnable {
-        widgetUpdateHandler.post { if (!serviceDestroyed) refreshQueueCredentials(sessionPlayer) }
+        // Read on the caller's thread, when it happens: with no session left, the queue is not given to another one.
+        val signedOut = ActiveServer.current() == null
+        widgetUpdateHandler.post {
+            if (serviceDestroyed) return@post
+            if (signedOut) endPlayback(sessionPlayer) else refreshQueueCredentials(sessionPlayer)
+        }
+    }
+
+    // As signing out from the screens does.
+    private fun endPlayback(player: Player) {
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
     }
 
     fun updateMediaItems(player: Player, map: (MediaItem) -> MediaItem = { MappingUtil.mapMediaItem(it) }) {

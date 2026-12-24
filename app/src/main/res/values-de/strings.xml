@@ -1122,6 +1122,24 @@
     </plurals>
     <string name="server_edit_discard_title">Nicht gesendete Änderungen verwerfen?</string>
     <string name="server_edit_discard_confirm">Speichern und verwerfen</string>
+    <string name="server_edit_unencrypted_title">Verschlüsselung ausschalten?</string>
+    <string name="server_edit_unencrypted">Die Verbindung zu diesem Server wird nicht mehr verschlüsselt. Wartende Downloads nutzen dann ebenfalls die unverschlüsselte Verbindung.</string>
+    <string name="server_edit_save">Speichern</string>
+    <string name="server_edit_same_library_title">Dieselbe Mediathek?</string>
+    <string name="server_edit_same_library_message">Ist das dieselbe Mediathek unter einer neuen Adresse? Wähle „Dieselbe Mediathek“ nur, wenn es dieselbe Mediathek und dasselbe Konto ist.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d Änderung auf diesem Smartphone hat den Server noch nicht erreicht. Sie wird an diese Adresse gesendet.</item>
+        <item quantity="other">%d Änderungen auf diesem Smartphone haben den Server noch nicht erreicht. Sie werden an diese Adresse gesendet.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Änderungen auf diesem Smartphone, die den Server noch nicht erreicht haben, werden an diese Adresse gesendet.</string>
+    <string name="server_edit_same_library_confirm">Dieselbe Mediathek</string>
+    <string name="server_edit_another_library">Andere Mediathek</string>
+    <string name="server_edit_other_account_title">Anderes Konto</string>
+    <string name="server_edit_other_account_message">Das ist ein anderes Konto. Es wird als neuer Server gespeichert, und dieser bleibt, wie er ist.</string>
+    <string name="server_edit_save_as_new">Als neu speichern</string>
+    <string name="server_edit_discard_unknown">Änderungen auf diesem Smartphone, die den Server noch nicht erreicht haben, werden verworfen.</string>
+    <string name="server_edit_exists_title">Server bereits gespeichert</string>
+    <string name="server_edit_exists_message">%1$s hat bereits diese Adresse und diesen Benutzernamen. Nichts wurde geändert.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Änderung wartet auf Synchronisierung (%d)</item>
         <item quantity="other">Änderungen warten auf Synchronisierung (%d)</item>

@@ -27,6 +27,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.signature.ObjectKey
 import com.gesaracino.cithara.App
+import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.glide.CustomGlideRequest
 import com.gesaracino.cithara.provider.AlbumArtContentProvider
 import com.gesaracino.cithara.repository.DownloadRepository
@@ -64,6 +65,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /**
  * MEDIA-002, discovery for F-03 (SUB-ERR-002, SUB-ERR-004): what a Subsonic error answered with
@@ -122,12 +125,15 @@ class MediaErrorAnswerTest {
         }
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
+        // The saved entry of the server the folder downloads of this test are for.
+        runBlocking(Dispatchers.IO) { AppDatabase.getInstance().serverDao().insert(subsonic.server().copy(serverId = "server-1")) }
         resetDownloadUtil()
         Glide.tearDown()
     }
 
     @After
     fun tearDown() {
+        runBlocking(Dispatchers.IO) { AppDatabase.getInstance().serverDao().delete(subsonic.server().copy(serverId = "server-1")) }
         resetDownloadUtil()
         Glide.tearDown()
         mock.shutdown()

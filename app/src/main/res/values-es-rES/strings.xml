@@ -1226,6 +1226,25 @@
     </plurals>
     <string name="server_edit_discard_title">¿Descartar los cambios sin enviar?</string>
     <string name="server_edit_discard_confirm">Guardar y descartar</string>
+    <string name="server_edit_unencrypted_title">¿Desactivar el cifrado?</string>
+    <string name="server_edit_unencrypted">La conexión con este servidor dejará de estar cifrada. Las descargas en espera también usarán la conexión sin cifrar.</string>
+    <string name="server_edit_save">Guardar</string>
+    <string name="server_edit_same_library_title">¿La misma biblioteca?</string>
+    <string name="server_edit_same_library_message">¿Es la misma biblioteca en una dirección nueva? Elige “La misma biblioteca” solo si son la misma biblioteca y la misma cuenta.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d cambio hecho en este teléfono aún no ha llegado al servidor. Se enviará a esta dirección.</item>
+        <item quantity="many">%d cambios hechos en este teléfono aún no han llegado al servidor. Se enviarán a esta dirección.</item>
+        <item quantity="other">%d cambios hechos en este teléfono aún no han llegado al servidor. Se enviarán a esta dirección.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Los cambios hechos en este teléfono que aún no han llegado al servidor se enviarán a esta dirección.</string>
+    <string name="server_edit_same_library_confirm">La misma biblioteca</string>
+    <string name="server_edit_another_library">Otra biblioteca</string>
+    <string name="server_edit_other_account_title">Otra cuenta</string>
+    <string name="server_edit_other_account_message">Esta es otra cuenta. Se guarda como un servidor nuevo y este se queda como está.</string>
+    <string name="server_edit_save_as_new">Guardar como nuevo</string>
+    <string name="server_edit_discard_unknown">Los cambios hechos en este teléfono que aún no han llegado al servidor se descartarán.</string>
+    <string name="server_edit_exists_title">El servidor ya está guardado</string>
+    <string name="server_edit_exists_message">%1$s ya tiene esta dirección y este nombre de usuario. No se ha cambiado nada.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Cambio pendiente de sincronizar (%d)</item>
         <item quantity="many">Cambios pendientes de sincronizar (%d)</item>

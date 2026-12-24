@@ -1139,6 +1139,24 @@
     </plurals>
     <string name="server_edit_discard_title">Discard unsent changes?</string>
     <string name="server_edit_discard_confirm">Save and discard</string>
+    <string name="server_edit_unencrypted_title">Turn off encryption?</string>
+    <string name="server_edit_unencrypted">The connection to this server will no longer be encrypted. Waiting downloads will use the unencrypted connection too.</string>
+    <string name="server_edit_save">Save</string>
+    <string name="server_edit_same_library_title">Same library?</string>
+    <string name="server_edit_same_library_message">Is this the same library at a new address? Choose “Same library” only if it is the same library and the same account.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d change made on this phone hasn’t reached the server yet. It will be sent to this address.</item>
+        <item quantity="other">%d changes made on this phone haven’t reached the server yet. They will be sent to this address.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Changes made on this phone that haven’t reached the server yet will be sent to this address.</string>
+    <string name="server_edit_same_library_confirm">Same library</string>
+    <string name="server_edit_another_library">Another library</string>
+    <string name="server_edit_other_account_title">Another account</string>
+    <string name="server_edit_other_account_message">This is another account. It is saved as a new server, and this one stays as it is.</string>
+    <string name="server_edit_save_as_new">Save as new</string>
+    <string name="server_edit_discard_unknown">Changes made on this phone that haven’t reached the server yet will be discarded.</string>
+    <string name="server_edit_exists_title">Server already saved</string>
+    <string name="server_edit_exists_message">%1$s already has this address and user name. Nothing was changed.</string>
 
     <!-- Changes waiting to sync: the count row, the list, its rows and what Retry and Discard say -->
     <plurals name="pending_changes_count">

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.annotation.VisibleForTesting;
 import androidx.media3.common.util.UnstableApi;
@@ -31,6 +32,8 @@ import androidx.media3.exoplayer.offline.DownloadNotificationHelper;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.diagnostics.ServerLogDataSource;
 import com.gesaracino.cithara.library.server.ActiveServer;
+import com.gesaracino.cithara.library.server.ServerIdentity;
+import com.gesaracino.cithara.model.Server;
 import com.gesaracino.cithara.model.Download;
 import com.gesaracino.cithara.repository.DownloadRepository;
 import com.gesaracino.cithara.service.DownloaderManager;
@@ -95,15 +98,11 @@ public final class DownloadUtil {
             CookieManager cookieManager = new CookieManager();
             cookieManager.setCookiePolicy(CookiePolicy.ACCEPT_ORIGINAL_SERVER);
             CookieHandler.setDefault(cookieManager);
-            DataSource.Factory serverHttpFactory = new DefaultHttpDataSource
-                    .Factory()
-                    .setAllowCrossProtocolRedirects(true);
-            // Requests to the signed-in server that need its custom headers go through OkHttp,
-            // which re-checks the host on every redirect; see CustomHeadersDataSource.
-            DataSource.Factory headersFactory = new CustomHeadersDataSource.Factory(
-                    serverHttpFactory,
-                    new OkHttpDataSource.Factory(buildCustomHeadersHttpClient()),
-                    url -> !ServerHeaders.getHeadersForActiveServer(url).isEmpty());
+            // OkHttp, not DefaultHttpDataSource: its network interceptors see every redirect step, so each one is
+            // checked (MediaRedirects) and gets the server's headers only at the server. The user agent stays the
+            // one HttpURLConnection sent: servers tell players apart by it.
+            DataSource.Factory headersFactory = new OkHttpDataSource.Factory(buildMediaHttpClient())
+                    .setUserAgent(System.getProperty("http.agent"));
             // The media guard sits above the server log: a Subsonic error sent in place of the audio
             // is refused before any byte reaches the player, the streaming cache or a download.
             // Radio has its own factory below and does not pass through it.
@@ -114,19 +113,20 @@ public final class DownloadUtil {
     }
 
     /**
-     * The OkHttp client behind {@link CustomHeadersDataSource}, with the same timeouts as
-     * {@link DefaultHttpDataSource} and the client certificate, if one is set up.
+     * The OkHttp client of songs and downloads, with the same timeouts as {@link DefaultHttpDataSource} and the
+     * client certificate, if one is set up.
      *
-     * <p>HTTP/1.1 only, as {@link DefaultHttpDataSource}: over HTTP/2, a reconnect by
-     * {@link StallDetectingDataSource} would share the stuck connection.
+     * <p>HTTP/1.1 only: over HTTP/2, a reconnect by {@link StallDetectingDataSource} would share the stuck
+     * connection.
      */
     @VisibleForTesting
-    static OkHttpClient buildCustomHeadersHttpClient() {
+    static OkHttpClient buildMediaHttpClient() {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .protocols(Collections.singletonList(Protocol.HTTP_1_1))
                 .connectTimeout(DefaultHttpDataSource.DEFAULT_CONNECT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
                 .readTimeout(DefaultHttpDataSource.DEFAULT_READ_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-                .addNetworkInterceptor(ServerHeaders.createInterceptor());
+                .addNetworkInterceptor(ServerHeaders.createInterceptor())
+                .addNetworkInterceptor(MediaRedirects.interceptor);
         if (ClientCertManager.INSTANCE.getSslSocketFactory() != null) {
             builder.sslSocketFactory(ClientCertManager.INSTANCE.getSslSocketFactory(),
                     ClientCertManager.INSTANCE.getTrustManager());
@@ -271,9 +271,10 @@ public final class DownloadUtil {
     }
 
     /**
-     * The active server's credentials changed (a sign-in, a password change, a saved server form): its
-     * waiting downloads are rebuilt with the credentials now, the queued ones the gate held and the failed
-     * ones (E-03). Reads the database: call it off the main thread. Returns how many were rebuilt or sent.
+     * The active server accepted a sign-in: its waiting downloads are rebuilt with the credentials now, the
+     * queued ones the gate held and the failed ones; a saved server form goes through
+     * {@link #followServerEdit}. Reads the database: call it off the main thread. Returns how many were
+     * rebuilt or sent.
      */
     public static int refreshDownloadCredentials(Context context) {
         String server = ActiveServer.current();
@@ -283,6 +284,26 @@ public final class DownloadUtil {
         if (!waiting) return 0;
         int rebuilt = getDownloadTracker(context).refreshQueuedCredentials(server);
         return rebuilt + retryFailedDownloads(context);
+    }
+
+    /**
+     * The server form saved an edit: the entry's waiting and failed downloads follow, built from the saved entry and
+     * not from the session, so also for a server that is not signed in. Only when the edit keeps the library and the
+     * entry has a password; otherwise each request stays as it was. An {@code https} request follows to {@code http}
+     * only when the person agreed to it. Reads the database: not on the main thread.
+     * Returns how many were rebuilt or sent.
+     */
+    public static int followServerEdit(Context context, Server old, Server edited, @Nullable String redirectOrigin,
+                                       boolean sameLibraryConfirmed, boolean plainHttpAllowed) {
+        if (edited.getPassword().isEmpty()
+                || !ServerIdentity.keepsLibrary(old, edited, redirectOrigin, sameLibraryConfirmed)) return 0;
+        String server = edited.getServerId();
+        boolean waiting = new DownloadRepository().getFailedDownloads().stream()
+                .anyMatch(row -> server.equals(row.getServerId()));
+        if (!waiting) return 0;
+        int sent = getDownloadTracker(context).followServerEdit(old, edited, plainHttpAllowed);
+        if (sent > 0 && server.equals(ActiveServer.current())) DownloadRetryWork.cancel(context);
+        return sent;
     }
 
     /**
@@ -325,6 +346,11 @@ public final class DownloadUtil {
         if (server != null && !server.isEmpty()) DownloadRetryWork.outageEnded(server);
         DownloadGate.refresh(context);
         retryFailedDownloads(context);
+    }
+
+    /** Removes what the download storage holds under this key. */
+    public static void removeStoredData(Context context, String key) {
+        getDownloadCache(context).removeResource(key);
     }
 
     private static synchronized Cache getDownloadCache(Context context) {

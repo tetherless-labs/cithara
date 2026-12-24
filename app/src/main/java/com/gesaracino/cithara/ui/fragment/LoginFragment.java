@@ -49,6 +49,7 @@ import com.gesaracino.cithara.ui.server.ServerListViewModel;
 import com.gesaracino.cithara.ui.server.ServerStatus;
 import com.gesaracino.cithara.ui.server.ServerStatusFormat;
 import com.gesaracino.cithara.ui.server.ServerSignIn;
+import com.gesaracino.cithara.ui.server.SignedInSession;
 import com.gesaracino.cithara.ui.server.SignInCallback;
 import com.gesaracino.cithara.core.network.ConnectionStatus;
 import com.gesaracino.cithara.core.network.NetworkGraph;
@@ -173,6 +174,12 @@ public class LoginFragment extends Fragment implements ServerCardAdapter.Listene
             }
         });
 
+        loginViewModel.getSignInRequest().observe(getViewLifecycleOwner(), id -> {
+            if (id == null) return;
+            loginViewModel.requestSignIn(null);
+            signInToSaved(id);
+        });
+
         loginViewModel.getLoginSucceeded().observe(getViewLifecycleOwner(), succeeded -> {
             if (!Boolean.TRUE.equals(succeeded)) return;
             loginViewModel.setLoginSucceeded(false);
@@ -286,6 +293,10 @@ public class LoginFragment extends Fragment implements ServerCardAdapter.Listene
         // The form answers with the id only (no password in the Intent): the saved row is read from the table.
         String savedId = data.getStringExtra(LoginActivity.RESULT_SERVER_ID);
         if (savedId == null || !data.getBooleanExtra(LoginActivity.RESULT_SIGN_IN, false)) return;
+        signInToSaved(savedId);
+    }
+
+    private void signInToSaved(@NonNull String savedId) {
         serverLookup.accept(savedId, saved -> {
             // Not found: nothing to sign in to; the list shows whatever is saved.
             if (saved != null) onMainThread(() -> signIn(saved));
@@ -425,16 +436,23 @@ public class LoginFragment extends Fragment implements ServerCardAdapter.Listene
 
     /** The answer of a sign-in to {@code server}, for the token sign-in and for the one the user agreed to. */
     private SignInCallback signInCallback(Server server) {
+        final long askedIn = SignedInSession.endedCount();
         return new SignInCallback(
                 server.getServerId(),
                 lastUsedServer,
                 () -> onMainThread(() -> {
                     listViewModel.setSigningIn(null);
+                    // The session this sign-in was asked in has ended meanwhile: its answer changes nothing.
+                    if (askedIn != SignedInSession.endedCount()) return;
                     com.gesaracino.cithara.library.LibraryGraph.onOutboxAuthenticated(server.getServerId());
                     new PlaylistRepository().refreshAllPlaylists();
                     loginViewModel.setLoginSucceeded(true);
                 }),
                 (exception, status) -> onMainThread(() -> {
+                    if (askedIn != SignedInSession.endedCount()) {
+                        listViewModel.setSigningIn(null);
+                        return;
+                    }
                     resetServerPreference();
 
                     listViewModel.setSigningIn(null);
@@ -444,7 +462,10 @@ public class LoginFragment extends Fragment implements ServerCardAdapter.Listene
                     showSignInFailure(server, status);
                 }),
                 NetworkGraph::isDeviceConnected,
-                refusal -> onMainThread(() -> askPasswordConsent(server, refusal)));
+                refusal -> onMainThread(() -> {
+                    if (askedIn != SignedInSession.endedCount()) listViewModel.setSigningIn(null);
+                    else askPasswordConsent(server, refusal);
+                }));
     }
 
     // The answer of a sign-in may come from any thread (see SignInNegotiator); the screen and its

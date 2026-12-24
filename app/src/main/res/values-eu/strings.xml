@@ -1141,6 +1141,24 @@
     </plurals>
     <string name="server_edit_discard_title">Bidali gabeko aldaketak baztertu?</string>
     <string name="server_edit_discard_confirm">Gorde eta baztertu</string>
+    <string name="server_edit_unencrypted_title">Zifratzea desaktibatu?</string>
+    <string name="server_edit_unencrypted">Zerbitzari honekiko konexioa ez da aurrerantzean zifratuko. Zain dauden deskargek ere zifratu gabeko konexioa erabiliko dute.</string>
+    <string name="server_edit_save">Gorde</string>
+    <string name="server_edit_same_library_title">Liburutegi bera?</string>
+    <string name="server_edit_same_library_message">Liburutegi bera da, helbide berri batean? Aukeratu “Liburutegi bera” liburutegia eta kontua berak badira soilik.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">Telefono honetan egindako %d aldaketa ez da oraindik zerbitzarira iritsi. Helbide honetara bidaliko da.</item>
+        <item quantity="other">Telefono honetan egindako %d aldaketa ez dira oraindik zerbitzarira iritsi. Helbide honetara bidaliko dira.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Telefono honetan egin eta oraindik zerbitzarira iritsi ez diren aldaketak helbide honetara bidaliko dira.</string>
+    <string name="server_edit_same_library_confirm">Liburutegi bera</string>
+    <string name="server_edit_another_library">Beste liburutegi bat</string>
+    <string name="server_edit_other_account_title">Beste kontu bat</string>
+    <string name="server_edit_other_account_message">Hau beste kontu bat da. Zerbitzari berri gisa gordeko da, eta hau dagoen bezala geratuko da.</string>
+    <string name="server_edit_save_as_new">Gorde berri gisa</string>
+    <string name="server_edit_discard_unknown">Telefono honetan egin eta oraindik zerbitzarira iritsi ez diren aldaketak baztertu egingo dira.</string>
+    <string name="server_edit_exists_title">Zerbitzaria dagoeneko gordeta dago</string>
+    <string name="server_edit_exists_message">%1$s zerbitzariak helbide eta erabiltzaile-izen hauek ditu jada. Ez da ezer aldatu.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Sinkronizatzeko zain dagoen aldaketa (%d)</item>
         <item quantity="other">Sinkronizatzeko zain dauden aldaketak (%d)</item>

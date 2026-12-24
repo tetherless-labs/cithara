@@ -34,7 +34,6 @@ import androidx.navigation.NavOptions;
 import androidx.navigation.fragment.NavHostFragment;
 
 import com.gesaracino.cithara.R;
-import com.gesaracino.cithara.diagnostics.ServerLog;
 import com.gesaracino.cithara.databinding.ActivityMainBinding;
 import com.gesaracino.cithara.helper.ThemeHelper;
 import com.gesaracino.cithara.core.network.NetworkGraph;
@@ -69,7 +68,6 @@ import com.gesaracino.cithara.util.ConnectionUtil;
 import com.gesaracino.cithara.util.Preferences;
 import com.gesaracino.cithara.viewmodel.MainViewModel;
 import com.gesaracino.cithara.viewmodel.RatingViewModel;
-import com.gesaracino.cithara.util.FavoriteRegistry;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.navigation.NavigationView;
@@ -297,6 +295,17 @@ public class MainActivity extends BaseActivity implements ActionFeedback.Overlay
         // local-network permission request, which is answered before onResume.
         if (ConnectionUtil.isPingDeferred()) pingServer();
         toggleNavigationDrawerLockOnOrientationChange();
+        signInToAddedServer();
+    }
+
+    // The server form added an entry and was asked to sign in to it, or changed the account of the one in use: leave
+    // the server, then the list signs in.
+    private void signInToAddedServer() {
+        String added = com.gesaracino.cithara.ui.login.PendingServerSignIn.take();
+        if (added == null) return;
+        quit();
+        // Asked after quit(), which drops the view models.
+        new ViewModelProvider(this).get(com.gesaracino.cithara.viewmodel.LoginViewModel.class).requestSignIn(added);
     }
 
     @Override
@@ -730,34 +739,13 @@ public class MainActivity extends BaseActivity implements ActionFeedback.Overlay
     }
 
     public void quit() {
-        com.gesaracino.cithara.lan.LanRemoteSession.disconnect();
-        stopService(new Intent(this, com.gesaracino.cithara.lan.LanReceiverService.class));
-        // resetUserSession clears the server preference, so capture the server being left first:
+        // Ending the session clears the server preference, so capture the server being left first:
         // the reset clears that server's saved queue, not another's.
         final String leavingServer = com.gesaracino.cithara.library.server.ActiveServer.current();
-        resetUserSession();
+        com.gesaracino.cithara.ui.server.SignedInSession.end(this);
         resetMusicSession(leavingServer);
         resetViewModel();
         goToLogin();
-    }
-
-    private void resetUserSession() {
-        FavoriteRegistry.clear();
-
-        PlaylistRepository.resetKeptSync();
-        Preferences.setSessionUnverified(false);
-        Preferences.setServerId(null);
-        Preferences.setSalt(null);
-        Preferences.setToken(null);
-        Preferences.setPassword(null);
-        Preferences.setServer(null);
-        Preferences.setUser(null);
-        Preferences.setClientCert(null);
-        Preferences.setCustomHeaders(null);
-        // The server log belongs to the account: signing out deletes it.
-        ServerLog.clear();
-        // Global preferences (playback speed, skip silence, data saving, starred sync) belong to the
-        // device, not to the account: signing out or switching server leaves them as the user set them.
     }
 
     /** Resets the music session and clears the saved queue of the active server. */

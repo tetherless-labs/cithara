@@ -29,9 +29,13 @@ import androidx.media3.exoplayer.offline.DownloadService;
 import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.server.ActiveServer;
+import com.gesaracino.cithara.library.server.ServerIdentity;
+import com.gesaracino.cithara.model.Server;
 import com.gesaracino.cithara.repository.DownloadRepository;
+import com.gesaracino.cithara.repository.ServerRepository;
 import com.gesaracino.cithara.subsonic.media.MediaAnswerCheck;
 import com.gesaracino.cithara.subsonic.media.MediaAnswerException;
+import com.gesaracino.cithara.subsonic.media.MediaUrlFactory;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
 import com.gesaracino.cithara.util.DownloadArtwork;
 import com.gesaracino.cithara.util.DownloadIds;
@@ -41,6 +45,7 @@ import com.gesaracino.cithara.util.MusicUtil;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -179,7 +184,8 @@ public class DownloaderManager {
         MusicUtil.applyTranscodedDownloadMetadata(download);
         download.setDownloadUri(mediaItem.requestMetadata.mediaUri.toString());
         // Marked before the send so a completion racing this call cannot leave the id behind.
-        DownloadRequest request = buildDownloadRequest(mediaItem, download.getServerId());
+        // The address of a waiting download's row is kept as the key of its file, but may hold an earlier secret.
+        DownloadRequest request = withFreshCredentials(buildDownloadRequest(mediaItem, download.getServerId()));
         requested.add(request.id);
         insertDatabase(download);
         return request;
@@ -192,6 +198,16 @@ public class DownloaderManager {
      * foreground later, where the same refusal crashed the app.
      */
     public boolean download(MediaItem mediaItem, com.gesaracino.cithara.model.Download download) {
+        List<Download> unfinished = unfinished();
+        DownloadRequest request = start(mediaItem, download);
+        if (request == null) return false;
+        dropReplacedData(Collections.singletonList(request), unfinished);
+        return true;
+    }
+
+    /** Prepares the download and hands it to the service; null when the service could not be started. */
+    @Nullable
+    private DownloadRequest start(MediaItem mediaItem, com.gesaracino.cithara.model.Download download) {
         DownloadRequest request = prepare(mediaItem, download);
         try {
             DownloadService.sendAddDownload(context, DownloaderService.class, request, true);
@@ -199,9 +215,64 @@ public class DownloaderManager {
             requested.remove(request.id);
             deleteDatabase(download.getServerId(), mediaItem.mediaId);
             Log.w(TAG, "Download service not started for " + mediaItem.mediaId, e);
-            return false;
+            return null;
         }
-        return true;
+        return request;
+    }
+
+    /** The downloads that are not completed or being removed, as they are before new requests reach the manager. */
+    private List<Download> unfinished() {
+        List<Download> found = indexed(Download.STATE_QUEUED, Download.STATE_STOPPED, Download.STATE_DOWNLOADING,
+                Download.STATE_FAILED, Download.STATE_RESTARTING);
+        return found != null ? found : Collections.emptyList();
+    }
+
+    /** The downloads of the index in one of {@code states}, all of them without any; null when not read whole. */
+    @Nullable
+    private List<Download> indexed(@Download.State int... states) {
+        List<Download> found = new ArrayList<>();
+        try (DownloadCursor cursor = downloadIndex.getDownloads(states)) {
+            while (cursor.moveToNext()) found.add(cursor.getDownload());
+        } catch (IOException e) {
+            Log.w(TAG, "Earlier downloads not read", e);
+            return null;
+        }
+        return found;
+    }
+
+    /**
+     * A song asked for again whose request is stored under another key than its {@code unfinished} one (another
+     * address or user, say): what was stored of it under the earlier key would stay for good, so it is removed. A
+     * completed download is left as it is, also one of another entry that has the same key.
+     */
+    private void dropReplacedData(List<DownloadRequest> requests, List<Download> unfinished) {
+        Map<String, String> keys = new java.util.HashMap<>();
+        for (DownloadRequest request : requests) keys.put(request.id, cacheKey(request));
+        Map<String, String> replaced = new java.util.HashMap<>(); // request id, its earlier key
+        for (Download earlier : unfinished) {
+            String key = keys.get(earlier.request.id);
+            String earlierKey = cacheKey(earlier.request);
+            if (key != null && !key.equals(earlierKey)) replaced.put(earlier.request.id, earlierKey);
+        }
+        if (replaced.isEmpty()) return;
+        // The index can hold thousands: it is read whole only now, once for all the songs.
+        List<Download> every = indexed();
+        if (every == null) return;
+        // Two entries of one account can build the same address, and then their downloads share what is stored.
+        Map<String, Set<String>> holders = new java.util.HashMap<>();
+        for (Download download : every) {
+            holders.computeIfAbsent(cacheKey(download.request), key -> new HashSet<>()).add(download.request.id);
+        }
+        replaced.forEach((id, earlierKey) -> {
+            // Asked by id: the manager may hold the new request of this song already, or still the earlier one.
+            Set<String> others = new HashSet<>(holders.getOrDefault(earlierKey, Collections.emptySet()));
+            others.remove(id);
+            if (others.isEmpty()) DownloadUtil.removeStoredData(context, earlierKey);
+        });
+    }
+
+    private static String cacheKey(DownloadRequest request) {
+        return request.customCacheKey != null ? request.customCacheKey : request.uri.toString();
     }
 
     /**
@@ -214,7 +285,9 @@ public class DownloaderManager {
     public int download(List<MediaItem> mediaItems, List<com.gesaracino.cithara.model.Download> downloads) {
         if (mediaItems.isEmpty()) return 0;
 
-        if (!download(mediaItems.get(0), downloads.get(0))) return 0;
+        List<Download> unfinished = unfinished();
+        DownloadRequest first = start(mediaItems.get(0), downloads.get(0));
+        if (first == null) return 0;
 
         List<DownloadRequest> requests = new ArrayList<>();
         for (int counter = 1; counter < mediaItems.size(); counter++) {
@@ -226,6 +299,10 @@ public class DownloaderManager {
                 Log.w(TAG, "Download not queued for " + mediaItem.mediaId, e);
             }
         }
+
+        List<DownloadRequest> all = new ArrayList<>(requests);
+        all.add(first);
+        dropReplacedData(all, unfinished);
 
         if (!requests.isEmpty()) {
             // DownloadManager is only safe to call on its application thread.
@@ -386,7 +463,7 @@ public class DownloaderManager {
             // the gate holds the downloads; the sign-in sends them again with the credentials then (P3-D-03). No retry
             // of its own: asking again with the same credentials cannot work.
             downloads.put(download.request.id, download);
-            reportAuthRefusal(parsed.getServerId());
+            reportAuthRefusalOfTheSavedAccount(parsed.getServerId(), download.request.uri);
         } else if (isRefusedAnswer(cause)) {
             if (parsed != null) getDownloadRepository().deleteFailed(parsed.getServerId(), parsed.getSongId());
             downloads.remove(download.request.id);
@@ -424,6 +501,38 @@ public class DownloaderManager {
             if (current.getCause() == current) break;
         }
         return false;
+    }
+
+    /**
+     * Tells the sign-in state of a refusal of a request of the saved entry. One of an earlier address or user of the
+     * entry, or of an entry that cannot be read, is not told: signing in to the account in use would not change it, and
+     * would be asked for again at each try.
+     */
+    private static void reportAuthRefusalOfTheSavedAccount(String serverId, Uri address) {
+        ServerRepository servers = new ServerRepository();
+        // Off the main thread, after a save of the form that is still running.
+        ServerRepository.afterSaves(() -> {
+            if (isOfEntry(savedEntry(servers, serverId), address)) reportAuthRefusal(serverId);
+        });
+    }
+
+    /** The saved entry of this server; null when there is none or it cannot be read. */
+    @Nullable
+    private static Server savedEntry(ServerRepository servers, String serverId) {
+        try {
+            return servers.getSavedEntry(serverId);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Saved server not read: " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /**
+     * True only when the request is of the saved entry's address and user. With no entry to compare with, whose it is
+     * cannot be established, and it is treated as not the entry's (ADR-004 004-5).
+     */
+    private static boolean isOfEntry(@Nullable Server entry, Uri address) {
+        return entry != null && ServerIdentity.isMediaAddressOf(address.toString(), entry.getAddress(), entry.getUsername());
     }
 
     private static void reportAuthRefusal(String serverId) {
@@ -488,6 +597,8 @@ public class DownloaderManager {
      * Sends this server's failed downloads again: each one's own request, with its
      * {@code <serverId>|<songId>} id, which Media3 takes as a restart of the failed download. The
      * first goes through the service, which starts it if needed; the rest go to the manager at once.
+     * One of an earlier address or user of the entry, or of an entry that cannot be read, stays failed: it is not sent
+     * again by itself.
      * Returns how many were sent. The download gate decides whether they run now or keep waiting
      * (offline, sign-in needed, Wi-Fi only on a metered network).
      */
@@ -496,29 +607,76 @@ public class DownloaderManager {
         // all (a failure from before rows were kept, a refused song) is dropped from Media3's index, so
         // nothing is downloaded behind the person's back; one whose row is no longer state 0 is left alone.
         // Reads the table: never on the main thread.
-        Map<String, Integer> rowStates = new java.util.HashMap<>();
-        for (com.gesaracino.cithara.model.Download row : getDownloadRepository().getEveryDownload(serverId)) {
-            rowStates.put(row.getId(), row.getDownloadState());
-        }
+        Map<String, Integer> rowStates = rowStates(serverId);
+        Server entry = savedEntry(new ServerRepository(), serverId);
         List<DownloadRequest> requests = new ArrayList<>();
         List<String> orphans = new ArrayList<>();
-        for (Download download : downloads.values()) {
-            if (download.state != Download.STATE_FAILED) continue;
-            DownloadIds.Parsed parsed = DownloadIds.parse(download.request.id);
-            if (parsed == null || !parsed.getServerId().equals(serverId)) continue;
-            Integer rowState = rowStates.get(parsed.getSongId());
+        for (Download download : failedDownloads(serverId)) {
+            Integer rowState = rowStates.get(DownloadIds.parse(download.request.id).getSongId());
             if (rowState == null) {
                 if (!requested.contains(download.request.id)) orphans.add(download.request.id);
                 continue;
             }
-            if (rowState != 0) continue;
+            if (rowState != 0 || !isOfEntry(entry, download.request.uri)) continue;
             // Already sent again (by the reconnect hook, say): not twice.
             if (requested.contains(download.request.id)) continue;
             requests.add(withFreshCredentials(download.request));
         }
         dropOrphans(orphans);
-        if (requests.isEmpty()) return 0;
+        send(requests);
+        return requests.size();
+    }
 
+    /**
+     * After an edit of a server that keeps its library: the waiting and failed downloads of the old entry go to the
+     * saved entry's address with its sign-in data, whether or not that server is signed in. Each keeps its id and the
+     * cache key of its file; a running one ends where it was sent. Reads the index and the table: not on the main
+     * thread. Returns how many were rebuilt or sent.
+     */
+    public int followServerEdit(Server old, Server edited, boolean plainHttpAllowed) {
+        Map<String, String> params = App.getSubsonicClientInstance(edited).getParams();
+        UnaryOperator<Uri> toEntry = uri -> {
+            String moved = ServerIdentity.movedMediaAddress(uri.toString(), old, edited, plainHttpAllowed);
+            return moved == null ? uri : Uri.parse(MediaUrlFactory.withCredentials(moved, params));
+        };
+        String serverId = edited.getServerId();
+        List<DownloadRequest> queued = rebuiltQueued(serverId, toEntry);
+        add(queued);
+
+        Map<String, Integer> rowStates = rowStates(serverId);
+        List<DownloadRequest> failed = new ArrayList<>();
+        for (Download download : failedDownloads(serverId)) {
+            Integer rowState = rowStates.get(DownloadIds.parse(download.request.id).getSongId());
+            if (rowState == null || rowState != 0) continue;
+            if (ServerIdentity.movedMediaAddress(download.request.uri.toString(), old, edited, plainHttpAllowed) == null) continue;
+            // Also one already sent again: this request replaces it.
+            failed.add(withAddress(download.request, toEntry));
+        }
+        send(failed);
+        return queued.size() + failed.size();
+    }
+
+    private static Map<String, Integer> rowStates(String serverId) {
+        Map<String, Integer> rowStates = new java.util.HashMap<>();
+        for (com.gesaracino.cithara.model.Download row : getDownloadRepository().getEveryDownload(serverId)) {
+            rowStates.put(row.getId(), row.getDownloadState());
+        }
+        return rowStates;
+    }
+
+    private static List<Download> failedDownloads(String serverId) {
+        List<Download> failed = new ArrayList<>();
+        for (Download download : downloads.values()) {
+            if (download.state != Download.STATE_FAILED) continue;
+            DownloadIds.Parsed parsed = DownloadIds.parse(download.request.id);
+            if (parsed != null && parsed.getServerId().equals(serverId)) failed.add(download);
+        }
+        return failed;
+    }
+
+    /** Restarts failed downloads: the first through the service, which starts it if needed, the rest at once. */
+    private void send(List<DownloadRequest> requests) {
+        if (requests.isEmpty()) return;
         List<DownloadRequest> viaManager = requests;
         try {
             DownloadService.sendAddDownload(context, DownloaderService.class, requests.get(0), true);
@@ -528,19 +686,22 @@ public class DownloaderManager {
             Log.w(TAG, "Download service not started for the retry", e);
         }
         for (DownloadRequest request : requests) requested.add(request.id);
+        add(new ArrayList<>(viaManager));
+    }
 
-        List<DownloadRequest> rest = new ArrayList<>(viaManager);
-        if (!rest.isEmpty()) {
-            Runnable addAll = () -> {
-                for (DownloadRequest request : rest) downloadManager.addDownload(request);
-            };
-            if (Looper.myLooper() == downloadManager.getApplicationLooper()) {
-                addAll.run();
-            } else {
-                new Handler(downloadManager.getApplicationLooper()).post(addAll);
-            }
+    /** Hands requests to the manager, on its own thread. */
+    private void add(List<DownloadRequest> requests) {
+        if (requests.isEmpty()) return;
+        Runnable addAll = () -> {
+            // A queued download has no stop reason (Media3 forbids one), so the plain add keeps its state.
+            for (DownloadRequest request : requests) downloadManager.addDownload(request);
+        };
+        Looper looper = downloadManager.getApplicationLooper();
+        if (looper == null || Looper.myLooper() == looper) {
+            addAll.run();
+        } else {
+            new Handler(looper).post(addAll);
         }
-        return requests.size();
     }
 
     /**
@@ -552,44 +713,44 @@ public class DownloaderManager {
      * Returns how many were rebuilt.
      */
     public int refreshQueuedCredentials(String serverId) {
+        List<DownloadRequest> requests = rebuiltQueued(serverId, credentialRefresher);
+        add(requests);
+        return requests.size();
+    }
+
+    /** The queued requests of this server that {@code address} changes, rebuilt. */
+    private List<DownloadRequest> rebuiltQueued(String serverId, UnaryOperator<Uri> address) {
         List<DownloadRequest> requests = new ArrayList<>();
         try (DownloadCursor queued = downloadIndex.getDownloads(Download.STATE_QUEUED)) {
             while (queued.moveToNext()) {
                 Download download = queued.getDownload();
                 DownloadIds.Parsed parsed = DownloadIds.parse(download.request.id);
                 if (parsed == null || !parsed.getServerId().equals(serverId)) continue;
-                DownloadRequest fresh = withFreshCredentials(download.request);
+                DownloadRequest fresh = withAddress(download.request, address);
                 if (fresh == download.request) continue;
                 requests.add(fresh);
             }
         } catch (IOException e) {
             Log.w(TAG, "Queued downloads not read for the credentials", e);
-            return 0;
         }
-        if (requests.isEmpty()) return 0;
-        Runnable addAll = () -> {
-            // A queued download has no stop reason (Media3 forbids one), so the plain add keeps its state.
-            for (DownloadRequest request : requests) downloadManager.addDownload(request);
-        };
-        Looper looper = downloadManager.getApplicationLooper();
-        if (looper == null || Looper.myLooper() == looper) {
-            addAll.run();
-        } else {
-            new Handler(looper).post(addAll);
-        }
-        return requests.size();
+        return requests;
+    }
+
+    /** The request with the credentials of the session now, when it is of the session's server and user. */
+    private static DownloadRequest withFreshCredentials(DownloadRequest request) {
+        return withAddress(request, credentialRefresher);
     }
 
     /**
-     * The request with the credentials of the session now. The queued request carries the token it was
-     * built with, which a changed password or a new sign-in makes useless, and Media3 keeps the address
-     * of a failed download when the same id is added again, unless the new request has another. The
-     * address is the cache key of the stored file (the player finds a downloaded song by it), so the
-     * request keeps the key it had: the first address, whatever the token in the one it is sent to.
+     * The request sent to another address. The queued request carries the token it was built with, which a changed
+     * password or a new sign-in makes useless, and Media3 keeps the address of a failed download when the same id is
+     * added again, unless the new request has another. The address is the cache key of the stored file (the player
+     * finds a downloaded song by it), so the request keeps the key it had: the first address, whatever the address
+     * and token it is sent to now.
      */
-    private static DownloadRequest withFreshCredentials(DownloadRequest request) {
+    private static DownloadRequest withAddress(DownloadRequest request, UnaryOperator<Uri> address) {
         try {
-            Uri fresh = credentialRefresher.apply(request.uri);
+            Uri fresh = address.apply(request.uri);
             if (fresh == null || fresh.equals(request.uri)) return request;
             return new DownloadRequest.Builder(request.id, fresh)
                     .setMimeType(request.mimeType)

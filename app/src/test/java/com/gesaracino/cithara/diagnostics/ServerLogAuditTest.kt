@@ -14,6 +14,14 @@ class ServerLogAuditTest {
 
     private fun source(path: String) = File(root, "src/main/java/com/gesaracino/cithara/$path").readText()
 
+    // A function that is not found fails the test instead of leaving the whole file to search.
+    private fun body(path: String, signature: String): String {
+        val source = source(path)
+        assertTrue("$signature is in $path", source.contains(signature))
+        return source.substringAfter(signature).substringBefore("\n    }")
+            .lines().filterNot { it.trim().startsWith("//") }.joinToString("\n")
+    }
+
     private fun res(path: String) = File(root, "src/main/$path").readText()
 
     @Test
@@ -33,12 +41,11 @@ class ServerLogAuditTest {
 
     @Test
     fun theLogIsDeletedWhenTurnedOffAndAtSignOut() {
-        val settings = source("ui/settings/ServerLogSettings.kt")
-        val turnOff = settings.substringAfter("private fun turnOff(").substringBefore("\n    }")
+        val turnOff = body("ui/settings/ServerLogSettings.kt", "private fun turnOff(")
         assertTrue(turnOff.contains("switch.isChecked = false") && turnOff.contains("ServerLog.clear()"))
 
-        val signOut = source("ui/activity/MainActivity.java").substringAfter("private void resetUserSession()").substringBefore("\n    }")
-        assertTrue(signOut.contains("ServerLog.clear();"))
+        assertTrue(body("ui/activity/MainActivity.java", "public void quit()").contains("SignedInSession.end(this);"))
+        assertTrue(body("ui/server/SignedInSession.kt", "fun end(context: Context)").contains("ServerLog.clear()"))
     }
 
     @Test

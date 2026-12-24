@@ -147,4 +147,58 @@ class ServerIdentityTest {
         assertTrue(ServerIdentity.isSameLibrary(a, b))
         assertFalse(ServerIdentity.isSameLibrary(a, base.copy(address = "ftp://other.example.com")))
     }
+
+    private fun media(address: String, user: String = "alice") = "$address/rest/download?u=$user&s=salt&t=token&v=1.16.1&id=42"
+
+    @Test
+    fun aMediaAddressIsOfTheAccountOnlyWithTheSameAddressAndUser() {
+        fun isOfBase(url: String) = ServerIdentity.isMediaAddressOf(url, base.address, base.username)
+        assertTrue(isOfBase(media("https://music.example.com")))
+        assertTrue(isOfBase(media("HTTPS://Music.Example.com:443")))
+        assertTrue(ServerIdentity.isMediaAddressOf(media("https://music.example.com"), "  HTTPS://MUSIC.example.com:443/  ", "alice"))
+        assertTrue(ServerIdentity.isMediaAddressOf(media("https://music.example.com/music"), "https://music.example.com/music/", "alice"))
+        assertFalse(isOfBase(media("http://music.example.com")))
+        assertFalse(isOfBase(media("https://music.example.com:8443")))
+        assertFalse(isOfBase(media("https://other.example.com")))
+        assertFalse(isOfBase(media("https://music.example.com/music")))
+        assertFalse(isOfBase(media("https://music.example.com", "bob")))
+        assertFalse(isOfBase(media("https://music.example.com", "Alice")))
+        assertFalse(isOfBase("https://music.example.com/rest/download?id=42"))
+        assertFalse(isOfBase("https://music.example.com/download?u=alice"))
+        assertFalse(isOfBase("content://downloads/42"))
+        assertFalse(ServerIdentity.isMediaAddressOf(media("https://music.example.com"), base.address, null))
+    }
+
+    @Test
+    fun theUserNameOfAMediaAddressIsReadDecoded() {
+        fun isOf(written: String, user: String) =
+            ServerIdentity.isMediaAddressOf(media("https://music.example.com", written), base.address, user)
+        assertTrue(isOf("a%20b%26c%2Bd%40e", "a b&c+d@e"))
+        assertTrue("a space as older stored addresses wrote it", isOf("a+b", "a b"))
+        assertFalse(isOf("a+b", "a+b"))
+        assertFalse(isOf("a%zz", "a%zz"))
+    }
+
+    @Test
+    fun aWaitingRequestMovesToTheNewAddressOfTheSameEntry() {
+        val moved = ServerIdentity.movedMediaAddress(media("http://music.example.com"), http("http://music.example.com"), base)
+        assertEquals(media("https://music.example.com"), moved)
+        assertEquals(
+            media("https://new.example.com/music"),
+            ServerIdentity.movedMediaAddress(media("https://music.example.com"), base, http("https://new.example.com/music/")),
+        )
+        assertEquals(
+            "a request that is not of the old entry stays",
+            null,
+            ServerIdentity.movedMediaAddress(media("https://music.example.com", "bob"), base, http("https://new.example.com")),
+        )
+    }
+
+    @Test
+    fun anHttpsRequestBecomesPlainHttpOnlyWithTheAgreement() {
+        val secure = media("https://music.example.com")
+        val plain = http("http://music.example.com")
+        assertEquals(null, ServerIdentity.movedMediaAddress(secure, base, plain))
+        assertEquals(media("http://music.example.com"), ServerIdentity.movedMediaAddress(secure, base, plain, allowPlainHttp = true))
+    }
 }

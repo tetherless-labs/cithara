@@ -18,8 +18,11 @@ import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.R;
 import com.gesaracino.cithara.diagnostics.ServerLog;
 import com.gesaracino.cithara.library.server.ActiveServer;
+import com.gesaracino.cithara.library.server.ServerIdentity;
 import com.gesaracino.cithara.model.Download;
+import com.gesaracino.cithara.model.Server;
 import com.gesaracino.cithara.repository.DownloadRepository;
+import com.gesaracino.cithara.repository.ServerRepository;
 import com.gesaracino.cithara.service.DownloadProgressState;
 import com.gesaracino.cithara.subsonic.media.MediaAnswerCheck;
 import com.gesaracino.cithara.subsonic.models.Child;
@@ -92,6 +95,17 @@ public class ExternalAudioWriter {
         return null;
     }
 
+    /** False when the address is not of the saved entry's address and user, or when there is no entry to read. */
+    private static boolean isOfSavedEntry(String serverId, Uri address) {
+        try {
+            Server entry = new ServerRepository().getSavedEntry(serverId);
+            return entry != null && ServerIdentity.isMediaAddressOf(address.toString(), entry.getAddress(), entry.getUsername());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Saved server not read: " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     /**
      * Copies the song into the download folder and records it in the download table. Blocks, so
      * call it off the main thread. Keeps the folder's file naming, the check for a file already
@@ -153,6 +167,13 @@ public class ExternalAudioWriter {
         // A song with a file of its own (a row from before) reads locally, which trying again does not change.
         boolean remoteSource = scheme.equals("http") || scheme.equals("https");
 
+        // The address comes from the session's client, which during a switch of server, or right after an edit,
+        // is not yet the one of the saved server: nothing is sent until it is (ADR-004 004-5).
+        if (remoteSource && !isOfSavedEntry(serverId, mediaUri)) {
+            Log.w(TAG, "Not transferring song " + child.getId() + ": not known to be the saved server's, will retry");
+            return FolderTransferOutcome.RETRY;
+        }
+
         HttpURLConnection connection = null;
         // The answer of a remote song, after the check of its first bytes (they are still to be read from it).
         PushbackInputStream remoteStream = null;
@@ -167,8 +188,7 @@ public class ExternalAudioWriter {
 
         try {
             if (scheme.equals("http") || scheme.equals("https")) {
-                // Adds the server's custom headers, following redirects itself so they never
-                // reach another host.
+                // Adds the server's custom headers and follows only the redirects that MediaRedirects allows.
                 connection = ServerHeaders.openConnectionForActiveServer(mediaUri.toString(), c -> {
                     c.setConnectTimeout(CONNECT_TIMEOUT_MS);
                     c.setReadTimeout(READ_TIMEOUT_MS);
@@ -178,7 +198,9 @@ public class ExternalAudioWriter {
 
                 int responseCode = connection.getResponseCode();
                 serverAnswered = true;
-                FolderTransferOutcome failure = FolderTransferOutcomes.forHttpStatus(responseCode);
+                // A 3xx is a redirect that was not followed: there is no song, and asking again gets the same.
+                FolderTransferOutcome failure = responseCode / 100 == 3
+                        ? FolderTransferOutcome.GIVE_UP : FolderTransferOutcomes.forHttpStatus(responseCode);
                 if (failure != null) {
                     Log.w(TAG, "HTTP " + responseCode + " for " + child.getId());
                     ServerLog.recordHttpStatus(connection.getURL().toString(), responseCode, connection.getResponseMessage(),

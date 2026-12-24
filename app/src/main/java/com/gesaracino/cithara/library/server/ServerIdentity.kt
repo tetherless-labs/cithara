@@ -5,6 +5,8 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object ServerIdentity {
+    private const val REST = "/rest/"
+
     /**
      * True when [old] and [new] address the same library: same normalized public address and same username.
      * Normalization: trim, lower-case scheme and host, drop trailing '/'. Changes to name, password,
@@ -41,6 +43,14 @@ object ServerIdentity {
     }
 
     /**
+     * Whether saving [new] over [old] keeps the library and what is saved for it: [isSameLibraryAfterEdit], or a new
+     * address the person [confirmed] is the same library. A confirmation never covers another user name.
+     */
+    @JvmStatic
+    fun keepsLibrary(old: Server, new: Server, redirectOrigin: String?, confirmed: Boolean): Boolean =
+        isSameLibraryAfterEdit(old, new, redirectOrigin) || (confirmed && old.username == new.username)
+
+    /**
      * [address] with its scheme, host and port replaced by [redirectOrigin] (`scheme://host[:port]`, the port only
      * when it is not the scheme's default): the same path, no query. Null when either does not parse, so the caller
      * keeps the saved address. For the edit that opens from the redirect sheet.
@@ -52,6 +62,41 @@ object ServerIdentity {
         val host = origin.host.let { if (':' in it) "[$it]" else it }
         val port = if (origin.port == HttpUrl.defaultPort(origin.scheme)) "" else ":${origin.port}"
         return "${origin.scheme}://$host$port${before.encodedPath.trimEnd('/')}"
+    }
+
+    /**
+     * True when the media address [url] (`<address>/rest/<operation>?u=<user>&…`) is of the account [username] at
+     * [address]: the same address, normalized as above, and the same user name. Only then may the address get that
+     * account's sign-in data (ADR-004 004-5).
+     */
+    @JvmStatic
+    fun isMediaAddressOf(url: String, address: String, username: String?): Boolean {
+        val queryStart = url.indexOf('?')
+        if (queryStart < 0 || username == null) return false
+        val rest = url.lastIndexOf(REST, queryStart)
+        if (rest < 0 || normalize(url.substring(0, rest)) != normalize(address)) return false
+        val user = url.substring(queryStart + 1).split('&').firstOrNull { it.startsWith("u=") } ?: return false
+        return try {
+            // Form decoding: a literal plus was always written as %2B, and older stored addresses wrote a space as +.
+            java.net.URLDecoder.decode(user.substring(2), "UTF-8") == username
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    /**
+     * Where a waiting request of the entry [old] goes after an edit that keeps the library: [url] at the address of
+     * [new], its sign-in data still to be replaced. Null when it must be left as it is: it is not of [old], or it is
+     * an `https` request that would become plain `http` and the person has not agreed to that ([allowPlainHttp]).
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun movedMediaAddress(url: String, old: Server, new: Server, allowPlainHttp: Boolean = false): String? {
+        if (!isMediaAddressOf(url, old.address, old.username)) return null
+        val operation = url.substring(url.lastIndexOf(REST, url.indexOf('?')) + REST.length)
+        val moved = new.address.trim().trimEnd('/') + REST + operation
+        val downgrade = url.startsWith("https:", ignoreCase = true) && moved.startsWith("http:", ignoreCase = true)
+        return if (downgrade && !allowPlainHttp) null else moved
     }
 
     /** One-way identity marker for pending resume data; no address or username is persisted. */

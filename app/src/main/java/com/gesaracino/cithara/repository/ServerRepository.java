@@ -58,6 +58,55 @@ public class ServerRepository {
         });
     }
 
+    /**
+     * The saved entry of this server, or null when there is none. Read on a thread of its own and waited for, as the
+     * download table is read, so it can be asked from any thread.
+     */
+    @androidx.annotation.Nullable
+    public Server getSavedEntry(String serverId) {
+        Server[] found = new Server[1];
+        RuntimeException[] failed = new RuntimeException[1];
+        Thread read = new Thread(() -> {
+            try {
+                found[0] = serverDao.getById(serverId);
+            } catch (RuntimeException e) {
+                failed[0] = e;
+            }
+        });
+        read.start();
+        try {
+            read.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Server not read", e);
+        }
+        if (failed[0] != null) throw failed[0];
+        return found[0];
+    }
+
+    /**
+     * Reads every saved server off the main thread, after the saves already asked for, and hands them to
+     * [onRead], or null when they cannot be read.
+     */
+    public void findAll(Consumer<List<Server>> onRead) {
+        WRITES.execute(() -> {
+            List<Server> all = null;
+            try {
+                synchronized (SERVER_MUTATIONS) {
+                    all = serverDao.getAllSync();
+                }
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Servers not read: " + e.getClass().getSimpleName());
+            }
+            onRead.accept(all);
+        });
+    }
+
+    /** Runs {@code action} on the writer thread, after the saves already asked for. */
+    public static void afterSaves(Runnable action) {
+        WRITES.execute(action);
+    }
+
     public void insert(Server server) {
         WRITES.execute(new InsertThreadSafe(serverDao, server));
     }
@@ -68,7 +117,17 @@ public class ServerRepository {
 
     /** [redirectOrigin]: the origin a write was redirected to when the edit was opened to fix it, or null. */
     public void update(Server server, @androidx.annotation.Nullable String redirectOrigin) {
-        WRITES.execute(new UpdateThreadSafe(serverDao, server, redirectOrigin));
+        update(server, redirectOrigin, false, false);
+    }
+
+    /**
+     * [sameLibraryConfirmed]: the person said the new address is the same library, so it is kept (never with another
+     * user name). [plainHttpAllowed]: the person agreed to the address becoming {@code http}, so the waiting downloads
+     * may follow there.
+     */
+    public void update(Server server, @androidx.annotation.Nullable String redirectOrigin,
+                       boolean sameLibraryConfirmed, boolean plainHttpAllowed) {
+        WRITES.execute(new UpdateThreadSafe(serverDao, server, redirectOrigin, sameLibraryConfirmed, plainHttpAllowed));
     }
 
     public void delete(Server server) {
@@ -108,15 +167,20 @@ public class ServerRepository {
         private final ServerDao serverDao;
         private final Server server;
         private final String redirectOrigin;
+        private final boolean sameLibraryConfirmed;
+        private final boolean plainHttpAllowed;
 
         public UpdateThreadSafe(ServerDao serverDao, Server server) {
-            this(serverDao, server, null);
+            this(serverDao, server, null, false, false);
         }
 
-        public UpdateThreadSafe(ServerDao serverDao, Server server, String redirectOrigin) {
+        public UpdateThreadSafe(ServerDao serverDao, Server server, String redirectOrigin,
+                                boolean sameLibraryConfirmed, boolean plainHttpAllowed) {
             this.serverDao = serverDao;
             this.server = server;
             this.redirectOrigin = redirectOrigin;
+            this.sameLibraryConfirmed = sameLibraryConfirmed;
+            this.plainHttpAllowed = plainHttpAllowed;
         }
 
         @Override
@@ -124,7 +188,7 @@ public class ServerRepository {
             synchronized (SERVER_MUTATIONS) {
                 Server old = serverDao.getById(server.getServerId());
                 if (old == null) return;
-                if (ServerIdentity.isSameLibraryAfterEdit(old, server, redirectOrigin)) {
+                if (ServerIdentity.keepsLibrary(old, server, redirectOrigin, sameLibraryConfirmed)) {
                     // The library stays, so do its saved resume positions: their identity follows the new address.
                     String oldFingerprint = ServerIdentity.fingerprint(old);
                     String newFingerprint = ServerIdentity.fingerprint(server);
@@ -135,8 +199,8 @@ public class ServerRepository {
                         Preferences.keepResumePointsAcrossEdit(server.getServerId(), newFingerprint, oldFingerprint);
                         throw e;
                     }
-                    // The edit that fixed a redirect: the changes it promised to send go out now.
-                    if (redirectOrigin != null) LibraryRuntime.deliverNow();
+                    // The edit that fixed a redirect, or moved the library: the changes it promised to send go out now.
+                    if (redirectOrigin != null || sameLibraryConfirmed) LibraryRuntime.deliverNow();
                 } else {
                     boolean[] resumeGate = {false};
                     try {
@@ -153,10 +217,11 @@ public class ServerRepository {
                         }
                     }
                 }
-                // The form's save may have changed the credentials: the active server's waiting downloads follow (E-03).
+                // The waiting downloads follow the saved entry. Here, and from the rows: the session may not have
+                // been updated yet, and the edited server may not be the signed-in one.
                 try {
-                    com.gesaracino.cithara.util.DownloadGate.onCredentialsRenewed(
-                            com.gesaracino.cithara.App.getContext(), server.getServerId());
+                    DownloadUtil.followServerEdit(App.getContext(), old, server, redirectOrigin,
+                            sameLibraryConfirmed, plainHttpAllowed);
                 } catch (RuntimeException e) {
                     Log.w(TAG, "Downloads not refreshed after the save: " + e.getClass().getSimpleName());
                 }

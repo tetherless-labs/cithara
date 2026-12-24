@@ -1051,6 +1051,23 @@
     </plurals>
     <string name="server_edit_discard_title">要捨棄未送出的變更嗎？</string>
     <string name="server_edit_discard_confirm">儲存並捨棄</string>
+    <string name="server_edit_unencrypted_title">要關閉加密嗎？</string>
+    <string name="server_edit_unencrypted">與此伺服器的連線將不再加密。等待中的下載也將使用未加密的連線。</string>
+    <string name="server_edit_save">儲存</string>
+    <string name="server_edit_same_library_title">是同一個曲庫嗎？</string>
+    <string name="server_edit_same_library_message">這是位於新位址的同一個曲庫嗎？只有當曲庫和帳號都相同時，才選擇「同一曲庫」。</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="other">在這支手機上所做的 %d 項變更尚未送達伺服器。這些變更將傳送到此位址。</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">在這支手機上所做、尚未送達伺服器的變更將傳送到此位址。</string>
+    <string name="server_edit_same_library_confirm">同一曲庫</string>
+    <string name="server_edit_another_library">另一個曲庫</string>
+    <string name="server_edit_other_account_title">另一個帳號</string>
+    <string name="server_edit_other_account_message">這是另一個帳號。它會儲存為新的伺服器，目前的伺服器維持原狀。</string>
+    <string name="server_edit_save_as_new">另存為新伺服器</string>
+    <string name="server_edit_discard_unknown">在這支手機上所做、尚未送達伺服器的變更將被捨棄。</string>
+    <string name="server_edit_exists_title">伺服器已儲存</string>
+    <string name="server_edit_exists_message">%1$s 已使用此位址和使用者名稱。未做任何變更。</string>
     <plurals name="pending_changes_count">
         <item quantity="other">等待同步的變更 (%d)</item>
     </plurals>

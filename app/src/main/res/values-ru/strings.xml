@@ -1220,6 +1220,26 @@
     </plurals>
     <string name="server_edit_discard_title">Отменить неотправленные изменения?</string>
     <string name="server_edit_discard_confirm">Сохранить и отменить</string>
+    <string name="server_edit_unencrypted_title">Отключить шифрование?</string>
+    <string name="server_edit_unencrypted">Соединение с этим сервером больше не будет шифроваться. Ожидающие загрузки тоже будут использовать незашифрованное соединение.</string>
+    <string name="server_edit_save">Сохранить</string>
+    <string name="server_edit_same_library_title">Та же библиотека?</string>
+    <string name="server_edit_same_library_message">Это та же библиотека по новому адресу? Выбирайте «Та же библиотека», только если это та же библиотека и тот же аккаунт.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d изменение, сделанное на этом телефоне, ещё не дошло до сервера. Оно будет отправлено на этот адрес.</item>
+        <item quantity="few">%d изменения, сделанные на этом телефоне, ещё не дошли до сервера. Они будут отправлены на этот адрес.</item>
+        <item quantity="many">%d изменений, сделанных на этом телефоне, ещё не дошли до сервера. Они будут отправлены на этот адрес.</item>
+        <item quantity="other">%d изменения, сделанного на этом телефоне, ещё не дошли до сервера. Они будут отправлены на этот адрес.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Изменения, сделанные на этом телефоне и ещё не дошедшие до сервера, будут отправлены на этот адрес.</string>
+    <string name="server_edit_same_library_confirm">Та же библиотека</string>
+    <string name="server_edit_another_library">Другая библиотека</string>
+    <string name="server_edit_other_account_title">Другой аккаунт</string>
+    <string name="server_edit_other_account_message">Это другой аккаунт. Он будет сохранён как новый сервер, а этот останется без изменений.</string>
+    <string name="server_edit_save_as_new">Сохранить как новый</string>
+    <string name="server_edit_discard_unknown">Изменения, сделанные на этом телефоне и ещё не дошедшие до сервера, будут отменены.</string>
+    <string name="server_edit_exists_title">Сервер уже сохранён</string>
+    <string name="server_edit_exists_message">У сервера «%1$s» уже есть этот адрес и имя пользователя. Ничего не изменено.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Изменение ожидает синхронизации (%d)</item>
         <item quantity="few">Изменения ожидают синхронизации (%d)</item>

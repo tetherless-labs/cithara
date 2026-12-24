@@ -300,7 +300,7 @@ class MediaUrlCharacterisationTest {
     fun aStoredDownloadAddressIsReusedVerbatim() {
         // Not masked: the address is the stored text, and it holds no credential here.
         val stored = "https://stored.example.test/rest/download?u=stored&s=old&t=old&v=1.12.0&c=Old&id=song-1"
-        val row = Download("song-1", downloadUri = stored)
+        val row = Download("song-1", downloadState = 1, downloadUri = stored)
 
         assertEquals(stored, MusicUtil.getDownloadUri("song-1", row).toString())
     }
@@ -558,7 +558,7 @@ class MediaUrlCharacterisationTest {
 
         assertEquals(
             stored,
-            MusicUtil.getDownloadUri("a b/c", Download("a b/c", downloadUri = stored)).toString()
+            MusicUtil.getDownloadUri("a b/c", Download("a b/c", downloadState = 1, downloadUri = stored)).toString()
         )
     }
 

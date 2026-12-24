@@ -2,6 +2,7 @@ package com.gesaracino.cithara.util
 
 import android.util.Log
 import com.gesaracino.cithara.model.ServerContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Response
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -156,27 +157,31 @@ object ServerHeaders {
     /**
      * Opens [url] with the signed-in server's headers when it points at that server.
      *
-     * [HttpURLConnection] would carry request headers across a redirect to another host, so when
-     * headers are attached, redirects are followed here instead and every hop is checked again.
-     * [configure] is applied to each connection before it connects.
+     * [HttpURLConnection] would follow a redirect without asking and carry the request headers with it, so redirects
+     * are followed here: every step is checked ([MediaRedirects]) and gets the headers only at the server. A step that
+     * must not be taken is not followed: the connection with its 3xx answer is returned. [configure] is applied to
+     * each connection before it connects.
      */
     @JvmStatic
     fun openConnectionForActiveServer(url: String, configure: Consumer<HttpURLConnection>): HttpURLConnection {
+        val first = url.toHttpUrlOrNull()
         var current = URL(url)
         repeat(MAX_REDIRECTS + 1) {
-            val headers = getHeadersForActiveServer(current.toString())
             val connection = current.openConnection() as HttpURLConnection
             configure.accept(connection)
-            if (headers.isEmpty()) return connection
             connection.instanceFollowRedirects = false
-            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+            getHeadersForActiveServer(current.toString()).forEach { (name, value) ->
+                connection.setRequestProperty(name, value)
+            }
             val code = connection.responseCode
             val location = connection.getHeaderField("Location")
             if (code !in 300..399 || code == HttpURLConnection.HTTP_NOT_MODIFIED || location == null) {
                 return connection
             }
+            val from = current.toString().toHttpUrlOrNull()
+            val next = if (first != null && from != null) MediaRedirects.follow(first, from, location) else null
+            current = next?.toUrl() ?: return connection
             connection.disconnect()
-            current = URL(current, location)
         }
         // Not the address: it carries the credentials, and the caller logs the exception's message.
         throw IOException("Too many redirects")

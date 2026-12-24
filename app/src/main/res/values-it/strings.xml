@@ -65,6 +65,25 @@
     </plurals>
     <string name="server_edit_discard_title">Scartare le modifiche non inviate?</string>
     <string name="server_edit_discard_confirm">Salva e scarta</string>
+    <string name="server_edit_unencrypted_title">Disattivare la cifratura?</string>
+    <string name="server_edit_unencrypted">La connessione a questo server non sarà più cifrata. Anche i download in attesa useranno la connessione non cifrata.</string>
+    <string name="server_edit_save">Salva</string>
+    <string name="server_edit_same_library_title">Stessa libreria?</string>
+    <string name="server_edit_same_library_message">È la stessa libreria a un nuovo indirizzo? Scegli “Stessa libreria” solo se sono la stessa libreria e lo stesso account.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d modifica fatta su questo telefono non è ancora arrivata al server. Verrà inviata a questo indirizzo.</item>
+        <item quantity="many">%d modifiche fatte su questo telefono non sono ancora arrivate al server. Verranno inviate a questo indirizzo.</item>
+        <item quantity="other">%d modifiche fatte su questo telefono non sono ancora arrivate al server. Verranno inviate a questo indirizzo.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Le modifiche fatte su questo telefono che non sono ancora arrivate al server verranno inviate a questo indirizzo.</string>
+    <string name="server_edit_same_library_confirm">Stessa libreria</string>
+    <string name="server_edit_another_library">Altra libreria</string>
+    <string name="server_edit_other_account_title">Altro account</string>
+    <string name="server_edit_other_account_message">Questo è un altro account. Viene salvato come nuovo server e questo resta com’è.</string>
+    <string name="server_edit_save_as_new">Salva come nuovo</string>
+    <string name="server_edit_discard_unknown">Le modifiche fatte su questo telefono che non sono ancora arrivate al server verranno scartate.</string>
+    <string name="server_edit_exists_title">Server già salvato</string>
+    <string name="server_edit_exists_message">%1$s ha già questo indirizzo e questo nome utente. Non è stato modificato nulla.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Modifica in attesa di sincronizzazione (%d)</item>
         <item quantity="many">Modifiche in attesa di sincronizzazione (%d)</item>

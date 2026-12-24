@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.App
+import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.repository.DownloadRepository
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
@@ -31,6 +32,8 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /**
  * MEDIA-004 (F-03, SUB-ERR-002, SUB-ERR-004): what a folder download answers with when the server
@@ -64,6 +67,7 @@ class FolderDownloadRefusalTest {
         }
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
+        runBlocking(Dispatchers.IO) { AppDatabase.getInstance().serverDao().insert(subsonic.server()) }
 
         folder = temporaryFolder.newFolder("download-folder")
         FolderDocumentsProvider.folder = folder
@@ -75,6 +79,7 @@ class FolderDownloadRefusalTest {
 
     @After
     fun tearDown() {
+        runBlocking(Dispatchers.IO) { AppDatabase.getInstance().serverDao().delete(subsonic.server()) }
         mock.shutdown()
     }
 

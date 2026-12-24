@@ -1068,6 +1068,23 @@
     </plurals>
     <string name="server_edit_discard_title">丢弃未发送的更改？</string>
     <string name="server_edit_discard_confirm">保存并丢弃</string>
+    <string name="server_edit_unencrypted_title">关闭加密？</string>
+    <string name="server_edit_unencrypted">与此服务器的连接将不再加密。等待中的下载也将使用未加密的连接。</string>
+    <string name="server_edit_save">保存</string>
+    <string name="server_edit_same_library_title">是同一个曲库吗？</string>
+    <string name="server_edit_same_library_message">这是位于新地址的同一个曲库吗？只有当曲库和账号都相同时，才选择“同一曲库”。</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="other">这部手机上有 %d 项更改尚未同步到服务器。它们将发送到此地址。</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">这部手机上尚未同步到服务器的更改将发送到此地址。</string>
+    <string name="server_edit_same_library_confirm">同一曲库</string>
+    <string name="server_edit_another_library">另一个曲库</string>
+    <string name="server_edit_other_account_title">另一个账号</string>
+    <string name="server_edit_other_account_message">这是另一个账号。它将保存为新服务器，当前服务器保持不变。</string>
+    <string name="server_edit_save_as_new">另存为新服务器</string>
+    <string name="server_edit_discard_unknown">这部手机上尚未同步到服务器的更改将被丢弃。</string>
+    <string name="server_edit_exists_title">服务器已保存</string>
+    <string name="server_edit_exists_message">%1$s 已使用此地址和用户名。未做任何更改。</string>
     <plurals name="pending_changes_count">
         <item quantity="other">等待同步的更改 (%d)</item>
     </plurals>

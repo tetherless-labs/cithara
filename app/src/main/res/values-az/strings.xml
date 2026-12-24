@@ -1149,6 +1149,24 @@
     </plurals>
     <string name="server_edit_discard_title">Göndərilməmiş dəyişikliklər ləğv edilsin?</string>
     <string name="server_edit_discard_confirm">Saxla və ləğv et</string>
+    <string name="server_edit_unencrypted_title">Şifrələmə söndürülsün?</string>
+    <string name="server_edit_unencrypted">Bu serverlə əlaqə artıq şifrələnməyəcək. Gözləyən yükləmələr də şifrələnməmiş əlaqədən istifadə edəcək.</string>
+    <string name="server_edit_save">Yadda saxla</string>
+    <string name="server_edit_same_library_title">Eyni kitabxanadır?</string>
+    <string name="server_edit_same_library_message">Bu, yeni ünvandakı eyni kitabxanadır? “Eyni kitabxana” seçimini yalnız kitabxana da, hesab da eynidirsə edin.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">Bu telefonda edilən %d dəyişiklik hələ serverə çatmayıb. O, bu ünvana göndəriləcək.</item>
+        <item quantity="other">Bu telefonda edilən %d dəyişiklik hələ serverə çatmayıb. Onlar bu ünvana göndəriləcək.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Bu telefonda edilən və hələ serverə çatmayan dəyişikliklər bu ünvana göndəriləcək.</string>
+    <string name="server_edit_same_library_confirm">Eyni kitabxana</string>
+    <string name="server_edit_another_library">Başqa kitabxana</string>
+    <string name="server_edit_other_account_title">Başqa hesab</string>
+    <string name="server_edit_other_account_message">Bu, başqa hesabdır. O, yeni server kimi saxlanılır, bu isə olduğu kimi qalır.</string>
+    <string name="server_edit_save_as_new">Yeni kimi saxla</string>
+    <string name="server_edit_discard_unknown">Bu telefonda edilən və hələ serverə çatmayan dəyişikliklər ləğv ediləcək.</string>
+    <string name="server_edit_exists_title">Server artıq saxlanılıb</string>
+    <string name="server_edit_exists_message">%1$s artıq bu ünvana və istifadəçi adına malikdir. Heç nə dəyişdirilmədi.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Sinxronlaşdırma gözləyən dəyişiklik (%d)</item>
         <item quantity="other">Sinxronlaşdırma gözləyən dəyişikliklər (%d)</item>

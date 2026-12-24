@@ -1233,6 +1233,26 @@
     </plurals>
     <string name="server_edit_discard_title">Odrzucić niewysłane zmiany?</string>
     <string name="server_edit_discard_confirm">Zapisz i odrzuć</string>
+    <string name="server_edit_unencrypted_title">Wyłączyć szyfrowanie?</string>
+    <string name="server_edit_unencrypted">Połączenie z tym serwerem nie będzie już szyfrowane. Oczekujące pobierania również użyją nieszyfrowanego połączenia.</string>
+    <string name="server_edit_save">Zapisz</string>
+    <string name="server_edit_same_library_title">Ta sama biblioteka?</string>
+    <string name="server_edit_same_library_message">Czy to ta sama biblioteka pod nowym adresem? Wybierz „Ta sama biblioteka” tylko wtedy, gdy to ta sama biblioteka i to samo konto.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d zmiana wprowadzona na tym telefonie nie dotarła jeszcze do serwera. Zostanie wysłana na ten adres.</item>
+        <item quantity="few">%d zmiany wprowadzone na tym telefonie nie dotarły jeszcze do serwera. Zostaną wysłane na ten adres.</item>
+        <item quantity="many">%d zmian wprowadzonych na tym telefonie nie dotarło jeszcze do serwera. Zostaną wysłane na ten adres.</item>
+        <item quantity="other">%d zmiany wprowadzonej na tym telefonie nie dotarło jeszcze do serwera. Zostaną wysłane na ten adres.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Zmiany wprowadzone na tym telefonie, które nie dotarły jeszcze do serwera, zostaną wysłane na ten adres.</string>
+    <string name="server_edit_same_library_confirm">Ta sama biblioteka</string>
+    <string name="server_edit_another_library">Inna biblioteka</string>
+    <string name="server_edit_other_account_title">Inne konto</string>
+    <string name="server_edit_other_account_message">To jest inne konto. Zostanie zapisane jako nowy serwer, a ten pozostanie bez zmian.</string>
+    <string name="server_edit_save_as_new">Zapisz jako nowy</string>
+    <string name="server_edit_discard_unknown">Zmiany wprowadzone na tym telefonie, które nie dotarły jeszcze do serwera, zostaną odrzucone.</string>
+    <string name="server_edit_exists_title">Serwer jest już zapisany</string>
+    <string name="server_edit_exists_message">%1$s ma już ten adres i tę nazwę użytkownika. Nic nie zostało zmienione.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Zmiana oczekująca na synchronizację (%d)</item>
         <item quantity="few">Zmiany oczekujące na synchronizację (%d)</item>

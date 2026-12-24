@@ -1117,6 +1117,24 @@
     </plurals>
     <string name="server_edit_discard_title">Förkasta osända ändringar?</string>
     <string name="server_edit_discard_confirm">Spara och förkasta</string>
+    <string name="server_edit_unencrypted_title">Stänga av krypteringen?</string>
+    <string name="server_edit_unencrypted">Anslutningen till den här servern kommer inte längre att vara krypterad. Väntande hämtningar kommer också att använda den okrypterade anslutningen.</string>
+    <string name="server_edit_save">Spara</string>
+    <string name="server_edit_same_library_title">Samma bibliotek?</string>
+    <string name="server_edit_same_library_message">Är det samma bibliotek på en ny adress? Välj ”Samma bibliotek” bara om det är samma bibliotek och samma konto.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">%d ändring som gjorts på den här telefonen har inte nått servern ännu. Den kommer att skickas till den här adressen.</item>
+        <item quantity="other">%d ändringar som gjorts på den här telefonen har inte nått servern ännu. De kommer att skickas till den här adressen.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Ändringar som gjorts på den här telefonen och inte nått servern ännu kommer att skickas till den här adressen.</string>
+    <string name="server_edit_same_library_confirm">Samma bibliotek</string>
+    <string name="server_edit_another_library">Ett annat bibliotek</string>
+    <string name="server_edit_other_account_title">Ett annat konto</string>
+    <string name="server_edit_other_account_message">Det här är ett annat konto. Det sparas som en ny server, och den här förblir som den är.</string>
+    <string name="server_edit_save_as_new">Spara som ny</string>
+    <string name="server_edit_discard_unknown">Ändringar som gjorts på den här telefonen och inte nått servern ännu kommer att förkastas.</string>
+    <string name="server_edit_exists_title">Servern är redan sparad</string>
+    <string name="server_edit_exists_message">%1$s har redan den här adressen och det här användarnamnet. Ingenting ändrades.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Ändring väntar på synkronisering (%d)</item>
         <item quantity="other">Ändringar väntar på synkronisering (%d)</item>

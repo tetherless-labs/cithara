@@ -77,8 +77,9 @@ object QueueRemapSignals {
     }
 
     /**
-     * The signed-in server's password or token pair was replaced, so the stream addresses already queued carry the old
-     * pair. Nothing happens when no service is listening.
+     * The session's sign-in data changed. With no session left (the server in use now names another account or library)
+     * the playback ends. Else its password or token pair was replaced, so the stream addresses already queued carry the
+     * old pair. Nothing happens when no service is listening.
      */
     @JvmStatic
     fun credentialsChanged() {

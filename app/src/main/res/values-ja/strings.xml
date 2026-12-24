@@ -1075,6 +1075,23 @@
     </plurals>
     <string name="server_edit_discard_title">未送信の変更を破棄しますか？</string>
     <string name="server_edit_discard_confirm">保存して破棄</string>
+    <string name="server_edit_unencrypted_title">暗号化をオフにしますか？</string>
+    <string name="server_edit_unencrypted">このサーバーとの接続は暗号化されなくなります。待機中のダウンロードにも、暗号化されていない接続が使われます。</string>
+    <string name="server_edit_save">保存</string>
+    <string name="server_edit_same_library_title">同じライブラリですか？</string>
+    <string name="server_edit_same_library_message">新しいアドレスにある同じライブラリですか？ライブラリもアカウントも同じ場合にのみ「同じライブラリ」を選んでください。</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="other">この端末で行った %d 件の変更がまだサーバーに届いていません。変更はこのアドレスに送信されます。</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">この端末で行ってまだサーバーに届いていない変更は、このアドレスに送信されます。</string>
+    <string name="server_edit_same_library_confirm">同じライブラリ</string>
+    <string name="server_edit_another_library">別のライブラリ</string>
+    <string name="server_edit_other_account_title">別のアカウント</string>
+    <string name="server_edit_other_account_message">これは別のアカウントです。新しいサーバーとして保存し、このサーバーはそのまま残します。</string>
+    <string name="server_edit_save_as_new">新規として保存</string>
+    <string name="server_edit_discard_unknown">この端末で行ってまだサーバーに届いていない変更は破棄されます。</string>
+    <string name="server_edit_exists_title">サーバーは保存済みです</string>
+    <string name="server_edit_exists_message">%1$s にはすでに同じアドレスとユーザー名があります。何も変更されていません。</string>
     <plurals name="pending_changes_count">
         <item quantity="other">同期待ちの変更（%d）</item>
     </plurals>

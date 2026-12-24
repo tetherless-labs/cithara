@@ -19,6 +19,8 @@ public class LoginViewModel extends AndroidViewModel {
 
     private final MutableLiveData<Boolean> loginSucceeded = new MutableLiveData<>(false);
 
+    private final MutableLiveData<String> signInRequest = new MutableLiveData<>();
+
     public LoginViewModel(@NonNull Application application) {
         super(application);
 
@@ -43,6 +45,15 @@ public class LoginViewModel extends AndroidViewModel {
 
     public Server getServerToEdit() {
         return toEdit;
+    }
+
+    /** The id of a saved server the list is asked to sign in to, or null. */
+    public LiveData<String> getSignInRequest() {
+        return signInRequest;
+    }
+
+    public void requestSignIn(@androidx.annotation.Nullable String serverId) {
+        signInRequest.setValue(serverId);
     }
 
     public LiveData<Boolean> getLoginSucceeded() {

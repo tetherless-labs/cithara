@@ -1115,6 +1115,24 @@
     </plurals>
     <string name="server_edit_discard_title">Gönderilmemiş değişiklikler silinsin mi?</string>
     <string name="server_edit_discard_confirm">Kaydet ve sil</string>
+    <string name="server_edit_unencrypted_title">Şifreleme kapatılsın mı?</string>
+    <string name="server_edit_unencrypted">Bu sunucuyla bağlantı artık şifrelenmeyecek. Bekleyen indirmeler de şifrelenmemiş bağlantıyı kullanacak.</string>
+    <string name="server_edit_save">Kaydet</string>
+    <string name="server_edit_same_library_title">Aynı kütüphane mi?</string>
+    <string name="server_edit_same_library_message">Bu, yeni bir adresteki aynı kütüphane mi? “Aynı kütüphane” seçeneğini yalnızca kütüphane de hesap da aynıysa seçin.</string>
+    <plurals name="server_edit_same_library_unsent">
+        <item quantity="one">Bu telefonda yapılan %d değişiklik henüz sunucuya ulaşmadı. Bu adrese gönderilecek.</item>
+        <item quantity="other">Bu telefonda yapılan %d değişiklik henüz sunucuya ulaşmadı. Bu adrese gönderilecekler.</item>
+    </plurals>
+    <string name="server_edit_same_library_unsent_unknown">Bu telefonda yapılan ve henüz sunucuya ulaşmayan değişiklikler bu adrese gönderilecek.</string>
+    <string name="server_edit_same_library_confirm">Aynı kütüphane</string>
+    <string name="server_edit_another_library">Başka kütüphane</string>
+    <string name="server_edit_other_account_title">Başka hesap</string>
+    <string name="server_edit_other_account_message">Bu başka bir hesap. Yeni bir sunucu olarak kaydedilir, bu sunucu ise olduğu gibi kalır.</string>
+    <string name="server_edit_save_as_new">Yeni olarak kaydet</string>
+    <string name="server_edit_discard_unknown">Bu telefonda yapılan ve henüz sunucuya ulaşmayan değişiklikler silinecek.</string>
+    <string name="server_edit_exists_title">Sunucu zaten kayıtlı</string>
+    <string name="server_edit_exists_message">%1$s bu adrese ve kullanıcı adına zaten sahip. Hiçbir şey değiştirilmedi.</string>
     <plurals name="pending_changes_count">
         <item quantity="one">Eşitlenmeyi bekleyen değişiklik (%d)</item>
         <item quantity="other">Eşitlenmeyi bekleyen değişiklikler (%d)</item>

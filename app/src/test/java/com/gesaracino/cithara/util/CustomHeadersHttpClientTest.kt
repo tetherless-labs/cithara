@@ -8,6 +8,6 @@ class CustomHeadersHttpClientTest {
     @Test
     fun speaksHttp11Only_soAReconnectGetsANewConnection() {
         // Over HTTP/2 a new request shares the connection the stall watchdog gave up on.
-        assertEquals(listOf(Protocol.HTTP_1_1), DownloadUtil.buildCustomHeadersHttpClient().protocols)
+        assertEquals(listOf(Protocol.HTTP_1_1), DownloadUtil.buildMediaHttpClient().protocols)
     }
 }

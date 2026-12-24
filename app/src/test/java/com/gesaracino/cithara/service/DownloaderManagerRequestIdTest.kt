@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.offline.Download
@@ -15,11 +16,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.dao.DownloadDao
+import com.gesaracino.cithara.database.dao.ServerDao
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.subsonic.media.MediaAnswerException
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.util.DownloadIds
+import com.gesaracino.cithara.util.DownloadUtil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +42,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.Shadows.shadowOf
 import java.io.IOException
 import com.gesaracino.cithara.model.Download as DownloadRow
+import com.gesaracino.cithara.model.Server
 
 /**
  * Media3 knows a download by `<serverId>|<songId>`. The completion, removal, failure and
@@ -65,6 +69,12 @@ class DownloaderManagerRequestIdTest {
         DownloaderManager.credentialRefresher = java.util.function.UnaryOperator.identity()
         val appDatabase = mock(AppDatabase::class.java)
         whenever(appDatabase.downloadDao()).thenReturn(dao)
+        // A failed request is sent again, or its refusal reported, only when it is of its server's saved entry.
+        val servers = mock(ServerDao::class.java)
+        whenever(servers.getById(any())).thenAnswer {
+            Server(it.getArgument(0), "Server", "x", "secret", "https://music.example.test", 0L, false, null)
+        }
+        whenever(appDatabase.serverDao()).thenReturn(servers)
         database = mockStatic(AppDatabase::class.java)
         database.`when`<AppDatabase> { AppDatabase.getInstance() }.thenReturn(appDatabase)
         active = mockStatic(ActiveServer::class.java)
@@ -87,7 +97,7 @@ class DownloaderManagerRequestIdTest {
     }
 
     private fun completed(requestId: String, state: Int = Download.STATE_COMPLETED): Download {
-        val request = DownloadRequest.Builder(requestId, Uri.parse("https://music.example.test/rest/download?id=x")).build()
+        val request = DownloadRequest.Builder(requestId, Uri.parse("https://music.example.test/rest/download?u=x&id=x")).build()
         // Media3 insists on a failure reason exactly when the download failed.
         val failure = if (state == Download.STATE_FAILED) Download.FAILURE_REASON_UNKNOWN else Download.FAILURE_REASON_NONE
         return Download(request, state, 0L, 0L, 100L, Download.STOP_REASON_NONE, failure)
@@ -373,7 +383,7 @@ class DownloaderManagerRequestIdTest {
 
         val sent = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).nextStartedService!!
             .getParcelableExtra<DownloadRequest>("download_request")!!
-        assertEquals("https://music.example.test/rest/download?id=x", sent.uri.toString())
+        assertEquals("https://music.example.test/rest/download?u=x&id=x", sent.uri.toString())
         assertNull(sent.customCacheKey)
     }
 
@@ -535,6 +545,109 @@ class DownloaderManagerRequestIdTest {
         DownloaderManager.updateRequestDownload(completed(DownloadIds.requestId("A", "s1"), Download.STATE_FAILED))
 
         assertFalse(manager.isDownloaded("A", "s1"))
+    }
+
+    /** Each read of the whole index costs as much as it holds, and this runs on the main thread. */
+    @Test
+    fun severalSongsAskedForAgainUnderNewAddressesReadTheWholeIndexOnce() {
+        val index = CountingIndex(earlier("queued"))
+
+        val removed = askAgain(index)
+
+        assertEquals("reads of the whole index for the batch", 1, index.wholeReads)
+        assertEquals(listOf("s1", "s2").map { address("earlier", it).toString() }, removed)
+    }
+
+    @Test
+    fun songsThatReplaceNothingDoNotReadTheWholeIndex() {
+        val index = CountingIndex(songs.map { held("A", it, address("now", it), Download.STATE_QUEUED) })
+
+        val removed = askAgain(index)
+
+        assertEquals("reads of the whole index", 0, index.wholeReads)
+        assertEquals("reads of the unfinished downloads", 1, index.stateReads)
+        assertEquals(emptyList<String>(), removed)
+    }
+
+    @Test
+    fun whatIsRemovedDoesNotDependOnTheManagerHavingTheNewRequestsAlready() {
+        // By the time the whole index is read, the manager holds the new request of every song.
+        val index = CountingIndex(earlier("queued"), later = earlier("stored"))
+
+        val removed = askAgain(index)
+
+        assertEquals(listOf("s1", "s2").map { address("earlier", it).toString() }, removed)
+    }
+
+    private val songs = listOf("s1", "s2", "s3")
+
+    private fun address(host: String, id: String) = Uri.parse("https://$host.example.test/rest/download?id=$id")
+
+    private fun held(server: String, id: String, key: Uri, state: Int) = Download(
+        DownloadRequest.Builder(DownloadIds.requestId(server, id), key).build(), state, 0L, 0L, 100L,
+        Download.STOP_REASON_NONE, Download.FAILURE_REASON_NONE,
+    )
+
+    /**
+     * The songs as the index has them: unfinished under their earlier addresses, or already [stored] under the new
+     * ones. Another entry holds a finished download under the address s3 had: what is stored there stays.
+     */
+    private fun earlier(state: String) =
+        songs.map { held("A", it, address(if (state == "stored") "now" else "earlier", it), Download.STATE_QUEUED) } +
+            held("B", "s3", address("earlier", "s3"), Download.STATE_COMPLETED)
+
+    /** Asks for the songs under their new addresses; what was removed from storage. */
+    private fun askAgain(index: CountingIndex): List<String> {
+        val downloadManager = mock(DownloadManager::class.java)
+        whenever(downloadManager.downloadIndex).thenReturn(index)
+        whenever(downloadManager.applicationLooper).thenReturn(Looper.getMainLooper())
+        val manager = DownloaderManager(ApplicationProvider.getApplicationContext(), mock(DataSource.Factory::class.java), downloadManager)
+        val removed = mutableListOf<String>()
+        index.wholeReads = 0 // not the read of the manager's start
+        index.stateReads = 0
+
+        mockStatic(DownloadUtil::class.java).use { util ->
+            util.`when`<DownloadManager> { DownloadUtil.getDownloadManager(any()) }.thenReturn(downloadManager)
+            util.`when`<Unit> { DownloadUtil.removeStoredData(any(), any()) }.then { removed += it.getArgument<String>(1); Unit }
+            val items = songs.map { id ->
+                val uri = address("now", id)
+                MediaItem.Builder().setMediaId(id).setUri(uri)
+                    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build()).build()
+            }
+
+            val queued = manager.download(items, songs.map { com.gesaracino.cithara.model.Download(Child(it), "A") })
+
+            assertEquals(3, queued)
+        }
+        return removed.sorted()
+    }
+
+    /** Counts the reads made on the thread that made it, which is where a download is asked for. */
+    private class CountingIndex(private val held: List<Download>, private val later: List<Download> = held) : DownloadIndex {
+        private val caller = Thread.currentThread()
+        var wholeReads = 0
+        var stateReads = 0
+
+        override fun getDownload(id: String) = held.firstOrNull { it.request.id == id }
+
+        override fun getDownloads(vararg states: Int): DownloadCursor {
+            if (Thread.currentThread() === caller) {
+                if (states.isEmpty()) wholeReads++ else stateReads++
+            }
+            val found = if (states.isEmpty()) later else held.filter { it.state in states }
+            return object : DownloadCursor {
+                private var at = -1
+                override fun getDownload() = found[at]
+                override fun getCount() = found.size
+                override fun getPosition() = at
+                override fun moveToPosition(position: Int): Boolean {
+                    at = position.coerceIn(-1, found.size)
+                    return position in found.indices
+                }
+                override fun isClosed() = false
+                override fun close() = Unit
+            }
+        }
     }
 
     @Test

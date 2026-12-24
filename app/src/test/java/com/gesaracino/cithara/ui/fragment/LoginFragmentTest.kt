@@ -19,7 +19,9 @@ import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.ui.login.LoginActivity
 import com.gesaracino.cithara.ui.server.ServerListViewModel
 import com.gesaracino.cithara.ui.server.ServerStatus
+import com.gesaracino.cithara.ui.server.SignedInSession
 import com.gesaracino.cithara.util.Preferences
+import com.gesaracino.cithara.viewmodel.LoginViewModel
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -67,6 +69,7 @@ class LoginFragmentTest {
     /** The saved servers that a sign-in asked to be marked as using the password method. */
     private val remembered = CopyOnWriteArrayList<String>()
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
+    @Volatile private var failing = false
 
     private lateinit var activity: FragmentActivity
     private lateinit var fragment: LoginFragment
@@ -79,6 +82,7 @@ class LoginFragmentTest {
         mock.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request
+                if (failing) return MockResponse.Builder().code(503).build()
                 val chosen = if (request.requestUrl?.queryParameter("t") != null) tokenRefused else passwordOk
                 dispatcher.select("ping", chosen.metadata.scenario)
                 return dispatcher.dispatch(request)
@@ -320,6 +324,24 @@ class LoginFragmentTest {
         assertFalse("no password anywhere in the answer", answer.extras.toString().contains(PASSWORD))
     }
 
+    // The form, opened from the app in use, added an entry to sign in to: the main screen hands its id to the list.
+    @Test
+    fun anEntryTheListIsAskedToSignInToIsSignedInOnce() {
+        val asked = CopyOnWriteArrayList<String>()
+        fragment.serverLookup = java.util.function.BiConsumer { id, onFound ->
+            asked += id
+            onFound.accept(server(lowSecurity = true))
+        }
+        val login = ViewModelProvider(activity)[LoginViewModel::class.java]
+
+        login.requestSignIn(SERVER_ID)
+        await("the sign-in") { requests.isNotEmpty() && signingIn() == null }
+
+        assertEquals(listOf(SERVER_ID), asked.toList())
+        assertEquals(1, pings().size)
+        assertNull("asked once", login.signInRequest.value)
+    }
+
     @Test
     fun saveAndSignInLooksTheSavedServerUpByIdAndSignsIn() {
         val asked = CopyOnWriteArrayList<String>()
@@ -361,6 +383,42 @@ class LoginFragmentTest {
         assertEquals("only the sign-in answer is looked up", listOf(SERVER_ID), asked.toList())
         assertEquals("nothing was sent", 0, mock.requestCount)
         assertNull(signingIn())
+    }
+
+    // The session can end while a sign-in runs: an edit of the entry that changes the account or library leaves it.
+
+    @Test
+    fun anAcceptanceThatArrivesAfterTheSessionEndedDoesNotOpenTheApp() {
+        fragment.onSignIn(server(lowSecurity = true))
+        SignedInSession.end(activity)
+
+        await("the answer") { signingIn() == null }
+
+        assertFalse("handed over to the app", handedOverToTheApp)
+        assertNull(Preferences.getServerId())
+    }
+
+    @Test
+    fun aFailureThatArrivesAfterTheSessionEndedLeavesTheNextSessionAlone() {
+        failing = true
+        fragment.onSignIn(server(lowSecurity = true))
+        SignedInSession.end(activity)
+        Preferences.setServerId(SERVER_ID) // the next sign-in, of the edited entry
+
+        await("the answer") { signingIn() == null }
+
+        assertEquals(SERVER_ID, Preferences.getServerId())
+    }
+
+    @Test
+    fun aRefusalThatArrivesAfterTheSessionEndedAsksNothing() {
+        fragment.onSignIn(server())
+        SignedInSession.end(activity)
+
+        await("the answer") { signingIn() == null }
+
+        assertNull(ShadowDialog.getLatestDialog())
+        assertEquals("only the token ping", 1, mock.requestCount)
     }
 
     private companion object {

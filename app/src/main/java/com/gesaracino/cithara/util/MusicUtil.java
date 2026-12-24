@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaBrowser;
 
 import com.gesaracino.cithara.App;
+import com.gesaracino.cithara.library.server.ServerIdentity;
 import com.gesaracino.cithara.R;
 import com.gesaracino.cithara.core.network.NetworkTransport;
 import com.gesaracino.cithara.model.Download;
@@ -32,6 +33,7 @@ import java.text.StringCharacterIterator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -88,29 +90,44 @@ public class MusicUtil {
         return getDownloadUri(id, new DownloadRepository().getDownload(id));
     }
 
-    /** {@link #getDownloadUri(String)} with the song's row, or null, already looked up. */
+    /**
+     * {@link #getDownloadUri(String)} with the song's row, or null, already looked up. The stored address of a completed
+     * download, and a local one, is where the stored file is: it is reused as it is. So is the address of a download
+     * that still waits when it is of the session's own server and user, as it is the key of the file to come. One of
+     * another address or user is not used, and the address is built anew for the session (ADR-004 004-5).
+     */
     public static Uri getDownloadUri(String id, Download download) {
-        String uri;
-
-        if (download == null || download.getDownloadUri() == null || download.getDownloadUri().isEmpty()) {
-            uri = mediaUrls().download(id);
-        } else {
-            // A stored address is reused verbatim.
-            uri = download.getDownloadUri();
+        String stored = download == null || download.getDownloadUri() == null ? "" : download.getDownloadUri();
+        if (!stored.isEmpty() && (download.getDownloadState() == 1 || !stored.regionMatches(true, 0, "http", 0, 4))) {
+            return Uri.parse(stored);
         }
+        // One client for the check and for an address built anew.
+        Subsonic client = App.getSubsonicClientInstance(false);
+        Map<String, String> params = client.getParams();
+        if (ServerIdentity.isMediaAddressOf(stored, addressOf(client), params.get("u"))) return Uri.parse(stored);
+        return Uri.parse(new MediaUrlFactory(client.getUrl(), params).download(id));
+    }
 
-        return Uri.parse(uri);
+    /** The server address this client talks to. */
+    private static String addressOf(Subsonic client) {
+        String restUrl = client.getUrl();
+        return restUrl.substring(0, restUrl.length() - "rest/".length());
     }
 
     /**
      * A download address built earlier, with the credentials of the session now (its token may have
-     * changed since). Anything that is not an http(s) address is returned as it is.
+     * changed since). Only an address of the session's own server and user gets them; any other, and
+     * anything that is not an http(s) address, is returned as it is.
      */
     public static Uri withCurrentCredentials(Uri uri) {
         String scheme = uri.getScheme();
         if (scheme == null || !scheme.startsWith("http")) return uri;
+        // One client for the address, the user and the secret: during a switch of server the preferences
+        // already describe the next one.
         Subsonic client = App.getSubsonicClientInstance(false);
-        return Uri.parse(MediaUrlFactory.withCredentials(uri.toString(), client.getParams()));
+        Map<String, String> params = client.getParams();
+        if (!ServerIdentity.isMediaAddressOf(uri.toString(), addressOf(client), params.get("u"))) return uri;
+        return Uri.parse(MediaUrlFactory.withCredentials(uri.toString(), params));
     }
 
     public static Uri getTranscodedDownloadUri(String id) {

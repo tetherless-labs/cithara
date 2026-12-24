@@ -113,9 +113,9 @@ object DownloadGate {
     }
 
     /**
-     * The credentials of [serverId] were saved anew (an accepted sign-in, a saved server form): when it is the
-     * active server, its waiting downloads are rebuilt with them, off the caller's thread. Idempotent: a request
-     * whose address is already current is left alone (E-03).
+     * A sign-in to [serverId] was accepted: when it is the active server, its waiting downloads are rebuilt with
+     * the credentials now, off the caller's thread. Idempotent: a request whose address is already current is left
+     * alone.
      */
     @JvmStatic
     fun onCredentialsRenewed(context: Context, serverId: String?) {

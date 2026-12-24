@@ -17,7 +17,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import okhttp3.Protocol
 import okhttp3.Request
 import org.junit.After
@@ -172,27 +172,49 @@ class PodcastOutboxTest {
         db.close()
     }
 
-    @Test fun channelRemovalWaitsForInFlightEpisodeThenNoEpisodeCanFollow() = runBlocking {
+    /** A save never waits for a send (ADR-002, 002-2), and what the person asked for last is what is sent next (002-4). */
+    @Test fun aChannelRemovalIsSavedWhileAnEpisodeRemovalIsSentAndNoEpisodeRemovalFollowsIt() = runBlocking {
         val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
         val changes = ServerChangeCounter(); val store = OutboxStore(db, changes)
         val factory = LibraryRemoteDataSourceFactory(db.serverDao())
         val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
-        val sent = mutableListOf<String>()
+        val sent = mutableListOf<Pair<String, String>>()
         val handler = PodcastOutbox(db.outboxDao(), store, factory, OutboxWriteClient(factory), { _, _ -> true },
-            { _, revision, operation, _ ->
-                sent += operation.path
+            { _, revision, operation, parameters ->
+                sent += operation.path to parameters.single().second
                 if (operation.path == "deletePodcastEpisode") { entered.complete(Unit); release.await() }
                 WriteResult.Confirmed(revision)
             })
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(handler))
+        suspend fun saved() = db.outboxDao().forServer("a").filter { it.kind == PodcastOutbox.KIND }
+            .map { row -> handler.payload(row)!!.let { Triple(it.action, it.id, row.state) } }
+        val episode = "deletePodcastEpisode" to "e"; val channel = "deletePodcastChannel" to "c"
+
         assertTrue(handler.removeEpisode("a", 0, "c", "e"))
-        val active = async { processor.run("a") }; entered.await()
-        val remove = async { handler.removeChannel("a", 0, "c") }; yield()
-        assertFalse(remove.isCompleted); release.complete(Unit)
-        active.await(); assertTrue(remove.await()); assertFalse(handler.removeEpisode("a", 0, "c", "other"))
+        val active = async { processor.run("a") }
+        entered.await()
+        assertEquals(listOf(Triple(PodcastOutbox.EPISODE, "e", OutboxProcessor.SENDING)), saved())
+
+        // The request is answered only further down. The limit ends a test whose save waits for it, which would never return.
+        assertTrue(withTimeout(20_000) { handler.removeChannel("a", 0, "c") })
+        val waiting = listOf(Triple(PodcastOutbox.CHANNEL, "c", OutboxProcessor.PENDING))
+        assertEquals("saved in place of the episode's, which is still being sent", waiting, saved())
+        assertTrue("the request is still held", active.isActive)
+        assertEquals("nothing else is sent meanwhile", listOf(episode), sent)
+        assertFalse(handler.removeEpisode("a", 0, "c", "other"))
+        assertEquals(waiting, saved())
+
+        release.complete(Unit)
+        active.await()
+        assertEquals("the answer for the episode takes nothing from the channel's removal", waiting, saved())
+        assertFalse(handler.removeEpisode("a", 0, "c", "other"))
+
         processor.run("a")
-        assertEquals(listOf("deletePodcastEpisode", "deletePodcastChannel"), sent)
-        assertFalse(handler.removeEpisode("a", 0, "c", "late"))
+        assertEquals(listOf(episode, channel), sent)
+        assertFalse("also once the channel is gone", handler.removeEpisode("a", 0, "c", "late"))
+        assertEquals(emptyList<Any>(), saved())
+        processor.run("a")
+        assertEquals("nothing follows the channel's removal", listOf(episode, channel), sent)
         db.close()
     }
 

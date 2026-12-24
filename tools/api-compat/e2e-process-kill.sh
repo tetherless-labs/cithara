@@ -2,8 +2,9 @@
 # AC-4 (REM-007), process termination during a held delivery, on a test emulator: the changes made while a delivery is held
 # survive a real process death, are delivered once the stall is lifted, and reach the server once.
 #
-#   e2e-process-kill.sh <server> <serial> [--role <ROLE>] [--no-install]
+#   e2e-process-kill.sh <server> <serial> [--role <ROLE>] [--no-install] [--scenario delivery|resume] [--other-role <ROLE>]
 #
+# Two scenarios: `delivery` (the default, below) and `resume`.
 # Why a script: an instrumented test runs in the app's own process and cannot kill itself and continue. The check is three
 # `am instrument` runs of E2E023ProcessKillTest (app/src/androidTest/.../e2e/), with the app's data kept between them
 # (no reinstall in between; `connectedFullDebugAndroidTest` is not used because it uninstalls the app at its end):
@@ -18,6 +19,15 @@
 #      exactly one `star` and one `setRating` forwarded, none `unstar` (a stalled request is logged STALL and is never
 #      forwarded; the process death closes it). More than one is a duplicate request: the check fails.
 #   5. phase cleanup (always, also after a failure): puts the star and the rating back, resets the app, removes the fault rules.
+#
+# Scenario `resume` (E2E024ResumeProcessEndTest): the process ends between the two steps that save a resume position (the
+# preferences, then the outbox entry). Two server entries are saved, the second for the account of --other-role (default
+# ADMIN). The test holds a write transaction on the app's database, so that the production save stops after its first step,
+# and waits; this script reads the stored preferences and the database from outside, terminates the process, starts the
+# app NORMALLY (the launcher activity, no test code), and reads the entry that the start creates (its delivery is delayed
+# on the fault proxy, so that it can be read), the server's bookmark, and the createBookmark requests in the proxy's log:
+# exactly one after the start, none more after further starts. A last run recreates only the playback service, in the same
+# process, as the contrast. Results: results/<date>/<server>-resume-kill/.
 #
 # The server must already be up and READY (tools/api-compat/up.sh, servers/<server>/init.sh, wait-ready.sh), as with
 # run-e2e.sh --reuse; this script starts and stops only its own fault proxy (refuses a proxy that is already running) and
@@ -54,7 +64,7 @@ usage() {
   sed -n '2,/^# Exit status/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' | head -n 50
 }
 
-SERVER="" SERIAL="" ROLE="USER" INSTALL=1
+SERVER="" SERIAL="" ROLE="USER" INSTALL=1 SCENARIO="delivery" OTHER_ROLE="ADMIN"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h | --help)
@@ -67,6 +77,16 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --no-install) INSTALL=0 ;;
+    --scenario)
+      [ "$#" -ge 2 ] || usage_error "--scenario needs a value"
+      SCENARIO="$2"
+      shift
+      ;;
+    --other-role)
+      [ "$#" -ge 2 ] || usage_error "--other-role needs a value"
+      OTHER_ROLE="$2"
+      shift
+      ;;
     -*) usage_error "unknown option: $1" ;;
     *)
       if [ -z "$SERVER" ]; then
@@ -84,6 +104,7 @@ done
 [ -n "$SERIAL" ] || usage_error "missing serial"
 case " $SERVERS " in *" $SERVER "*) ;; *) usage_error "unknown server: $SERVER (one of: $SERVERS)" ;; esac
 case " $ROLES " in *" $ROLE "*) ;; *) usage_error "unknown role: $ROLE (one of: $ROLES)" ;; esac
+case "$SCENARIO" in delivery | resume) ;; *) usage_error "unknown scenario: $SCENARIO (delivery or resume)" ;; esac
 [ "$SERIAL" != "$FORBIDDEN_SERIAL" ] || die "refusing $FORBIDDEN_SERIAL: it is the developer's own emulator"
 case "$SERIAL" in emulator-[0-9]*) ;; *) usage_error "the serial must be a test emulator (emulator-NNNN)" ;; esac
 
@@ -108,6 +129,16 @@ SECRET="$(secret_value "${ROLE}_SECRET")"
 AUTH="$(secret_value "${ROLE}_AUTH")"
 { [ -n "$URL" ] && [ -n "$USER_NAME" ] && [ -n "$SECRET" ]; } || { echo "error: CLIENT_BASE_URL or the $ROLE account is missing in the secrets file of $SERVER" >&2; exit 2; }
 case "$URL$USER_NAME$SECRET$AUTH" in *\'* | *'"'* | *' '*) echo "error: a value with a quote or a space cannot be sent safely: use another account" >&2; exit 2 ;; esac
+OTHER_USER="" OTHER_SECRET=""
+if [ "$SCENARIO" = "resume" ]; then
+  case " $ROLES " in *" $OTHER_ROLE "*) ;; *) usage_error "unknown role: $OTHER_ROLE (one of: $ROLES)" ;; esac
+  [ "$OTHER_ROLE" != "$ROLE" ] || usage_error "--other-role must name another account than --role"
+  TEST_CLASS="com.gesaracino.cithara.e2e.E2E024ResumeProcessEndTest"
+  OTHER_USER="$(secret_value "${OTHER_ROLE}_USER")"
+  OTHER_SECRET="$(secret_value "${OTHER_ROLE}_SECRET")"
+  { [ -n "$OTHER_USER" ] && [ -n "$OTHER_SECRET" ]; } || { echo "error: the $OTHER_ROLE account is missing in the secrets file of $SERVER" >&2; exit 2; }
+  case "$OTHER_USER$OTHER_SECRET" in *\'* | *'"'* | *' '*) echo "error: a value with a quote or a space cannot be sent safely: use another account" >&2; exit 2 ;; esac
+fi
 PORT="$(printf '%s' "$URL" | sed -n 's#^[A-Za-z][A-Za-z]*://[^/:]*:\([0-9][0-9]*\).*#\1#p')"
 case "$PORT" in '' | *[!0-9]*) echo "error: CLIENT_BASE_URL has no explicit port" >&2; exit 2 ;; esac
 [ "$PORT" != "$DEVELOPER_PORT" ] || die "refusing port $DEVELOPER_PORT: it is the developer's own server"
@@ -128,6 +159,7 @@ fi
 adb_() { "$ADB" -s "$SERIAL" "$@"; }
 
 OUT_DIR="$ROOT/results/$(date +%Y-%m-%d)/$SERVER-process-kill"
+[ "$SCENARIO" = "delivery" ] || OUT_DIR="$ROOT/results/$(date +%Y-%m-%d)/$SERVER-resume-kill"
 mkdir -p "$OUT_DIR"
 PROXY_LOG="$OUT_DIR/faultproxy.log"
 PROXY_PID=""
@@ -136,15 +168,20 @@ RAN_PHASES=0
 
 # scrub: masks the account's user and secret in what is shown or saved (the values travel in the environment).
 scrub() {
-  U="$USER_NAME" S="$SECRET" awk 'BEGIN { u = ENVIRON["U"]; s = ENVIRON["S"] }
-    { for (k = 0; k < 2; k++) { v = (k == 0) ? s : u; if (length(v) < 4) continue; while ((i = index($0, v)) > 0) $0 = substr($0, 1, i - 1) "***" substr($0, i + length(v)) } print }'
+  U="$USER_NAME" S="$SECRET" U2="$OTHER_USER" S2="$OTHER_SECRET" awk 'BEGIN { n = split("S S2 U U2", names, " ") }
+    { for (k = 1; k <= n; k++) { v = ENVIRON[names[k]]; if (length(v) < 4) continue; while ((i = index($0, v)) > 0) $0 = substr($0, 1, i - 1) "***" substr($0, i + length(v)) } print }'
 }
 
-# instrument <phase>: runs one phase of E2E023ProcessKillTest; the command goes on the standard input of `adb shell`.
+# instrument <phase>: runs one phase of the scenario's test class; the command goes on the standard input of `adb shell`.
 instrument() {
   local phase="$1" method="$2" extra=""
   [ -z "$AUTH" ] || extra="-e e2eAuth $AUTH"
-  printf '%s\n' "am instrument -w -e class $TEST_CLASS#$method -e e2eProcessKill $phase -e serverIt $SERVER -e e2eServerUrl $URL -e e2eUser $USER_NAME -e e2eSecret $SECRET -e e2eRole $ROLE $extra $RUNNER" |
+  local opt_in="e2eProcessKill"
+  if [ "$SCENARIO" = "resume" ]; then
+    opt_in="e2eResumeKill"
+    extra="$extra -e e2eOtherUser $OTHER_USER -e e2eOtherSecret $OTHER_SECRET"
+  fi
+  printf '%s\n' "am instrument -w -e class $TEST_CLASS#$method -e $opt_in $phase -e serverIt $SERVER -e e2eServerUrl $URL -e e2eUser $USER_NAME -e e2eSecret $SECRET -e e2eRole $ROLE $extra $RUNNER" |
     adb_ shell | tr -d '\r' | scrub
 }
 
@@ -200,6 +237,213 @@ say "clearing the app's data on $SERIAL (a fresh app is required)"
 adb_ shell pm clear "$APP_ID" >/dev/null
 adb_ logcat -c
 RAN_PHASES=1
+
+# --- scenario `resume`: the process ends between the two steps of saving a resume position ---------------------------------
+
+resume_scenario() {
+  local db="databases/tempo_db" state a_id b_id song pid new_pid mark i rows out
+
+  # device <command>: run on the device (on the standard input of `adb shell`), without carriage returns.
+  device() { printf '%s\n' "$1" | adb_ shell | tr -d '\r'; }
+  app_pid() { device "pidof $APP_ID" | awk '{ print $1 }'; }
+  # entries: the bookmark rows of the outbox, read by a separate connection (sqlite3 in the app's sandbox), one line per row
+  # as "<entry> <kind> <position>". One statement with the count of the server rows as its first row: a read that failed, or
+  # that found no database, answers UNREADABLE and never "no rows".
+  entries() {
+    local out
+    out="$(device "run-as $APP_ID sqlite3 $db \"SELECT 'servers=' || COUNT(*) FROM server UNION ALL SELECT CASE server_id WHEN '$a_id' THEN 'A' WHEN '$b_id' THEN 'B' ELSE 'other' END || ' ' || kind || ' ' || json_extract(payload, '\\\$.position') FROM outbox_entry WHERE kind LIKE 'bookmark%';\" 2>&1")"
+    case "$out" in *rror*) echo "UNREADABLE"; return 0 ;; esac
+    [ "$(printf '%s\n' "$out" | head -n 1)" = "servers=2" ] || { echo "UNREADABLE"; return 0; }
+    printf '%s\n' "$out" | sed 1d
+  }
+  # preferences: the resume points in the stored preferences file, as "<entry> position=<n> pending=<bool>", one per entry.
+  # The file also holds the sign-in: it goes straight into the filter and is never shown or saved.
+  preferences() {
+    device "run-as $APP_ID cat shared_prefs/${APP_ID}_preferences.xml" | A="$a_id" B="$b_id" python3 -I -c '
+import json, os, sys, xml.etree.ElementTree as ET
+root = ET.fromstring(sys.stdin.read())
+text = next((e.text for e in root.findall("string") if e.get("name") == "resume_points"), None)
+points = json.loads(text) if text else {}
+names = {os.environ["A"]: "A", os.environ["B"]: "B"}
+for line in sorted("%s position=%d pending=%s" % (names.get(p.get("serverId"), "other"), p["position"], str(p.get("pending")).lower()) for p in points.values()):
+    print(line)'
+  }
+  # server_bookmark <user variable>: the server's saved position of the song for that account, or "none". Read from the host,
+  # straight from the server (not through the proxy, so it does not enter the request count).
+  server_bookmark() {
+    local user="$1" secret="$2"
+    U="$user" S="$secret" AUTH_KIND="$AUTH" BASE="$URL" PORT_="$PORT" SONG="$song" python3 -I -c '
+import hashlib, json, os, secrets, urllib.parse, urllib.request
+e = os.environ
+q = {"u": e["U"], "v": "1.16.1", "c": "e2e-check", "f": "json"}
+if e["AUTH_KIND"] == "legacy":
+    q["p"] = "enc:" + e["S"].encode().hex()
+else:
+    salt = secrets.token_hex(8)
+    q["t"] = hashlib.md5((e["S"] + salt).encode()).hexdigest()
+    q["s"] = salt
+path = urllib.parse.urlsplit(e["BASE"]).path.rstrip("/")
+url = "http://127.0.0.1:%s%s/rest/getBookmarks.view?%s" % (e["PORT_"], path, urllib.parse.urlencode(q))
+try:
+    answer = json.load(urllib.request.urlopen(url, timeout=20))["subsonic-response"]
+    assert answer["status"] == "ok"
+except Exception as error:
+    print("unreadable (%s)" % type(error).__name__)
+    raise SystemExit
+marks = (answer.get("bookmarks") or {}).get("bookmark") or []
+marks = marks if isinstance(marks, list) else [marks]
+found = [str(m["position"]) for m in marks if m.get("entry", {}).get("id") == e["SONG"]]
+print(",".join(found) if found else "none")'
+  }
+  # sent [<from line>]: the createBookmark requests in the proxy's log after that line: "<all> <forwarded and answered 200>".
+  sent() {
+    local tail_
+    tail_="$(tail -n "+$((${1:-0} + 1))" "$PROXY_LOG")"
+    echo "$(printf '%s\n' "$tail_" | grep -c ' createBookmark ' || true) $(printf '%s\n' "$tail_" | grep -c ' createBookmark 200 ' || true)"
+  }
+  log_lines() { wc -l <"$PROXY_LOG" | tr -d ' '; }
+  record() { echo "$*" | tee -a "$OUT_DIR/summary.txt" | sed 's/^/[process-kill]   /'; }
+  # expect <what> <expected> <actual>
+  expect() {
+    local shown
+    shown="$(printf '%s' "$3" | tr '\n' ';')"
+    if [ "$2" = "$3" ]; then
+      record "ok    $1: ${shown:-nothing}"
+    else
+      record "WRONG $1: ${shown:-nothing} (expected: $(printf '%s' "$2" | tr '\n' ';'))"
+      fail "$1"
+    fi
+  }
+  # end_process <what>: terminates the app's process the AGENTS.md way and verifies that it is gone.
+  end_process() {
+    pid="$(app_pid)"
+    [ -n "$pid" ] || { fail "$1: no process of the app to terminate"; return 1; }
+    device "run-as $APP_ID kill $pid" >/dev/null
+    i=0
+    while [ "$(device "[ -d /proc/$pid ] && echo alive || echo gone")" != "gone" ]; do
+      i=$((i + 1))
+      [ "$i" -lt 30 ] || { fail "$1: the process $pid is still alive"; return 1; }
+      sleep 1
+    done
+    record "$1: process $pid terminated with run-as kill and gone"
+  }
+  # normal_start <what>: the launcher activity, as a person starts the app; no test code runs in this process.
+  normal_start() {
+    [ -z "$(app_pid)" ] || { fail "$1: a process of the app already runs"; return 1; }
+    out="$(device "am start -W -n $APP_ID/com.gesaracino.cithara.ui.activity.MainActivity")"
+    new_pid="$(app_pid)"
+    record "$1: $(printf '%s\n' "$out" | grep -E '^(Status|LaunchState):' | tr '\n' ' ')new process $new_pid"
+    case "$out" in *"LaunchState: COLD"*) ;; *) fail "$1: not a cold start" ;; esac
+  }
+  # phase <name> <method> <marker>
+  phase() {
+    instrument "$1" "$2" >"$OUT_DIR/$1.txt" 2>&1 || true
+    grep -q '^OK (' "$OUT_DIR/$1.txt" || fail "phase $1 did not report OK (see $1.txt)"
+    [ "$(adb_ logcat -d -s E2e:I 2>/dev/null | grep -c "$3")" -ge 1 ] || fail "phase $1 did not reach $3 (a skip or a failure; see $1.txt)"
+    record "instrumented phase $1: $(grep -E '^(OK \(|FAILURES|Tests run)' "$OUT_DIR/$1.txt" | head -n 1)"
+  }
+
+  : >"$OUT_DIR/summary.txt"
+  record "server $SERVER, $SERIAL, $(date '+%Y-%m-%d %H:%M:%S')"
+
+  # --- run 1: the save stops after its first step, the process ends --------------------------------------------------------
+  say "run 1: the production save under a held write transaction"
+  instrument step1 step1SaveWhileTheSecondStepCannotRunThenWaitForTheKill >"$OUT_DIR/step1.txt" 2>&1 &
+  KILL_BG_PID=$!
+  i=0
+  until [ "$(adb_ logcat -d -s E2e:I 2>/dev/null | grep -c 'resume-ready-to-kill')" -ge 1 ]; do
+    i=$((i + 1))
+    if ! kill -0 "$KILL_BG_PID" 2>/dev/null || [ "$i" -ge 240 ]; then
+      fail "phase step1 never reached the kill point (see step1.txt)"
+      tail -n 20 "$OUT_DIR/step1.txt" | sed 's/^/[process-kill]   /'
+      return
+    fi
+    sleep 1
+  done
+  state="$(device "run-as $APP_ID cat files/resume-kill-state.json")"
+  a_id="$(printf '%s' "$state" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["a"])')"
+  b_id="$(printf '%s' "$state" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["b"])')"
+  song="$(printf '%s' "$state" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["song"])')"
+  local stored_expected='A position=75000 pending=true
+B position=33000 pending=true'
+  expect "stored preferences, process alive and save waiting" "$stored_expected" "$(preferences)"
+  expect "bookmark entries (separate connection), process alive" "" "$(entries)"
+  expect "createBookmark so far (the older position): all, forwarded" "1 1" "$(sent)"
+  end_process "run 1" || return
+  wait "$KILL_BG_PID" 2>/dev/null || true
+  KILL_BG_PID=""
+  expect "stored preferences after the process ended" "$stored_expected" "$(preferences)"
+  expect "bookmark entries after the process ended" "" "$(entries)"
+  expect "server, signed-in account, after the process ended" "61000" "$(server_bookmark "$USER_NAME" "$SECRET")"
+  expect "server, other account" "none" "$(server_bookmark "$OTHER_USER" "$OTHER_SECRET")"
+
+  # --- run 2: a normal start of the app ------------------------------------------------------------------------------------
+  say "run 2: a normal start, the delivery delayed on the proxy so that the entry can be read"
+  curl -sf -o /dev/null -X POST "$CONTROL_URL" -d '[{"match":"^createBookmark$","delay_ms":12000}]' || { fail "the delay rule was not accepted"; return; }
+  mark="$(log_lines)"
+  adb_ logcat -c
+  normal_start "run 2" || return
+  i=0
+  rows=""
+  while [ "$i" -lt 60 ]; do
+    rows="$(entries)"
+    [ -z "$rows" ] || [ "$rows" = "UNREADABLE" ] || break
+    i=$((i + 1))
+    sleep 0.5
+  done
+  expect "bookmark entries after the normal start" "A bookmark-position 75000" "$rows"
+  i=0
+  while [ -n "$(entries)" ] && [ "$i" -lt 90 ]; do
+    i=$((i + 1))
+    sleep 1
+  done
+  curl -sf -o /dev/null -X DELETE "$CONTROL_URL" || fail "the delay rule was not removed"
+  expect "bookmark entries after the answer" "" "$(entries)"
+  expect "createBookmark since the normal start: all, forwarded" "1 1" "$(sent "$mark")"
+  expect "server, signed-in account, after the normal start" "75000" "$(server_bookmark "$USER_NAME" "$SECRET")"
+  expect "server, other account" "none" "$(server_bookmark "$OTHER_USER" "$OTHER_SECRET")"
+  expect "stored preferences after the delivery" 'A position=75000 pending=false
+B position=33000 pending=true' "$(preferences)"
+
+  # --- a further normal start ----------------------------------------------------------------------------------------------
+  say "a further normal start: nothing more is sent"
+  end_process "further start" || return
+  local before_start
+  before_start="$(log_lines)"
+  normal_start "further start" || return
+  i=0
+  while [ "$(log_lines)" -le "$before_start" ] && [ "$i" -lt 60 ]; do
+    i=$((i + 1))
+    sleep 1
+  done
+  [ "$(log_lines)" -gt "$before_start" ] || fail "the further start sent no request at all: the quiet window says nothing"
+  sleep 15
+  record "further start: $(($(log_lines) - before_start)) requests of the app went through the proxy"
+  expect "bookmark entries after the further start" "" "$(entries)"
+  expect "createBookmark since the first normal start: all, forwarded" "1 1" "$(sent "$mark")"
+  adb_ logcat -c
+  phase verify verifyAfterTheNormalStarts resume-verified
+  expect "createBookmark after one more start (instrumented): all, forwarded" "1 1" "$(sent "$mark")"
+
+  # --- the contrast: only the playback service is created again ------------------------------------------------------------
+  say "contrast: the playback service is recreated in the same process"
+  adb_ logcat -c
+  phase service serviceRecreationKeepsTheWaitingSecondStep resume-service-recreated
+  expect "createBookmark, one more for the position saved across the recreation: all, forwarded" "2 2" "$(sent "$mark")"
+  expect "server, signed-in account, at the end" "120000" "$(server_bookmark "$USER_NAME" "$SECRET")"
+}
+
+if [ "$SCENARIO" = "resume" ]; then
+  "$RULES_SCRIPT" "$SERIAL" nat-on "$PORT" || die "the emulator's NAT rule to the fault proxy was not set"
+  adb_ logcat -c
+  resume_scenario
+  if [ "${#FAILURES[@]}" -eq 0 ]; then
+    say "PASSED: the position survived the end of the process, was queued and sent once by the next start"
+    exit 0
+  fi
+  say "FAILED: ${FAILURES[*]}"
+  exit 1
+fi
 
 # --- phase 1: changes under a held delivery, then the kill ------------------------------------------------------------------
 

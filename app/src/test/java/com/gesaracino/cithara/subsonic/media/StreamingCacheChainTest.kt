@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bumptech.glide.Glide
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.core.network.NetworkGraph
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.DownloadUtil
 import com.gesaracino.cithara.util.MusicUtil
@@ -65,6 +66,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class StreamingCacheChainTest {
     private val mock = MockWebServer()
     private var mockUp = false
+    private val offlineMode = OfflineModeState()
 
     // The answers to give, by the item's `id` parameter, in order. An id with none left gets a 599.
     private val answers = ConcurrentHashMap<String, ConcurrentLinkedQueue<MockResponse>>()
@@ -78,6 +80,8 @@ class StreamingCacheChainTest {
 
     @Before
     fun setUp() {
+        // The network and reachability of the process are stated here, not inherited from an earlier class.
+        offlineMode.establish(online = true)
         mock.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val id = request.requestUrl?.queryParameter("id").orEmpty()
@@ -105,6 +109,7 @@ class StreamingCacheChainTest {
 
     @After
     fun tearDown() {
+        offlineMode.restore()
         NetworkGraph.serverReachability.recordReachable()
         resetDownloadUtil()
         Glide.tearDown()

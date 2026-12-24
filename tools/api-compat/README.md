@@ -322,6 +322,12 @@ The harness reads the `E2e` log tag of the emulator (cleared once at its start) 
 tools/api-compat/e2e-process-kill.sh navidrome emulator-5560
 ```
 
+**Process termination between the two steps of saving a resume position (`--scenario resume`).** `E2E024ResumeProcessEndTest` holds a write transaction on the app's database while the production save runs, so that the preferences are written and the outbox entry is not; the script reads both from outside, terminates the process, starts the app normally with its launcher activity, and checks the one entry, the server's bookmark and one `createBookmark` in the proxy log. A last run recreates only the playback service, as the contrast. It needs a second account (`--other-role`, default `ADMIN`) and `sqlite3` on the emulator, and its tests skip without the opt-in argument `e2eResumeKill`. It is run by hand: no workflow runs it.
+
+```sh
+tools/api-compat/e2e-process-kill.sh gonic emulator-5560 --scenario resume
+```
+
 ## The offline subset (CI)
 
 The annotation `com.gesaracino.cithara.e2e.support.OfflineSuite` (OUX-4.04) tags the end-to-end cases that cover the server away, the network gone or the connection cut, and what is sent afterwards. Tagged:

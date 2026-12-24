@@ -3,6 +3,9 @@
 package com.gesaracino.cithara.servertest.common
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gesaracino.cithara.subsonic.models.PlayQueue
+import com.gesaracino.cithara.repository.SavedQueueRows
+import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.interfaces.StarCallback
 import com.gesaracino.cithara.library.bookmark.BookmarkDeletionOutbox
 import com.gesaracino.cithara.library.bookmark.BookmarkPositionOutbox
@@ -31,6 +34,8 @@ import com.gesaracino.cithara.servertest.support.ServerUnderTest
 import com.gesaracino.cithara.servertest.support.SkipCategory
 import com.gesaracino.cithara.servertest.support.SkipLedger
 import com.gesaracino.cithara.subsonic.Subsonic
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
+import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.Bookmark
 import com.gesaracino.cithara.subsonic.models.Child
@@ -59,6 +64,7 @@ import java.util.Calendar
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 /**
  * INTEG-029: every operation type of the outbox, delivered by the PRODUCTION outbox on the real
@@ -91,9 +97,10 @@ import java.util.concurrent.TimeUnit
  * - `changesSavedWhileTheServerIsUnreachableAreDeliveredOnceAfterTheRouteIsRestored`: recovery after reconnection;
  * - `aPodcastAddWhoseAnswerWasLostIsNeverSentAgain...` and `aPlaylistCreateWhoseAnswerWasLostIsNeverSentAgain...`: duplicate
  *   prevention for the non-idempotent kinds, with the route applying the write and handing the client a 500 (classified
- *   `uncertain`, which the outbox never resends blindly). A 502 to 504 WITHOUT a Subsonic envelope is by design `retry`
- *   (a gateway that did not process the write), so a gateway timeout after the server applied a podcast add or a playlist
- *   create IS resent; that design point is reported as a finding candidate and not asserted here.
+ *   `uncertain`, which the outbox never resends blindly). A 502 to 504 WITHOUT a Subsonic envelope is `retry` for a write
+ *   that may be repeated and `uncertain` for a new playlist and a play report
+ *   (`aPlaylistCreateAnsweredWith502AfterItWasAppliedIsNeverSentAgain` and its companions); a podcast add is `uncertain`
+ *   after 502 and 504.
  * - The permission refusal of a radio write (USER on Navidrome, Gonic and Ampache) is INTEG-027's first case and the device's
  *   E2E016 with `--role USER`; no other kind has a documented per-role permission in `ServerExpectations`, so none is invented.
  *
@@ -612,7 +619,8 @@ class INTEG029Suite {
     /**
      * A completed play is sent by the production outbox as one `scrobble` with `submission=true` and the time it was listened
      * to: the song's play count on the server rises by one, the row is gone. The song is the first of a small album that
-     * INTEG-025 does not play (Ampache ignores a play of the song the client played last).
+     * INTEG-025 does not play (Ampache ignores a play of the song the client played last); another song is played just
+     * before it ([playBefore]), at a time in the case's own slot ([playTimeInSlot]).
      */
     @Test
     @SpecRequirement("SUB-ANNOT-003")
@@ -620,11 +628,13 @@ class INTEG029Suite {
         sut.assumeOperationSupported("scrobble")
         val client = live.client(user())
         val songId = songsOfAlbum(client, PLAY_ALBUM).first().id
+        val other = harbourSongs(client)[0]
         settleAfterQueueSaveOnAmpache()
-        val before = playCountOf(client, songId)
         OutboxLifecycleHarness.open(live, user()).use { h ->
             val outbox = PlayReportOutbox(db = h.db, store = h.store, changes = h.changes, writer = h.writer::send, enabled = { true }, schedule = {})
-            val playedAt = (System.currentTimeMillis() / 1000 - 180) * 1000
+            val playedAt = playTimeInSlot(5)
+            playBefore(h, other, playedAt)
+            val before = playCountOf(client, songId)
             drain()
             assertTrue("the play was not saved", runBlocking { outbox.enqueue(h.serverId, h.epoch(), songId, playedAt) })
             assertEquals("rows after the save: ${h.describe(PlayReportOutbox.KIND)}", 1, h.rows(PlayReportOutbox.KIND).size)
@@ -632,6 +642,117 @@ class INTEG029Suite {
             assertEquals("scrobble requests", 1, requestsOf("scrobble"))
             assertEquals("play count on the server", before + 1, playCountOf(client, songId))
             assertEquals("rows left: ${h.describe(PlayReportOutbox.KIND)}", 0, h.rows(PlayReportOutbox.KIND).size)
+        }
+    }
+
+    /**
+     * A gateway error after the server counted the play: the route forwards the report and hands the client a 502, 503 or
+     * 504 without a Subsonic body. The report is never sent again, neither by a later pass nor by a new outbox over the
+     * same saved rows, and the play count read from the server has risen by one.
+     */
+    @Test
+    @SpecRequirement("SUB-ANNOT-003", "SUB-ERR-001")
+    fun aPlayReportAnsweredWith502AfterItWasAppliedIsCountedOnce() = playAnsweredWithAGatewayError(502, song = 1, slot = 1)
+
+    /** As [aPlayReportAnsweredWith502AfterItWasAppliedIsCountedOnce]. */
+    @Test
+    @SpecRequirement("SUB-ANNOT-003", "SUB-ERR-001")
+    fun aPlayReportAnsweredWith503AfterItWasAppliedIsCountedOnce() = playAnsweredWithAGatewayError(503, song = 2, slot = 2)
+
+    /** As [aPlayReportAnsweredWith502AfterItWasAppliedIsCountedOnce]. */
+    @Test
+    @SpecRequirement("SUB-ANNOT-003", "SUB-ERR-001")
+    fun aPlayReportAnsweredWith504AfterItWasAppliedIsCountedOnce() = playAnsweredWithAGatewayError(504, song = 3, slot = 3)
+
+    private fun playReportOutbox(h: OutboxLifecycleHarness) =
+        PlayReportOutbox(db = h.db, store = h.store, changes = h.changes, writer = h.writer::send, enabled = { true }, schedule = {})
+
+    private fun savePlay(h: OutboxLifecycleHarness, songId: String, playedAt: Long) =
+        assertTrue("the play was not saved", runBlocking { playReportOutbox(h).enqueue(h.serverId, h.epoch(), songId, playedAt) })
+
+    /**
+     * The time a play case reports the song as listened to: a random second in the case's own slot of 30 days in the past.
+     * Ampache counts a play only when the account's last play up to that time is of another song and some seconds older.
+     * A time close to another play, of another case or of an earlier run on the same server, would make the result depend
+     * on what ran before and how fast.
+     */
+    private fun playTimeInSlot(slot: Int): Long =
+        (System.currentTimeMillis() / 1000 - slot * SLOT_SECONDS + Random.nextLong(SLOT_SECONDS - SECONDS_PER_DAY)) * 1000
+
+    /** Another song, played a minute before [playedAt], so that the account's last play until then is not the case's song. */
+    private fun playBefore(h: OutboxLifecycleHarness, songId: String, playedAt: Long) {
+        savePlay(h, songId, playedAt - 60_000)
+        h.deliver(h.processor(playReportOutbox(h)))
+        assertEquals("rows left by the earlier play: ${h.describe(PlayReportOutbox.KIND)}", 0, h.rows(PlayReportOutbox.KIND).size)
+    }
+
+    private fun playAnsweredWithAGatewayError(status: Int, song: Int, slot: Int) {
+        sut.assumeOperationSupported("scrobble")
+        val client = live.client(user())
+        val songs = harbourSongs(client)
+        settleAfterQueueSaveOnAmpache()
+        OutboxLifecycleHarness.open(live, user()).use { h ->
+            try {
+                val playedAt = playTimeInSlot(slot)
+                playBefore(h, songs[0], playedAt)
+                val before = playCountOf(client, songs[song])
+                drain()
+                live.replaceAnswers(setOf("scrobble"), times = 1, status = status)
+                savePlay(h, songs[song], playedAt)
+                h.deliver(h.processor(playReportOutbox(h)))
+                assertEquals("answers replaced", 1, live.replacedAnswers)
+                val row = h.rows(PlayReportOutbox.KIND).singleOrNull()
+                assertNotNull("the report left no row after a $status: it was taken as delivered", row)
+                assertEquals("state after a $status", OutboxProcessor.UNCERTAIN, row!!.state)
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                h.deliver(h.processor(playReportOutbox(h)))
+                h.clock.advance(3_600_000L)
+                h.deliver(h.processor(playReportOutbox(h)))
+                assertEquals("scrobble requests over the passes", 1, requestsOf("scrobble"))
+                assertEquals("play count on the server", before + 1, playCountOf(client, songs[song]))
+                assertEquals("the row changed on a later pass", row, h.rows(PlayReportOutbox.KIND).singleOrNull())
+            } finally {
+                live.clearFaults()
+            }
+        }
+    }
+
+    /**
+     * A server that is down behind a proxy, which answers 502 to everything: passes send no report and keep the play.
+     * When the server is back the play is reported once and counted once.
+     */
+    @Test
+    @SpecRequirement("SUB-ANNOT-003", "SUB-ERR-001")
+    fun aPlayWaitsWhileTheServerIsDownBehindAProxyAndIsCountedOnceWhenItIsBack() {
+        sut.assumeOperationSupported("scrobble")
+        val client = live.client(user())
+        val songs = harbourSongs(client)
+        settleAfterQueueSaveOnAmpache()
+        OutboxLifecycleHarness.open(live, user()).use { h ->
+            try {
+                val playedAt = playTimeInSlot(4)
+                playBefore(h, songs[0], playedAt)
+                val before = playCountOf(client, songs[4])
+                drain()
+                live.answerWith(setOf("ping", "scrobble"), 502, "text/html", "<html>bad gateway</html>")
+                savePlay(h, songs[4], playedAt)
+                repeat(3) {
+                    h.deliver(h.processor(playReportOutbox(h)))
+                    h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                }
+                assertEquals("checks during the outage", 3, requestsOf("ping"))
+                assertEquals("scrobble requests during the outage", 0, requestsOf("scrobble"))
+                assertEquals("state during the outage", OutboxProcessor.RETRY, h.rows(PlayReportOutbox.KIND).single().state)
+                live.clearFaults()
+                h.deliver(h.processor(playReportOutbox(h)))
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                h.deliver(h.processor(playReportOutbox(h)))
+                assertEquals("rows left: ${h.describe(PlayReportOutbox.KIND)}", 0, h.rows(PlayReportOutbox.KIND).size)
+                assertEquals("scrobble requests after the server is back", 1, requestsOf("scrobble"))
+                assertEquals("play count on the server", before + 1, playCountOf(client, songs[4]))
+            } finally {
+                live.clearFaults()
+            }
         }
     }
 
@@ -677,6 +798,131 @@ class INTEG029Suite {
                     assertTrue("position on the server is ${back.position}", (back.position ?: -1L) in 11_000L..12_000L)
                     assertEquals("rows left: ${h.describe(QueueSnapshotOutbox.KIND)}", 0, h.rows(QueueSnapshotOutbox.KIND).size)
                 }
+            } finally {
+                live.clearFaults()
+                runCatching {
+                    settleAfterQueueSaveOnAmpache()
+                    val ids = previous?.entries.orEmpty().map { it.id }
+                    client.bookmarksClient.savePlayQueue(ids, previous?.current?.takeIf { ids.isNotEmpty() }, previous?.position ?: 0L).execute()
+                }
+            }
+        }
+    }
+
+    /**
+     * The queue edited after it reached the server, as the phone edits it while paused: the rows and the outbox entry are
+     * written together and the server then holds the edited queue. On LMS the first save already ends in the question
+     * (see above), which the edit leaves open: nothing more is written.
+     */
+    @Test
+    @SpecRequirement("SUB-QUEUE-001")
+    fun anEditOfAQueueAlreadyOnTheServerReachesIt() = withSavedQueue { client, h, outbox, songs ->
+        deliver(h, outbox, listOf(songs[0], songs[1], songs[2]), current = 1, edit = false)
+        deliver(h, outbox, listOf(songs[0], songs[1], songs[2], songs[3]), current = 1)
+        val back = serverQueue(client, "queue-after-edit")
+        val row = h.rows(QueueSnapshotOutbox.KIND).singleOrNull()
+        if (sut.name == "lms") {
+            assertEquals("state of the row", "conflict", row?.state)
+            assertEquals("the songs of the first save", songs.take(3).toSet(), back.entries.orEmpty().map { it.id }.toSet())
+        } else {
+            assertEquals("the edited queue on the server", songs.take(4), back.entries.orEmpty().map { it.id })
+            assertEquals("current on the server", songs[1], back.current)
+            assertEquals("rows left: ${h.describe(QueueSnapshotOutbox.KIND)}", null, row)
+        }
+    }
+
+    /** A song that is in the queue twice stays twice, in its places; LMS keeps one of the two and ends in the question. */
+    @Test
+    @SpecRequirement("SUB-QUEUE-001", "SUB-ID-001")
+    fun aSongTwiceInTheQueueIsKeptTwiceByTheServer() = withSavedQueue { client, h, outbox, songs ->
+        val queue = listOf(songs[0], songs[1], songs[0], songs[2])
+        deliver(h, outbox, queue, current = 1, edit = false)
+        val back = serverQueue(client, "queue-with-a-repeat")
+        val row = h.rows(QueueSnapshotOutbox.KIND).singleOrNull()
+        if (sut.name == "lms") {
+            assertEquals("state of the row", "conflict", row?.state)
+            assertEquals("each song once", queue.toSet(), back.entries.orEmpty().map { it.id }.toSet())
+        } else {
+            assertEquals("order and number on the server", queue, back.entries.orEmpty().map { it.id })
+            assertEquals("current on the server", songs[1], back.current)
+            assertEquals("rows left: ${h.describe(QueueSnapshotOutbox.KIND)}", null, row)
+        }
+    }
+
+    /** A queue changed by another client is not overwritten by an edit made on the phone: the person is asked. */
+    @Test
+    @SpecRequirement("SUB-QUEUE-001")
+    fun aQueueChangedByAnotherClientIsNotOverwrittenByAnEdit() = withSavedQueue { client, h, outbox, songs ->
+        deliver(h, outbox, listOf(songs[0], songs[1], songs[2]), current = 1, edit = false)
+        settleAfterQueueSaveOnAmpache()
+        scenario("savePlayQueue", "queue-other-client", "another client saves its queue")
+        client.bookmarksClient.savePlayQueue(listOf(songs[3], songs[2]), songs[3], 0L).execute()
+        val other = serverQueue(client, "queue-of-the-other-client").entries.orEmpty().map { it.id }
+        deliver(h, outbox, listOf(songs[0], songs[1]), current = 0)
+        assertEquals("state of the row", "conflict", h.rows(QueueSnapshotOutbox.KIND).singleOrNull()?.state)
+        assertEquals("the server keeps the other client's queue", other,
+            serverQueue(client, "queue-after-the-refused-edit").entries.orEmpty().map { it.id })
+    }
+
+    /**
+     * A queue left at position 0, as after "Next" while paused. A server may leave that position out of its answer:
+     * the save is confirmed all the same and the next one goes through. LMS ends in the question at its first save.
+     */
+    @Test
+    @SpecRequirement("SUB-QUEUE-001")
+    fun aQueueAtPositionZeroIsConfirmedAndTheNextSaveGoesThrough() = withSavedQueue { client, h, outbox, songs ->
+        val queue = songs.take(3)
+        deliver(h, outbox, queue, current = 1, edit = false)
+        deliver(h, outbox, queue, current = 2, position = 0)
+        val atStart = serverQueue(client, "queue-at-position-zero")
+        val row = h.rows(QueueSnapshotOutbox.KIND).singleOrNull()
+        if (sut.name == "lms") {
+            assertEquals("state of the row", "conflict", row?.state)
+            assertEquals("the songs of the first save", queue.toSet(), atStart.entries.orEmpty().map { it.id }.toSet())
+        } else {
+            assertEquals("rows left: ${h.describe(QueueSnapshotOutbox.KIND)}", null, row)
+            assertEquals("current on the server", queue[2], atStart.current)
+            assertEquals("position on the server", 0L, atStart.position ?: 0L)
+            deliver(h, outbox, queue, current = 0)
+            assertEquals("current after the next save", queue[0], serverQueue(client, "queue-after-position-zero").current)
+            assertEquals("rows left: ${h.describe(QueueSnapshotOutbox.KIND)}", null, h.rows(QueueSnapshotOutbox.KIND).singleOrNull())
+        }
+    }
+
+    private fun serverQueue(client: Subsonic, name: String): PlayQueue {
+        scenario("getPlayQueue", name, "the saved queue of the account")
+        return ok(client.bookmarksClient.getPlayQueue()).playQueue ?: error("getPlayQueue gave no queue")
+    }
+
+    /**
+     * The phone's saved queue becomes [ids] in one write with its entry, then the outbox runs. [edit] is false for the
+     * first save, the one playback makes: an edit writes no entry before it.
+     */
+    private fun deliver(h: OutboxLifecycleHarness, outbox: QueueSnapshotOutbox, ids: List<String>, current: Int,
+        edit: Boolean = true, position: Long = 12_000) {
+        settleAfterQueueSaveOnAmpache()
+        val rows = ids.mapIndexed { i, id -> Queue(id, i, if (i == current) 1 else 0, if (i == current) position else 0, null, h.serverId) }
+        drain()
+        runBlocking {
+            outbox.save(h.serverId, h.epoch(), edit) {
+                h.db.queueDao().replaceQueue(h.serverId, rows)
+                SavedQueueRows.snapshot(rows)
+            }
+        }
+        h.deliver(h.processor(outbox))
+    }
+
+    /** Runs [case] with the queue outbox and four songs, and puts the account's earlier queue back. */
+    private fun withSavedQueue(case: (Subsonic, OutboxLifecycleHarness, QueueSnapshotOutbox, List<String>) -> Unit) {
+        sut.assumeOperationSupported("savePlayQueue")
+        val client = live.client(user())
+        val songs = songsOfAlbum(client, QUEUE_ALBUM).map { it.id }
+        assertTrue("the album $QUEUE_ALBUM has ${songs.size} songs on ${sut.name}", songs.size >= 4)
+        scenario("getPlayQueue", "queue-before", "the saved queue before the case")
+        val previous = ok(client.bookmarksClient.getPlayQueue()).playQueue
+        OutboxLifecycleHarness.open(live, user()).use { h ->
+            try {
+                case(client, h, QueueSnapshotOutbox(h.db, h.changes, QueueSnapshotReader(h.factory), h.writer, {}, { true }), songs)
             } finally {
                 live.clearFaults()
                 runCatching {
@@ -989,6 +1235,55 @@ class INTEG029Suite {
         }
     }
 
+    /**
+     * A gateway error after the server created the playlist: the route forwards the creation and hands the client a
+     * 502, 503 or 504 without a Subsonic body. The creation is never sent again, neither by a later pass nor by a new
+     * outbox over the same saved rows: the row waits for the person, and the server holds one playlist of the name. The
+     * server's profile says what the server is, as in the app, so that a server that allows equal names is treated as one.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001", "SUB-ERR-001")
+    fun aPlaylistCreateAnsweredWith502AfterItWasAppliedIsNeverSentAgain() = createAnsweredWithAGatewayError(502)
+
+    /** As [aPlaylistCreateAnsweredWith502AfterItWasAppliedIsNeverSentAgain]. */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001", "SUB-ERR-001")
+    fun aPlaylistCreateAnsweredWith503AfterItWasAppliedIsNeverSentAgain() = createAnsweredWithAGatewayError(503)
+
+    /** As [aPlaylistCreateAnsweredWith502AfterItWasAppliedIsNeverSentAgain]. */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001", "SUB-ERR-001")
+    fun aPlaylistCreateAnsweredWith504AfterItWasAppliedIsNeverSentAgain() = createAnsweredWithAGatewayError(504)
+
+    private fun createAnsweredWithAGatewayError(status: Int) {
+        sut.assumeOperationSupported("createPlaylist")
+        val songs = kit.songs(2)
+        val name = kit.name("outbox-gateway-$status")
+        OutboxLifecycleHarness.open(live, user()).use { h ->
+            try {
+                ServerProfileStore().put(h.serverId, ServerProfile(type = sut.name, refreshedAt = 1L))
+                val outbox = playlistOutbox(h)
+                drain()
+                live.replaceAnswers(setOf("createPlaylist"), times = 1, status = status)
+                assertNotNull("the create was not saved", runBlocking { outbox.enqueueCreate(h.serverId, h.epoch(), name, songs) })
+                runPlaylists(h, outbox)
+                assertEquals("answers replaced", 1, live.replacedAnswers)
+                val row = h.rows(PlaylistMetadataOutbox.CREATE).singleOrNull()
+                assertNotNull("the create left no row after a $status: it was taken as delivered", row)
+                assertEquals("state after a $status", "conflict", row!!.state)
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                runPlaylists(h, outbox)
+                h.clock.advance(OutboxProcessor.backoffMillis(6) + 1_000)
+                runPlaylists(h, playlistOutbox(h))
+                assertEquals("createPlaylist requests over the passes", 1, requestsOf("createPlaylist"))
+                assertEquals("playlists of that name on the server", 1, kit.listed().count { it.name == name })
+                assertEquals("the row changed on a later pass", row, h.rows(PlaylistMetadataOutbox.CREATE).singleOrNull())
+            } finally {
+                live.clearFaults()
+            }
+        }
+    }
+
     // ---- replacement and recovery ----------------------------------------------------------------------------------
 
     /**
@@ -1121,5 +1416,8 @@ class INTEG029Suite {
 
         /** The gap Ampache needs after a queue save before its next scrobble or save (INTEG-025's SAVE_GAP_MS). */
         const val AMPACHE_GAP_MS = 3_500L
+
+        const val SECONDS_PER_DAY = 86_400L
+        const val SLOT_SECONDS = 30 * SECONDS_PER_DAY
     }
 }

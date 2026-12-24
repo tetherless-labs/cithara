@@ -2,12 +2,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-  <path android:pathData="M6.6591 2.7955 L6.6591 19.2727 Q6.6591 21.2045 8.5909 21.2045 L15.4091 21.2045 Q17.3409 21.2045 17.3409 19.2727 L17.3409 2.7955" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5909" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-  <path android:pathData="M4.7273 2.7955 L19.2727 2.7955" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5909" android:strokeLineCap="round" android:strokeLineJoin="round"/>
-  <path android:pathData="M9.8409 3.0227 L9.8409 15.75" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.9659" android:strokeLineCap="butt" android:strokeLineJoin="round"/>
-  <path android:pathData="M12 3.0227 L12 15.75" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.9659" android:strokeLineCap="butt" android:strokeLineJoin="round"/>
-  <path android:pathData="M14.1591 3.0227 L14.1591 15.75" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.9659" android:strokeLineCap="butt" android:strokeLineJoin="round"/>
-  <path android:pathData="M6.6591 15.75 L17.3409 15.75 L17.3409 19.3864 Q17.3409 21.2045 15.4091 21.2045 L8.5909 21.2045 Q6.6591 21.2045 6.6591 19.3864 Z" android:fillColor="#FFFFFFFF"/>
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="1.1"
+        android:scaleY="1.1">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="@string/cithara_mark_path" />
+    </group>
 </vector>

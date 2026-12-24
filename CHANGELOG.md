@@ -13,6 +13,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Changed
 
+- Updated the Cithara app icon with a new kithara design. Libre uses the same design in green.
 - Editing a server's address or user name now asks first when downloads or unsent changes are affected: the same library keeps them. With downloads, another library or account is saved as a new server.
 - Changing a server's address from https to http now asks first, and says that waiting downloads will use the unencrypted connection.
 - Editing the server you are using so that it means another account or library now stops playback and signs in again.

@@ -10,6 +10,7 @@ import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.outbox.forUnrepeatableWrite
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
@@ -783,6 +784,11 @@ class PlaylistMetadataOutbox(
         if (result is WriteResult.Refused && result.code == "SUBSONIC_70") reconcile() else result
     }
 
+    /**
+     * Sends a new playlist once. The list read before it may be tried again, as nothing was written yet. The answer to the
+     * creation itself is final when it does not prove that nothing happened: the person then decides ([createCandidates],
+     * [adoptCreateCandidate]); a playlist of the same name is never linked by itself.
+     */
     private suspend fun dispatchCreate(server: String, epoch: Long, row: OutboxEntry, intent: PlaylistCreateIntent,
         client: Subsonic, uncertain: Boolean): Pair<WriteResult, String?> = coroutineScope {
         if (uncertain) return@coroutineScope WriteResult.Uncertain(row.revision, "AMBIGUOUS_CREATE") to null
@@ -819,7 +825,7 @@ class PlaylistMetadataOutbox(
             return@coroutineScope WriteResult.Uncertain(row.revision, "CREATE_ID_UNKNOWN") to null
         if (id != null && playlists.any { it.id == id })
             return@coroutineScope WriteResult.Uncertain(row.revision, "EXISTING_ID") to null
-        answer.result to id
+        answer.result.forUnrepeatableWrite() to id
     }
 
     private suspend fun mapCreatedPlaylist(server: String, row: OutboxEntry, intent: PlaylistCreateIntent, id: String): Boolean {

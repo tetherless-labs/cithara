@@ -2,7 +2,6 @@ package com.gesaracino.cithara.library.outbox
 
 import com.gesaracino.cithara.database.outbox.OutboxDao
 import com.gesaracino.cithara.database.outbox.OutboxEntry
-import com.gesaracino.cithara.library.plays.PlayReportOutbox
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -53,8 +52,8 @@ class OutboxProcessor(
     private val onAuthenticationRequired: (String) -> Unit = {},
     /**
      * Called at the end of every pass with the time of the next wake-up of the server (see [announceWakeUp]: the earliest
-     * backed-off row below the attempt limit, or a held uncertain-play retry), or null when there is none (the wake-up
-     * is set or cancelled there). A failure here never fails the pass.
+     * backed-off row below the attempt limit), or null when there is none (the wake-up is set or cancelled there). A
+     * failure here never fails the pass.
      */
     private val onHeldRetry: suspend (Long?) -> Unit = {},
 ) {
@@ -133,21 +132,20 @@ class OutboxProcessor(
     /**
      * Tells [onHeldRetry] when the next wake-up of [serverId] is due (COR-34): the earliest time of a `retry` row that
      * failed fewer than [WAKE_UP_MAX_ATTEMPTS] times (the backoff from 30 s to 15 min makes that about 45 minutes of
-     * retries), or of a held uncertain-play retry, whatever its attempts. Null (cancel) when none. A pass calls it at
-     * its end; the likes call it when their own pass ends, so the two queues share the one wake-up.
+     * retries). Null (cancel) when none. A pass calls it at its end; the likes call it when their own pass ends, so the
+     * two queues share the one wake-up.
      */
     suspend fun announceWakeUp(serverId: String) = announceHeldRetry(serverId)
 
     /**
      * A wake-up asked the server and it did not answer (COR-42): nothing was sent. Each backed-off row of [serverId]
      * that is due and below [WAKE_UP_MAX_ATTEMPTS] counts the attempt and moves on by its next backoff, so the wake-ups
-     * follow the rows' backoff and end at the attempt cap. The held uncertain play is left alone (it is sent at the
-     * next wake-up or trigger that finds the server answering). Then the next wake-up is announced.
+     * follow the rows' backoff and end at the attempt cap. Then the next wake-up is announced.
      */
     suspend fun postponeUnanswered(serverId: String) {
         mutex.withLock {
             val now = clock()
-            for (row in dao.dueBackedOff(serverId, PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS, WAKE_UP_MAX_ATTEMPTS, now)) {
+            for (row in dao.dueBackedOff(serverId, WAKE_UP_MAX_ATTEMPTS, now)) {
                 if (row.kind !in handlers) continue
                 val attempts = row.attempts + 1
                 dao.updateDelivery(serverId, row.operationId, row.revision, RETRY, attempts, now + backoffMillis(attempts))
@@ -159,15 +157,13 @@ class OutboxProcessor(
     private suspend fun announceHeldRetry(serverId: String) {
         try {
             val now = clock()
-            val wake = dao.earliestRetryWakeUp(serverId, PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS, WAKE_UP_MAX_ATTEMPTS, now)
-            val hold = dao.earliestHeldRetry(serverId, PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS, now)
-            // Only the exact one-hour hold fires at its time; any other wake-up is at least [MIN_WAKE_UP_DELAY_MILLIS] away,
-            // so a wake-up that finds nothing to send can never re-arm at once.
-            onHeldRetry(if (wake == null || wake == hold) wake else maxOf(wake, now + MIN_WAKE_UP_DELAY_MILLIS))
+            val wake = dao.earliestRetryWakeUp(serverId, WAKE_UP_MAX_ATTEMPTS, now)
+            // At least [MIN_WAKE_UP_DELAY_MILLIS] away, so a wake-up that finds nothing to send can never re-arm at once.
+            onHeldRetry(wake?.let { maxOf(it, now + MIN_WAKE_UP_DELAY_MILLIS) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The hold is still woken by the next trigger; a pass is never failed for it.
+            // The waiting rows are still sent by the next trigger; a pass is never failed for it.
         }
     }
 
@@ -175,7 +171,7 @@ class OutboxProcessor(
         /** A `retry` row that failed this many times is no longer woken by itself; a reconnect, an app start or "Try again" sends it. */
         const val WAKE_UP_MAX_ATTEMPTS = 8
 
-        /** No wake-up is armed closer than this to the moment it is worked out, except the exact one-hour hold. */
+        /** No wake-up is armed closer than this to the moment it is worked out. */
         const val MIN_WAKE_UP_DELAY_MILLIS = 30_000L
 
         /** The delay after the [attempts]th failure: 30 s, 1, 2, 4, 8 min, never over 15 min. Shared with the likes' table. */

@@ -5,7 +5,6 @@ import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
-import com.gesaracino.cithara.library.plays.PlayReportOutbox
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import java.util.UUID
 import com.gesaracino.cithara.model.Server
@@ -75,16 +74,14 @@ class OutboxStore(
      * Makes the server's backed-off rows (`retry`) due at [now]: called when the server is reachable
      * again, so they are not left waiting for a delay that was earned while it was out of reach.
      * Runs in the server's epoch fence, like every write to the table. The processor still sends the
-     * rows of one ordering key in order. One row keeps its time: the single retry of an uncertain play
-     * (`play-report` due exactly [PlayReportOutbox.RETRY_DELAY_MILLIS] after it was queued) waits its hour
-     * even when the connection comes back sooner. Returns how many rows were made due; requests no
-     * delivery (the caller does, after this).
+     * rows of one ordering key in order. Returns how many rows were made due; requests no delivery (the
+     * caller does, after this).
      */
     suspend fun makeRetryDue(serverId: String, now: Long): Int {
         val epoch = changes.current(serverId)
         var due = 0
         changes.commitIfCurrentSuspending(serverId, epoch) {
-            due = db.outboxDao().makeRetryDue(serverId, now, PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS)
+            due = db.outboxDao().makeRetryDue(serverId, now)
         }
         return due
     }

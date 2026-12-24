@@ -185,8 +185,8 @@ object LibraryRuntime {
     }
 
     /**
-     * What one counted reconnect does (OUX-3.06): the active server's backed-off rows become due now
-     * (except an uncertain play's one-hour retry, which keeps its time), likes are flushed in-process (their failure budget starts again), then the outbox work and the
+     * What one counted reconnect does (OUX-3.06): the active server's backed-off rows become due now,
+     * likes are flushed in-process (their failure budget starts again), then the outbox work and the
      * play flush are requested. The order matters: work requested before the rows are due would skip
      * them. A failure of the first step is logged and does not stop the requests.
      */

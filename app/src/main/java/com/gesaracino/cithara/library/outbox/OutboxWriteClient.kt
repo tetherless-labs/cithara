@@ -33,7 +33,7 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.WeakHashMap
 
-/** Only protocol write commands may be dispatched through this API. */
+/** Only protocol write commands, and the check that precedes one, may be dispatched through this API. */
 enum class WriteOperation(val path: String, val supportsFormPost: Boolean = false) {
     STAR("star"), UNSTAR("unstar"), SET_RATING("setRating"), SCROBBLE("scrobble"),
     CREATE_BOOKMARK("createBookmark"), DELETE_BOOKMARK("deleteBookmark"),
@@ -43,6 +43,8 @@ enum class WriteOperation(val path: String, val supportsFormPost: Boolean = fals
     DELETE_INTERNET_RADIO_STATION("deleteInternetRadioStation"), CREATE_PODCAST_CHANNEL("createPodcastChannel"),
     DELETE_PODCAST_CHANNEL("deletePodcastChannel"), DELETE_PODCAST_EPISODE("deletePodcastEpisode"),
     DOWNLOAD_PODCAST_EPISODE("downloadPodcastEpisode"), START_SCAN("startScan"),
+    /** Not a write: asks the server before a write that must not be repeated, on the same network-only, one-attempt path. */
+    PING("ping"),
 }
 
 /** Stable evidence only: never retain request URLs, credentials or exception messages. */
@@ -56,6 +58,16 @@ sealed interface WriteResult {
     data class Refused(override val revision: String, override val code: String) : WriteResult
     data class Uncertain(override val revision: String, override val code: String) : WriteResult
 }
+
+/**
+ * For a write that must not be repeated blindly. A 502, 503 or 504 without a Subsonic answer, or a 303, does not prove
+ * that the server did not handle the request (RFC 9110 15.6, 15.4.4): the outcome is unknown, although
+ * [OutboxWriteClient.classify] keeps these retryable for a write that may be repeated. Every other result is unchanged.
+ */
+fun WriteResult.forUnrepeatableWrite(): WriteResult =
+    if (this is WriteResult.Retryable && code in MAY_HAVE_BEEN_HANDLED) WriteResult.Uncertain(revision, code) else this
+
+private val MAY_HAVE_BEEN_HANDLED = setOf("HTTP_303", "HTTP_502", "HTTP_503", "HTTP_504")
 
 /**
  * A fresh write answer may identify the resource that the server created. [evidence] is what the same raw answer
@@ -177,7 +189,10 @@ class OutboxWriteClient internal constructor(
                     val outcome = ApiOutcomeClassifier().classify(response)
                     classify(revision, outcome, hasEnvelope = outcome is ApiOutcome.Http && holdsSubsonicEnvelope(response.errorBody()))
                 }
-                if (result is WriteResult.Confirmed) OutboxDelivery.recordIfCurrent(serverId) { onWriteConfirmed(serverId) }
+                // An answered ping says nothing about the delivery of writes.
+                if (result is WriteResult.Confirmed && operation != WriteOperation.PING) {
+                    OutboxDelivery.recordIfCurrent(serverId) { onWriteConfirmed(serverId) }
+                }
                 val id = if (result is WriteResult.Confirmed && operation == WriteOperation.CREATE_PLAYLIST)
                     response.body()?.subsonicResponse?.playlist?.id?.takeIf { it.isNotBlank() } else null
                 PreparedWriteAnswer(result, id, evidence)
@@ -261,9 +276,10 @@ class OutboxWriteClient internal constructor(
          * | HTTP 429, a 3xx, a 502-504 without a Subsonic answer, no network before dispatch, offline | Retryable | the write did not reach the server's handler |
          * | HTTP 408, other 5xx, no network after dispatch, a malformed answer, error 0 or any other code | Uncertain | the write may have been applied: never resent blindly |
          *
-         * A 502 or 504 without a Subsonic answer stays Retryable here, which suits an idempotent write. After dispatch it is ambiguous
-         * (RFC 9110 15.6.3, 15.6.5: the gateway may have forwarded the request), so a handler of a non-idempotent create without a
-         * pre-read maps it to Uncertain itself (the podcast channel add).
+         * A 502 to 504 without a Subsonic answer and a 303 stay Retryable here, which suits an idempotent write. After dispatch they
+         * are ambiguous (RFC 9110 15.6.3, 15.6.5: the gateway may have forwarded the request; 15.4.4: a 303 points to the result of
+         * the request), so the handler of a write that must not be repeated maps them to Uncertain: [forUnrepeatableWrite] for a
+         * new playlist and a play report, the podcast channel add its own set (502, 504).
          *
          * [hasEnvelope]: the error body is a Subsonic answer. A 502, 503 or 504 without one comes from a
          * gateway in front of the server, which did not process the write: retryable. A redirect (3xx,
@@ -284,6 +300,7 @@ class OutboxWriteClient internal constructor(
                 403 -> WriteResult.Refused(revision, "HTTP_403")
                 408 -> WriteResult.Uncertain(revision, "HTTP_408")
                 429 -> WriteResult.Retryable(revision, "HTTP_429")
+                303 -> WriteResult.Retryable(revision, "HTTP_303")
                 in 300..399 -> WriteResult.Retryable(revision, "REDIRECT")
                 502, 503, 504 -> if (hasEnvelope) WriteResult.Uncertain(revision, "HTTP_${outcome.status}")
                     else WriteResult.Retryable(revision, "HTTP_${outcome.status}")

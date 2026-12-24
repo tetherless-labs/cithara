@@ -212,7 +212,7 @@ object LibraryGraph {
 
     /**
      * Sets (or, for nothing left, cancels) the one wake-up of the active server's retries (`outbox-held-retry`): the
-     * earlier of [at], the outbox's next time (a backed-off row below its attempt limit, or a held uncertain play), and
+     * earlier of [at], the outbox's next time (a backed-off row below its attempt limit), and
      * the likes' next delay. Rows that used up their attempts have none, so the wake-ups end by themselves.
      */
     private suspend fun scheduleHeldRetry(at: Long?) {

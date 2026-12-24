@@ -34,7 +34,7 @@ class PlayOutboxRestartTest {
         db.pendingPlayDao().insert(PendingPlay(serverId = "b", songId = "other", playedAt = 300))
         var changes = ServerChangeCounter(); var store = OutboxStore(db, changes)
         var writes = 0
-        fun handler() = PlayReportOutbox(db, store, changes, { _, revision, _, _ -> writes++; WriteResult.Confirmed(revision) }, { true }, {})
+        fun handler() = PlayReportOutbox(db, store, changes, answeringTheCheck { _, revision, _ -> writes++; WriteResult.Confirmed(revision) }, { true }, {})
         var plays = handler()
         assertTrue(plays.migrateLegacy("a", 0))
         assertTrue(db.pendingPlayDao().getForServer("a").isEmpty())

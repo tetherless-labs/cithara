@@ -88,14 +88,9 @@ interface OutboxDao {
     @Query("UPDATE outbox_entry SET state = 'pending', next_attempt_at = :now WHERE server_id = :serverId AND state = 'auth'")
     suspend fun resumeAuthentication(serverId: String, now: Long): Int
 
-    /**
-     * Rows backed off after a failure become due now (the server is reachable again). Other states and
-     * servers are untouched, and so is the one deliberate hold: a row of [heldKind] waiting exactly
-     * [heldDelay] after it was queued (the single retry of an uncertain play) keeps its time.
-     */
-    @Query("UPDATE outbox_entry SET next_attempt_at = :now WHERE server_id = :serverId AND state = 'retry' " +
-        "AND NOT (kind = :heldKind AND next_attempt_at = created_at + :heldDelay)")
-    suspend fun makeRetryDue(serverId: String, now: Long, heldKind: String, heldDelay: Long): Int
+    /** Rows backed off after a failure become due now (the server is reachable again). Other states and servers are untouched. */
+    @Query("UPDATE outbox_entry SET next_attempt_at = :now WHERE server_id = :serverId AND state = 'retry'")
+    suspend fun makeRetryDue(serverId: String, now: Long): Int
 
     /**
      * The backed-off rows of one [kind] of the server become due now; other kinds, states and servers are untouched.
@@ -105,34 +100,22 @@ interface OutboxDao {
     fun makeKindRetryDue(serverId: String, kind: String, now: Long): Int
 
     /**
-     * The earliest time, after [now], of a deliberate hold of the server: a row of [heldKind] in `retry` waiting
-     * exactly [heldDelay] after it was queued. Null when there is none. A hold already due is not counted: a pass
-     * sends it (or leaves it for a reason that waiting does not change).
-     */
-    @Query("SELECT MIN(next_attempt_at) FROM outbox_entry WHERE server_id = :serverId AND state = 'retry' " +
-        "AND kind = :heldKind AND next_attempt_at = created_at + :heldDelay AND next_attempt_at > :now")
-    suspend fun earliestHeldRetry(serverId: String, heldKind: String, heldDelay: Long, now: Long): Long?
-
-    /**
      * The earliest time, after [now], at which a backed-off row of the server is worth a wake-up (COR-34): a `retry` row
-     * that has failed fewer than [maxAttempts] times, or the deliberate hold of an uncertain play (see
-     * [earliestHeldRetry]), which is woken whatever its attempts. A row that reached the limit waits for a reconnect, an
-     * app start or "Try again". Null when there is none; rows already due are not counted (a pass sends them, or
-     * leaves them behind the row of their key that has a time of its own).
+     * that has failed fewer than [maxAttempts] times. A row that reached the limit waits for a reconnect, an app start or
+     * "Try again". Null when there is none; rows already due are not counted (a pass sends them, or leaves them behind the
+     * row of their key that has a time of its own).
      */
     @Query("SELECT MIN(next_attempt_at) FROM outbox_entry WHERE server_id = :serverId AND state = 'retry' " +
-        "AND next_attempt_at > :now AND (attempts < :maxAttempts " +
-        "OR (kind = :heldKind AND next_attempt_at = created_at + :heldDelay))")
-    suspend fun earliestRetryWakeUp(serverId: String, heldKind: String, heldDelay: Long, maxAttempts: Int, now: Long): Long?
+        "AND next_attempt_at > :now AND attempts < :maxAttempts")
+    suspend fun earliestRetryWakeUp(serverId: String, maxAttempts: Int, now: Long): Long?
 
     /**
      * The `retry` rows of the server whose time has come ([now] or earlier) and that failed fewer than [maxAttempts]
-     * times, leaving out the deliberate hold of an uncertain play (see [earliestHeldRetry]). A wake-up that found the
-     * server silent moves these on (COR-42).
+     * times. A wake-up that found the server silent moves these on (COR-42).
      */
     @Query("SELECT * FROM outbox_entry WHERE server_id = :serverId AND state = 'retry' AND next_attempt_at <= :now " +
-        "AND attempts < :maxAttempts AND NOT (kind = :heldKind AND next_attempt_at = created_at + :heldDelay)")
-    suspend fun dueBackedOff(serverId: String, heldKind: String, heldDelay: Long, maxAttempts: Int, now: Long): List<OutboxEntry>
+        "AND attempts < :maxAttempts")
+    suspend fun dueBackedOff(serverId: String, maxAttempts: Int, now: Long): List<OutboxEntry>
 
     /**
      * A person asked to send a stuck change again: a refused, `auth` or uncertain row of exactly this revision is

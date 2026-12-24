@@ -9,11 +9,13 @@ import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.subsonic.SubsonicPreferences
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -71,12 +73,16 @@ class PlayDeliveryEvidenceTest {
         servers += it
     }
 
-    @Test fun appliedPlayWithLostResponseAndProcessDeathIsReplayedAtMostOnce() = runBlocking {
+    private fun ok() = MockResponse.Builder().addHeader("Content-Type", "application/json")
+        .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""").build()
+
+    @Test fun appliedPlayWithLostResponseAndProcessDeathIsNeverReplayed() = runBlocking {
         val synthetic = server()
         val applied = AtomicInteger()
         val capturedTime = AtomicReference<String>()
         synthetic.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl!!.pathSegments.last() != "scrobble") return ok() // The check before the report.
                 capturedTime.set(request.requestUrl!!.queryParameter("time"))
                 applied.incrementAndGet() // The synthetic server applies the play before losing its reply.
                 return MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build()
@@ -89,6 +95,7 @@ class PlayDeliveryEvidenceTest {
         val answered = CompletableDeferred<WriteResult>()
         var plays = PlayReportOutbox(db, store, changes, { serverId, revision, operation, parameters ->
             val result = network.send(serverId, revision, operation, parameters)
+            if (operation != WriteOperation.SCROBBLE) return@PlayReportOutbox result
             answered.complete(result)
             awaitCancellation() // Simulate process death before the uncertain result is stored.
         }, { true }, {})
@@ -103,18 +110,16 @@ class PlayDeliveryEvidenceTest {
         db = TestDatabases.buildProduction(context, name)
         changes = ServerChangeCounter(); store = OutboxStore(db, changes)
         plays = PlayReportOutbox(db, store, changes, network::send, { true }, {})
-        val recovered = OutboxProcessor(db.outboxDao(), store, changes, listOf(plays))
-        // The dead process left the play uncertain: it gets the one bounded retry (waiting, not sent at once).
-        assertTrue(recovered.run("a"))
-        assertEquals(OutboxProcessor.RETRY, db.outboxDao().forServer("a").single().state)
-        assertEquals(1, applied.get())
-        // The retry (due long ago for this test's time) sends the original time once more and loses its reply again.
-        assertFalse(recovered.run("a"))
-        assertEquals(2, applied.get()); assertEquals("1700000123456", capturedTime.get())
-        // A second uncertain answer is never replayed.
-        assertFalse(recovered.run("a")); assertFalse(recovered.run("a"))
-        assertEquals(OutboxProcessor.UNCERTAIN, db.outboxDao().forServer("a").single().state)
-        assertEquals(2, applied.get()); assertEquals(2, synthetic.requestCount)
+        var now = 1700000123456L
+        val recovered = OutboxProcessor(db.outboxDao(), store, changes, listOf(plays), { now })
+        // The dead process had already noted the report as sent: the play stays uncertain, however late a pass comes.
+        repeat(4) {
+            assertFalse(recovered.run("a"))
+            assertEquals(OutboxProcessor.UNCERTAIN, db.outboxDao().forServer("a").single().state)
+            now += 3_700_000L
+        }
+        assertEquals(1, applied.get()); assertEquals("1700000123456", capturedTime.get())
+        assertEquals("one check and one report", 2, synthetic.requestCount)
         db.close()
     }
 
@@ -131,14 +136,22 @@ class PlayDeliveryEvidenceTest {
         val retry = db.outboxDao().forServer("a").single()
         assertEquals(OutboxProcessor.RETRY, retry.state)
         assertEquals(1, retry.attempts)
+        // Nothing reached a server, and the saved play says that it was not sent.
+        assertFalse(JsonParser.parseString(retry.payload).asJsonObject.get("sent").asBoolean)
         val synthetic = server(port)
-        synthetic.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/json")
-            .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""").build())
+        synthetic.enqueue(ok())
+        synthetic.enqueue(ok())
         now = retry.nextAttemptAt
         assertFalse(processor.run("a"))
-        val request = synthetic.takeRequest(5, TimeUnit.SECONDS)!!
-        assertEquals("555", request.requestUrl!!.queryParameter("time"))
-        assertEquals(1, synthetic.requestCount)
+        val check = synthetic.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+        assertEquals("ping", check.pathSegments.last())
+        assertNull(check.queryParameter("time"))
+        assertNull(check.queryParameter("id"))
+        val report = synthetic.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!
+        assertEquals("scrobble", report.pathSegments.last())
+        assertEquals("synthetic-song", report.queryParameter("id"))
+        assertEquals("555", report.queryParameter("time"))
+        assertEquals(2, synthetic.requestCount)
         assertTrue(db.outboxDao().forServer("a").isEmpty())
         db.close()
     }

@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.library.plays.PlayReportOutbox
+import com.gesaracino.cithara.library.plays.answeringTheCheck
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
 import kotlinx.coroutines.runBlocking
@@ -30,6 +31,7 @@ class OutboxRetryDueTest {
         override suspend fun send(entry: OutboxEntry): WriteResult { sent += entry.operationId; return WriteResult.Confirmed(entry.revision) }
     }
     private var now = 1_000L
+    private val hour = 3_600_000L
     private fun processor() = OutboxProcessor(db.outboxDao(), store, changes, listOf(writer), { now })
 
     private suspend fun server(id: String) {
@@ -90,47 +92,44 @@ class OutboxRetryDueTest {
         assertEquals(listOf("first", "second"), sent)
     }
 
-    @Test fun theHeldRetryOfAnUncertainPlayKeepsItsTimeWhileOtherRetriesBecomeDue() = runBlocking {
+    @Test fun aBackedOffPlayBecomesDueLikeEveryOtherRetry() = runBlocking {
         server("a")
-        val held = now
-        assertTrue(store.enqueue("a", changes.current("a"), "held", PlayReportOutbox.KIND, "held", "payload", now++) {})
+        val created = now
+        assertTrue(store.enqueue("a", changes.current("a"), "long", PlayReportOutbox.KIND, "long", "payload", now++) {})
         assertTrue(store.enqueue("a", changes.current("a"), "gateway", PlayReportOutbox.KIND, "gateway", "payload", now++) {})
         add("a", "rate")
-        val heldTime = held + PlayReportOutbox.RETRY_DELAY_MILLIS
-        setState("a", "held", OutboxProcessor.RETRY, heldTime)
+        setState("a", "long", OutboxProcessor.RETRY, created + hour)
         setState("a", "gateway", OutboxProcessor.RETRY, now + 60_000L)
         setState("a", "rate", OutboxProcessor.RETRY, now + 60_000L)
 
-        assertEquals(2, store.makeRetryDue("a", now))
+        assertEquals(3, store.makeRetryDue("a", now))
 
-        assertEquals(heldTime, db.outboxDao().get("a", "held")!!.nextAttemptAt)
+        assertEquals(now, db.outboxDao().get("a", "long")!!.nextAttemptAt)
         assertEquals(now, db.outboxDao().get("a", "gateway")!!.nextAttemptAt)
         assertEquals(now, db.outboxDao().get("a", "rate")!!.nextAttemptAt)
     }
 
-    @Test fun anUncertainPlayIsNotSentBeforeItsHourEvenAfterAReconnectAndIsSentOnceAfterwards() = runBlocking {
+    @Test fun anUncertainPlayIsNotSentAgainAfterAReconnectOrLater() = runBlocking {
         server("a")
         val written = mutableListOf<String>()
         var answer: (String) -> WriteResult = { WriteResult.Uncertain(it, "HTTP_500") }
-        val plays = PlayReportOutbox(db, store, changes, { _, rev, _, _ -> written += rev; answer(rev) }, { true }, {})
+        val plays = PlayReportOutbox(db, store, changes, answeringTheCheck { _, rev, _ -> written += rev; answer(rev) }, { true }, {})
         assertTrue(plays.enqueue("a", changes.current("a"), "song", 1_000))
         val created = db.outboxDao().forServer("a").single().createdAt
         now = created
         val playProcessor = OutboxProcessor(db.outboxDao(), store, changes, listOf(plays), { now })
-        assertTrue(playProcessor.run("a"))
+        playProcessor.run("a")
         assertEquals(1, written.size)
-        assertEquals(created + PlayReportOutbox.RETRY_DELAY_MILLIS, db.outboxDao().forServer("a").single().nextAttemptAt)
+        assertEquals(OutboxProcessor.UNCERTAIN, db.outboxDao().forServer("a").single().state)
 
+        answer = { WriteResult.Confirmed(it) }
         now = created + 150_000L
         assertEquals(0, store.makeRetryDue("a", now))
         playProcessor.run("a")
-        assertEquals("held until the hour", 1, written.size)
-
-        answer = { WriteResult.Confirmed(it) }
-        now = created + PlayReportOutbox.RETRY_DELAY_MILLIS
+        now = created + hour
         playProcessor.run("a"); playProcessor.run("a")
-        assertEquals(2, written.size)
-        assertTrue(db.outboxDao().forServer("a").isEmpty())
+        assertEquals(1, written.size)
+        assertEquals(OutboxProcessor.UNCERTAIN, db.outboxDao().forServer("a").single().state)
     }
 
     // COR-34 (P3-B-01): one wake-up at the earliest backed-off row of the active server, with a limit.
@@ -169,15 +168,13 @@ class OutboxRetryDueTest {
         setState("a", "soon", OutboxProcessor.RETRY, now + 45_000L)
         setState("b", "theirs", OutboxProcessor.RETRY, now + 1_000L)
 
-        val wake = db.outboxDao().earliestRetryWakeUp("a", PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS,
-            OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now)
+        val wake = db.outboxDao().earliestRetryWakeUp("a", OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now)
 
         assertEquals(now + 45_000L, wake)
-        assertEquals(now + 1_000L, db.outboxDao().earliestRetryWakeUp("b", PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS,
-            OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now))
+        assertEquals(now + 1_000L, db.outboxDao().earliestRetryWakeUp("b", OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now))
     }
 
-    @Test fun rowsThatUsedUpTheirAttemptsAreNotWokenButAHeldPlayStillIs() = runBlocking {
+    @Test fun rowsThatUsedUpTheirAttemptsAreNotWokenWhateverTheirKind() = runBlocking {
         server("a")
         val dao = db.outboxDao()
         add("a", "tired"); add("a", "fresh")
@@ -186,28 +183,28 @@ class OutboxRetryDueTest {
         dao.updateDelivery("a", "tired", tired.revision, OutboxProcessor.RETRY, OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now + 1_000L)
         dao.updateDelivery("a", "fresh", fresh.revision, OutboxProcessor.RETRY, OutboxProcessor.WAKE_UP_MAX_ATTEMPTS - 1, now + 90_000L)
 
-        fun wake() = runBlocking {
-            dao.earliestRetryWakeUp("a", PlayReportOutbox.KIND, PlayReportOutbox.RETRY_DELAY_MILLIS, OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now)
-        }
+        fun wake() = runBlocking { dao.earliestRetryWakeUp("a", OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now) }
         assertEquals("the tired row waits for a reconnect, an app start or Try again", now + 90_000L, wake())
 
         dao.updateDelivery("a", "fresh", fresh.revision, OutboxProcessor.RETRY, OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now + 90_000L)
         assertEquals(null, wake())
 
-        // The one-hour hold of an uncertain play is woken whatever its attempts.
+        // A play row follows the same limit, even one due exactly an hour after it was queued.
         val created = now
-        assertTrue(store.enqueue("a", changes.current("a"), "held", PlayReportOutbox.KIND, "held", "payload", created) {})
-        val held = dao.get("a", "held")!!
-        dao.updateDelivery("a", "held", held.revision, OutboxProcessor.RETRY, 20, held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS)
-        assertEquals(held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS, wake())
+        assertTrue(store.enqueue("a", changes.current("a"), "play", PlayReportOutbox.KIND, "play", "payload", created) {})
+        val play = dao.get("a", "play")!!
+        dao.updateDelivery("a", "play", play.revision, OutboxProcessor.RETRY, 20, play.createdAt + hour)
+        assertEquals(null, wake())
+        dao.updateDelivery("a", "play", play.revision, OutboxProcessor.RETRY, 1, play.createdAt + hour)
+        assertEquals(play.createdAt + hour, wake())
 
         // A row already due is not counted.
-        now = held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS
+        now = play.createdAt + hour
         assertEquals(null, wake())
     }
 
-    // COR-42 (P3-I2-E-01): no wake-up is armed closer than the minimum, except the exact one-hour hold.
-    @Test fun aWakeUpIsNeverCloserThanTheMinimumExceptTheExactHour() = runBlocking {
+    // COR-42 (P3-I2-E-01): no wake-up is armed closer than the minimum.
+    @Test fun aWakeUpIsNeverCloserThanTheMinimumWhateverTheKind() = runBlocking {
         server("a")
         add("a", "soon")
         now = 100_000L
@@ -218,15 +215,15 @@ class OutboxRetryDueTest {
         processor.announceWakeUp("a")
         assertEquals("a row due in 1 s is woken no sooner than the minimum", listOf<Long?>(now + OutboxProcessor.MIN_WAKE_UP_DELAY_MILLIS), announced)
 
-        // The one-hour hold of an uncertain play still fires at its time, even when that is a few seconds away.
-        assertTrue(store.enqueue("a", changes.current("a"), "held", PlayReportOutbox.KIND, "held", "payload", 10L) {})
-        val held = db.outboxDao().get("a", "held")!!
-        now = held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS - 5_000L
-        db.outboxDao().updateDelivery("a", "held", held.revision, OutboxProcessor.RETRY, 1, held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS)
+        // The same for a play row, also one due exactly an hour after it was queued.
+        assertTrue(store.enqueue("a", changes.current("a"), "play", PlayReportOutbox.KIND, "play", "payload", 10L) {})
+        val play = db.outboxDao().get("a", "play")!!
+        now = play.createdAt + hour - 5_000L
+        db.outboxDao().updateDelivery("a", "play", play.revision, OutboxProcessor.RETRY, 1, play.createdAt + hour)
         db.outboxDao().updateDelivery("a", "soon", db.outboxDao().get("a", "soon")!!.revision, OutboxProcessor.RETRY, OutboxProcessor.WAKE_UP_MAX_ATTEMPTS, now + 600_000L)
         announced.clear()
         processor.announceWakeUp("a")
-        assertEquals(listOf<Long?>(held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS), announced)
+        assertEquals(listOf<Long?>(now + OutboxProcessor.MIN_WAKE_UP_DELAY_MILLIS), announced)
     }
 
     // COR-42 (P3-I2-E-02): a wake-up the server did not answer sends nothing, counts the attempt and follows the backoff.
@@ -258,19 +255,20 @@ class OutboxRetryDueTest {
         assertEquals("at the cap nothing is announced", null, announced.last())
     }
 
-    @Test fun aSilentWakeUpLeavesTheHeldPlayForTheNextWakeUp() = runBlocking {
+    @Test fun aSilentWakeUpMovesADuePlayOnLikeEveryOtherRow() = runBlocking {
         server("a")
-        assertTrue(store.enqueue("a", changes.current("a"), "held", PlayReportOutbox.KIND, "held", "payload", 10L) {})
-        val held = db.outboxDao().get("a", "held")!!
-        val hour = held.createdAt + PlayReportOutbox.RETRY_DELAY_MILLIS
-        db.outboxDao().updateDelivery("a", "held", held.revision, OutboxProcessor.RETRY, 1, hour)
-        now = hour
+        assertTrue(store.enqueue("a", changes.current("a"), "play", PlayReportOutbox.KIND, "play", "payload", 10L) {})
+        val play = db.outboxDao().get("a", "play")!!
+        val due = play.createdAt + hour
+        db.outboxDao().updateDelivery("a", "play", play.revision, OutboxProcessor.RETRY, 1, due)
+        now = due
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(failingPlays), { now })
 
         processor.postponeUnanswered("a")
 
-        assertEquals(hour, db.outboxDao().get("a", "held")!!.nextAttemptAt)
-        assertEquals(1, db.outboxDao().get("a", "held")!!.attempts)
+        assertTrue(db.outboxDao().get("a", "play")!!.nextAttemptAt > now)
+        assertEquals(2, db.outboxDao().get("a", "play")!!.attempts)
+        assertEquals("nothing was sent", 0, failedSends)
     }
 
     // COR-34 (P3-B-02): an edit that only changes http to https keeps the queued changes (the repository decides before any purge).

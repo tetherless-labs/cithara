@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
  *   edits), always run by `OutboxWorker`, enqueued with `KEEP`
  * - `play-outbox`: the one-time flush of the queued plays (SYNC-003)
  * - `outbox-held-retry`: the one delayed wake-up of the active server's retries (the earliest backed-off row below the
- *   attempt limit, a like waiting for its delay, or a held uncertain-play retry); it only requests `favorite-outbox`
+ *   attempt limit, or a like waiting for its delay); it only requests `favorite-outbox`
  */
 interface SyncScheduler {
     /** Creates or updates in place the periodic refresh of [serverId] with the [networkType] constraint. */
@@ -70,12 +70,12 @@ interface SyncScheduler {
 
     /**
      * One wake-up in [delayMillis] for the earliest retry (`outbox-held-retry`, its own name, replacing any earlier
-     * one): a held uncertain-play retry, or a backed-off row that has not used up its attempts. It only requests the
+     * one): a backed-off row that has not used up its attempts, or a waiting like. It only requests the
      * outbox work, so the retry is sent at its time and not at the next trigger.
      */
     fun scheduleHeldRetry(delayMillis: Long) {}
 
-    /** Cancels the wake-up of the held retry (none is held any more). */
+    /** Cancels the wake-up (nothing is waiting for one any more). */
     fun cancelHeldRetry() {}
 
     /** Whether the periodic refresh exists and is not finished (enqueued, running or blocked). */
@@ -195,7 +195,7 @@ class WorkManagerSyncScheduler(
         /** Unique name of the play flush. */
         const val PLAYS = "play-outbox"
 
-        /** Unique name of the wake-up of a held uncertain-play retry. */
+        /** Unique name of the wake-up of the waiting retries. */
         const val HELD_RETRY = "outbox-held-retry"
 
         /** Tag on all the jobs, for diagnostics. */

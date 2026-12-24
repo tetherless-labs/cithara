@@ -11,25 +11,39 @@ import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.outbox.forUnrepeatableWrite
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.google.gson.Gson
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Keep
 private data class PlayReport(
     val songId: String,
     val playedAt: Long,
-    /** The one retry after an uncertain answer was used (or does not apply: an imported legacy play). Absent in older rows: false. */
+    /**
+     * Saved by older versions only, on a report whose outcome was unknown and that they allowed to repeat once, and on an
+     * imported legacy play. Absent: false.
+     */
     val retried: Boolean = false,
+    /** False: the report was not sent. True: it was, or may have been. Absent in older rows, and then it counts as sent. */
+    val sent: Boolean? = null,
 )
 
 /**
- * Each completed play is a separate event. An uncertain answer (the server may or may not have
- * counted the play) is retried once, [RETRY_DELAY_MILLIS] after the play was queued, with its
- * original time (`time` makes a repeat close to idempotent on common servers; a small risk of a
- * duplicate play remains and is accepted). A second uncertain answer is never replayed.
+ * Each completed play is a separate event, and its report is not idempotent. The rule: a play report whose delivery
+ * outcome is unknown is never repeated automatically. Its row stays `uncertain`, where the person can discard it. A
+ * report that provably was not handled stays queued and is sent later.
+ *
+ * Before a report the server is asked with `ping` ([WriteOperation.PING]), so that a server that is down, also behind a
+ * proxy, costs no play. The ping is a means, not a requirement of the design, and its `ok` does not say that the report
+ * after it will arrive. The row notes whether the report was sent: saved before the request and taken back by an answer
+ * that proves it was not handled, so that the end of the process during the ping loses nothing.
+ *
+ * Delivery is not exactly once. A report can be lost when its answer is unknown, and after an update of the app a play
+ * that an older version left queued without saying why can reach the server a second time.
  */
 @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 class PlayReportOutbox(
@@ -39,6 +53,7 @@ class PlayReportOutbox(
     private val writer: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult,
     private val enabled: () -> Boolean,
     private val schedule: () -> Unit,
+    private val pingTimeoutMillis: Long = PING_TIMEOUT_MILLIS,
 ) : OutboxHandler {
     constructor(db: AppDatabase, store: OutboxStore, changes: ServerChangeCounter, writer: OutboxWriteClient,
         enabled: () -> Boolean, schedule: () -> Unit) : this(db, store, changes, writer::send, enabled, schedule)
@@ -49,15 +64,12 @@ class PlayReportOutbox(
 
     suspend fun enqueue(server: String, epoch: Long, songId: String, playedAt: Long): Boolean {
         require(songId.isNotBlank())
-        val operation = "play:${UUID.randomUUID()}"
+        val operation = "$OWN_PREFIX${UUID.randomUUID()}"
         return store.enqueue(server, epoch, operation, kind, operation,
-            gson.toJson(PlayReport(songId, playedAt)), playedAt, projection = {})
+            gson.toJson(PlayReport(songId, playedAt, sent = false)), playedAt, projection = {})
     }
 
-    /**
-     * Legacy rows are imported as pending and sent once: they have already been tried, so they
-     * carry no further retry after an uncertain answer.
-     */
+    /** Legacy rows are imported as pending. The older version may have tried to send them. */
     suspend fun migrateLegacy(server: String, epoch: Long): Boolean {
         var inserted = false
         val current = changes.commitIfCurrentSuspending(server, epoch) {
@@ -67,7 +79,7 @@ class PlayReportOutbox(
                     val operation = "legacy-play:${legacy.id}"
                     if (db.outboxDao().get(server, operation) == null) {
                         db.outboxDao().put(OutboxEntry(server, operation, UUID.randomUUID().toString(), kind,
-                            operation, gson.toJson(PlayReport(legacy.songId, legacy.playedAt, retried = true)), legacy.playedAt,
+                            operation, gson.toJson(PlayReport(legacy.songId, legacy.playedAt, sent = false)), legacy.playedAt,
                             legacy.nextAttemptAt, legacy.attempts, OutboxProcessor.PENDING))
                     }
                     db.pendingPlayDao().delete(legacy.id)
@@ -80,31 +92,41 @@ class PlayReportOutbox(
     }
 
     override suspend fun send(entry: OutboxEntry): WriteResult {
-        val play = gson.fromJson(entry.payload, PlayReport::class.java)
+        val play = read(entry)
+        // An older version's own play that waited for its one repeat: the outcome of its report is already unknown.
+        val repeatOfAnUnknownReport = play.retried && entry.operationId.startsWith(OWN_PREFIX)
+        if (play.sent == true || repeatOfAnUnknownReport) return WriteResult.Uncertain(entry.revision, "ALREADY_SENT")
+        val replaced = WriteResult.Retryable(entry.revision, "REPLACED")
+        // Saved before the ping: a row without the note counts as sent.
+        if (play.sent == null && !save(entry, play.copy(sent = false))) return replaced
+
+        // Its own limit: a slow answer must not use up the time of the delivery, whose end means "unknown".
+        val ping = withTimeoutOrNull(pingTimeoutMillis) {
+            writer(entry.serverId, entry.revision, WriteOperation.PING, emptyList())
+        } ?: return WriteResult.Retryable(entry.revision, "PING_TIMEOUT")
+        when (ping) {
+            is WriteResult.Confirmed -> {}
+            is WriteResult.AuthenticationRequired -> return ping
+            // Nothing was reported: every other answer, a refusal included, only says to try later.
+            else -> return WriteResult.Retryable(entry.revision, ping.code)
+        }
+
+        if (!save(entry, play.copy(sent = true))) return replaced
         val result = writer(entry.serverId, entry.revision, WriteOperation.SCROBBLE,
-            listOf("id" to play.songId, "submission" to "true", "time" to play.playedAt.toString()))
-        return if (result is WriteResult.Uncertain) spendRetry(entry, play, result.code) ?: result else result
+            listOf("id" to play.songId, "submission" to "true", "time" to play.playedAt.toString())
+        ).forUnrepeatableWrite()
+        if (result is WriteResult.Retryable || result is WriteResult.AuthenticationRequired) save(entry, play.copy(sent = false))
+        return result
     }
 
-    /**
-     * Rows left uncertain without an answer (a timeout, a process that died after dispatch) get the
-     * same one retry. No reliable server-side deduplication is assumed: once it is spent, an
-     * uncertain play stays uncertain.
-     */
-    override suspend fun reconcile(entry: OutboxEntry): WriteResult? =
-        spendRetry(entry, gson.fromJson(entry.payload, PlayReport::class.java), "UNCERTAIN")
+    override fun neverDispatched(entry: OutboxEntry): Boolean =
+        try { read(entry).sent == false } catch (_: Exception) { false }
 
-    /**
-     * The one retry: a row that waits until [RETRY_DELAY_MILLIS] after it was queued. The flag is stored
-     * before the row waits, so a restart cannot grant a second one; a replaced row (new revision) is
-     * left alone. Null when the retry was already used.
-     */
-    private suspend fun spendRetry(entry: OutboxEntry, play: PlayReport, code: String): WriteResult? {
-        if (play.retried) return null
-        val updated = db.outboxDao().updatePayload(entry.serverId, entry.operationId, entry.revision,
-            gson.toJson(play.copy(retried = true)))
-        return if (updated == 1) WriteResult.Retryable(entry.revision, code, notBefore = entry.createdAt + RETRY_DELAY_MILLIS) else null
-    }
+    private fun read(entry: OutboxEntry) = gson.fromJson(entry.payload, PlayReport::class.java)
+
+    /** False when the row was replaced or removed: nothing may then be sent for it. */
+    private suspend fun save(entry: OutboxEntry, play: PlayReport): Boolean =
+        db.outboxDao().updatePayload(entry.serverId, entry.operationId, entry.revision, gson.toJson(play)) == 1
 
     /**
      * Drops a queued play on the person's request: it is never sent (a play has no projection). The exact
@@ -130,8 +152,11 @@ class PlayReportOutbox(
     companion object {
         const val KIND = "play-report"
 
-        /** The bounded delay of the one retry of an uncertain play, counted from when the play was queued. */
-        const val RETRY_DELAY_MILLIS = 60L * 60L * 1000L
+        /** The prefix of the operation id of a play queued as it was listened to; an imported legacy play has its own. */
+        private const val OWN_PREFIX = "play:"
+
+        /** How long the ping before a report may take. */
+        private const val PING_TIMEOUT_MILLIS = 30_000L
     }
 }
 

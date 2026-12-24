@@ -17,7 +17,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The wake-up of a held uncertain-play retry on a real WorkManager (test driver): its own unique work. */
+/** The wake-up of the waiting retries on a real WorkManager (test driver): its own unique work. */
 @RunWith(AndroidJUnit4::class)
 class HeldRetrySchedulerTest {
     private lateinit var context: Context

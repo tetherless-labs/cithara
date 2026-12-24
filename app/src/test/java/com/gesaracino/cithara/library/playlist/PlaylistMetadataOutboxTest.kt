@@ -363,4 +363,224 @@ class PlaylistMetadataOutboxTest {
             assertFalse(outbox.undoDelete("a", changes.current("a"), "p"))
         } finally { db.close() }
     }
+
+    // ---- a creation whose answer does not prove what happened ------------------------------------------------------
+
+    /** A server that allows equal names, behind a gateway that may replace the answer of a creation it carried out. */
+    private inner class CreatingServer : mockwebserver3.Dispatcher() {
+        val playlists = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+        val songs = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+        val requests = java.util.concurrent.CopyOnWriteArrayList<okhttp3.HttpUrl>()
+        /** Taken by the next creations or list reads instead of the normal answer; a creation is carried out first. */
+        val createFaults = java.util.concurrent.ConcurrentLinkedQueue<MockResponse>()
+        val listFaults = java.util.concurrent.ConcurrentLinkedQueue<MockResponse>()
+        var carryOutFaulted = true
+
+        fun sent(operation: String) = requests.filter { it.pathSegments.last() == operation }
+
+        private fun answer(inner: String) = MockResponse.Builder().addHeader("Content-Type", "application/json")
+            .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"$inner}}""").build()
+
+        private fun one(id: String): String {
+            val entries = songs[id].orEmpty()
+            val name = playlists.single { it.first == id }.second
+            return """{"id":"$id","name":"$name","songCount":${entries.size},"entry":[${entries.joinToString { """{"id":"$it"}""" }}]}"""
+        }
+
+        override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
+            val url = request.requestUrl!!
+            requests += url
+            return when (url.pathSegments.last()) {
+                "getPlaylists" -> listFaults.poll() ?: answer(""","playlists":{"playlist":[${
+                    playlists.joinToString { """{"id":"${it.first}","name":"${it.second}","songCount":${songs[it.first]?.size ?: 0}}""" }}]}""")
+                "createPlaylist" -> {
+                    val fault = createFaults.poll()
+                    if (fault != null && !carryOutFaulted) return fault
+                    val id = "p${playlists.size + 1}"
+                    playlists += id to url.queryParameter("name")!!
+                    songs[id] = url.queryParameterValues("songId").filterNotNull()
+                    fault ?: answer(""","playlist":${one(id)}""")
+                }
+                "getPlaylist" -> answer(""","playlist":${one(url.queryParameter("id")!!)}""")
+                else -> answer("")
+            }
+        }
+    }
+
+    private fun gatewayPage(status: Int) = MockResponse.Builder().code(status).addHeader("Content-Type", "text/html")
+        .body("<html>gateway</html>").build()
+
+    private var now = 1_000_000L
+    private val refuseConnection = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val createFile = "playlist-create-outcome-test"
+
+    /** One server row on a database file, so that a restart is a new set of objects over the same saved rows. */
+    private inner class CreateFixture(val remote: CreatingServer = CreatingServer()) : AutoCloseable {
+        lateinit var db: com.gesaracino.cithara.database.AppDatabase
+        lateinit var changes: ServerChangeCounter
+        lateinit var outbox: PlaylistMetadataOutbox
+        private val profiles = com.gesaracino.cithara.subsonic.profile.ServerProfileStore()
+
+        init {
+            server.dispatcher = remote
+            context.deleteDatabase(createFile)
+            open()
+            addServer(db)
+            profiles.put("a", com.gesaracino.cithara.subsonic.profile.ServerProfile(type = "navidrome", refreshedAt = 1L))
+        }
+
+        private fun open() {
+            db = TestDatabases.buildProduction(context, createFile)
+            changes = ServerChangeCounter()
+            val client = Subsonic(SubsonicPreferences().apply {
+                serverUrl = server.url("/").toString().trimEnd('/')
+                username = "synthetic"
+            })
+            val http = OkHttpClient.Builder().addInterceptor { chain ->
+                if (refuseConnection.get()) throw java.net.ConnectException("refused")
+                chain.proceed(chain.request())
+            }.build()
+            val retrofit = Retrofit.Builder().baseUrl(client.url).client(http)
+                .addConverterFactory(GsonConverterFactory.create()).build()
+            outbox = PlaylistMetadataOutbox(db, changes, PlaylistRevision(),
+                OutboxWriteClient({ client }, { false }, { retrofit }, io), {}, { _, _ -> }, io) { now }
+        }
+
+        fun restart() { db.close(); open() }
+        suspend fun create(): String = outbox.enqueueCreate("a", changes.current("a"), "Mix", listOf("s1", "s2"))!!
+        /** [count] passes, each after the longest backoff has passed. */
+        suspend fun passes(count: Int) = repeat(count) { outbox.run("a"); now += 1_000_000L }
+        suspend fun rows() = db.outboxDao().forServer("a").map { "${it.kind}:${it.state}" }
+
+        override fun close() {
+            db.close()
+            context.deleteDatabase(createFile)
+            profiles.remove("a")
+        }
+    }
+
+    private val createRow = PlaylistMetadataOutbox.CREATE
+
+    private fun unprovenCreateIsNeverSentAgain(fault: MockResponse) = runBlocking {
+        CreateFixture().use { f ->
+            f.remote.createFaults += fault
+            f.create()
+            f.passes(3)
+            assertEquals("creations after further passes", 1, f.remote.sent("createPlaylist").size)
+            assertEquals(listOf("$createRow:conflict"), f.rows())
+            f.restart()
+            f.passes(3)
+            assertEquals("creations after a restart", 1, f.remote.sent("createPlaylist").size)
+            assertEquals(listOf("$createRow:conflict"), f.rows())
+            assertEquals("playlists on the server", 1, f.remote.playlists.size)
+        }
+    }
+
+    @Test fun aCreationAnsweredWith502IsNeverSentAgain() = unprovenCreateIsNeverSentAgain(gatewayPage(502))
+    @Test fun aCreationAnsweredWith503IsNeverSentAgain() = unprovenCreateIsNeverSentAgain(gatewayPage(503))
+    @Test fun aCreationAnsweredWith504IsNeverSentAgain() = unprovenCreateIsNeverSentAgain(gatewayPage(504))
+    @Test fun aCreationAnsweredWith303IsNeverSentAgain() = unprovenCreateIsNeverSentAgain(
+        MockResponse.Builder().code(303).addHeader("Location", "/elsewhere").build())
+
+    @Test fun aListReadThatFailsBeforeTheCreationIsTriedLaterAndTheCreationIsSentOnce() = runBlocking {
+        for (status in listOf(502, 503, 504)) {
+            CreateFixture().use { f ->
+                f.remote.listFaults += gatewayPage(status)
+                f.create()
+                f.outbox.run("a")
+                assertEquals("$status", listOf("$createRow:retry"), f.rows())
+                assertEquals("$status: nothing was sent", 0, f.remote.sent("createPlaylist").size)
+                now += 1_000_000L
+                f.passes(3)
+                assertEquals("$status", 1, f.remote.sent("createPlaylist").size)
+                assertEquals("$status", emptyList<String>(), f.rows())
+            }
+        }
+    }
+
+    @Test fun aCreationAnsweredAsNotHandledIsSentAgainAndCreatesOnePlaylist() = runBlocking {
+        for (status in listOf(429, 301, 302, 307, 308)) {
+            CreateFixture().use { f ->
+                f.remote.carryOutFaulted = false
+                f.remote.createFaults += MockResponse.Builder().code(status).addHeader("Location", "/elsewhere").build()
+                f.create()
+                f.outbox.run("a")
+                assertEquals("$status", listOf("$createRow:retry"), f.rows())
+                now += 1_000_000L
+                f.passes(3)
+                assertEquals("$status: the refused one and one more", 2, f.remote.sent("createPlaylist").size)
+                assertEquals("$status", 1, f.remote.playlists.size)
+                assertEquals("$status", emptyList<String>(), f.rows())
+            }
+        }
+    }
+
+    @Test fun aCreationThatNeverLeftThePhoneIsSentOnceLater() = runBlocking {
+        CreateFixture().use { f ->
+            refuseConnection.set(true)
+            f.create()
+            f.outbox.run("a")
+            assertEquals(listOf("$createRow:retry"), f.rows())
+            assertEquals(0, f.remote.sent("createPlaylist").size)
+            refuseConnection.set(false)
+            now += 1_000_000L
+            f.passes(3)
+            assertEquals(1, f.remote.sent("createPlaylist").size)
+            assertEquals(emptyList<String>(), f.rows())
+        }
+    }
+
+    @Test fun a503ThatAsksToRepeatAtOncePutsOneCreationOnTheWire() = runBlocking {
+        CreateFixture().use { f ->
+            f.remote.createFaults += MockResponse.Builder().code(503).addHeader("Retry-After", "0").build()
+            f.create()
+            f.passes(3)
+            assertEquals(1, f.remote.sent("createPlaylist").size)
+            assertEquals(listOf("$createRow:conflict"), f.rows())
+        }
+    }
+
+    @Test fun editsMadeWhileTheQuestionIsOpenReachThePlaylistThePersonLinks() = runBlocking {
+        CreateFixture().use { f ->
+            f.remote.createFaults += gatewayPage(502)
+            val temporary = f.create()
+            f.passes(1)
+            assertTrue(f.outbox.enqueue("a", f.changes.current("a"), temporary, "Renamed", null, null))
+            assertTrue(f.outbox.enqueueTracks("a", f.changes.current("a"), temporary, "append", null, null,
+                listOf(com.gesaracino.cithara.subsonic.models.Child("s3")), null))
+            f.restart()
+            f.passes(3)
+            // The playlist of that name on the server links nothing by itself, and the edits wait behind the question.
+            assertEquals(listOf("$createRow:conflict", "${PlaylistMetadataOutbox.KIND}:pending", "${PlaylistMetadataOutbox.TRACKS}:pending"), f.rows())
+            assertEquals(0, f.remote.sent("updatePlaylist").size)
+
+            val row = f.db.outboxDao().forKey("a", PlaylistMetadataOutbox.key(temporary)).first()
+            val candidate = f.outbox.createCandidates("a", f.changes.current("a"), temporary, row.operationId, row.revision)!!.single()
+            assertTrue(f.outbox.adoptCreateCandidate("a", f.changes.current("a"), temporary, row.operationId, row.revision, candidate.id!!, false))
+            f.passes(3)
+            val updates = f.remote.sent("updatePlaylist")
+            assertEquals(listOf(candidate.id, candidate.id), updates.map { it.queryParameter("playlistId") })
+            assertEquals("Renamed", updates.first().queryParameter("name"))
+            assertEquals("s3", updates.last().queryParameter("songIdToAdd"))
+            assertEquals(1, f.remote.sent("createPlaylist").size)
+            assertEquals(emptyList<String>(), f.rows())
+        }
+    }
+
+    /**
+     * Residual of an update: a creation that an older version left waiting after a gateway error does not record why it
+     * waits, so it is sent once more. From that attempt on the rule above applies.
+     */
+    @Test fun aCreationAlreadyWaitingForARetryIsSentOnceMoreAndThenNeverAgain() = runBlocking {
+        CreateFixture().use { f ->
+            f.create()
+            val row = f.db.outboxDao().forServer("a").single()
+            f.db.outboxDao().updateDelivery("a", row.operationId, row.revision, "retry", 1, now - 1)
+            f.remote.createFaults += gatewayPage(502)
+            f.restart()
+            f.passes(4)
+            assertEquals(1, f.remote.sent("createPlaylist").size)
+            assertEquals(listOf("$createRow:conflict"), f.rows())
+        }
+    }
 }

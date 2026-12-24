@@ -38,7 +38,8 @@ Two questions are kept apart:
 | Design decision | What travels with an item so that it can be verified later contains no credentials and no readable server address or account name |
 | Design decision | Verification relies on documented behaviour only ([ADR-008](ADR-008-documented-behaviour.md)). If the data is missing or changed, the item counts as not verified |
 | Mechanism | Which fields an item carries to a Cast device (today its type, id, duration and a check value), how the check value is built, the name given to each hand-over, the number of retries and the seconds of waiting ([Offline-first architecture](../OFFLINE_FIRST.md) §8.1). Another implementation may replace them if every invariant and design decision still holds |
-| Limitation | After "Undo", the saved queue can still contain song ids of the account used before. Accepted for this case only. Other known limits after a change of account: [Offline-first architecture](../OFFLINE_FIRST.md) §8.1 |
+| Mechanism | When Cast ends, queue entries that the receiver did not describe are left out. The phone's saved queue then returns around the current song, if that song is verified for the account in use, is in the saved queue and the queue was not changed meanwhile. Otherwise the known part stays. Tested with a simulated receiver only |
+| Limitation | After "Undo", the saved queue can still contain song ids of the account used before in one known case: an earlier version had saved them, and they stay until the queue is replaced. Accepted for this case only. Other known limits after a change of account: [Offline-first architecture](../OFFLINE_FIRST.md) §8.1 |
 | Limitation | Cast, UPnP and the remote control over the local network have no recovery after a failure |
 | Limitation | After an abrupt loss of the Cast connection, the phone may continue at the start of the song |
 | Deferred | Whether a simpler design is possible, after a check on real Cast devices |

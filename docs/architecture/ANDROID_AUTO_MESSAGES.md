@@ -63,7 +63,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Blocking | Sign-in needed; trial ended (Play flavour) | While browsing: the fatal sign-in state. After a voice request or a mix: a non-fatal error. Trial: a non-fatal error. | "Sign in to Cithara on your phone when it's safe"; "Trial ended. Unlock Cithara on your phone when it's safe." |
 | Content unavailable | A list needs the server and nothing is saved | Message row | Heading: the phone's status title ("No connection", "*server* isn't answering", "Can't connect securely to *server*", …). For a redirecting address and for "sign-in needed" the heading stays "*server* isn't answering": the phone's titles for these two statuses are not reused in the car. Offline search with nothing matching: "You're offline. Nothing saved matches." or "*server* isn't answering. Nothing saved matches." An offline search that failed: the status title. |
-| Action not done | A mix refused or failed; voice found nothing; instant mix already coming; a heart not saved | Non-fatal error | "No connection" or the status title; "Couldn't start the mix. Try again."; "No results for “…”"; "Generating instant mix..."; "Couldn't save favorite" |
+| Action not done | A mix refused or failed; a tapped row or station that no list of the server in use holds; a mix or voice answer that arrives after a switch of server; voice found nothing; instant mix already coming; a heart not saved | Non-fatal error | "No connection" or the status title; "Couldn't start the mix. Try again."; the phone's sentence "Couldn't play this song. Something went wrong."; "No results for “…”"; "Generating instant mix..."; "Couldn't save favorite" |
 | Playback failed | The current song did not play | Player error message; a give-up with no player error sends a non-fatal error | The phone's sentence: "You're offline. Couldn't play this song." or "Couldn't play this song." and the reason |
 | Status | Saved for sync, refresh results, download progress, confirmations | None | Not shown in the car: the control's state is the confirmation |
 
@@ -79,7 +79,7 @@ Rules:
 
   | Event | Code |
   | --- | --- |
-  | No connection; server not answering; a song given up | `ERROR_IO` |
+  | No connection; server not answering; a song given up; a tapped row or station that cannot be played | `ERROR_IO` |
   | A mix that failed online; a heart not saved | `ERROR_UNKNOWN` |
   | Instant-mix tap rejected while a mix is coming | `ERROR_INVALID_STATE` |
   | Voice request that found nothing | `ERROR_NOT_SUPPORTED` |
@@ -120,7 +120,7 @@ Rules:
 | Android Automotive OS | Not applicable | No Automotive build |
 | Retry button, "Try again", "Sign in again" | Intentional exclusion | A media app cannot add buttons to the car's messages. Play retries; the sign-in text points to the phone. |
 | Trial ended in the car | Partially applicable (Android Auto limitation) | A Play request refused after the trial publishes the notice, but Android Auto does not draw it (DHU: drawn 0 of 5 published, 3 with `ERROR_SESSION_PREMIUM_ACCOUNT_REQUIRED` and 2 with `ERROR_IO`). The phone's "Cithara is locked" notification is what tells the person. |
-| Display on a head unit, unit-tested only | Not verified | Verified by unit tests of the app's part (what is sent, with which text and code); these tests are not evidence of what Android Auto draws. Each item lacks a head-unit check for this reason: the sign-in notice after a voice request or a mix (see its row); "Couldn't save favorite" (no safe way to make a local save fail); a mix that fails online and the status titles other than "No connection" and "isn't answering" (they need a server that answers with an error, a certificate or name fault, or a gateway error); an offline search whose saved query itself fails (no safe trigger); the sign-in state being cleared when the server accepts the credentials again (it needs a server that refuses and then accepts them); one notice drawn once with two platform controllers connected (it needs a second controller). |
+| Display on a head unit, unit-tested only | Not verified | Verified by unit tests of the app's part (what is sent, with which text and code); these tests are not evidence of what Android Auto draws. Each item lacks a head-unit check for this reason: the sign-in notice after a voice request or a mix (see its row); "Couldn't save favorite" (no safe way to make a local save fail); a mix that fails online and the status titles other than "No connection" and "isn't answering" (they need a server that answers with an error, a certificate or name fault, or a gateway error); an offline search whose saved query itself fails (no safe trigger); the sign-in state being cleared when the server accepts the credentials again (it needs a server that refuses and then accepts them); one notice drawn once with two platform controllers connected (it needs a second controller); the notice for a tapped row or station that no list of the server in use holds (it needs a car list left on screen across a server switch). |
 
 ## 6. Design patterns
 

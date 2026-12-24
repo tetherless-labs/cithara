@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-14 (podcast episodes in the Downloads list), 2026-12-23 (tracks and episodes kept apart). For the network rule and for what keeps a download, no decision date was recorded |
+| **Decided** | 2026-12-14 (podcast episodes in the Downloads list), 2026-12-23 (tracks and episodes kept apart; downloads after a server edit). For the network rule and for what keeps a download, no decision date was recorded |
 | **Related** | [ADR-001](ADR-001-offline-first.md), [ADR-004](ADR-004-server-and-account-isolation.md) |
 | **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-011) |
 
@@ -30,9 +30,10 @@ The app decides itself when a download may run. A download that fails for a pass
 | --- | --- |
 | Design decision | The user's choice "only on Wi-Fi" still holds back downloads |
 | Mechanism | How downloads are held back and released, the number of retries, and where files are stored ([Offline-first architecture](../OFFLINE_FIRST.md) §8.2) |
+| Design decision | After an edit of a saved server, downloads follow [ADR-004](ADR-004-server-and-account-isolation.md): another account or library gets a new entry, and nothing is deleted automatically |
 | Mechanism | Deleting a server deletes its downloads, after a question to the user |
-| Limitation | Downloads to a folder the user chose recover less well, and are found by artist, title and album instead of by server |
-| Deferred | How the app treats the downloads it kept after a server's address or username was changed. 011-3 holds; the behaviour that meets it is not decided ([ADR-004](ADR-004-server-and-account-isolation.md)). Nothing here approves deleting existing downloads automatically |
+| Limitation | Downloads to a folder the user chose recover less well |
+| Limitation | **Open deviation from 011-3:** files in a chosen folder are found by artist, title and album instead of by server, so another server's matching song can use them. It is not accepted as permanent |
 
 ## Rejected alternatives
 

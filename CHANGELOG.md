@@ -13,6 +13,13 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Changed
 
+- Editing a server's address or user name now asks first when downloads or unsent changes are affected: the same library keeps them. With downloads, another library or account is saved as a new server.
+- Changing a server's address from https to http now asks first, and says that waiting downloads will use the unencrypted connection.
+- Editing the server you are using so that it means another account or library now stops playback and signs in again.
+- Redirects of songs and downloads can no longer take your sign-in data to another server. If your server is saved as http and sends everything to https, songs do not play or download until you change its address to https.
+- A play report whose result is unknown is no longer sent again, so in rare cases a play is missing on the server.
+- The same song can be in the queue more than once, for example when you add an album that holds a queued song.
+- Changes to the queue, also made while paused, are now sent to the server a few seconds later when queue sync is on. With LMS, which does not keep a saved queue in order, the app can then ask which queue to keep.
 - In Android Auto, a song that fails offline shows the phone's sentence "You're offline. Couldn't play this song." instead of a technical "Source error".
 - In Android Auto, a mix that can't start without a connection, from a list or from the player button, says "No connection" or that the server isn't answering. Tapping the instant-mix button again while a mix is on its way says "Generating instant mix...".
 - In Android Auto, messages call the server "the server" when its name is its address or contains one, instead of showing the address.
@@ -47,6 +54,19 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Fixed
 
+- A waiting download now always uses the sign-in of its own server and account.
+- A play now waits while the server is down behind a gateway, and is not counted twice after a gateway error.
+- A new playlist is no longer created twice when a gateway in front of the server reports an error.
+- The app no longer crashes when casting ends and the Cast device reports only part of the queue.
+- When casting ends, your own queue returns around the song that is playing, if the app can verify that song.
+- Removing, moving, clearing or shuffling songs on the queue screen no longer acts on another song when the screen and the player differ.
+- Editing the queue while paused no longer moves your place in it to another song.
+- A play queue saved at the start of a song is no longer reported as a conflict when the server leaves out the position.
+- "Undo" after switching accounts no longer puts the other account's songs into the saved queue.
+- The remote control over the local network no longer loads or changes the queue after the user name of its server was edited.
+- After you switch server or account, anything still on its way for the old one, such as a mix or a saved queue, no longer changes your queue.
+- In Android Auto, a list or a mix from a server or account you switched away from no longer plays.
+- In Android Auto, tapping a song now uses the newest list that contains it.
 - A finished item no longer comes back in Continue listening after its bookmark is deleted, or when the app is closed right after you clear its resume position.
 - "Keep on this device" is no longer offered for a radio station that the server may already have created.
 - The radio editor's Save and a rating are released when you switch server while they wait, instead of staying busy.

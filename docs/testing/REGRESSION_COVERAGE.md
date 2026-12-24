@@ -75,12 +75,12 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **002-1** Saved atomically and shown before any request | Outbox | `LossWindowTest`, `HeldDeliveryTest`, `ResumeSaveBehindReadTest` | CI | Partial | Not met | RC-10. Resume positions and the play queue: see the limitation in [ADR-002](../architecture/decisions/ADR-002-outgoing-changes.md) |
+| **002-1** Saved atomically and shown before any request | Outbox, saved queue | `LossWindowTest`, `HeldDeliveryTest`, `ResumeSaveBehindReadTest`, `ResumePositionRecoveryAtStartTest`, `QueueSnapshotEditTest`, `QueueEditDurabilityTest`; `INTEG029Suite`; `E2E024` | CI; weekly, servers; local (device) | Partial | Not met | Resume positions only: see the limitation in [ADR-002](../architecture/decisions/ADR-002-outgoing-changes.md). Their tests cover the recovery at the next start, not an atomic save. RC-10, RC-17. The server is not told which entry of a repeated song is current, and LMS does not keep a saved queue in order |
 | **002-2** No request under a lock that a save needs | Outbox, podcasts, radio, playlists | `HeldDeliveryTest`, `PodcastRefreshHoldsLockTest`, `ResolveCandidateHeldReadTest`, `PlaylistHeldRequestActionsTest`; `E2E022` | CI; local (device) | Main cases | No known deviation | `HeldDeliveryTest` uses a stand-in for the delivery and checks a plain outbox save, a radio station, a like and a library cache commit. RC-02 |
 | **002-3** An answer applies only to the version sent | Outbox | `OutboxClaimCommitTest`, `OutboxDeliveryIsolationTest` | CI | Main cases | No known deviation | |
 | **002-4** Edited while it is sent: latest intent wins | Outbox | `OutboxReplacementTest`; `INTEG029Suite` | CI; weekly, servers | Partial | No known deviation | Not found for new playlists and podcasts |
 | **002-5** One owner sends and retries, with a limit | Outbox, likes, playlists | `OutboxWorkerOfflineTest`, `FavoriteOutboxProcessorTest`, `OutboxRetryDueTest`, `HeldRetryWakeUpTest` | CI | Partial | No known deviation | RC-11 |
-| **002-6** Changes survive restart, process end, lost connection | Outbox | `OutboxReplacementTest`; `INTEG027Suite`; `E2E014`, `E2E015`; `E2E023` | CI; weekly, servers and device; local | Simulated | No known deviation | A real end of the process only by hand: RC-03 |
+| **002-6** Changes survive restart, process end, lost connection | Outbox | `OutboxReplacementTest`, `PlayOutboxRestartTest`, `ResumePositionRecoveryAtStartTest`; `INTEG027Suite`; `E2E014`, `E2E015`; `E2E023`, `E2E024` | CI; weekly, servers and device; local | Simulated | No known deviation | A real end of the process only by hand: RC-03 |
 | **002-7** Same item in order | Outbox, playlists | `OutboxProcessorTest`, `PlaylistMetadataOutboxTest`, `PlaylistTracksOutboxTest` | CI | Partial | No known deviation | Not found: likes; a rename followed by a track change |
 | **002-8** A direct operation handles its own failure | Share links, library scan, episode download on the server, now playing | `ShareCreateOutcomeTest`, `ScanRepositoryTest`, `LegacyActionMessagesTest`, `PodcastCapabilityTest`, `PlayContractTest` | CI | Partial | Not verified | RC-12 |
 
@@ -90,11 +90,11 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **003-1** Unknown outcome is never repeated blindly | Outbox: podcasts, radio, playlists, plays | `PodcastDeliveryOutcomeTest`, `PlayReportOutboxTest`; `INTEG027Suite`, `INTEG029Suite` | CI; weekly, servers | Partial | Not verified | After a gateway error: RC-01. Accepted, temporary exception: one repeat of a play report |
+| **003-1** Unknown outcome is never repeated blindly | Outbox: podcasts, radio, playlists, plays | `PodcastDeliveryOutcomeTest`, `PlayReportOutboxTest`, `PlayReportOutboxWireTest`, `PlayOutboxRestartTest`, `PlayDeliveryEvidenceTest`, `PlaylistMetadataOutboxTest`; `INTEG027Suite`, `INTEG029Suite` | CI; weekly, servers | Partial | Not verified | Adding a podcast channel after a 503 or 303: RC-01. A play or a new playlist left waiting by an older version can be sent once more |
 | **003-2** A refusal is stored; Retry and Discard | Outbox, notices | `FavoriteRefusalTest`, `OutboxDiscardTest`, `PlaylistRefusedRenameTest`, `BookmarkDeletionRefusedTest` | CI | Main cases | No known deviation | RC-16 |
 | **003-3** Temporary and sign-in failures are not refusals | Answer classification | `OutboxWriteClientClassificationTest`, `OutboxWriteClientTest`; `E2E020` | CI; weekly, device | Main cases | Not met | Outside radio, an unclear "not supported" answer, such as a 404 without a Subsonic body, is stored as a refusal. Checked on the shared table, not for each kind of change |
 | **003-4** A late answer undoes nothing newer | Likes, ratings, radio, podcasts | `StarPreservationTest`, `RatingReadGuardTest`, `RadioStaleListReadTest`, `PodcastPendingOverlayTest` | CI | Main cases | No known deviation | RC-16 |
-| **003-5** Same state and answer, same result; phone and server converge | Outbox, reconciliation | `INTEG029Suite` (it follows likes, playlists, shares, podcasts, bookmarks, the play queue, ratings and changes saved while the server cannot be reached to the state on the server) | Weekly, servers | Partial | No known deviation | That the result never depends on chance is checked by review |
+| **003-5** Same state and answer, same result; phone and server converge | Outbox, reconciliation | `INTEG029Suite` (it follows likes, playlists, shares, podcasts, bookmarks, the play queue, ratings and changes saved while the server cannot be reached to the state on the server, and a play queue at position 0); `QueueSnapshotOutboxTest` (a server that leaves out a position of 0) | CI; weekly, servers | Partial | No known deviation | That the result never depends on chance is checked by review |
 
 ### ADR-004
 
@@ -102,11 +102,11 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **004-1** Sent and recorded only for its own account | Outbox, playback | `OutboxDeliveryIsolationTest`, `OutboxQueueDeliveryIsolationTest`; Cast: see 010-3 | CI | Main cases; Cast: simulated | Limited | RC-04, RC-16. An edit of the address or username in place keeps the queue that is playing as the account's own ([OFFLINE_FIRST §8.1](../architecture/OFFLINE_FIRST.md#81-playback)) |
-| **004-2** Answers for a removed library change nothing | Outbox, synchronizers | `PurgeGapPassFenceTest`, `ServerAnswerTest`, `OutboxClaimCommitTest` | CI | Main cases | No known deviation | |
-| **004-3** Saved data stays with its server and account | Database, server editor | `ServerPurgeIsolationTest`, `LibraryMaintenanceDaoTest` | CI | Partial | Not verified | RC-14 |
+| **004-1** Sent and recorded only for its own account | Outbox, playback, server editor, car lists | `OutboxDeliveryIsolationTest`, `OutboxQueueDeliveryIsolationTest`, `ServerEditFlowTest`, `ServerEditQuestionTest`, `ServerIdentityTest`, `CarListsOfTheServerInUseTest`, `QueueEditDurabilityTest` (remote control), `EditedServerPlaybackTest`; Cast: see 010-3 | CI | Main cases; Cast: simulated; car: callback level, no real car | Limited | RC-04, RC-16. An edit of the server in use that changes account or library ends the session ([OFFLINE_FIRST §4.2](../architecture/OFFLINE_FIRST.md#42-server-ownership)); its test simulates the Cast receiver and does not run the main screen. A song id that both servers listed in the car means the song of the server in use |
+| **004-2** Answers for a removed library change nothing | Outbox, synchronizers | `PurgeGapPassFenceTest`, `ServerAnswerTest`, `OutboxClaimCommitTest`, `LoginFragmentTest` (sign-in answers of an ended session) | CI | Main cases | No known deviation | |
+| **004-3** Saved data stays with its server and account | Database, server editor, car lists | `ServerPurgeIsolationTest`, `LibraryMaintenanceDaoTest`, `ServerEditFlowTest`, `CarListsOfTheServerInUseTest`, `EditedServerPlaybackTest` | CI | Partial | Not met | RC-14. Files in a chosen folder are matched by name, across servers (see 011-3) |
 | **004-4** No secrets in logs, cache keys, evidence | Logging, caches | `RetrofitClientLoggingTest`, `MediaAddressLogAuditTest`, `ServerLogAuditTest`, `ApiCacheKeyTest` | CI | Partial | Not verified | The named cases only |
-| **004-5** Credentials and headers go only to their server | HTTP clients | `ServerHeadersTest` | CI | Partial | Not verified | The test covers custom headers. It is not verified for every request path |
+| **004-5** Credentials and headers go only to their server | HTTP clients, downloads | `ServerHeadersTest`, `DownloadCredentialDestinationTest`, `MediaRedirectTest`, `MediaRedirectsTest` | CI | Partial | Not met | Verified in part. The remaining work is planned |
 
 ### ADR-005
 
@@ -166,9 +166,9 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **010-1** Only the player in use saves positions | Media service, Cast | `MediaServiceHandBackTest` | CI | Simulated | No known deviation | RC-04 |
-| **010-2** One play, one history entry; finished stays finished | Media service, history, bookmarks | `MediaServiceHandBackTest`, `ResumeClearDurabilityTest`, `ResumePointServerTest` | CI | Partial | Limited | A play can be counted twice on the server: once by the accepted, temporary exception of 003-1, and possibly after a gateway error (RC-01). Gonic also counts a "now playing" notice as a play ([known server defect](../api/upstream-issues/gonic-1-now-playing-counts-as-play.md)) |
-| **010-3** Nothing recorded for an unverified item; a foreign queue replaces nothing | Cast | `CastAccountIsolationTest`, `CastAccountSequencesTest`, `CastMediaItemConverterTest`, `CastResumedSessionTest` | CI | Simulated | Limited | RC-04. After "Undo", the saved queue can hold song ids of the account used before: accepted for this case only ([OFFLINE_FIRST §8.1](../architecture/OFFLINE_FIRST.md#81-playback)) |
+| **010-1** Only the player in use saves positions | Media service, Cast | `MediaServiceHandBackTest`, `CastPartialQueueHandBackTest` | CI | Simulated | No known deviation | RC-04 |
+| **010-2** One play, one history entry; finished stays finished | Media service, history, bookmarks | `MediaServiceHandBackTest`, `ResumeClearDurabilityTest`, `ResumePointServerTest`, `PlayReportOutboxTest`, `PlayReportOutboxWireTest`, `QueueEditDurabilityTest`; `INTEG029Suite` | CI; weekly, servers | Partial | Limited | A play that an older version left waiting can be counted twice on the server after the update. Gonic also counts a "now playing" notice as a play ([known server defect](../api/upstream-issues/gonic-1-now-playing-counts-as-play.md)) |
+| **010-3** Nothing recorded for an unverified item; a foreign queue replaces nothing | Cast, queue screen, "Undo", remote control | `CastAccountIsolationTest`, `CastAccountSequencesTest`, `CastUndoAfterAccountChangeTest`, `CastMediaItemConverterTest`, `CastResumedSessionTest`, `CastPartialQueueHandBackTest`, `CastSavedQueueReturnTest`, `QueueEditOnAnotherQueueTest`, `QueueEditDurabilityTest`, `EditedServerPlaybackTest`, `ItemActionFeedbackTest`, `SavedQueueOfferTest`, `CarListsOfTheServerInUseTest` | CI | Simulated | Limited | RC-04, RC-17. Not tested: a real receiver; a restart of the app (the bar with "Undo" is only in memory); the main screen, which these tests do not run (for late work they call its methods, some with a stand-in for the screen). "Undo" can still save another account's ids in the case named in [ADR-010](../architecture/decisions/ADR-010-playback-ownership.md) |
 | **010-4** Offline, a missing song stops playback | Media service | `StoredCopyFallbackTest`; `E2E021` | CI; weekly, device | Partial | No known deviation | No JVM test that the service keeps the queue. The device case does not check the position |
 | **010-5** Recovery is limited; nothing starts by itself | Media service | `PlaybackRecoveryTest`; `E2E013`, `E2E018` | CI; weekly, device | Main cases | No known deviation | |
 
@@ -179,18 +179,18 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
 | **011-1** Not blocked only because internet is missing | Downloads | `DownloadRequirementsTest` | CI | Main cases | No known deviation | |
-| **011-2** Kept after connection and sign-in failures; no error answer stored | Downloads, cover cache | `DownloaderManagerRequestIdTest`, `MediaResponseGuardTest`; `E2E018` | CI; weekly, device | Main cases | Not verified | RC-05. Not checked for every error code a server can put into a stream |
-| **011-3** Belongs to its server and account | Downloads | `DownloadServerKeyTest`, `ServerDownloadPurgeTest`, `ServerRepositoryDeleteDownloadsTest`, `DownloaderManagerRequestIdTest` | CI | Partial | Not met | RC-14. A download in a folder the user chose is found by artist, title and album, so another server's matching song can play it (G-15, [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)) |
+| **011-2** Kept after connection and sign-in failures; no error answer stored | Downloads, cover cache | `DownloaderManagerRequestIdTest`, `MediaResponseGuardTest`, `DownloadCredentialDestinationTest`, `MediaHttpPathTest` (ranges, resume, time-outs of the connection); `E2E018` | CI; weekly, device | Main cases | Not verified | RC-05. Not checked for every error code a server can put into a stream |
+| **011-3** Belongs to its server and account | Downloads, server editor | `DownloadServerKeyTest`, `ServerDownloadPurgeTest`, `ServerRepositoryDeleteDownloadsTest`, `DownloaderManagerRequestIdTest`, `DownloadCredentialDestinationTest`, `ServerEditFlowTest` | CI | Partial | Not met | RC-14. A download in a folder the user chose is found by artist, title and album, so another server's matching song can play it (G-15, [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)). Downloads mixed by an older version's edit stay mixed |
 | **011-4** An episode never stands in for a song | Downloads, library lists | `DownloadSavedQueriesTest` | CI | Main cases | No known deviation | Album, genre, year and search only |
 
 ## Gaps
 
 | Id | Not protected | Affects |
 | --- | --- | --- |
-| **RC-01** | A new playlist, or a play report, answered with a gateway error (502, 504) after the server has already acted. No test; a duplicate is possible | 003-1, 010-2 |
+| **RC-01** | Adding a podcast channel answered with a 303, or a 503 without a Subsonic answer, after the server has already acted: it is sent again. No test; a duplicate is possible. New playlists and play reports are covered | 003-1 |
 | **RC-02** | Saving on a real device while a request hangs: `E2E022` runs only by hand | 002-2 |
-| **RC-03** | A real end of the app's process during a send: `E2E023` runs only by hand | 002-6 |
-| **RC-04** | Cast with a real receiver. The stand-in always reports the whole queue, a real receiver may report a part of it | 004-1, 010-1, 010-3 |
+| **RC-03** | A real end of the app's process during a send (`E2E023`), or between the two steps that save a resume position (`E2E024`), is tested only by hand | 002-1, 002-6 |
+| **RC-04** | Cast with a real receiver. A receiver that reports only a part of the queue is tested with a simulated one; nothing has run on hardware | 004-1, 010-1, 010-3 |
 | **RC-05** | The offline suite has two cases that fail for reasons in the test or its environment. One of them, a download cut in the middle, tests nothing at the moment | All entries that run `Weekly, device` |
 | **RC-06** | Pull to refresh does not follow ADR-005 everywhere yet. Some tests describe today's behaviour and will change with it | 005-1, 005-2, 006-2 |
 | **RC-07** | Outside radio, one unclear answer can still mark an operation as not supported for a limited time | 006-1, 007-3 |
@@ -200,9 +200,10 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-11** | A playlist change has no attempt limit of its own. Only the background job that sends it stops, after three repeats, and waits for the next event. No test covers this. "Exactly one owner" is checked by review | 001-4, 002-5 |
 | **RC-12** | Not tested: other failures of an episode download on the server; a now-playing notice that is dropped; whether the HTTP client itself repeats a direct request on a broken connection | 002-8 |
 | **RC-13** | No test runs an automatic refresh that fails | 005-3 |
-| **RC-14** | Not tested: that editing a server's address or account removes the saved library; downloads after such an edit (being assessed); the server filter on every screen; downloads in a folder the user chose | 004-3, 011-3 |
+| **RC-14** | Not tested: that an edit which writes over a server entry removes its saved library; the server filter on every screen; downloads in a folder the user chose | 004-3, 011-3 |
 | **RC-15** | Migrations run in CI on a desktop database. Android 7 and the newest Android only by hand. An update with waiting changes is tested for one version step only | 001-5 |
 | **RC-16** | Refusals, late answers and account changes have no device case | 003-2, 003-4, 004-1 |
+| **RC-17** | The queue screen's own wiring to the queue edits has no UI test; the calls it makes are tested | 002-1, 010-3 |
 
 ## Run by hand
 
@@ -212,6 +213,7 @@ Test accounts and test servers only, never a personal server or phone. Set-up an
 | --- | --- | --- |
 | `E2E022`: save while a request hangs | An emulator. The radio case needs the administrator role and a server that lets the app add stations (not LMS) | `./run-e2e.sh navidrome emulator-5560 --fault-proxy --role ADMIN --class com.gesaracino.cithara.e2e.E2E022HeldDeliveryTest` |
 | `E2E023`: real end of the process | An emulator that allows `su`, and a running, ready server. **It clears the app's data on the emulator** | `./e2e-process-kill.sh navidrome emulator-5560` |
+| `E2E024`: end of the process between the two steps of a resume position | As `E2E023`, with a second test account and `sqlite3` on the emulator. **It clears the app's data on the emulator** | `./e2e-process-kill.sh gonic emulator-5560 --scenario resume` |
 | Other `E2E…` cases | An emulator | `./run-e2e.sh` with `--class` |
 
 Device tests that need no server run from the repository root with `./gradlew connectedFullDebugAndroidTest`, limited to the class, with `ANDROID_SERIAL` set to an emulator: `NoticeRoutingPlatformTest`, and the migration tests on Android 7 and the newest version.

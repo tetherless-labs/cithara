@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-03 (repeated play report), 2026-12-16 to 2026-12-20 (the other rules) |
+| **Decided** | 2026-12-16 to 2026-12-20 (the general rules), 2026-12-23 (play reports; playlist creation after a gateway error). A temporary rule of 2026-12-03 for play reports ended on 2026-12-23 |
 | **Related** | [ADR-002](ADR-002-outgoing-changes.md), [ADR-007](ADR-007-servers-and-capabilities.md) |
 | **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-003) |
 
@@ -20,7 +20,7 @@ Each answer leads to one of four reactions.
 | Done | A valid `ok` answer | The change is finished |
 | Conclusive refusal | Not allowed | Kept, shown, no automatic repeat |
 | Temporary failure, or sign-in needed | No connection; an expired password | Kept, and sent again later or after sign-in |
-| Unknown | The connection broke after sending | Idempotent: sent again. Not idempotent: the server is asked first |
+| Unknown | The connection broke after sending | Idempotent: sent again. Not idempotent: not repeated blindly (003-1) |
 
 ## Invariants
 
@@ -38,12 +38,16 @@ Each answer leads to one of four reactions.
 | --- | --- |
 | Design decision | "Keep on this device" is offered for a new radio station only if no attempt can have created it on the server |
 | Design decision | A rating read from the server is compared by a counter of confirmed changes, not by the clock |
+| Design decision | **Play reports:** a report whose delivery outcome is unknown is never repeated automatically, also after a restart. A report that was demonstrably not sent, or not handled, is kept and sent later. Delivery is not promised to happen exactly once |
+| Design decision | **New playlist:** a 502, 503 or 504 without a Subsonic answer, and a 303, are unknown outcomes. The app does not send the creation again; the user decides. A playlist with the same name does not prove that it is the one |
+| Mechanism | Before a play report the app sends `ping`, so that a server that is down costs no play. The `ping` is not a requirement and does not promise that the report arrives |
 | Mechanism | Which status and error code belongs to which outcome ([API client](../API_CLIENT_ARCHITECTURE.md) §7 to §9) |
-| Accepted risk | **Play reports only, a temporary exception to 003-1:** a play whose outcome is unknown, because the connection broke or no answer came in time, is sent once more, at most once, with its original time. It can be counted twice. This is no model for any other write that is not idempotent, and it holds only until the lasting rule is decided |
-| Limitation | After a gateway error (502, 504) a play report or a new playlist may be sent again more often than these rules allow. This is **not** part of the exception above. It is a possible defect, not confirmed yet ([RC-01](../../testing/REGRESSION_COVERAGE.md#gaps)) |
+| Ended | The temporary exception that 003-1 mentions, one repeat of a play report, ended on 2026-12-23. No exception to 003-1 is in force |
+| Limitation | A play can be missing on the server: a report whose outcome is unknown is not repeated, even if it never arrived |
+| Limitation | After an app update, a play or a new playlist that an older version left waiting, with no saved reason, can be sent once more. The play can then be counted twice, the playlist created twice |
+| Limitation | Adding a podcast channel that is answered with a 303, or a 503 without a Subsonic answer, is still sent again. It is a possible defect, not confirmed ([RC-01](../../testing/REGRESSION_COVERAGE.md#gaps)) |
 | Accepted risk | A share link whose answer is lost can exist on the server without the app knowing it |
 | Accepted risk | Album and artist lists keep the heart saved on the phone. A heart changed on another device shows up later |
-| Deferred | The lasting rule for play reports. The preference so far: rather lose a play than count it more than once |
 | Deferred | How radio treats HTTP 403 and Subsonic error 60. Other features treat both as a refusal; radio does not follow from that |
 
 ## Rejected alternatives

@@ -50,12 +50,14 @@ A command is not queued because the user needs its result now; run hours later, 
 | Kind | Item |
 | --- | --- |
 | Design decision | Claim, send and commit inside the existing outbox |
+| Design decision | An edit of the play queue writes the saved queue and, when due, its outbox entry in one transaction. It is due while "Sync play queue" is on, the queue is not empty, and a queue was exchanged with the server before or a change already waits. Only sending is delayed, until a series of edits ends |
 | Design decision | Every request of a delivery uses the server address and account captured at the claim |
 | Design decision | When a play queue or a radio edit was replaced while it was sent, the confirmed older version becomes the starting point of the newer one |
 | Mechanism | The number of delivery loops (likes and playlists have their own today), retry counts and waiting times, background jobs, table layout |
 | Limitation | A refused or unresolved change holds back later changes to the same item until the user decides |
 | Limitation | A direct operation is also tried without a connection, and fails then |
-| Limitation | Two changes get their outbox entry in a second step, which does not meet 002-1 yet. A resume position is saved first in the app's preferences; the app repeats the second step at the next save or start. The play queue is saved first in the phone's queue table. With "Sync play queue" on, and once something has played, its entry is written a few seconds after playback starts or pauses, after a seek or a change of song, and every 30 seconds while playing. Editing the queue does not trigger it: an edit made while paused has no entry until one of these happens |
+| Limitation | A resume position gets its outbox entry in a second step, which does not meet 002-1 yet. It is saved first in the app's preferences; the app repeats the second step at the next save or start. Checked on 2026-12-23 on an emulator, with a real end of the process between the two steps: the position was queued and sent once at the next start |
+| Limitation | With "Sync play queue" off, or before the first exchange of a play queue with the server, an edit of the queue writes no entry. Before that exchange, the first save during playback writes the first one, and it can replace the queue the server holds |
 
 ## Rejected alternatives
 

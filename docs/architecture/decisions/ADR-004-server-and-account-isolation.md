@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-16 (changes and late answers), 2026-12-23 (strict isolation, secrets and headers) |
+| **Decided** | 2026-12-16 (changes and late answers), 2026-12-23 (strict isolation, secrets and headers; edits of a saved server), 2026-12-24 (an edit of the server in use; redirects of songs and downloads) |
 | **Related** | [ADR-002](ADR-002-outgoing-changes.md), [ADR-010](ADR-010-playback-ownership.md), [ADR-011](ADR-011-downloads.md) |
 | **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-004). This ADR states the requirement; it does not claim that every case is met |
 
@@ -30,11 +30,18 @@ Everything saved for a server belongs to that server and account. The app shows 
 | Kind | Item |
 | --- | --- |
 | Mechanism | The server id in table keys, the counter that marks a replaced library ("epoch"), the absence of references to the `server` table |
-| Mechanism | What an edit does today: another address or username means another library, so the saved library and waiting changes are removed after a warning. Changing only `http`↔`https`, or saving a redirect the server announced, keeps them |
+| Design decision | An edit of a saved server never passes downloads to another account or library. Another username, or an address the user calls another library, is saved as a new entry when downloads would mix; the old entry stays as it is |
+| Design decision | A change of address only keeps the entry, its downloads and its unsent changes after the user confirms that it is the same library. The number of unsent changes is shown, and they go to the new address. Another username is never confirmed this way. Cancel changes nothing |
+| Design decision | An address changes from `https` to `http` only after an explicit question, which says that waiting downloads will use the unencrypted connection. They follow to `http` only after that answer |
+| Design decision | Without downloads and unsent changes, an edit works as before, apart from the question about `https` to `http` and the end of the session (next row) |
+| Design decision | An edit of the server in use that changes the account or library ends the session before the entry is written, as signing out does. Playback stops, and the app signs in to the edited entry again. No other edit interrupts playback |
+| Design decision | A stored media address gets an account's sign-in data only when its address and username are those of that account |
+| Design decision | A redirect of a song or of a download, in the app or to a folder, is never taken from `https` to `http`. Sign-in data in the address goes only to the origin of the request (scheme, host and effective port, RFC 9110 §4.3.1), and authentication and custom headers only to the server's own origin. Every step of a chain is checked. A redirect that carries no sign-in data is followed |
+| Mechanism | A change of only `http`↔`https` keeps the entry without the library question, and so does a redirect the server announced when there are no downloads. An edit that writes over an entry with another address or username removes its saved library and unsent changes, after a warning if changes are unsent |
 | Limitation | One address for each server. Several addresses for the same server stay possible, with their own approved design |
 | Limitation | The app does not notice by itself that a server's library was replaced |
 | Limitation | Recent searches belong to the phone, not to a server |
-| Deferred | How the app treats the downloads it kept after a server's address or username was changed is not decided; the download rules still hold, and nothing here approves deleting existing downloads automatically ([ADR-011](ADR-011-downloads.md)) |
+| Limitation | Downloads that an edit mixed before these rules existed stay mixed. Nothing here approves deleting existing downloads automatically ([ADR-011](ADR-011-downloads.md)) |
 
 ## Rejected alternatives
 

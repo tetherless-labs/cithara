@@ -3,7 +3,7 @@
 This file links every invariant of the [architecture decision records](../architecture/decisions/README.md) to the tests that protect it, says when those tests run, and lists what is not protected.
 
 - **It is the only list of tests for decisions.** ADRs link here and name no tests.
-- It names test classes, not methods. Checked against the code on 2026-12-23.
+- It names test classes, not methods. Checked against the code on 2026-12-23; the rows on answers, support, lists and the server profile on 2026-12-25.
 - **Search it** by invariant (`002-3`), gap (`RC-01`), test class or feature.
 
 ## When tests run
@@ -63,8 +63,8 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen |
-| **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest`, `CatalogueAnswerFormTest`, `CataloguePageRuleTest`, `SavedAlbumListAnswerFormTest`, `LibraryEmptyIndexEvidenceTest`, `LibraryEmptyIndexOrderTest`, `IncompleteTrackListTest`, `IncompleteArtistAlbumListTest`, `NullListMemberTest`, `SavedExtrasAnswerFormTest`, `RadioListAnswerFormTest`, `RadioOutboxListAnswerTest` | CI | Partial | Not met | RC-18 |
+| **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`, `ListRetryTest`, `ListRetryViewModelTest`, `ShareAndPodcastListAnswerTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen |
+| **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest`, `CatalogueAnswerFormTest`, `CataloguePageRuleTest`, `SavedAlbumListAnswerFormTest`, `LibraryEmptyIndexEvidenceTest`, `LibraryEmptyIndexOrderTest`, `IncompleteTrackListTest`, `IncompleteArtistAlbumListTest`, `NullListMemberTest`, `SavedExtrasAnswerFormTest`, `RadioListAnswerFormTest`, `RadioOutboxListAnswerTest`, `BookmarkListAnswerTest` | CI | Partial | Not met | RC-18 |
 | **001-3** Offline only on evidence, one definition | Connectivity, reachability | `ConnectivityAgreementTest`, `ServerReachabilityOkHttpTest`; `E2E020` | CI; weekly, device | Main cases | Limited | RC-09. Some parts ask Android directly, and background work needs a validated network (G-05, G-06 in [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)) |
 | **001-4** No polling; retries have a limit | Reachability, outbox | `OutboxRetryDueTest`; `E2E021` | CI; weekly, device | Partial | No known deviation | RC-11. "No polling" is checked by review |
 | **001-5** An update keeps the data | Database | `AllVersionsMigrationTest`, `AppDatabaseMigration…Test` | CI; local | Partial | No known deviation | RC-09, RC-15 |
@@ -90,11 +90,11 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **003-1** Unknown outcome is never repeated blindly | Outbox: podcasts, radio, playlists, plays | `PodcastDeliveryOutcomeTest`, `PlayReportOutboxTest`, `PlayReportOutboxWireTest`, `PlayOutboxRestartTest`, `PlayDeliveryEvidenceTest`, `PlaylistMetadataOutboxTest`; `INTEG027Suite`, `INTEG029Suite` | CI; weekly, servers | Partial | Not verified | Adding a podcast channel after a 503 or 303: RC-01. A play or a new playlist left waiting by an older version can be sent once more |
+| **003-1** Unknown outcome is never repeated blindly | Outbox: podcasts, radio, playlists, plays | `PodcastDeliveryOutcomeTest`, `PlayReportOutboxTest`, `PlayReportOutboxWireTest`, `PlayOutboxRestartTest`, `PlayDeliveryEvidenceTest`, `PlaylistMetadataOutboxTest`, `ShareEditUnknownOutcomeTest`, `UnconfirmedChangeRefusedReadTest`, `RadioRefusalTest`; `INTEG027Suite`, `INTEG029Suite` | CI; weekly, servers | Partial | Not verified | Adding a podcast channel after a 503 or 303: RC-01. A play or a new playlist left waiting by an older version can be sent once more |
 | **003-2** A refusal is stored; Retry and Discard | Outbox, notices | `FavoriteRefusalTest`, `OutboxDiscardTest`, `PlaylistRefusedRenameTest`, `BookmarkDeletionRefusedTest` | CI | Main cases | No known deviation | RC-16 |
-| **003-3** Temporary and sign-in failures are not refusals | Answer classification | `OutboxWriteClientClassificationTest`, `OutboxWriteClientTest`; `E2E020` | CI; weekly, device | Main cases | Not met | Outside radio, an unclear "not supported" answer, such as a 404 without a Subsonic body, is stored as a refusal. Checked on the shared table, not for each kind of change |
+| **003-3** Temporary and sign-in failures are not refusals | Answer classification | `OutboxWriteClientClassificationTest`, `OutboxWriteClientTest`, `WriteOutcomeTableTest`, `RadioClassificationAgreementTest`, `QueueReadRefusalTest`, `LibrarySyncSignInTest`, `DownloadAnswerTest`; `E2E020` | CI; weekly, device | Main cases | Limited | The notification heart still reports an unlisted Subsonic code as a final no. A 421 on a shared HTTP/2 connection is only simulated. Share edits, likes and downloads have their own rules |
 | **003-4** A late answer undoes nothing newer | Likes, ratings, radio, podcasts | `StarPreservationTest`, `RatingReadGuardTest`, `RadioStaleListReadTest`, `PodcastPendingOverlayTest` | CI | Main cases | No known deviation | RC-16 |
-| **003-5** Same state and answer, same result; phone and server converge | Outbox, reconciliation | `INTEG029Suite` (it follows likes, playlists, shares, podcasts, bookmarks, the play queue, ratings and changes saved while the server cannot be reached to the state on the server, and a play queue at position 0); `QueueSnapshotOutboxTest` (a server that leaves out a position of 0) | CI; weekly, servers | Partial | No known deviation | That the result never depends on chance is checked by review |
+| **003-5** Same state and answer, same result; phone and server converge | Outbox, reconciliation | `INTEG029Suite` (it follows likes, playlists, shares, podcasts, bookmarks, the play queue, ratings and changes saved while the server cannot be reached to the state on the server, and a play queue at position 0), `RemovalNotFoundProofTest`; `QueueSnapshotOutboxTest` (a server that leaves out a position of 0) | CI; weekly, servers | Partial | No known deviation | That the result never depends on chance is checked by review |
 
 ### ADR-004
 
@@ -103,7 +103,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
 | **004-1** Sent and recorded only for its own account | Outbox, playback, server editor, car lists | `OutboxDeliveryIsolationTest`, `OutboxQueueDeliveryIsolationTest`, `ServerEditFlowTest`, `ServerEditQuestionTest`, `ServerIdentityTest`, `CarListsOfTheServerInUseTest`, `QueueEditDurabilityTest` (remote control), `EditedServerPlaybackTest`; Cast: see 010-3 | CI | Main cases; Cast: simulated; car: callback level, no real car | Limited | RC-04, RC-16. An edit of the server in use that changes account or library ends the session ([OFFLINE_FIRST §4.2](../architecture/OFFLINE_FIRST.md#42-server-ownership)); its test simulates the Cast receiver and does not run the main screen. A song id that both servers listed in the car means the song of the server in use |
-| **004-2** Answers for a removed library change nothing | Outbox, synchronizers | `PurgeGapPassFenceTest`, `ServerAnswerTest`, `OutboxClaimCommitTest`, `LoginFragmentTest` (sign-in answers of an ended session) | CI | Main cases | No known deviation | |
+| **004-2** Answers for a removed library change nothing | Outbox, synchronizers | `PurgeGapPassFenceTest`, `ServerAnswerTest`, `OutboxClaimCommitTest`, `LoginFragmentTest` (sign-in answers of an ended session), `ServerProfileSurvivalTest`, `LibraryGraphArtistIndexFenceTest` | CI | Main cases | No known deviation | |
 | **004-3** Saved data stays with its server and account | Database, server editor, car lists | `ServerPurgeIsolationTest`, `LibraryMaintenanceDaoTest`, `ServerEditFlowTest`, `CarListsOfTheServerInUseTest`, `EditedServerPlaybackTest` | CI | Partial | Not met | RC-14. Files in a chosen folder are matched by name, across servers (see 011-3) |
 | **004-4** No secrets in logs, cache keys, evidence | Logging, caches | `RetrofitClientLoggingTest`, `MediaAddressLogAuditTest`, `ServerLogAuditTest`, `ApiCacheKeyTest` | CI | Partial | Not verified | The named cases only |
 | **004-5** Credentials and headers go only to their server | HTTP clients, downloads | `ServerHeadersTest`, `DownloadCredentialDestinationTest`, `MediaRedirectTest`, `MediaRedirectsTest` | CI | Partial | Not met | Verified in part. The remaining work is planned |
@@ -124,8 +124,8 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **006-1** No stored state holds requests back | Capabilities, reachability | `DevelopmentProfileCompatibilityTest`, `RadioAmbiguousAnswerRegressionTest` | CI | Partial | Not met | Outside radio. The return of a breaker is checked by review. RC-07 |
-| **006-2** Limits of the reachability check | Reachability | `ServerReachabilityTest`, `CapabilitiesTest`, `ManualRefreshTest` | CI | Partial | Not met | "In memory only" and "no failure count": by review. A pull while the server is marked as not reachable: RC-06 |
+| **006-1** No stored state holds requests back | Capabilities, reachability | `DevelopmentProfileCompatibilityTest`, `RadioAmbiguousAnswerRegressionTest`, `OperationCapabilitiesTest`, `AnswerIsNeverNotSupportedTest` | CI | Partial | No known deviation | The return of a breaker is checked by review |
+| **006-2** Limits of the reachability check | Reachability | `ServerReachabilityTest`, `ManualRefreshTest` | CI | Partial | Not met | "In memory only" and "no failure count": by review. A pull while the server is marked as not reachable: RC-06 |
 
 ### ADR-007
 
@@ -135,7 +135,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | --- | --- | --- | --- | --- | --- | --- |
 | **007-1** Documented operations of 1.16.1 | API client | `ProtocolVersionTest`, the `…RequestTest` classes; `servertest` | CI; weekly, servers | Main cases | No known deviation | Podcast episode download on the phone: see 008-1 |
 | **007-2** Extensions only when declared | API client, lyrics, seeking | `WriteTransportTest`, `PlayerLyricsFetchTest`, `OpenSubsonicExtensionsUtilTest`, `StreamSeekPolicyTest` | CI | Partial | No known deviation | Not checked for every extension |
-| **007-3** "Not supported" only on conclusive evidence | Capabilities | `OperationCapabilitiesTest`, `RadioAmbiguousAnswerRegressionTest` | CI | Partial | Not met | Outside radio. RC-07 |
+| **007-3** "Not supported" only on conclusive evidence | Capabilities | `OperationCapabilitiesTest`, `RadioAmbiguousAnswerRegressionTest`, `AnswerIsNeverNotSupportedTest`, `UnsupportedOperationContractTest` | CI | Main cases | No known deviation | No documented server limit is declared today |
 | **007-4** Server differences in one place, with evidence | Server rules | `ServerPoliciesTest`, `ServerPolicyEvidenceTest` | CI | Main cases | Limited | One rule has no recorded evidence yet |
 | **007-5** Works with the five servers | API client, outbox | `servertest` | Weekly, servers | Main cases | Limited | A problem can stay unseen for a week. Known defects of single servers ([upstream issues](../api/upstream-issues/README.md)); LMS refuses a podcast episode download to the phone (008-1) |
 
@@ -179,7 +179,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
 | **011-1** Not blocked only because internet is missing | Downloads | `DownloadRequirementsTest` | CI | Main cases | No known deviation | |
-| **011-2** Kept after connection and sign-in failures; no error answer stored | Downloads, cover cache | `DownloaderManagerRequestIdTest`, `MediaResponseGuardTest`, `DownloadCredentialDestinationTest`, `MediaHttpPathTest` (ranges, resume, time-outs of the connection); `E2E018` | CI; weekly, device | Main cases | Not verified | RC-05. Not checked for every error code a server can put into a stream |
+| **011-2** Kept after connection and sign-in failures; no error answer stored | Downloads, cover cache | `DownloaderManagerRequestIdTest`, `MediaResponseGuardTest`, `DownloadCredentialDestinationTest`, `MediaHttpPathTest` (ranges, resume, time-outs of the connection), `DownloadAnswerTest`; `E2E018` | CI; weekly, device | Main cases | Not verified | RC-05. Not checked for every error code a server can put into a stream |
 | **011-3** Belongs to its server and account | Downloads, server editor | `DownloadServerKeyTest`, `ServerDownloadPurgeTest`, `ServerRepositoryDeleteDownloadsTest`, `DownloaderManagerRequestIdTest`, `DownloadCredentialDestinationTest`, `ServerEditFlowTest` | CI | Partial | Not met | RC-14. A download in a folder the user chose is found by artist, title and album, so another server's matching song can play it (G-15, [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)). Downloads mixed by an older version's edit stay mixed |
 | **011-4** An episode never stands in for a song | Downloads, library lists | `DownloadSavedQueriesTest` | CI | Main cases | No known deviation | Album, genre, year and search only |
 
@@ -193,7 +193,6 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-04** | Cast with a real receiver. A receiver that reports only a part of the queue is tested with a simulated one; nothing has run on hardware | 004-1, 010-1, 010-3 |
 | **RC-05** | The offline suite has two cases that fail for reasons in the test or its environment. One of them, a download cut in the middle, tests nothing at the moment | All entries that run `Weekly, device` |
 | **RC-06** | Pull to refresh does not follow ADR-005 everywhere yet. Some tests describe today's behaviour and will change with it | 005-1, 005-2, 006-2 |
-| **RC-07** | Outside radio, one unclear answer can still mark an operation as not supported for a limited time | 006-1, 007-3 |
 | **RC-09** | No test notices a second connectivity listener, or an edited schema file of a released version | 001-3, 001-5 |
 | **RC-10** | "Shown at once while a send hangs" is not tested for shares, bookmarks, the play queue, plays and new podcasts | 002-1 |
 | **RC-11** | A playlist change has no attempt limit of its own. Only the background job that sends it stops, after three repeats, and waits for the next event. No test covers this. "Exactly one owner" is checked by review | 001-4, 002-5 |
@@ -203,7 +202,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-15** | Migrations run in CI on a desktop database. Android 7 and the newest Android only by hand. An update with waiting changes is tested for one version step only | 001-5 |
 | **RC-16** | Refusals, late answers and account changes have no device case | 003-2, 003-4, 004-1 |
 | **RC-17** | The queue screen's own wiring to the queue edits has no UI test; the calls it makes are tested | 002-1, 010-3 |
-| **RC-18** | Two successful answers can still empty saved data: a playlist answer without tracks and without its track count is read as an empty playlist (no test); a bookmark list in which no entry has an id is read as no bookmarks (a test expects it) | 001-2 |
+| **RC-18** | A successful answer can still empty saved data: a playlist answer without tracks and without its track count is read as an empty playlist (no test) | 001-2 |
 
 ## Run by hand
 

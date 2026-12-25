@@ -1,6 +1,6 @@
 # How the API client works
 
-Date: 2026-12-23. Code: `main` at 04c90cdd.
+Date: 2026-12-25. Code: `main` at 04c90cdd; support, answers, writes and the server profile as of the changes after 98cc6dcf.
 
 This document explains how Cithara talks to its music server. It describes the code as it is, not a plan: it holds no gap analysis and no target design. The one requirement it states, for a user's pull to refresh (section 6), is cross-referenced to the gaps of `OFFLINE_FIRST.md`. Every statement was checked against the source unless it is marked "library behaviour" (what Retrofit or OkHttp does by itself) or "inference".
 
@@ -37,7 +37,7 @@ flowchart TB
         RC["RetrofitClient<br/>OkHttp, Gson, interceptors, HTTP cache"]
         AUTH["auth<br/>SignInNegotiator"]
         PROTO["protocol<br/>ApiOutcome, classifier,<br/>versions, write transport"]
-        PROF["profile<br/>ServerProfile, Capabilities,<br/>ServerPolicies"]
+        PROF["profile and capability<br/>ServerProfile, OperationCapabilities,<br/>ServerPolicies"]
         MURL["media<br/>MediaUrlFactory, MediaResponseGuard"]
     end
 
@@ -66,8 +66,8 @@ flowchart TB
 | `S/models/` | 78 classes (`SubsonicResponse`, `Child`, `AlbumID3`, …) | The JSON shapes, read by Gson |
 | `S/auth/` | `SignInNegotiator`, `RetrofitSignInTransport`, `PasswordEncoding` | Sign-in and its fallback |
 | `S/protocol/` | `ApiOutcome`, `ApiOutcomeClassifier`, `OperationVersions`, `WriteTransport` | What an answer means; which operation exists in which API version; GET or form POST for long writes |
-| `S/profile/` | `ServerProfile`, `ServerProfileStore`, `ServerProfileRefresher`, `Capabilities`, `ServerPolicies` | What is known about each saved server |
-| `S/capability/` | `AnswerEvidenceClassifier`, `OperationCapabilities` | What a raw answer proves, and whether an operation is supported (internet radio) |
+| `S/profile/` | `ServerProfile`, `ServerProfileStore`, `ServerProfileRefresher`, `ServerPolicies` | What is known about each saved server |
+| `S/capability/` | `AnswerEvidenceClassifier`, `OperationCapabilities`, `ServerOperations` | What a raw answer proves, and whether an operation is supported |
 | `S/media/` | `MediaUrlFactory`, `MediaResponseGuard`, `MediaAnswerCheck`, `TranscodeFormats` | Media URLs, and refusing an error sent in place of media |
 | `S/lyrics/` | `LyricsChoice` | Chooses the lyrics variant to show |
 | `S/utils/` | `CacheUtil`, `EmptyDateTypeAdapter`, `JsonMembers`, `StringUtil` | HTTP cache rules, lenient dates, which members an answer held, MD5 |
@@ -262,7 +262,7 @@ Signing in needs a ping the server answers. When the server list's sign-in fails
 
 - **Cleared** by the next authenticated answer: `ServerReachability.recordSignedIn()` (ping `ok`, a successful sync, an accepted sign-in), the signal that clears "Sign in needed", calls `Preferences.markSessionVerified`. A reachable answer alone does not verify it. Also cleared by any sign-in, a failed sign-in and the sign-out.
 - **Checked when the network returns:** the connectivity monitor's one callback for a returned or changed default network calls `ServerReachability.recheckAfterNetworkChange()`, which probes once (`ping`, background profile, after the 1.5 s debounce, single-flight) when the server is UNREACHABLE or the session is unverified (`Preferences.isSessionUnverified`), and only while the device is connected. It is one per network return and nothing polls; a verified session sends nothing. The probe's answer goes through `PingSignInState`: `ok` verifies the session, an authentication error sets "Sign in needed". The app coming to the foreground already pings through `MainActivity.pingServer`.
-- **A refusal** (error 40 to 44 on a ping or a library sync step, HTTP 401, an outbox write or a download that needs authentication) sets "Sign in needed" as for any session; the flag stays until an accepted answer. A plain library read answered with error 40 does not set it by itself; the probe that follows a network change does, for an unverified session (COR-33).
+- **A refusal** (error 40, 41, 42 or 44 on a ping or a library sync step, HTTP 401, an outbox write or a download that needs authentication) sets "Sign in needed" as for any session; the flag stays until an accepted answer. A plain library read answered with error 40 does not set it by itself; the probe that follows a network change does, for an unverified session (COR-33).
 - **Foreground ping:** while the flag is set and the device has no network, `MainActivity.pingServer` sends nothing, so an offline ping cannot reset the view. With a network the ordinary ping runs: a failed ping is then evidence.
 - **Writes:** the entry sends none. A write queued earlier goes out with the stored credentials once the app is online, possibly before the first read; a server that refuses them answers an authentication error, the change pauses in `auth` (likes end their pass), and "Sign in needed" is set. Nothing is applied under refused credentials, so no gate was added.
 
@@ -293,6 +293,7 @@ Because a GET can be answered from the cache, the callers that must not trust an
 - the profile refresher, which also sends `Cache-Control: no-cache`;
 - ratings and plays (`RatingAnswer`: a cached `ok` is "not sent", not "stored");
 - the classifier itself, for the synthetic 504 (`ApiOutcome.CacheOnly`);
+- the podcast and share loads (an empty list from the cache is no answer);
 - `AnswerEvidenceClassifier` (radio), and the saved artist info, top songs and album notes (`LoadOutcome.savable`).
 
 ### Reads sent by a user's pull to refresh
@@ -322,7 +323,6 @@ A Subsonic server can say "no" in many ways: an HTTP status, an HTTP 200 with `s
 | `AuthConflict(code)` | Error 43 or 44 |
 | `MissingParameter` | Error 10 |
 | `VersionMismatch(code)` | Error 20 or 30 |
-| `NotSupported` | The server does not have this operation |
 | `ServerError(code, message)` | Any other Subsonic error |
 | `Http(status)` | An HTTP error that nothing else explains |
 | `Network(cause)` | No answer: timeout, refused or cut connection, TLS |
@@ -334,26 +334,16 @@ A Subsonic server can say "no" in many ways: an HTTP status, an HTTP 200 with `s
 For an API answer, the first that applies wins:
 
 1. The synthetic 504 of a cache-only request: `CacheOnly`.
-2. A status that is not success: a "not supported" rule, else the Subsonic error in the body, else `Http`. A plain error 0 gives way to the status.
+2. A status that is not success: the Subsonic error in the body when its code is specific (10, 20, 30, 40 to 44, 50, 60, 70), else `Http`. Error 0 and unlisted codes give way to the status.
 3. Success with no body or no wrapper: `Malformed`.
 4. `status: ok`: `Ok`. The classifier does not check that the wanted part is there; that is the caller's rule.
 5. `status: failed` with a code: by code. Without a code: `Malformed`.
 
 An exception: cancellation is rethrown, a JSON error is `Malformed`, any other `IOException` is `Network`.
 
-### "Not supported" is a table
+### No answer says "not supported"
 
-Each server says "I do not have this operation" differently. The rules are data (`ApiOutcomeClassifier.DEFAULT_NOT_SUPPORTED`), each with the server and the evidence it comes from:
-
-| Server | How it says it |
-|---|---|
-| Navidrome | HTTP 501; HTTP 404 or 410 with no Subsonic answer (API calls only, never media) |
-| LMS | HTTP 200, error 0, "Not implemented" or "Unknown API method" |
-| Nextcloud Music | HTTP 200, error 0, "Requested action X is not supported" |
-| Ampache | HTTP 200, error 0, "Error creating response." |
-| Gonic | HTTP 200, error 70, "view not found" |
-
-A plain error 0 never matches: a passing fault must not switch a feature off.
+A missing route, an error 0 with any wording or Gonic's "view not found" is just `Http`, `ServerError` or `NotFound`: a passing fault, a proxy or a missing item looks the same. Support is decided apart ([§8](#8-knowing-the-server)).
 
 ### The other readers of an answer
 
@@ -361,7 +351,8 @@ A plain error 0 never matches: a passing fault must not switch a feature off.
 
 | Helper | Where | Question it answers |
 |---|---|---|
-| `LoadOutcome` | `M/repository/` | Did this list load fail? (`isFailure`, `isNotSupported`, `isFailureUnlessNotSupported`) May the answer replace a saved copy? (`savable`) |
+| `LoadOutcome` | `M/repository/` | Did this list load fail? (`isFailure`) Did the server answer at all? (`withoutList`) May the answer replace a saved copy? (`savable`) |
+| `ListOutcome` | `M/repository/` | Podcast and share lists: a usable list, an answer without one, or no answer ([`OFFLINE_FIRST.md` 6.2](OFFLINE_FIRST.md#podcast-and-share-lists)) |
 | `AssetLookup` | `M/repository/` | Is this album, artist, song or playlist found, gone, or unreachable? |
 | `AlbumCacheFallback`, `ArtistCacheFallback`, `PlaylistCacheFallback` | `M/repository/` | Should this read fall back to the saved library? |
 | `RatingAnswer` | `M/repository/` | Did the server really store this rating or play? |
@@ -375,62 +366,48 @@ Many repository methods still read the response directly (`response.isSuccessful
 
 ```mermaid
 flowchart TB
-    PING["ping + getOpenSubsonicExtensions<br/>(no-cache, network answers only)"] --> REF["ServerProfileRefresher<br/>after each change of the active server"]
+    PING["ping + getOpenSubsonicExtensions<br/>(no-cache, network answers only)"] --> REF["ServerProfileRefresher"]
     REF --> STORE[("ServerProfileStore<br/>preferences file 'server_profiles',<br/>one JSON per server id")]
-    ANS["An answer classified NotSupported"] --> CAP["Capabilities.record"]
-    CAP --> STORE
-    RAW["A raw answer"] --> EV["AnswerEvidenceClassifier"]
+    RAW["A usable radio list, or a<br/>confirmed station write"] --> EV["AnswerEvidenceClassifier"]
     EV -->|"only Ok is recorded"| OC["OperationCapabilities.record"]
     OC --> STORE
 
     STORE --> Q1["OpenSubsonicExtensionsUtil.supports<br/>is this extension declared?"]
-    STORE --> Q2["Capabilities.shouldCall<br/>is it worth sending this operation?<br/>(podcasts, shares, scan)"]
-    STORE --> Q2R["OperationCapabilities.state<br/>SUPPORTED, NOT_SUPPORTED or UNKNOWN<br/>(internet radio)"]
+    STORE --> Q2["OperationCapabilities.state<br/>SUPPORTED, NOT_SUPPORTED or UNKNOWN"]
     STORE --> Q3["ServerPolicies.isActive<br/>does this server need a workaround?"]
     STORE --> Q4["TranscodeFormats.offered<br/>which formats can it produce?"]
     VERS["OperationVersions<br/>operation to the API version<br/>that introduced it"] --> Q2
-    VERS --> Q2R
-    DOC["ServerPolicies<br/>documented unsupported operations"] --> Q2R
+    DOC["ServerPolicies<br/>documented unsupported operations"] --> Q2
 ```
 
 ### The profile
 
-`ServerProfile` is what the app has learnt from one saved server: `openSubsonic`, `type`, `serverVersion`, `apiVersion`, the extensions with their versions, the operations it refused as unsupported (`unsupportedOperations`), the operations it has answered `ok` (`supportedOperations`, per server version) and when it was last refreshed. An empty profile means "not OpenSubsonic, no extensions, nothing blocked".
+`ServerProfile` is what the app has learnt from one saved server: `openSubsonic`, `type`, `serverVersion`, `apiVersion`, the extensions with their versions, the operations it has answered `ok` (`supportedOperations`, per server version) and when it was last refreshed. An empty profile means "not OpenSubsonic, no extensions, nothing proven".
 
 - **Stored** per server id in its own preferences file, so the settings backup can never export it.
-- **Refreshed** by `ServerProfileRefresher`, started once per process by `LibraryRuntime`. One second after the active server changes it sends `ping` and, for an OpenSubsonic server, `getOpenSubsonicExtensions`. It is not on a timer.
-- **A failed refresh** stores "no extensions" but keeps `type` and the versions, so the recorded unsupported operations are not lost.
-- **A server edited to another address or user** gets an empty profile before it is filled.
+- **Refreshed** by `ServerProfileRefresher`, started once per process by `LibraryRuntime`: one second after the active server changes, and then at each counted reconnect while no refresh has succeeded for its id, address and user. It is not on a timer.
+- **A refresh without a usable `ping` changes nothing.** With a good `ping` and an unclear extensions answer, the `ping` facts are stored, the known extensions stay only for the same server version, and the next reconnect asks again.
+- **Reset** where an edit makes the entry another library or account (`ServerRepository`). An edit that keeps the library keeps the profile. An answer asked for before the edit, or for another address or user, is dropped.
 
-### Four questions asked of it
+### Three questions asked of it
 
 | Question | Asked through | Rule |
 |---|---|---|
 | Does the server declare this extension? | `OpenSubsonicExtensionsUtil` (`transcodeOffset`, `formPost`, `songLyrics`, version 1) | True only when the profile lists the extension with that version. Unknown means no |
-| Is it worth sending this operation? | `Capabilities.shouldCall(op)` | False when the server's API version is older than the operation (`OperationVersions`, 54 operations), or when the server answered "not supported" less than 7 days ago under the same server version. Unknown means yes |
-| What did the answer teach? | `Capabilities.record(op, outcome)` | Only `NotSupported` is recorded. `forget(op)` lets a user's refresh try again |
+| Does the server support this operation? | `OperationCapabilities.state(op)` | Table below. Unknown means "send it" |
 | Does this server need a workaround? | `ServerPolicies.isActive(ruleId, profile)` | Section below |
 
-### Two ways to decide support
+### Deciding support
 
-| | `Capabilities` | `OperationCapabilities` |
-|---|---|---|
-| Used by | Podcasts (and the car's podcast nodes), shares, library scan | Internet radio: list, create, update and delete (`RadioCapabilities`; the radio tab, repository, outbox and the car's radio list) |
-| Learns from | `ApiOutcomeClassifier`, whose table reads a "not supported" shape | `AnswerEvidenceClassifier`, which reads the raw answer (status, Subsonic body, code) into categories and keeps no message |
-| A negative answer | Recorded for 7 days | Never stored |
-| Result | Call or do not call | `SUPPORTED`, `NOT_SUPPORTED` or `UNKNOWN` |
-
-`OperationCapabilities` exists because one status or code can mean several things: a 404 or 501 without a Subsonic body may be a proxy, error 0 is "something went wrong" on every server, error 70 may be a missing item. So a failed answer is never read as "not supported".
+`ServerOperations.MANAGED` lists the operations that ask: the four internet radio operations; `getPodcasts`, `getNewestPodcasts`, `createPodcastChannel`, `deletePodcastChannel`, `deletePodcastEpisode`, `downloadPodcastEpisode`; `getShares`, `createShare`, `updateShare`, `deleteShare`; `startScan`, `getScanStatus`. Every other operation is always sent.
 
 | State | Established only by | Never by |
 |---|---|---|
-| `NOT_SUPPORTED` | The API version gate (`OperationVersions`), or a server's documentation, declared as `ServerPolicyRule.documentedUnsupportedOperations` and read by `ServerPolicies.documentsUnsupported`. A declaration must cite the server's official documentation and covers only that server type and the documented server versions (`documentedFromVersion` to `documentedUntilVersion`; an unknown server version is not covered). None is defined today: radio has none because no server's documentation says it lacks internet radio | A status, an error code or a message; one operation's answer for another |
-| `SUPPORTED` | A live `ok` answer to that operation (for the radio list, the tab and the outbox require a usable list; the car's read does not), stored in `ServerProfile.supportedOperations` under the server id and version (an additive field: an old profile loads with none; a record of another server version is dropped) | The API version |
+| `NOT_SUPPORTED` | The API version gate (`OperationVersions`), or a server's documentation, declared as `ServerPolicyRule.documentedUnsupportedOperations`: it cites the official documentation and covers only that server type and the documented versions (`documentedFromVersion` to `documentedUntilVersion`; an unknown server version is not covered). None is declared today | A status, an error code or a message; one operation's answer for another |
+| `SUPPORTED` | A live `ok` answer, recorded for the radio operations only: a usable radio list, or a confirmed station creation, edit or deletion (each for its own operation), for the server that was asked and its version | The API version |
 | `UNKNOWN` | Everything else | |
 
-Old `unsupportedOperations` records of the radio operations are ignored and removed. Evidence categories: `Ok`, `CacheOnly` (an answer of the HTTP cache alone, or the synthetic 504), `NoRoute` (404, 410 or 501 without a Subsonic body), `HttpError` (any other failed status without one), `Authentication` (a 401 or 403 unless its Subsonic body carries error 50; error 40 to 44), `Authorization` (error 50, under any status), `MissingParameter` (10), `VersionMismatch` (20, 30), `NotFound` (70), `ServerError` (any other code, 0 included), `Malformed`, `Network`. A body code decides otherwise, under any status; 401 and 403 come first. How radio uses them: [`OFFLINE_FIRST.md` S10](OFFLINE_FIRST.md#s10-a-radio-change-and-an-unclear-server-answer).
-
-**Boundary.** Radio is the only feature on the evidence-based decision; podcasts, shares and library scan keep the 7-day record, whose rule can still read a failure as "not supported". This is partial adoption, not a decision that they need the old rule: a separate planned activity will move them. The rule behind it: [ADR-007](decisions/ADR-007-servers-and-capabilities.md) (007-3).
+Nothing negative is ever recorded. Negative records left by older versions are ignored and removed at first use. So an operation a server lacks is asked again each time. `AnswerEvidence` keeps only categories and codes, never a message. The rule: [ADR-007](decisions/ADR-007-servers-and-capabilities.md) (007-3).
 
 ### Server-specific behaviour lives in one place
 
@@ -454,7 +431,7 @@ A server that sends no `type` never activates a rule.
 - **A write is a GET**, like a read: `star`, `unstar`, `setRating`, `scrobble`, the playlist, radio, share, podcast and bookmark operations.
 - **Three long writes can be a form POST:** `createPlaylist`, `updatePlaylist` and `savePlayQueue`. They repeat one parameter per song, so a long list makes a URL longer than many proxies accept. `WriteTransport` chooses per call: a form POST when the active server declares the `formPost` extension, else the GET. The service interface declares both variants. In the POST all parameters, credentials included, are in the body.
 - **Never split.** A long write is one request: a playlist replaced in batches would not be atomic.
-- **What a write answer means** (`OutboxWriteClient.classify`). One attempt, no redirects followed (`followRedirects(false)`), no replay after dispatch. A 3xx is "not delivered": `Retryable("REDIRECT")` (`HTTP_303` for a 303), and the client reports the origin the `Location` points to (scheme, host and a non-default port, never the path, query or user info) so the active server gets the problem `AddressRedirects(origin)`; the sheet offers "Edit server" and no "Try again". A confirmed write for the active server clears that problem. The read client's redirect handling is unchanged. A 502, 503 or 504 whose body holds no Subsonic answer comes from a gateway in front of the server: `Retryable("HTTP_<status>")`. With a Subsonic answer, and for any other 5xx, a write stays `Uncertain`. 401, and Subsonic 40, 41, 42 and 44, mean sign-in. 403, Subsonic 43, Subsonic 60 (the server's trial period is over) and the other conclusive 4xx are refused: a 403 says the request was understood and refused, and no sign-in cures a 43. A 502 or 504 without a Subsonic answer stays `Retryable` in `classify`, which suits a write that sets a state. After dispatch it is ambiguous (the gateway may have passed the request on), and so is a 303. A new playlist and a play report therefore map a 303, 502, 503 or 504 of this kind to `Uncertain` (`forUnrepeatableWrite`), and a play report is preceded by a `ping` on the same network-only, one-attempt path. The podcast channel add maps 502 and 504 to `Uncertain` and reconciles by a fresh channel list ([`OFFLINE_FIRST.md` 7.5](OFFLINE_FIRST.md#75-how-an-answer-is-classified)). 408 is uncertain and 429 is retryable. A radio write keeps its own rule: 401 and 403 both mean sign-in ([`OFFLINE_FIRST.md` 7.5](OFFLINE_FIRST.md#75-how-an-answer-is-classified)).
+- **One request per attempt.** `OutboxWriteClient` follows no redirect and lets the HTTP client repeat nothing (also not after a 421); only an outbox makes another attempt. A 3xx reports the origin the `Location` points to (scheme, host and a non-default port only), so the active server gets the problem `AddressRedirects(origin)`. What each answer means: [`OFFLINE_FIRST.md` 7.5](OFFLINE_FIRST.md#75-how-an-answer-is-classified).
 - **Offline writes** are not the client's job. Likes (`M/library/favorites`), plays (`M/library/plays`), ratings, bookmarks, shares, radio, podcast and queue changes (`M/library/outbox`) and playlist changes (`M/library/playlist`) go through their outboxes, which call the same endpoint clients when the server answers. A play is sent with its own `time`, which also makes every play URL unique, so it is never answered from the cache. See [`OFFLINE_FIRST.md` §7, "Writing data"](OFFLINE_FIRST.md#7-writing-data).
 
 ## 10. Media: URLs, not Retrofit
@@ -500,7 +477,7 @@ The redirect rule for songs and downloads is `MediaRedirects` ([ADR-004](decisio
 
 ### An error sent as a song
 
-Servers answer a missing song with HTTP 200 and an XML or JSON error, sometimes typed `audio/mpeg`. `MediaResponseGuard` reads at most the first 512 bytes, asks `ApiOutcomeClassifier.classifyMedia`, and fails the open when they are not media, so the error never reaches the player, the cache or a download. `MediaAnswerCheck` is the same check as a pure function for the stacks that do not use Media3.
+Servers answer a missing song with HTTP 200 and an XML or JSON error, sometimes typed `audio/mpeg`. `MediaResponseGuard` reads at most the first 512 bytes, asks `ApiOutcomeClassifier.classifyMedia`, and fails the open when they are not media, so the error never reaches the player, the cache or a download. `MediaAnswerCheck` is the same check as a pure function for the stacks that do not use Media3. An error 0, whatever its words, is not a final refusal ([`OFFLINE_FIRST.md` §8.2](OFFLINE_FIRST.md#82-downloads)).
 
 ## 11. The operations
 
@@ -570,8 +547,7 @@ These are not part of the Subsonic client and share nothing with it:
 | Sign-in and the password fallback | `S/auth/SignInNegotiator.kt`, `M/repository/SystemRepository.java` |
 | The HTTP cache and the per-call salt | `S/utils/CacheUtil.java` |
 | What an answer means | `S/protocol/ApiOutcome.kt`, `ApiOutcomeClassifier.kt` |
-| A new "not supported" shape | `ApiOutcomeClassifier.DEFAULT_NOT_SUPPORTED` |
-| Extensions and capabilities | `S/profile/`, `M/util/OpenSubsonicExtensionsUtil.java` |
+| Extensions and operation support | `S/profile/`, `S/capability/`, `M/util/OpenSubsonicExtensionsUtil.java` |
 | A server-specific workaround | `S/profile/ServerPolicies.kt` |
 | Long writes | `S/protocol/WriteTransport.kt` |
 | Media URLs and the media guard | `S/media/`, `M/util/MusicUtil.java`, `M/util/DownloadUtil.java` |
@@ -593,7 +569,7 @@ These are facts about the current code, not proposals.
 7. **The 60-second online cache rule is not installed.** The offline rule is; see section 6.
 8. **The HTTP cache answers without a network, and for the network-only reads of `STORED_READ_OPERATIONS` while the server is marked unreachable.** Online it also answers a read from a copy the server called fresh. It is separate from the saved copies in Room; every other read fails when the server alone is down.
 9. **Several readers of an answer.** `ApiOutcome` is the single classifier, but `LoadOutcome`, `AssetLookup`, the cache-fallback helpers, `RemoteError` and direct `response.isSuccessful()` checks coexist with it. Many repository loads still stay silent on a failure.
-10. **Two "not supported" rules can be wrong**, and the code says so: a 404 with no Subsonic answer is also what a wrong address gives, and Ampache's "Error creating response." is also what an internal server fault gives.
+10. **An operation a server lacks is not learnt** unless its API version or documentation says so: it is asked again each time.
 11. **Two styles of call.** Java callbacks on the main thread in the repositories, coroutines in the library layer. Only the second cancels its HTTP call.
 12. **Declared, not called.** `getVideos`, `getVideoInfo`, `getLicense`, `getNowPlaying`, and the Retrofit `stream` and `download`.
 13. **Legacy flags are still written.** The refresher keeps writing the old global `open_subsonic` preferences for one release; `OpenSubsonicExtensionsUtil` no longer reads them.

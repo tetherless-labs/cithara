@@ -5,7 +5,7 @@
 | **Status** | Accepted on 2026-12-23 |
 | **Decided** | 2026-12-16 (five servers, one place for server rules), 2026-12-17 (support decided on evidence), 2026-12-18 (1.16.1 only) |
 | **Related** | [ADR-006](ADR-006-no-circuit-breaker.md), [ADR-008](ADR-008-documented-behaviour.md) |
-| **Compliance** | **Met for radio, partly elsewhere:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-007) |
+| **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-007) |
 
 ## Context
 

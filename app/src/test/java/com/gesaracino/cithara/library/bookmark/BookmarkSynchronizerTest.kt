@@ -41,7 +41,7 @@ class BookmarkSynchronizerTest {
     private val resume = object : ResumePointState {
         override fun generation(server: String) = 0L
         override fun invalidation(server: String) = invalidation
-        override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>): List<Preferences.ResumePoint>? {
+        override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>, gone: Set<String>?): List<Preferences.ResumePoint>? {
             if (invalidation != this@BookmarkSynchronizerTest.invalidation || rejectMerge) return null
             merges += points
             return pendingOnMerge
@@ -231,10 +231,10 @@ class BookmarkSynchronizerTest {
         assertEquals(now, state.get(key)?.lastSuccessAt)
     }
 
-    @Test fun anUnsupportedAnswerIsFailedUnsupportedOperation() = runTest {
+    @Test fun aMissingRouteIsAnOrdinaryFailure() = runTest {
         call = httpErrorCall(501)
-        assertEquals(SyncOutcome.Failed(RemoteError.UnsupportedOperation), synchronizer().sync("a", false))
-        assertEquals(RemoteError.UnsupportedOperation.code, state.get(key)?.lastError)
+        assertEquals(SyncOutcome.Failed(RemoteError.Http(501)), synchronizer().sync("a", false))
+        assertEquals("HTTP_501", state.get(key)?.lastError)
         assertTrue(merges.isEmpty())
     }
 }

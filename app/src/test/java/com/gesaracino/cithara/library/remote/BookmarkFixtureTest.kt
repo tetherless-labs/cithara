@@ -31,7 +31,7 @@ class BookmarkFixtureTest {
             val parsed = gson.fromJson(body, ApiResponse::class.java)
             val result = LibraryRemoteDataSource(FakeLibraryApi(successCall(parsed))).getBookmarks()
             assertTrue("$path: $result", result is RemoteResult.Success)
-            val bookmarks = (result as RemoteResult.Success).value
+            val bookmarks = (result as RemoteResult.Success).value.entries
             val expected = if (scenario == "before") emptyList() else expectedCreated
             assertEquals(path, expected, bookmarks.map { it.entry?.id to it.position })
         }

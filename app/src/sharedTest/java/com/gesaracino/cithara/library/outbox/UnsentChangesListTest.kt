@@ -181,6 +181,24 @@ class UnsentChangesListTest {
         )
     }
 
+    /** Rows an earlier version refused because a server's answer read as "not supported". */
+    @Test fun changesStoredAsRefusedForNotBeingSupportedAreStillShownAndCanBeTriedAgain() = runBlocking {
+        fun add(op: String, kind: String, payload: String) = runBlocking { db.outboxDao().put(row("A", op, kind, payload, "refused")) }
+        add("podcast", PodcastOutbox.KIND, """{"action":"channel","id":"c1","channelId":"c1","reason":"NOT_SUPPORTED"}""")
+        add("share", ShareRevocation.KIND, """{"id":"sh"}""")
+        add("station", RadioOutbox.KIND, """{"key":"k","action":"update","name":"FM","stream":"x","reason":"not-supported"}""")
+        db.favoriteDao().insert(Favorite(10L, "s1", null, null, true, "A", "NOT_SUPPORTED"))
+
+        val changes = list.list("A")
+
+        assertEquals(4, changes.size)
+        for (change in changes) {
+            assertEquals(change.key, PendingChangeState.REFUSED, change.state)
+            assertTrue("${change.key}: Retry", change.canRetry)
+            assertTrue("${change.key}: a text", change.stateLabel() != 0)
+        }
+    }
+
     @Test fun playlistRowsNameThePlaylistFromRoomOrFromTheCreation() = runBlocking {
         db.playlistDao().insertFor("A", com.gesaracino.cithara.subsonic.models.Playlist("p1", "Evening"))
         db.outboxDao().put(row("A", "rename", PlaylistMetadataOutbox.KIND, PlaylistMetadataIntent("p1", "Dinner", null, null), key = "playlist:p1"))

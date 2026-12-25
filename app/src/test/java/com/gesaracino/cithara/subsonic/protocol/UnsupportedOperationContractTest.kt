@@ -12,7 +12,6 @@ import com.google.gson.GsonBuilder
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -21,31 +20,25 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.Date
 
 /**
- * PROTO-001: the answers that the five live servers gave to an operation they lack (and to the two controls that must
- * not look like it) are replayed through [ApiOutcomeClassifier], so the "not supported" rows are tested against what the
- * servers said, not against what the source reading expected. The fixtures are the `unsupported*.json` of every
- * `<server>-<version>` folder, those of PROTO-001 (`unsupported-<group>`, `unsupported-unknown-operation`,
- * `unsupported-control-*`) and the earlier ones (`unsupported`, `quirk-unsupported-share`, and the specification's
- * `error-mechanism-unsupported`).
+ * PROTO-001: the answers that the five live servers gave to an operation they lack (and to the two controls) are
+ * replayed through [ApiOutcomeClassifier], so the classes are tested against what the servers said, not against what
+ * the source reading expected. The fixtures are the `unsupported*.json` of every `<server>-<version>` folder, those of
+ * PROTO-001 (`unsupported-<group>`, `unsupported-unknown-operation`, `unsupported-control-*`) and the earlier ones
+ * (`unsupported`, `quirk-unsupported-share`, and the specification's `error-mechanism-unsupported`).
  *
  * The expected class of each fixture is the table [EXPECTED] below, written from the matrix and the evidence notes, never
  * read from the fixture's own metadata (its `expected` text is a hand-written note and says nothing the test could
  * check). Two tests keep the table and the folders in step: a new `unsupported*` fixture without a row fails, and so does
  * a row without a fixture.
  *
- * What the table says, by kind of fixture:
- * - an operation the server lacks (`unsupported`, `unsupported-radio`, `-share`, `-podcast`, `-scan`, `-video`,
- *   `-unknown-operation`): [ApiOutcome.NotSupported], whatever the shape (HTTP 501, 410 or 404 without a Subsonic answer,
- *   error 0 "Not implemented", "Unknown API method", "Requested action X is not supported", "Error creating response.",
- *   error 70 "view not found");
- * - Ampache's `startScan` is a stub: it answers `ok`, so [ApiOutcome.Ok] (nothing says it lacks it);
- * - Ampache's `getSimilarSongs2` with its `show_similar` setting off answers "Error creating response." for a song that
- *   exists: [ApiOutcome.NotSupported], the known limit of that row (it means "no similar songs on this server");
- * - the controls: a missing required parameter is error 10 ([ApiOutcome.MissingParameter]) and an unknown but well-formed
- *   id is error 70 ([ApiOutcome.NotFound]): they are not "not supported", although Gonic says "view not found" under the
- *   same code 70 for an operation it lacks;
- * - the specification's `error-mechanism-unsupported` is about an unsupported sign-in mechanism (error 42), not about an
- *   operation: [ApiOutcome.MethodRefused].
+ * No answer says "not supported": each is the ordinary failure its status or code gives.
+ * - HTTP 501, 410 or 404 without a Subsonic answer: that status;
+ * - error 0 "Not implemented", "Unknown API method", "Requested action X is not supported", "Error creating
+ *   response.": a server error 0;
+ * - Gonic's error 70 "view not found": not found, as an unknown id is;
+ * - Ampache's `startScan` is a stub: it answers `ok`;
+ * - the controls: a missing required parameter is error 10 and an unknown but well-formed id is error 70;
+ * - the specification's `error-mechanism-unsupported` is about an unsupported sign-in mechanism (error 42).
  */
 class UnsupportedOperationContractTest {
 
@@ -57,7 +50,7 @@ class UnsupportedOperationContractTest {
         val wrong = ArrayList<String>()
         for ((path, expected) in EXPECTED) {
             val outcome = classify(FixtureLoader.load(path), classifier)
-            if (outcome != expected) wrong += "$path: $outcome, expected $expected"
+            if (classOf(outcome) != expected) wrong += "$path: $outcome, expected $expected"
         }
         assertTrue("answers classified otherwise than the table says:\n" + wrong.joinToString("\n"), wrong.isEmpty())
     }
@@ -86,37 +79,9 @@ class UnsupportedOperationContractTest {
         for (server in servers) {
             val rows = EXPECTED.filterKeys { it.startsWith("$server/") }
             assertTrue("$server: an unknown operation name", rows.keys.any { it.contains("/getNoSuchOperation/") })
-            assertTrue("$server: the missing-parameter control", rows.any { it.key.endsWith("/unsupported-control-missing-parameter.json") && it.value == ApiOutcome.MissingParameter })
-            assertTrue("$server: the unknown-id control", rows.any { it.key.endsWith("/unsupported-control-unknown-id.json") && it.value == ApiOutcome.NotFound })
-            assertTrue("$server: an operation it lacks", rows.values.any { it == ApiOutcome.NotSupported || it == ApiOutcome.Ok })
-        }
-    }
-
-    /**
-     * The rows are what decides: with no row at all, the same answers are something else. A classifier that said
-     * "not supported" for a reason of its own would let the test above pass for the wrong cause.
-     */
-    @Test
-    @SpecRequirement("SUB-ERR-003")
-    fun withoutTheRowsNoAnswerIsNotSupported() {
-        val bare = ApiOutcomeClassifier(emptyList())
-        val still = ArrayList<String>()
-        for ((path, expected) in EXPECTED) {
-            if (expected != ApiOutcome.NotSupported) continue
-            if (classify(FixtureLoader.load(path), bare) == ApiOutcome.NotSupported) still += path
-        }
-        assertTrue("answers that are not supported with no rule:\n" + still.joinToString("\n"), still.isEmpty())
-    }
-
-    /** The controls are never read as "not supported", with the rows or without them. */
-    @Test
-    @SpecRequirement("SUB-ERR-003")
-    fun theControlsAreNeverNotSupported() {
-        val controls = EXPECTED.keys.filter { "/unsupported-control-" in it }
-        assertTrue("no control fixtures in the table", controls.size >= 10)
-        for (path in controls) {
-            val outcome = classify(FixtureLoader.load(path), classifier)
-            assertNotEquals(path, ApiOutcome.NotSupported, outcome)
+            assertTrue("$server: the missing-parameter control", rows.any { it.key.endsWith("/unsupported-control-missing-parameter.json") && it.value == Class.MISSING_PARAMETER })
+            assertTrue("$server: the unknown-id control", rows.any { it.key.endsWith("/unsupported-control-unknown-id.json") && it.value == Class.NOT_FOUND })
+            assertTrue("$server: an operation it lacks", rows.any { "control" !in it.key })
         }
     }
 
@@ -131,6 +96,20 @@ class UnsupportedOperationContractTest {
             assertEquals(path, fixture.metadata.operation, path.split('/')[1])
         }
     }
+
+    private fun classOf(outcome: ApiOutcome): Class? = when {
+        outcome == ApiOutcome.Ok -> Class.OK
+        outcome == ApiOutcome.MissingParameter -> Class.MISSING_PARAMETER
+        outcome == ApiOutcome.NotFound -> Class.NOT_FOUND
+        outcome == ApiOutcome.MethodRefused(42) -> Class.METHOD_REFUSED
+        outcome == ApiOutcome.Http(404) -> Class.HTTP_404
+        outcome == ApiOutcome.Http(410) -> Class.HTTP_410
+        outcome == ApiOutcome.Http(501) -> Class.HTTP_501
+        outcome is ApiOutcome.ServerError && outcome.code == 0 -> Class.ERROR_0
+        else -> null
+    }
+
+    private enum class Class { OK, MISSING_PARAMETER, NOT_FOUND, METHOD_REFUSED, HTTP_404, HTTP_410, HTTP_501, ERROR_0 }
 
     // ---- replay ----------------------------------------------------------------------------------------------
 
@@ -187,16 +166,15 @@ class UnsupportedOperationContractTest {
          * (`SERVER_COMPATIBILITY_MATRIX.md`, rows marked UNSUPPORTED), the evidence notes and the INTEG-020 to INTEG-026
          * measurements, not from the fixtures' metadata.
          */
-        private val EXPECTED: Map<String, ApiOutcome> = buildMap {
-            fun put(server: String, operations: List<String>, scenario: String, outcome: ApiOutcome) {
+        private val EXPECTED: Map<String, Class> = buildMap {
+            fun put(server: String, operations: List<String>, scenario: String, outcome: Class) {
                 for (operation in operations) {
                     val path = "$server/$operation/$scenario.json"
                     check(this@buildMap.put(path, outcome) == null) { "the row $path is written twice" }
                 }
             }
-            val lacking = ApiOutcome.NotSupported
-            val missingParameter = ApiOutcome.MissingParameter
-            val unknownId = ApiOutcome.NotFound
+            val missingParameter = Class.MISSING_PARAMETER
+            val unknownId = Class.NOT_FOUND
 
             // Navidrome: HTTP 501 text/plain for the podcast operations (after authentication); HTTP 410 text/plain for
             // the operations it will never implement; HTTP 404 text/plain for a name it has no route for.
@@ -204,43 +182,43 @@ class UnsupportedOperationContractTest {
                 "getPodcasts", "getNewestPodcasts", "createPodcastChannel", "deletePodcastChannel",
                 "deletePodcastEpisode", "downloadPodcastEpisode",
             )
-            put(NAVIDROME, navidromePodcasts, "unsupported", lacking)
-            put(NAVIDROME, navidromePodcasts + "refreshPodcasts", "unsupported-podcast", lacking)
-            put(NAVIDROME, VIDEOS, "unsupported-video", lacking)
-            put(NAVIDROME, listOf("getNoSuchOperation"), "unsupported-unknown-operation", lacking)
+            put(NAVIDROME, navidromePodcasts, "unsupported", Class.HTTP_501)
+            put(NAVIDROME, navidromePodcasts + "refreshPodcasts", "unsupported-podcast", Class.HTTP_501)
+            put(NAVIDROME, VIDEOS, "unsupported-video", Class.HTTP_410)
+            put(NAVIDROME, listOf("getNoSuchOperation"), "unsupported-unknown-operation", Class.HTTP_404)
 
             // Gonic: no shares; HTTP 200, error 70 "view not found", also for videos and for a name it does not know.
-            put(GONIC, SHARES, "unsupported", lacking)
-            put(GONIC, SHARES, "quirk-unsupported-share", lacking)
-            put(GONIC, SHARES, "unsupported-share", lacking)
-            put(GONIC, VIDEOS, "unsupported-video", lacking)
-            put(GONIC, listOf("getNoSuchOperation"), "unsupported-unknown-operation", lacking)
+            put(GONIC, SHARES, "unsupported", Class.NOT_FOUND)
+            put(GONIC, SHARES, "quirk-unsupported-share", Class.NOT_FOUND)
+            put(GONIC, SHARES, "unsupported-share", Class.NOT_FOUND)
+            put(GONIC, VIDEOS, "unsupported-video", Class.NOT_FOUND)
+            put(GONIC, listOf("getNoSuchOperation"), "unsupported-unknown-operation", Class.NOT_FOUND)
 
             // LMS: no radio, no shares, no videos; HTTP 200, error 0 "Not implemented" or "Unknown API method".
-            put(LMS, RADIO + SHARES, "unsupported", lacking)
-            put(LMS, RADIO, "unsupported-radio", lacking)
-            put(LMS, SHARES, "unsupported-share", lacking)
-            put(LMS, VIDEOS, "unsupported-video", lacking)
-            put(LMS, listOf("getNoSuchOperation"), "unsupported-unknown-operation", lacking)
+            put(LMS, RADIO + SHARES, "unsupported", Class.ERROR_0)
+            put(LMS, RADIO, "unsupported-radio", Class.ERROR_0)
+            put(LMS, SHARES, "unsupported-share", Class.ERROR_0)
+            put(LMS, VIDEOS, "unsupported-video", Class.ERROR_0)
+            put(LMS, listOf("getNoSuchOperation"), "unsupported-unknown-operation", Class.ERROR_0)
 
             // Ampache: startScan is a stub (ok, nothing started); an unknown name is error 0 "Error creating response.",
             // and so is getSimilarSongs2 of a real song while `show_similar` is off.
-            put(AMPACHE, listOf("startScan"), "unsupported", ApiOutcome.Ok)
-            put(AMPACHE, listOf("startScan"), "unsupported-scan", ApiOutcome.Ok)
-            put(AMPACHE, listOf("getNoSuchOperation"), "unsupported-unknown-operation", lacking)
-            put(AMPACHE, listOf("getSimilarSongs2"), "unsupported-similar-songs-off", lacking)
+            put(AMPACHE, listOf("startScan"), "unsupported", Class.OK)
+            put(AMPACHE, listOf("startScan"), "unsupported-scan", Class.OK)
+            put(AMPACHE, listOf("getNoSuchOperation"), "unsupported-unknown-operation", Class.ERROR_0)
+            put(AMPACHE, listOf("getSimilarSongs2"), "unsupported-similar-songs-off", Class.ERROR_0)
 
             // Nextcloud Music: no shares, no episode delete or download, no scan, no getVideoInfo; HTTP 200, error 0
             // "Requested action X is not supported".
             val nextcloudPodcasts = listOf("deletePodcastEpisode", "downloadPodcastEpisode")
-            put(NEXTCLOUD, SHARES, "unsupported", lacking)
-            put(NEXTCLOUD, SHARES, "unsupported-share", lacking)
-            put(NEXTCLOUD, nextcloudPodcasts, "unsupported", lacking)
-            put(NEXTCLOUD, nextcloudPodcasts, "unsupported-podcast", lacking)
-            put(NEXTCLOUD, listOf("startScan"), "unsupported", lacking)
-            put(NEXTCLOUD, listOf("startScan"), "unsupported-scan", lacking)
-            put(NEXTCLOUD, listOf("getVideoInfo"), "unsupported-video", lacking)
-            put(NEXTCLOUD, listOf("getNoSuchOperation"), "unsupported-unknown-operation", lacking)
+            put(NEXTCLOUD, SHARES, "unsupported", Class.ERROR_0)
+            put(NEXTCLOUD, SHARES, "unsupported-share", Class.ERROR_0)
+            put(NEXTCLOUD, nextcloudPodcasts, "unsupported", Class.ERROR_0)
+            put(NEXTCLOUD, nextcloudPodcasts, "unsupported-podcast", Class.ERROR_0)
+            put(NEXTCLOUD, listOf("startScan"), "unsupported", Class.ERROR_0)
+            put(NEXTCLOUD, listOf("startScan"), "unsupported-scan", Class.ERROR_0)
+            put(NEXTCLOUD, listOf("getVideoInfo"), "unsupported-video", Class.ERROR_0)
+            put(NEXTCLOUD, listOf("getNoSuchOperation"), "unsupported-unknown-operation", Class.ERROR_0)
 
             // The controls, on every server: an operation the server has, without its parameter (error 10) and with
             // an id of the right shape that no album has (error 70).
@@ -250,7 +228,7 @@ class UnsupportedOperationContractTest {
             }
 
             // The specification's example of an error about an unsupported sign-in mechanism: not an operation.
-            put("spec-dfbfccf", listOf("ping"), "error-mechanism-unsupported", ApiOutcome.MethodRefused(42))
+            put("spec-dfbfccf", listOf("ping"), "error-mechanism-unsupported", Class.METHOD_REFUSED)
         }
     }
 }

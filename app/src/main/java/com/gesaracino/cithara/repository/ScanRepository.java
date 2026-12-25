@@ -9,63 +9,47 @@ import androidx.annotation.Nullable;
 import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.interfaces.ScanCallback;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
-import com.gesaracino.cithara.subsonic.profile.Capabilities;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
+import com.gesaracino.cithara.subsonic.capability.ServerOperations;
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
 
 import retrofit2.Call;
 import retrofit2.Callback;
 
 /**
- * Library scan. A server that answered "not supported" to an operation (Ampache: error 0 "Error creating
- * response.", Nextcloud Music: error 0 "Requested action ... is not supported") is not asked for it
- * again until the record expires ({@link Capabilities}, EXT-004): the callback then gets an error, as a
- * failed call gives, without a request. The error carries no message: the record keeps none, and the
- * screen shows no text for it. The screens do not change; only the repeated requests stop.
+ * Library scan. A server whose API version or documentation says it has no such operation is not asked
+ * ({@link OperationCapabilities}): the callback then gets an error without a message, and no request is
+ * sent. No answer of a server is ever read, or remembered, as "not supported".
  */
 public class ScanRepository {
-    // The operation names as they go on the wire, the keys of the capability records.
-    private static final String OP_START_SCAN = "startScan";
-    private static final String OP_GET_SCAN_STATUS = "getScanStatus";
+    // The operation names as they go on the wire.
+    private static final String OP_START_SCAN = ServerOperations.START_SCAN;
+    private static final String OP_GET_SCAN_STATUS = ServerOperations.GET_SCAN_STATUS;
 
     @Nullable
-    private Capabilities capabilities;
+    private OperationCapabilities capabilities;
 
     /** Production: the capabilities of the active server, opened on first use. */
     public ScanRepository() {
     }
 
-    public ScanRepository(@NonNull Capabilities capabilities) {
+    public ScanRepository(@NonNull OperationCapabilities capabilities) {
         this.capabilities = capabilities;
     }
 
     /**
      * The capabilities, opened on first use so that building the repository needs no profile store.
-     * Null when the store cannot be opened: then every operation is sent and none is recorded, as
-     * {@link Capabilities} itself does when it cannot read a profile.
+     * Null when the store cannot be opened: then every operation is sent.
      */
     @Nullable
-    private synchronized Capabilities capabilities() {
+    private synchronized OperationCapabilities capabilities() {
         if (capabilities == null) {
             try {
-                capabilities = new Capabilities();
+                capabilities = ServerOperations.forActiveServer();
             } catch (RuntimeException e) {
                 return null;
             }
         }
         return capabilities;
-    }
-
-    private boolean shouldCall(String operation) {
-        Capabilities c = capabilities();
-        return c == null || c.shouldCall(operation);
-    }
-
-    /** Hands the server's answer to the capability records; only "not supported" is recorded. */
-    private void record(String operation, retrofit2.Response<ApiResponse> response) {
-        Capabilities c = capabilities();
-        if (c != null) {
-            c.record(operation, ApiOutcomeClassifier.Companion.getDEFAULT().classify(response));
-        }
     }
 
     public void startScan(ScanCallback callback) {
@@ -87,12 +71,12 @@ public class ScanRepository {
     }
 
     /**
-     * True when {@code operation} is recorded as not supported by the server: nothing is sent and the
-     * callback gets an error (no message), on the main thread after the caller returned, as an answer is
-     * delivered.
+     * True when the server is known to have no {@code operation}: nothing is sent and the callback gets
+     * an error (no message), on the main thread after the caller returned, as an answer is delivered.
      */
     private boolean skipped(String operation, ScanCallback callback) {
-        if (shouldCall(operation)) return false;
+        OperationCapabilities c = capabilities();
+        if (c == null || c.allows(operation)) return false;
         new Handler(Looper.getMainLooper()).post(() -> {
             callback.onFailed(ActionResult.NOT_SUPPORTED);
             callback.onError(new Exception((String) null));
@@ -112,9 +96,8 @@ public class ScanRepository {
         return new Callback<ApiResponse>() {
             @Override
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull retrofit2.Response<ApiResponse> response) {
-                record(operation, response);
                 ActionResult result = ActionResults.of(response, null);
-                if (result == ActionResult.NOT_SUPPORTED || result == ActionResult.FAILED) {
+                if (result == ActionResult.FAILED) {
                     callback.onFailed(result, errorCodeOf(response));
                 }
                 if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse() != null) {

@@ -84,7 +84,8 @@ class ShareMetadataOutboxTest {
         db = TestDatabases.buildProduction(context, name); store = OutboxStore(db, changes)
         factory = LibraryRemoteDataSourceFactory(db.serverDao())
         edits = ShareMetadataOutbox(db.outboxDao(), store, factory, changes, OutboxWriteClient(factory))
-        assertEquals(ShareMetadataIntent("s", "latest", 100), edits.payload(db.outboxDao().get("a", ShareMetadataOutbox.operationId("s"))!!))
+        assertEquals(ShareMetadataIntent("s", "latest", 100, earlier = listOf(ShareValue("first", 100)), sent = false),
+            edits.payload(db.outboxDao().get("a", ShareMetadataOutbox.operationId("s"))!!))
         val revoke = ShareRevocation(db.outboxDao(), store, changes, factory, OutboxWriteClient(factory))
         assertTrue(revoke.enqueue("a", 0, "s"))
         assertNull(db.outboxDao().get("a", ShareMetadataOutbox.operationId("s")))
@@ -104,7 +105,7 @@ class ShareMetadataOutboxTest {
             sendWrite = { _, revision, _, _ -> sends++; WriteResult.Uncertain(revision, "TIMEOUT") },
             readFresh = { answer("""{"subsonic-response":{"status":"ok","shares":{"share":[{"id":"s","description":"$description"}]}}}""", fresh) })
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(edits))
-        assertTrue(edits.enqueue("a", 0, "s", "latest", null))
+        assertTrue(edits.enqueue("a", 0, "s", "latest", null, ShareValue("original", null)))
         processor.run("a"); processor.run("a")
         assertEquals("uncertain", db.outboxDao().get("a", ShareMetadataOutbox.operationId("s"))!!.state)
         assertEquals(1, sends)
@@ -112,6 +113,8 @@ class ShareMetadataOutboxTest {
         processor.run("a")
         assertEquals("refused", db.outboxDao().get("a", ShareMetadataOutbox.operationId("s"))!!.state)
         assertTrue(edits.enqueue("a", 0, "s", "latest", null))
+        // The server is back at the value of before the edit: the edit is read, sent again, and then found applied.
+        description = "original"
         processor.run("a"); description = "latest"; processor.run("a")
         assertNull(db.outboxDao().get("a", ShareMetadataOutbox.operationId("s")))
         assertEquals(2, sends)

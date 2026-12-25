@@ -8,6 +8,7 @@ import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.remote.BookmarkList
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
@@ -56,7 +57,7 @@ class BookmarkDeletionOutboxTest {
         val changes = ServerChangeCounter(); val store = OutboxStore(db, changes)
         val deletion = BookmarkDeletionOutbox(db, store, changes,
             { _, revision, _, _ -> WriteResult.Refused(revision, "SUBSONIC_70") },
-            { _, _, _, _ -> true }, { RemoteResult.Success(emptyList()) })
+            { _, _, _, _ -> true }, { RemoteResult.Success(BookmarkList(emptyList(), whole = true)) })
         assertTrue(deletion.complete("a", 0, "local", "stream", null))
         OutboxProcessor(db.outboxDao(), store, changes, listOf(deletion)).run("a")
         assertTrue(db.outboxDao().forServer("a").isEmpty())

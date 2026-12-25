@@ -7,7 +7,7 @@ import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.subsonic.api.podcast.PodcastClient
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import okhttp3.MediaType.Companion.toMediaType
@@ -81,7 +81,7 @@ class PodcastRepositoryTest {
         mockStatic(App::class.java).use { app ->
             app.`when`<Subsonic> { App.getSubsonicClientInstance(false) }.thenReturn(subsonic)
             // Capabilities over an in-memory store: the default one reads App.getContext(), a mock here.
-            val capabilities = Capabilities(ServerProfileStore(FakeSharedPreferences()), { "srv" })
+            val capabilities = ServerOperations.forServer("srv", ServerProfileStore(FakeSharedPreferences()))
             action.run(PodcastRepository(capabilities)) { received += it }
         }
         action.verifyCall(client)
@@ -112,12 +112,12 @@ class PodcastRepositoryTest {
     }
 
     @Test
-    fun http501IsReportedAsNotSupported() {
+    fun http501IsAnOrdinaryHttpError() {
         for (action in actions) {
             val result = single(action, httpError(501, "Not implemented"))
-            assertEquals(action.name, Kind.NOT_SUPPORTED, result.kind)
+            assertEquals(action.name, Kind.HTTP_ERROR, result.kind)
             assertEquals(action.name, 501, result.httpCode)
-            assertNull("${action.name}: the body of a 501 is not read", result.serverMessage)
+            assertEquals(action.name, "Not implemented", result.serverMessage)
         }
     }
 

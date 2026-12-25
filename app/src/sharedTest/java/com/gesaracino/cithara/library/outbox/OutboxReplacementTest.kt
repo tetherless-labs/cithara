@@ -270,11 +270,22 @@ class OutboxReplacementTest {
         assertEquals(listOf("3", "5"), sent.toList()); assertTrue(db.outboxDao().forServer("a").isEmpty())
     }
 
+    /** A share list as the server answers it: ok, from the network. */
+    private fun listOfShares(share: String): retrofit2.Response<com.gesaracino.cithara.subsonic.base.ApiResponse> {
+        val request = okhttp3.Request.Builder().url("https://example.test/rest/getShares").build()
+        fun raw() = okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+        val body = """{"subsonic-response":{"status":"ok","shares":{"share":[$share]}}}"""
+        return retrofit2.Response.success(Gson().fromJson(body, com.gesaracino.cithara.subsonic.base.ApiResponse::class.java),
+            raw().networkResponse(raw().build()).build())
+    }
+
     @Test fun aShareEditReplacedDuringTheSendEndsWithTheLatestValue() = runBlocking {
         setup(); val hold = Hold(); val sent = CopyOnWriteArrayList<String>()
         val factory = LibraryRemoteDataSourceFactory(db.serverDao())
         val edits = ShareMetadataOutbox(db.outboxDao(), store, factory, changes, com.gesaracino.cithara.library.outbox.OutboxWriteClient(factory),
-            sendWrite = { _, rev, _, params -> hold.gate(); sent += params.first { it.first == "description" }.second; WriteResult.Confirmed(rev) })
+            sendWrite = { _, rev, _, params -> hold.gate(); sent += params.first { it.first == "description" }.second; WriteResult.Confirmed(rev) },
+            // The replaced edit may have reached the server: the newer one is sent behind this read, which shows it.
+            readFresh = { listOfShares("""{"id":"s","description":"old"}""") })
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(edits))
         assertTrue(edits.enqueue("a", epoch, "s", "old", null))
         val run = held(hold, processor)

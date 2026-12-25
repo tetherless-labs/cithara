@@ -123,11 +123,11 @@ class ArtistCatalogueViewModelTest {
 
         source.outcome = SyncOutcome.Failed(RemoteError.Http(500))
         vm.refresh { results += it }
-        source.outcome = SyncOutcome.Failed(RemoteError.UnsupportedOperation)
+        source.outcome = SyncOutcome.Failed(RemoteError.Http(501))
         vm.refresh { results += it }
         source.outcome = SyncOutcome.Skipped("offline")
         vm.refresh { results += it }
-        assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED, RefreshResult.DONE, RefreshResult.OFFLINE), results)
+        assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED, RefreshResult.FAILED, RefreshResult.OFFLINE), results)
         assertEquals(false, vm.getSwipeRefreshing().value)
     }
 

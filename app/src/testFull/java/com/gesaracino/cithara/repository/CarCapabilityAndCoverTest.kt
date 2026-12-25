@@ -3,23 +3,29 @@ package com.gesaracino.cithara.repository
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.SessionError
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
+import com.gesaracino.cithara.library.LibraryGraph
+import com.gesaracino.cithara.model.Download
 import com.gesaracino.cithara.model.InternetRadioStationCache
-import com.gesaracino.cithara.library.radio.RadioCapabilities
 import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
+import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
+import com.gesaracino.cithara.subsonic.profile.UnsupportedOperation
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -33,21 +39,20 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.net.InetAddress
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * EXT-005 (APP-CAP-001, SUB-MEDIA-003; F-09, F-16, F-24). The car's Podcasts and Radio nodes follow
- * the rule of the phone: after a server answered "not supported" to getNewestPodcasts or
- * getInternetRadioStations the node is not asked again and is empty (radio: the stations stored on the
- * device stay), never an error screen; a server that supports them is asked every time. A row with no
- * cover id has no artwork URI (no `getCoverArt` request for "null"). Index root songs keep their bare
- * id (LIB-002). Runs the real Subsonic client against a local mock server over a real [Capabilities]
- * with an in-memory profile store, so the assertions are on the request count of the server.
+ * The car's Podcasts and Radio nodes follow the rule of the phone: a server is left unasked only where its
+ * documented API version says it has no such call; an answer, whatever it looks like, is never remembered
+ * as "not supported". Without a usable podcast list the node offers the downloaded episodes; without a
+ * station list it shows the saved stations. A row with no cover id has no artwork URI (no `getCoverArt`
+ * request for "null"). Index root songs keep their bare id. Runs the real Subsonic client against a local
+ * mock server with an in-memory profile store, so the assertions are on the request count of the server.
  *
- * The answers are inline JSON shaped like the evidence notes (not in the repository): LMS has no
- * internet radio and no podcasts (HTTP 200, error 0 "Not implemented"); Gonic answers error 70 "view
- * not found"; Nextcloud Music error 0 "Requested action X is not supported"; Navidrome has no podcasts
- * (HTTP 501).
+ * The answers are inline JSON shaped like real ones: LMS has no internet radio and no podcasts (HTTP 200,
+ * error 0 "Not implemented"); Gonic answers error 70 "view not found"; Nextcloud Music error 0 "Requested
+ * action X is not supported"; Navidrome has no podcasts (HTTP 501).
  */
 @OptIn(ExperimentalOkHttpApi::class) // mockwebserver3 is experimental in OkHttp 5.0.0-alpha.14
 @RunWith(AndroidJUnit4::class)
@@ -59,8 +64,9 @@ class CarCapabilityAndCoverTest {
 
     private var now = 1_700_000_000_000L
     private val active = "srv-a"
+    @Volatile
+    private var server = active
     private lateinit var store: ServerProfileStore
-    private lateinit var capabilities: Capabilities
     private lateinit var car: AutomotiveRepository
     private lateinit var database: AppDatabase
     private var databaseBefore: AppDatabase? = null
@@ -70,13 +76,15 @@ class CarCapabilityAndCoverTest {
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
         store = ServerProfileStore(FakeSharedPreferences())
-        capabilities = Capabilities(store, { active }, { now })
 
         // The car reads the stations and the session items of the device: a real database, in memory.
         database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
         databaseBefore = appDatabase()
         appDatabase(database)
-        car = AutomotiveRepository(capabilities, OperationCapabilities(store, { active }, { now }, RadioCapabilities.OPERATIONS))
+        car = AutomotiveRepository(
+            OperationCapabilities(store, { server }, { now }, ServerOperations.MANAGED),
+            RoomCarSavedLibrary(database = { database }, activeServer = { server }, folderIdFor = { null }),
+        ) { false }
     }
 
     @After
@@ -105,8 +113,8 @@ class CarCapabilityAndCoverTest {
     private fun enqueueFailed(code: Int, message: String) =
         enqueueJson("""{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":$code,"message":"$message"}}}""")
 
-    private fun enqueueHttp501() {
-        mock.enqueue(MockResponse.Builder().code(501).addHeader("Content-Type", "text/plain").body("Not Implemented").build())
+    private fun enqueueHttp(code: Int) {
+        mock.enqueue(MockResponse.Builder().code(code).addHeader("Content-Type", "text/plain").body("No such thing").build())
     }
 
     /** The answer of a call: lets the client's thread and the main looper run until the future is done. */
@@ -126,16 +134,7 @@ class CarCapabilityAndCoverTest {
         return result.value!!
     }
 
-    /** Checks that the server saw [expected] requests in all, after giving a request that should not be sent time to arrive. */
-    private fun assertRequests(expected: Int) {
-        repeat(5) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(20)
-        }
-        assertEquals(expected, mock.requestCount)
-    }
-
-    private fun recorded(operation: String) = !capabilities.shouldCall(operation)
+    private fun records() = store.get(active).let { it.unsupportedOperations.keys + it.supportedOperations.keys }
 
     private fun episodesJson(withCover: Boolean) =
         ""","newestPodcasts":{"episode":[{"id":"e1","streamId":"s1","title":"One","isDir":false${if (withCover) ""","coverArt":"pe-1"""" else ""}},""" +
@@ -143,6 +142,11 @@ class CarCapabilityAndCoverTest {
 
     private val stationsJson =
         ""","internetRadioStations":{"internetRadioStation":[{"id":"r1","name":"Alpha","streamUrl":"http://stream.example/a"}]}"""
+
+    private fun downloadedEpisode(id: String) {
+        val song = Child(id).apply { title = id; isDir = false; type = "podcast" }
+        database.downloadDao().insert(Download(song, active).apply { downloadState = 1 })
+    }
 
     private fun localStation(id: String, name: String) {
         database.internetRadioStationDao().insert(
@@ -155,42 +159,83 @@ class CarCapabilityAndCoverTest {
 
     // --- the Podcasts node ---
 
+    /** The answers that hold no podcast list: none of them says that the server has no podcasts. */
+    private val answersWithoutAPodcastList = listOf<Pair<String, () -> Unit>>(
+        "LMS" to { enqueueFailed(0, "Not implemented") },
+        "Gonic" to { enqueueFailed(70, "view not found") },
+        "Nextcloud Music" to { enqueueFailed(0, "Requested action getNewestPodcasts is not supported") },
+        "Navidrome" to { enqueueHttp(501) },
+        "no route" to { enqueueHttp(404) },
+        "gone" to { enqueueHttp(410) },
+        "a passing failure" to { enqueueFailed(0, "A passing failure") },
+        "no container" to { enqueueOk("") },
+        "a null list" to { enqueueOk(""","newestPodcasts":{"episode":null}""") },
+    )
+
     @Test
-    fun anUnsupportedPodcastNodeIsAskedOnceAndThenEmptyWithoutARequest() {
-        val shapes = listOf<Pair<String, () -> Unit>>(
-            "LMS" to { enqueueFailed(0, "Not implemented") },
-            "Gonic" to { enqueueFailed(70, "view not found") },
-            "Nextcloud Music" to { enqueueFailed(0, "Requested action getNewestPodcasts is not supported") },
-            "Navidrome" to { enqueueHttp501() },
-        )
-        for ((server, enqueue) in shapes) {
-            capabilities.forget("getNewestPodcasts")
+    fun aPodcastAnswerWithoutAListIsTheFailureRowAndTheServerIsAskedEveryTime() {
+        for ((server, enqueue) in answersWithoutAPodcastList) {
             val before = mock.requestCount
-            enqueue()
-
-            // The call that learns it gives an empty node, as the next ones do: never an error screen.
-            assertEquals(server, emptyList<MediaItem>(), items(car.getNewestPodcastEpisodes(20)))
-            assertTrue(server, recorded("getNewestPodcasts"))
-            assertEquals(server, before + 1, mock.requestCount)
-
-            repeat(3) { assertEquals(server, emptyList<MediaItem>(), items(car.getNewestPodcastEpisodes(20))) }
-            assertRequests(before + 1)
+            repeat(2) { browse ->
+                enqueue()
+                val result = result(car.getNewestPodcastEpisodes(20))
+                assertTrue("$server: nothing is downloaded, so this is not an empty node",
+                    result.resultCode != LibraryResult.RESULT_SUCCESS)
+                assertTrue("$server: the server answered, without a list", ResponseClassifier.isMissingPodcastList(result.sessionError))
+                assertEquals("$server browse $browse", before + browse + 1, mock.requestCount)
+            }
         }
+        assertTrue(records().isEmpty())
     }
 
     @Test
-    fun theCarSkipsWhatThePhoneRecordedAsUnsupportedAndTheRecordExpires() {
-        // The phone's PodcastRepository records under the same name: one record per server.
-        capabilities.record("getNewestPodcasts", ApiOutcome.NotSupported)
+    fun aRefusedSignInIsNotAMissingPodcastList() {
+        enqueueFailed(40, "Wrong username or password.")
+
+        val result = result(car.getNewestPodcastEpisodes(20))
+
+        assertEquals(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, result.resultCode)
+        assertFalse(ResponseClassifier.isMissingPodcastList(result.sessionError))
+    }
+
+    @Test
+    fun aPodcastAnswerWithoutAListOffersTheDownloadedEpisodes() {
+        downloadedEpisode("kept")
+        for ((server, enqueue) in answersWithoutAPodcastList) {
+            repeat(2) {
+                enqueue()
+                assertEquals(server, listOf("kept"), items(car.getNewestPodcastEpisodes(20)).map { it.mediaId })
+            }
+        }
+        assertEquals(answersWithoutAPodcastList.size * 2, mock.requestCount)
+        assertTrue(records().isEmpty())
+    }
+
+    @Test
+    fun anEmptyPodcastListIsAnEmptyNodeEvenWithDownloads() {
+        downloadedEpisode("kept")
+        enqueueOk(""","newestPodcasts":{}""")
 
         assertEquals(emptyList<MediaItem>(), items(car.getNewestPodcastEpisodes(20)))
-        assertRequests(0)
+    }
 
-        // After 7 days the server is asked again.
-        now += TimeUnit.DAYS.toMillis(7) + 1
+    @Test
+    fun aPodcastNodeOfAnApiThatPredatesPodcastsOffersTheDownloadsWithoutARequest() {
+        downloadedEpisode("kept")
+        store.put(active, ServerProfile(apiVersion = "1.8.0"))
+
+        repeat(2) { assertEquals(listOf("kept"), items(car.getNewestPodcastEpisodes(20)).map { it.mediaId }) }
+        assertEquals(0, mock.requestCount)
+    }
+
+    @Test
+    fun anOldNotSupportedRecordDoesNotKeepTheCarFromAsking() {
+        store.put(active, ServerProfile(unsupportedOperations = mapOf("getNewestPodcasts" to UnsupportedOperation(now))))
         enqueueOk(episodesJson(withCover = true))
+
         assertEquals(2, items(car.getNewestPodcastEpisodes(20)).size)
         assertEquals(1, mock.requestCount)
+        assertTrue(store.get(active).unsupportedOperations.isEmpty())
     }
 
     @Test
@@ -201,16 +246,7 @@ class CarCapabilityAndCoverTest {
             assertEquals(listOf("e1", "e2"), list.map { it.mediaId })
             assertEquals(i + 1, mock.requestCount)
         }
-        assertTrue(store.get(active).unsupportedOperations.isEmpty())
-    }
-
-    @Test
-    fun aServerErrorThatIsNotNotSupportedStaysAnErrorAndIsNotRecorded() {
-        enqueueFailed(0, "A passing failure")
-        val result = result(car.getNewestPodcastEpisodes(20))
-
-        assertTrue("still an error: only 'not supported' changes the node", result.resultCode != LibraryResult.RESULT_SUCCESS)
-        assertFalse(recorded("getNewestPodcasts"))
+        assertTrue(records().isEmpty())
     }
 
     @Test
@@ -232,7 +268,7 @@ class CarCapabilityAndCoverTest {
             "LMS" to { enqueueFailed(0, "Not implemented") },
             "Ampache" to { enqueueFailed(0, "Error creating response.") },
             "Gonic" to { enqueueFailed(70, "view not found") },
-            "Navidrome" to { enqueueHttp501() },
+            "Navidrome" to { enqueueHttp(501) },
         )
         for ((server, enqueue) in shapes) {
             val before = mock.requestCount
@@ -255,7 +291,32 @@ class CarCapabilityAndCoverTest {
         repeat(2) {
             assertEquals(listOf("Blues FM", "Jazz FM"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
         }
-        assertRequests(0)
+        assertEquals(0, mock.requestCount)
+    }
+
+    @Test
+    fun anOkRadioAnswerWithoutItsListShowsTheSavedStationsAndRecordsNothing() {
+        localStation("local_1", "Mine")
+        for (body in listOf("", ""","internetRadioStations":{"internetRadioStation":null}""")) {
+            enqueueOk(body)
+            assertEquals(body, listOf("Mine"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
+        }
+        assertEquals(2, mock.requestCount)
+        assertTrue(records().isEmpty())
+    }
+
+    @Test
+    fun aListWithAStationWithoutAnIdIsNotUsedAndTheSavedStationsStandIn() {
+        localStation("local_1", "Mine")
+        // A row without an id made the list's thread throw, and the node never completed.
+        for (id in listOf("", """"id":null,""", """"id":" ",""")) {
+            enqueueOk(
+                ""","internetRadioStations":{"internetRadioStation":[{"id":"r1","name":"Alpha","streamUrl":"http://stream.example/a"},""" +
+                    """{$id"name":"Beta","streamUrl":"http://stream.example/b"}]}""",
+            )
+            assertEquals(id, listOf("Mine"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
+        }
+        assertTrue(records().isEmpty())
     }
 
     @Test
@@ -277,24 +338,68 @@ class CarCapabilityAndCoverTest {
     }
 
     @Test
-    fun anEmptyStationListIsAnEmptyNodeNotAnErrorAndRecordsNothing() {
-        // Navidrome and Gonic leave the list key out when there is no station (F-24).
-        for (body in listOf("", ""","internetRadioStations":{}""", ""","internetRadioStations":{"internetRadioStation":[]}""")) {
+    fun anEmptyStationListIsAnEmptyNodeNotAnError() {
+        // Navidrome and Gonic leave the list key out of the container when there is no station.
+        for (body in listOf(""","internetRadioStations":{}""", ""","internetRadioStations":{"internetRadioStation":[]}""")) {
             enqueueOk(body)
             assertEquals(body, emptyList<MediaItem>(), items(car.getInternetRadioStations()))
         }
-        assertEquals(3, mock.requestCount)
+        assertEquals(2, mock.requestCount)
         assertTrue(store.get(active).unsupportedOperations.isEmpty())
     }
 
     @Test
     fun anEmptyServerListStillShowsTheDeviceStationsAndTheNextCallAsksAgain() {
         localStation("local_1", "Mine")
-        enqueueOk("")
+        enqueueOk(""","internetRadioStations":{}""")
         assertEquals(listOf("Mine"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
         enqueueOk(stationsJson)
         assertEquals(listOf("Alpha", "Mine"), items(car.getInternetRadioStations()).map { it.mediaMetadata.title })
         assertEquals(2, mock.requestCount)
+    }
+
+    // --- an answer that arrives after the library changed ---
+
+    /** Asks for the stations and keeps the answer back until [change] has run. */
+    private fun stationsAnsweredAfter(change: () -> Unit): List<MediaItem> {
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        mock.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                arrived.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                return MockResponse.Builder().addHeader("Content-Type", "application/json")
+                    .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"$stationsJson}}""").build()
+            }
+        }
+        val future = car.getInternetRadioStations()
+        assertTrue("the request reached the server", arrived.await(10, TimeUnit.SECONDS))
+        change()
+        release.countDown()
+        return items(future)
+    }
+
+    @Test
+    fun aHeldRadioAnswerReleasedAfterASwitchOfServerRecordsNothingForTheNewOne() {
+        stationsAnsweredAfter { server = "srv-b" }
+
+        assertTrue(store.get("srv-b").supportedOperations.isEmpty())
+        assertEquals("the server that was asked is the one remembered",
+            setOf("getInternetRadioStations"), store.get(active).supportedOperations.keys)
+    }
+
+    @Test
+    fun aHeldRadioAnswerReleasedAfterTheServerEntryWasEditedRecordsNothing() {
+        // An edit of the address or the user keeps the entry's id and purges its library.
+        val changes = LibraryGraph.serverChangeCounter
+        stationsAnsweredAfter {
+            runBlocking {
+                changes.beginPurge(active)
+                changes.endPurge(active)
+            }
+        }
+
+        assertTrue(records().isEmpty())
     }
 
     // --- cover ids ---

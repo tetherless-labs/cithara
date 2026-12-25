@@ -104,8 +104,8 @@ class ResponseClassifierTest {
     }
 
     @Test
-    fun errors40To44AreAllAuthenticationFailures() {
-        for (code in 40..44) {
+    fun errors40To42And44AreAuthenticationFailures() {
+        for (code in listOf(40, 41, 42, 44)) {
             val error = ResponseClassifier.classify(answer(ResponseStatus.FAILED, errorCode = code))
             assertEquals("code $code", SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, error!!.code)
         }
@@ -113,7 +113,7 @@ class ResponseClassifierTest {
 
     @Test
     fun errorsAround40To44AreNotAuthenticationFailures() {
-        for (code in listOf(10, 39, 45, 50, 70)) {
+        for (code in listOf(10, 39, 43, 45, 50, 70)) {
             val error = ResponseClassifier.classify(answer(ResponseStatus.FAILED, errorCode = code))
             assertEquals("code $code", SessionError.ERROR_IO, error!!.code)
         }

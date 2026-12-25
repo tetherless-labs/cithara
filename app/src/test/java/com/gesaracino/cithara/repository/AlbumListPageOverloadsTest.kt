@@ -31,8 +31,8 @@ import java.util.function.Consumer
  * The call behind the album list page's lists (AOS-10): `getAlbums` of Home's three lists, asked
  * for 500 albums, in reporting mode. A failed call (an ok answer without its list container
  * included) posts nothing and reports true, an answer posts its list (empty if none) and reports
- * false, and a server without the operation answered with no
- * albums. The old signature keeps its behaviour. The retrofit client is mocked behind `App` (static
+ * false. A missing route is a failed call like any other. The
+ * old signature keeps its behaviour. The retrofit client is mocked behind `App` (static
  * mock) and [FakeCall] answers synchronously.
  */
 class AlbumListPageOverloadsTest {
@@ -54,7 +54,7 @@ class AlbumListPageOverloadsTest {
 
     private fun failures() = listOf(httpError(), answer(ResponseStatus.FAILED), transportFailure())
 
-    private fun notSupported(): List<Call<ApiResponse>> = listOf(
+    private fun missingRoute(): List<Call<ApiResponse>> = listOf(
         FakeCall(Response.error(501, "Not Implemented".toResponseBody("text/plain".toMediaType()))),
         FakeCall(Response.error(404, "404 page not found".toResponseBody("text/plain".toMediaType()))),
     )
@@ -129,20 +129,20 @@ class AlbumListPageOverloadsTest {
     }
 
     @Test
-    fun aServerWithoutTheOperationAnsweredWithNoAlbums() {
-        notSupported().forEach { call ->
+    fun aMissingRouteIsAFailureThatPostsNothing() {
+        missingRoute().forEach { call ->
             val seen = outcomes()
             val live = withList("frequent", call) { AlbumRepository().getAlbums("frequent", 500, null, null, seen.sink()) }
 
-            assertEquals("not a failure: it has nothing to give", listOf(false), seen)
-            assertEquals(emptyList<AlbumID3>(), live.value)
+            assertEquals("the answer says nothing about the albums", listOf(true), seen)
+            assertNull("the saved page is not replaced by an empty one", live.value)
         }
     }
 
     @Test
-    fun theOldSignatureStillStartsEmptyAndPostsAnEmptyListOnAFailureAndOnNotSupported() {
+    fun theOldSignatureStillStartsEmptyAndPostsAnEmptyListOnAFailureAndOnAMissingRoute() {
         for (type in types) {
-            (failures() + notSupported()).forEach { call ->
+            (failures() + missingRoute()).forEach { call ->
                 val live = withList(type, call) { AlbumRepository().getAlbums(type, 500, null, null) }
                 assertEquals(emptyList<AlbumID3>(), live.value)
             }

@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The pages of the album catalogue (V-03): only an empty page ends the list, the next one starts
+ * The pages of the album catalogue: only an empty page ends the list, the next one starts
  * after what was received, a page with nothing new fails the pass, and a list that changed while it
  * was read, or a scan that ran, sweeps nothing. The saved catalogue with the real synchronizer,
  * client and database, and the network-only list of the repository; synthetic data only.

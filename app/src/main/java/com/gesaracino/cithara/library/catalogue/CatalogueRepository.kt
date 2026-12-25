@@ -4,7 +4,6 @@ import androidx.lifecycle.LiveData
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.database.library.entity.LibrarySyncStateEntity
-import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.sync.*
 import java.util.function.Consumer
 import kotlinx.coroutines.CoroutineScope
@@ -69,12 +68,11 @@ class CatalogueRepository<T>(
                     val epoch = changes.current(serverId)
                     val snapshot = tx.run { Snapshot(readRows(serverId), stateStore.get(key)) }
                     val error = snapshot.state?.lastError
-                    val unsupported = resource == SyncResource.GENRE_INDEX && error == RemoteError.UnsupportedOperation.code
                     val refreshing = running
                     val state = CatalogueState(serverId, snapshot.rows, refreshing,
                         snapshot.rows.isNotEmpty() || snapshot.state?.lastSuccessAt != null ||
                             (error != null && !refreshing) || (isOffline() && !refreshing),
-                        error != null && !unsupported && !refreshing, error, snapshot.state?.lastSuccessAt, epoch)
+                        error != null && !refreshing, error, snapshot.state?.lastSuccessAt, epoch)
                     changes.deliverIfCurrent(serverId, epoch) {
                         if (activeServerId() == serverId) trySend(state)
                     }

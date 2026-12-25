@@ -31,6 +31,7 @@ import retrofit2.http.Url
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.WeakHashMap
 
 /** Only protocol write commands, and the check that precedes one, may be dispatched through this API. */
@@ -150,11 +151,12 @@ class OutboxWriteClient internal constructor(
             val http = retrofit.callFactory() as OkHttpClient
             // A lost response must not trigger OkHttp replay or a redirected second write.
             val dispatched = AtomicBoolean(false)
+            val firstStatus = AtomicInteger()
             val oneAttempt = http.newBuilder().retryOnConnectionFailure(false)
                 .followRedirects(false).followSslRedirects(false)
                 .addNetworkInterceptor { chain ->
                     if (!dispatched.compareAndSet(false, true)) throw IOException("write replay blocked")
-                    chain.proceed(chain.request())
+                    chain.proceed(chain.request()).also { firstStatus.set(it.code) }
                 }.build()
             val service = retrofit.newBuilder().client(oneAttempt).build().create(OutboxWriteService::class.java)
             val url = client.url.toHttpUrl().newBuilder().addPathSegment(operation.path)
@@ -204,6 +206,10 @@ class OutboxWriteClient internal constructor(
                 // Before it runs, a connection failure cannot have applied this operation.
                 val result = if (outcome is ApiOutcome.Network && !dispatched.get()) {
                     WriteResult.Retryable(revision, "NETWORK_BEFORE_DISPATCH")
+                } else if (firstStatus.get() == MISDIRECTED) {
+                    // The client repeats a 421 by itself on a shared connection, and that repeat was blocked: the one
+                    // request the server got was answered "not handled" (RFC 9110 15.5.20).
+                    classify(revision, ApiOutcome.Http(MISDIRECTED))
                 } else {
                     classify(revision, outcome)
                 }
@@ -214,6 +220,7 @@ class OutboxWriteClient internal constructor(
 
     companion object {
         private const val TRIAL_OVER = 60
+        private const val MISDIRECTED = 421
         private val RESERVED = setOf("u", "p", "t", "s", "v", "c", "f", "apikey")
         private fun cachedRetrofit(): (Subsonic) -> Retrofit {
             val clients = WeakHashMap<Subsonic, WeakReference<Retrofit>>()
@@ -246,16 +253,14 @@ class OutboxWriteClient internal constructor(
         }
 
         /**
-         * What a failed read that precedes a write says. Nothing was written yet, so a failure that may
-         * pass (no answer, a server fault, a gateway, a malformed or generic answer) is retryable: [WriteResult.Retryable]
-         * instead of the post-dispatch [WriteResult.Uncertain] of [classify], and so is an inconclusive "not supported". Credentials, permission and client errors
-         * keep the classification of [classify]: sign-in (40, 44, 41, 42, HTTP 401), refusal (50, 43, 10, 20, 30, 70, other
-         * 4xx), never retried endlessly.
+         * What a failed read that precedes a write says. Nothing was written yet, so what [classify] calls unknown (no
+         * answer, a server fault, a malformed answer, error 0, HTTP 404, 410 or 501 without a Subsonic code: a proxy or a
+         * route that is missing for now) is retryable here: [WriteResult.Retryable] instead of [WriteResult.Uncertain].
+         * Everything else keeps the classification of [classify]: sign-in (40, 44, 41, 42, HTTP 401), refusal (50, 43,
+         * 10, 20, 30, 60, 70, HTTP 403 and the other 4xx), never retried endlessly.
          */
         internal fun classifyPreRead(revision: String, outcome: ApiOutcome): WriteResult =
-            // An inconclusive "not supported" (a 404 or 501 without a Subsonic body) may be a proxy's answer and nothing was written: retry.
-            if (outcome == ApiOutcome.NotSupported) WriteResult.Retryable(revision, "READ_FAILED")
-            else when (val result = classify(revision, outcome)) {
+            when (val result = classify(revision, outcome)) {
                 is WriteResult.Uncertain -> WriteResult.Retryable(revision, "READ_FAILED")
                 else -> result
             }
@@ -272,9 +277,14 @@ class OutboxWriteClient internal constructor(
          * | error 43 (conflicting authentication mechanisms) | Refused | the client sent a contradictory request: a client error that no sign-in cures (it used to ask for a sign-in) |
          * | error 50 (not authorized for this operation) | Refused | a permission refusal: never retried by itself, the person can Retry or Discard |
          * | HTTP 403 | Refused | RFC 9110 15.5.4: understood and refused. It does not say the credentials are invalid (that is 401, or 40/44 in the answer), so no sign-in is demanded (it used to be) |
-         * | error 10 (parameter missing), 20, 30 (versions incompatible), 60 (the trial is over), 70 (not found), other 4xx, not supported | Refused | the request cannot succeed as sent; 60 is the server's own, conclusive answer, cured only on the server (the person can Retry after that) |
+         * | error 10 (parameter missing), 20, 30 (versions incompatible), 60 (the trial is over), 70 (not found), other 4xx | Refused | the request cannot succeed as sent; 60 is the server's own, conclusive answer, cured only on the server (the person can Retry after that) |
+         * | HTTP 421, 425 | Retryable | the server did not handle the request (RFC 9110 15.5.20, RFC 8470 5.2): a new attempt of the outbox, never a repeat inside the client |
          * | HTTP 429, a 3xx, a 502-504 without a Subsonic answer, no network before dispatch, offline | Retryable | the write did not reach the server's handler |
-         * | HTTP 408, other 5xx, no network after dispatch, a malformed answer, error 0 or any other code | Uncertain | the write may have been applied: never resent blindly |
+         * | HTTP 404, 410 | Uncertain | a proxy or a route that is missing for now can answer it: it does not say what the server did |
+         * | HTTP 408, 501 and other 5xx, no network after dispatch, a malformed answer, error 0 or any other code | Uncertain | the write may have been applied: never resent blindly |
+         *
+         * Under a failed HTTP status only a code with a documented meaning counts; any other code gives way to the status
+         * ([ApiOutcomeClassifier]).
          *
          * A 502 to 504 without a Subsonic answer and a 303 stay Retryable here, which suits an idempotent write. After dispatch they
          * are ambiguous (RFC 9110 15.6.3, 15.6.5: the gateway may have forwarded the request; 15.4.4: a 303 points to the result of
@@ -298,8 +308,8 @@ class OutboxWriteClient internal constructor(
             is ApiOutcome.Http -> when (outcome.status) {
                 401 -> WriteResult.AuthenticationRequired(revision, "HTTP_401")
                 403 -> WriteResult.Refused(revision, "HTTP_403")
-                408 -> WriteResult.Uncertain(revision, "HTTP_408")
-                429 -> WriteResult.Retryable(revision, "HTTP_429")
+                404, 408, 410 -> WriteResult.Uncertain(revision, "HTTP_${outcome.status}")
+                421, 425, 429 -> WriteResult.Retryable(revision, "HTTP_${outcome.status}")
                 303 -> WriteResult.Retryable(revision, "HTTP_303")
                 in 300..399 -> WriteResult.Retryable(revision, "REDIRECT")
                 502, 503, 504 -> if (hasEnvelope) WriteResult.Uncertain(revision, "HTTP_${outcome.status}")
@@ -311,7 +321,6 @@ class OutboxWriteClient internal constructor(
             ApiOutcome.NotAuthorized -> WriteResult.Refused(revision, "SUBSONIC_50")
             ApiOutcome.MissingParameter -> WriteResult.Refused(revision, "SUBSONIC_10")
             is ApiOutcome.VersionMismatch -> WriteResult.Refused(revision, "SUBSONIC_${outcome.code}")
-            ApiOutcome.NotSupported -> WriteResult.Refused(revision, "NOT_SUPPORTED")
             // The server said its trial period is over: a conclusive answer, not a lack of one.
             is ApiOutcome.ServerError ->
                 if (outcome.code == TRIAL_OVER) WriteResult.Refused(revision, "SUBSONIC_$TRIAL_OVER")

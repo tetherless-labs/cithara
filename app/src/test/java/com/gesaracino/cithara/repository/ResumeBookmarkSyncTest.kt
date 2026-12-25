@@ -134,7 +134,7 @@ class ResumeBookmarkSyncTest {
             release.complete(Unit)
             assertEquals(SyncOutcome.Skipped("server-changed"), pending.await().outcome)
             prefs.verify({ Preferences.mergeServerResumePointsIfValid(org.mockito.kotlin.any(), org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(), org.mockito.kotlin.any()) }, never())
+                org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.anyOrNull()) }, never())
         }
     }
 

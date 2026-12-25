@@ -20,6 +20,7 @@ import com.gesaracino.cithara.library.outbox.PendingChange
 import com.gesaracino.cithara.library.outbox.PendingChangeKind
 import com.gesaracino.cithara.library.outbox.PendingChangeState
 import com.gesaracino.cithara.library.radio.RadioDeliveryReason
+import com.gesaracino.cithara.library.shares.ShareEditReason
 import com.gesaracino.cithara.ui.activity.MainActivity
 import com.gesaracino.cithara.ui.feedback.ActionFeedback
 import com.gesaracino.cithara.ui.section.ScreenViews
@@ -104,7 +105,7 @@ internal fun PendingChange.stateLabel(): Int {
         return when (radioReason) {
             RadioDeliveryReason.NOT_SUPPORTED -> R.string.pending_change_state_not_supported
             RadioDeliveryReason.PERMISSION_BEFORE_SEND, RadioDeliveryReason.PERMISSION_AFTER_SEND -> R.string.pending_change_state_not_allowed
-            RadioDeliveryReason.REFUSED_AFTER_SEND -> R.string.pending_change_state_refused
+            RadioDeliveryReason.REFUSED_BEFORE_SEND, RadioDeliveryReason.REFUSED_AFTER_SEND -> R.string.pending_change_state_refused
             // No reason (an older version of the app) or a local data error: it may never have been sent.
             else -> R.string.pending_change_state_not_saved
         }
@@ -112,6 +113,12 @@ internal fun PendingChange.stateLabel(): Int {
     // A station change that waits because the server is not answering normally is not "Waiting" like a plain pending one.
     if (kind == PendingChangeKind.RADIO && state == PendingChangeState.WAITING && radioReason == RadioDeliveryReason.SERVER_PROBLEM) {
         return R.string.pending_change_state_server_problem
+    }
+    if (shareReason == ShareEditReason.CONFLICT && state == PendingChangeState.REFUSED) {
+        return R.string.pending_change_state_share_conflict
+    }
+    if (shareReason == ShareEditReason.UNRESOLVED && state == PendingChangeState.UNCERTAIN) {
+        return R.string.pending_change_state_share_unresolved
     }
     return state.label()
 }

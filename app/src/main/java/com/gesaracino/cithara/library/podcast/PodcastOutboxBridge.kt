@@ -57,21 +57,19 @@ object PodcastOutboxBridge {
 
     /** Capture the server-scoped client and discard answers from a replaced server or selection (see [PodcastRefresher]). */
     @JvmStatic @JvmOverloads fun refreshChannels(
-        retryIfNotSupported: Boolean,
         includeEpisodes: Boolean = false,
         channelId: String? = null,
         onOutcome: Consumer<Boolean>? = null,
     ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastChannel>> =
-        refresher.refreshChannels(retryIfNotSupported, includeEpisodes, channelId, onOutcome)
+        refresher.refreshChannels(includeEpisodes, channelId, onOutcome)
 
     /**
-     * A fresh newest-episodes answer is delivered only to the same server and epoch. [retryIfNotSupported]:
-     * as in [refreshChannels]. [onOutcome] gets, once, on the main thread, whether the request failed.
+     * A fresh newest-episodes answer is delivered only to the same server and epoch. [onOutcome] gets, once, on the
+     * main thread, whether there was no list (see [PodcastRefresher]).
      */
     @JvmStatic @JvmOverloads fun refreshNewest(
-        retryIfNotSupported: Boolean = false,
         onOutcome: Consumer<Boolean>? = null,
-    ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastEpisode>> = refresher.refreshNewest(retryIfNotSupported, onOutcome)
+    ): LiveData<List<com.gesaracino.cithara.subsonic.models.PodcastEpisode>> = refresher.refreshNewest(onOutcome)
 
     @JvmStatic fun add(url: String?, callback: Consumer<Boolean>) = submit(callback) { server, epoch ->
         url != null && LibraryGraph.podcastOutbox.add(server, epoch, url)

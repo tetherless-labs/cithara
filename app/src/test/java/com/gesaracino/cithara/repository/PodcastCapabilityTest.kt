@@ -5,10 +5,11 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.repository.PodcastRepository.Result.Kind
-import com.gesaracino.cithara.subsonic.models.PodcastChannel
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.MockResponse
@@ -17,7 +18,6 @@ import mockwebserver3.SocketPolicy
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -27,13 +27,13 @@ import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+import java.util.function.Consumer
 
 /**
- * EXT-003 (APP-CAP-001, F-09). After a server answered a podcast operation with "not supported"
- * (Navidrome: HTTP 501), [PodcastRepository] sends no more requests for it until the record expires
- * (7 days), the lists stay empty and the actions report NOT_SUPPORTED, as a 501 does. Runs the real
- * Subsonic client against a local mock server, so the assertions are on the request count of the
- * server, over a real [Capabilities] with an in-memory profile store.
+ * APP-CAP-001. [PodcastRepository] stops asking a server only where its API version or documentation says it has no
+ * such operation: the lists are then empty and the actions report NOT_SUPPORTED. No answer is remembered. Runs the real
+ * Subsonic client against a local mock server, so the assertions are on the request count of the server, over the real
+ * capabilities with an in-memory profile store. Every call is awaited by the end it reports.
  */
 @OptIn(ExperimentalOkHttpApi::class) // mockwebserver3 is experimental in OkHttp 5.0.0-alpha.14
 @RunWith(AndroidJUnit4::class)
@@ -48,21 +48,15 @@ class PodcastCapabilityTest {
     @get:Rule
     val instantTaskExecutor = InstantTaskExecutorRule()
 
-    private var now = 1_700_000_000_000L
-    private var active: String? = "srv-a"
     private lateinit var store: ServerProfileStore
-    private lateinit var capabilities: Capabilities
     private lateinit var repository: PodcastRepository
-
-    private val day = TimeUnit.DAYS.toMillis(1)
 
     @Before
     fun setUp() {
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
         store = ServerProfileStore(FakeSharedPreferences())
-        capabilities = Capabilities(store, { active }, { now })
-        repository = PodcastRepository(capabilities)
+        repository = PodcastRepository(ServerOperations.forServer("srv-a", store))
     }
 
     @After
@@ -72,7 +66,7 @@ class PodcastCapabilityTest {
 
     // --- the mock server and the main looper ---
 
-    private fun enqueueNotImplemented(times: Int = 1) = repeat(times) {
+    private fun enqueueNotImplemented() {
         mock.enqueue(MockResponse.Builder().code(501).addHeader("Content-Type", "text/plain").body("Not Implemented").build())
     }
 
@@ -93,135 +87,116 @@ class PodcastCapabilityTest {
             shadowOf(Looper.getMainLooper()).idle()
             if (condition()) return
             check(System.nanoTime() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(10)
+            Thread.sleep(5)
         }
     }
 
-    /** Lets everything that is pending finish, then checks that the server saw [expected] requests in all. */
-    private fun assertRequests(expected: Int) {
-        // A request that should not have been sent would arrive within this time.
-        repeat(5) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(20)
-        }
-        assertEquals(expected, mock.requestCount)
+    // --- the six operations as the repository sends them ---
+
+    /** What a call gave: whether a list failed or the kind of an action, and the list of a read. */
+    private class End(val failed: Boolean, val kind: Kind?, val list: MutableLiveData<*>?, val result: PodcastRepository.Result?)
+
+    private class Op(val name: String, val run: (PodcastRepository, (End) -> Unit) -> Unit)
+
+    private fun read(name: String, call: (PodcastRepository, Consumer<Boolean>) -> MutableLiveData<*>) = Op(name) { repo, end ->
+        var list: MutableLiveData<*>? = null
+        var outcome: Boolean? = null
+        list = call(repo, Consumer { failed -> outcome = failed; list?.let { end(End(failed, null, it, null)) } })
+        // A gated list reports before the call returns.
+        outcome?.let { end(End(it, null, list, null)) }
     }
 
-    // --- the seven operations as the repository sends them ---
-
-    private class Op(
-        val name: String,
-        /** Runs the operation and returns how to read what it gave once an answer is in: null for a list that is still empty, a Kind for an action. */
-        val run: (PodcastRepository, MutableList<PodcastRepository.Result>) -> MutableLiveData<*>?,
-    )
+    private fun action(name: String, call: (PodcastRepository, PodcastRepository.ResultListener) -> Unit) = Op(name) { repo, end ->
+        call(repo, PodcastRepository.ResultListener { end(End(it.kind != Kind.OK, it.kind, null, it)) })
+    }
 
     private val reads = listOf(
-        Op("getPodcasts") { repo, _ -> repo.getPodcastChannels(false, null) },
-        Op("getNewestPodcasts") { repo, _ -> repo.getNewestPodcastEpisodes(20) },
+        read("getPodcasts") { repo, done -> repo.getPodcastChannels(done) },
+        read("getNewestPodcasts") { repo, done -> repo.getNewestPodcastEpisodes(20, done) },
     )
 
     private val actions = listOf(
-        Op("createPodcastChannel") { repo, out -> repo.createPodcastChannel("https://feed.example/rss") { out += it }; null },
-        Op("deletePodcastChannel") { repo, out -> repo.deletePodcastChannel("c1") { out += it }; null },
-        Op("deletePodcastEpisode") { repo, out -> repo.deletePodcastEpisode("e1") { out += it }; null },
-        Op("downloadPodcastEpisode") { repo, out -> repo.downloadPodcastEpisode("e1") { out += it }; null },
+        action("createPodcastChannel") { repo, out -> repo.createPodcastChannel("https://feed.example/rss", out) },
+        action("deletePodcastChannel") { repo, out -> repo.deletePodcastChannel("c1", out) },
+        action("deletePodcastEpisode") { repo, out -> repo.deletePodcastEpisode("e1", out) },
+        action("downloadPodcastEpisode") { repo, out -> repo.downloadPodcastEpisode("e1", out) },
     )
 
-    // --- 501 is recorded and the next call sends nothing ---
+    private fun end(op: Op): End {
+        var seen: End? = null
+        op.run(repository) { seen = it }
+        waitFor(op.name) { seen != null }
+        return seen!!
+    }
+
+    private fun nothingRecorded() {
+        val profile = store.get("srv-a")
+        assertTrue(profile.unsupportedOperations.isEmpty())
+        assertTrue(profile.supportedOperations.isEmpty())
+    }
+
+    // --- an answer is never "not supported" ---
 
     @SpecRequirement("APP-CAP-001")
     @Test
-    fun aListThatGotA501IsNotRequestedAgainAndStaysEmpty() {
+    fun aListThatGotA501IsRequestedAgainEveryTimeAndFails() {
         for (op in reads) {
             val before = mock.requestCount
-            enqueueNotImplemented()
-            val first = op.run(repository, mutableListOf())!!
-            waitFor("${op.name} recorded") { !capabilities.shouldCall(op.name) }
-            assertEquals(op.name, before + 1, mock.requestCount)
-            assertEquals(op.name, emptyList<Any>(), first.value)
-
-            val second = op.run(repository, mutableListOf())!!
-            val third = op.run(repository, mutableListOf())!!
-
-            assertRequests(before + 1)
-            assertEquals("${op.name}: the same empty list a failure gives", emptyList<Any>(), second.value)
-            assertEquals(op.name, emptyList<Any>(), third.value)
+            repeat(3) {
+                enqueueNotImplemented()
+                val end = end(op)
+                assertEquals(op.name, true, end.failed)
+                assertEquals("${op.name}: a failure delivers no list", null, end.list!!.value)
+            }
+            assertEquals(op.name, before + 3, mock.requestCount)
         }
+        nothingRecorded()
     }
 
     @SpecRequirement("APP-CAP-001")
     @Test
-    fun anActionThatGotA501IsNotSentAgainAndReportsNotSupportedAsBefore() {
+    fun anActionThatGotA501IsSentAgainAndReportsTheHttpError() {
         for (op in actions) {
             val before = mock.requestCount
-            enqueueNotImplemented()
-            val first = mutableListOf<PodcastRepository.Result>()
-            op.run(repository, first)
-            waitFor("${op.name} answered") { first.isNotEmpty() && !capabilities.shouldCall(op.name) }
-            assertEquals(op.name, Kind.NOT_SUPPORTED, first.single().kind)
-            assertEquals(op.name, before + 1, mock.requestCount)
-
-            val second = mutableListOf<PodcastRepository.Result>()
-            op.run(repository, second)
-            waitFor("${op.name} answered without a request") { second.isNotEmpty() }
-
-            assertEquals(op.name, Kind.NOT_SUPPORTED, second.single().kind)
-            assertEquals(op.name, 501, second.single().httpCode)
-            assertEquals(op.name, null, second.single().serverMessage)
-            assertEquals(op.name, null, second.single().error)
-            assertRequests(before + 1)
+            repeat(2) {
+                enqueueNotImplemented()
+                val result = end(op).result!!
+                assertEquals(op.name, Kind.HTTP_ERROR, result.kind)
+                assertEquals(op.name, 501, result.httpCode)
+                assertEquals(op.name, "Not Implemented", result.serverMessage)
+            }
+            assertEquals(op.name, before + 2, mock.requestCount)
         }
+        nothingRecorded()
+    }
+
+    // --- only the server's version or documentation stops a request ---
+
+    @SpecRequirement("APP-CAP-001")
+    @Test
+    fun aServerWhoseApiVersionPredatesPodcastsIsNotAsked() {
+        store.put("srv-a", ServerProfile(apiVersion = "1.5.0"))
+        for (op in reads) {
+            val end = end(op)
+            assertEquals(op.name, false, end.failed)
+            assertEquals(op.name, emptyList<Any>(), end.list!!.value)
+        }
+        for (op in actions) assertEquals(op.name, Kind.NOT_SUPPORTED, end(op).kind)
+        assertEquals(0, mock.requestCount)
     }
 
     @Test
     fun theAnswerOfASkippedActionComesAfterTheCallerReturnedAsARealAnswerDoes() {
-        enqueueNotImplemented()
-        val first = mutableListOf<PodcastRepository.Result>()
-        repository.deletePodcastChannel("c1") { first += it }
-        waitFor("recorded") { first.isNotEmpty() && !capabilities.shouldCall("deletePodcastChannel") }
+        store.put("srv-a", ServerProfile(apiVersion = "1.5.0"))
 
-        val second = mutableListOf<PodcastRepository.Result>()
-        repository.deletePodcastChannel("c1") { second += it }
+        val out = mutableListOf<PodcastRepository.Result>()
+        repository.deletePodcastChannel("c1") { out += it }
 
-        assertTrue("delivered later, on the main thread", second.isEmpty())
+        assertTrue("delivered later, on the main thread", out.isEmpty())
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(Kind.NOT_SUPPORTED, second.single().kind)
-    }
-
-    @Test
-    fun theOperationsAreRecordedOneByOne() {
-        enqueueNotImplemented()
-        repository.getPodcastChannels(false, null)
-        waitFor("getPodcasts recorded") { !capabilities.shouldCall("getPodcasts") }
-
-        // The other six operations are still sent: each learns from its own answer.
-        for (name in listOf("getNewestPodcasts", "createPodcastChannel", "deletePodcastChannel", "deletePodcastEpisode", "downloadPodcastEpisode")) {
-            assertTrue(name, capabilities.shouldCall(name))
-        }
-        enqueueOk()
-        repository.getNewestPodcastEpisodes(20)
-        assertRequests(2)
-    }
-
-    // --- another server is unaffected ---
-
-    @Test
-    fun aRecordOfOneServerDoesNotStopTheOtherServer() {
-        enqueueNotImplemented()
-        repository.getPodcastChannels(false, null)
-        waitFor("recorded for srv-a") { !capabilities.shouldCall("getPodcasts") }
-        assertRequests(1)
-
-        active = "srv-b"
-        enqueueOk(""","podcasts":{"channel":[{"id":"c1","title":"Daily","status":"completed"}]}""")
-        val channels = repository.getPodcastChannels(false, null)
-        waitFor("a request for srv-b") { channels.value?.isNotEmpty() == true }
-
-        assertEquals(2, mock.requestCount)
-        assertEquals(listOf("c1"), channels.value!!.map { it.id })
-        // srv-a still waits for its record to expire.
-        active = "srv-a"
-        assertFalse(capabilities.shouldCall("getPodcasts"))
+        assertEquals(Kind.NOT_SUPPORTED, out.single().kind)
+        assertEquals(null, out.single().serverMessage)
+        assertEquals(null, out.single().error)
     }
 
     // --- what records nothing ---
@@ -230,48 +205,38 @@ class PodcastCapabilityTest {
     fun aPlainSubsonicError0RecordsNothingAndTheNextCallIsSent() {
         for (op in reads + actions) {
             val before = mock.requestCount
-            enqueueFailed(0, "A generic error")
-            enqueueOk()
-            val out = mutableListOf<PodcastRepository.Result>()
-            op.run(repository, out)
-            waitFor("${op.name} answered") { mock.requestCount == before + 1 }
-            assertRequests(before + 1)
-
-            assertTrue("${op.name} stays enabled", capabilities.shouldCall(op.name))
-            op.run(repository, mutableListOf())
-            waitFor("${op.name} sent again") { mock.requestCount == before + 2 }
+            repeat(2) {
+                enqueueFailed(0, "A generic error")
+                assertTrue(op.name, end(op).failed)
+            }
+            assertEquals(op.name, before + 2, mock.requestCount)
         }
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
+        nothingRecorded()
     }
 
     @Test
     fun otherHttpErrorsRecordNothing() {
-        // Not 404: the classifier reads a 404 without a Subsonic body as "no such operation" (its own rule).
-        for (status in listOf(400, 403, 500, 503)) {
+        for (status in listOf(400, 403, 404, 500, 503)) {
             mock.enqueue(MockResponse.Builder().code(status).body("nope").build())
-            val out = mutableListOf<PodcastRepository.Result>()
-            repository.deletePodcastEpisode("e1") { out += it }
-            waitFor("answer $status") { out.isNotEmpty() }
-            assertEquals(Kind.HTTP_ERROR, out.single().kind)
-            assertTrue("$status", capabilities.shouldCall("deletePodcastEpisode"))
+            assertEquals("$status", Kind.HTTP_ERROR, end(actions[2]).kind)
         }
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
+        assertEquals(5, mock.requestCount)
+        nothingRecorded()
     }
 
     @Test
     fun aNetworkFailureRecordsNothing() {
-        // OkHttp retries a connection that failed once, so more than one disconnect is queued.
-        repeat(4) { mock.enqueue(MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAtStart).build()) }
-        val out = mutableListOf<PodcastRepository.Result>()
-        repository.createPodcastChannel("https://feed.example/rss") { out += it }
-        val list = repository.getPodcastChannels(false, null)
-        waitFor("the failures") { out.isNotEmpty() }
-
-        assertEquals(Kind.NETWORK_ERROR, out.single().kind)
-        assertEquals(emptyList<PodcastChannel>(), list.value)
-        assertTrue(capabilities.shouldCall("createPodcastChannel"))
-        assertTrue(capabilities.shouldCall("getPodcasts"))
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
+        val offline = OfflineModeState()
+        for (op in reads + actions) {
+            val before = mock.requestCount
+            // OkHttp may retry a connection that failed, so more than one disconnect is queued.
+            repeat(4) { mock.enqueue(MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build()) }
+            assertTrue(op.name, end(op).failed)
+            assertTrue("${op.name} reached the server", mock.requestCount > before)
+            // The failed connection marks the server unreachable for the process: the next operation starts afresh.
+            offline.forgetServer()
+        }
+        nothingRecorded()
     }
 
     // --- servers that support podcasts: nothing changes ---
@@ -280,80 +245,21 @@ class PodcastCapabilityTest {
     fun aSupportingServerIsAskedEveryTime() {
         repeat(3) { i ->
             enqueueOk(""","podcasts":{"channel":[{"id":"c$i","title":"Daily","status":"completed"}]}""")
-            val channels = repository.getPodcastChannels(false, null)
-            waitFor("answer $i") { channels.value?.isNotEmpty() == true }
-            assertEquals(listOf("c$i"), channels.value!!.map { it.id })
+            val channels = end(reads[0])
+            assertEquals(listOf("c$i"), (channels.list!!.value as List<*>).map { (it as com.gesaracino.cithara.subsonic.models.PodcastChannel).id })
         }
         repeat(2) { i ->
             enqueueOk(""","newestPodcasts":{"episode":[{"id":"e$i","title":"Ep","status":"completed"}]}""")
-            val episodes = repository.getNewestPodcastEpisodes(20)
-            waitFor("episodes $i") { episodes.value?.isNotEmpty() == true }
-            assertEquals(listOf("e$i"), episodes.value!!.map { it.id })
+            val episodes = end(reads[1])
+            assertEquals(listOf("e$i"), (episodes.list!!.value as List<*>).map { (it as com.gesaracino.cithara.subsonic.models.PodcastEpisode).id })
         }
         repeat(2) {
             enqueueOk()
-            val out = mutableListOf<PodcastRepository.Result>()
-            repository.downloadPodcastEpisode("e1") { out += it }
-            waitFor("download answer") { out.isNotEmpty() }
-            assertEquals(Kind.OK, out.single().kind)
+            assertEquals(Kind.OK, end(actions[3]).kind)
         }
 
         assertEquals(7, mock.requestCount)
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
-    }
-
-    // --- the record ends ---
-
-    @Test
-    fun theOperationIsSentAgainAfterSevenDays() {
-        enqueueNotImplemented()
-        repository.getPodcastChannels(false, null)
-        waitFor("recorded") { !capabilities.shouldCall("getPodcasts") }
-
-        now += 7 * day - 1
-        repository.getPodcastChannels(false, null)
-        assertRequests(1)
-
-        now += 1
-        enqueueOk()
-        repository.getPodcastChannels(false, null)
-        waitFor("sent again") { mock.requestCount == 2 }
-    }
-
-    @Test
-    fun aRefreshAskedByTheUserTriesAgainAndRecordsAgainIfTheServerStillLacksIt() {
-        enqueueNotImplemented(2)
-        repository.getPodcastChannels(false, null)
-        repository.getNewestPodcastEpisodes(20)
-        waitFor("both recorded") { !capabilities.shouldCall("getPodcasts") && !capabilities.shouldCall("getNewestPodcasts") }
-        assertRequests(2)
-        now += day
-
-        // Pull to refresh: both lists are asked once more.
-        enqueueNotImplemented(2)
-        repository.getPodcastChannels(false, null, true)
-        repository.getNewestPodcastEpisodes(20, true)
-        waitFor("both sent") { mock.requestCount == 4 }
-        waitFor("recorded again") { !capabilities.shouldCall("getPodcasts") && !capabilities.shouldCall("getNewestPodcasts") }
-
-        // The record is new: it holds for 7 days from the refresh.
-        assertEquals(now, store.get("srv-a").unsupportedOperations.getValue("getPodcasts").learntAt)
-        repository.getPodcastChannels(false, null)
-        assertRequests(4)
-    }
-
-    @Test
-    fun aRefreshAskedByTheUserBringsTheListBackWhenTheServerNowAnswers() {
-        enqueueNotImplemented()
-        repository.getPodcastChannels(false, null)
-        waitFor("recorded") { !capabilities.shouldCall("getPodcasts") }
-
-        enqueueOk(""","podcasts":{"channel":[{"id":"c1","title":"Daily","status":"completed"}]}""")
-        val channels = repository.getPodcastChannels(false, null, true)
-        waitFor("the list") { channels.value?.isNotEmpty() == true }
-
-        assertTrue(capabilities.shouldCall("getPodcasts"))
-        assertEquals(2, mock.requestCount)
+        nothingRecorded()
     }
 
     // --- Home asks for the channels once ---

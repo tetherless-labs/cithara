@@ -16,8 +16,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * 6. the genre index
  *
  * The steps are independent: each one catches its own exceptions (an exception counts as
- * `Failed(RemoteError.Malformed)`), and a failure does not skip the next steps, except an `AUTH`
- * failure, which stops the run because every later step would fail the same way.
+ * `Failed(RemoteError.Malformed)`), and a failure does not skip the next steps, except one that asks
+ * for a sign-in ([RemoteError.signInRequired]), which stops the run because every later step would
+ * fail the same way.
  *
  * Everything is a function parameter, so tests run it without Android.
  *
@@ -42,7 +43,7 @@ class LibrarySyncRunner(
      * - [serverId] is not the active server: `SKIPPED_NOT_ACTIVE` (a stale job input after a switch
      *   that the controller has not processed yet)
      * - no `server` row: `SKIPPED_NO_SERVER`
-     * - an `AUTH` failure: `STOPPED_AUTH`, and the remaining steps do not run
+     * - a failure that asks for a sign-in: `STOPPED_AUTH`, and the remaining steps do not run
      * - at the end, `RETRY` if a step failed with a retryable error **or was skipped by the failure
      *   cool-down**, otherwise `SUCCESS`
      *
@@ -71,7 +72,7 @@ class LibrarySyncRunner(
             val outcome = runStep(step)
             outcomes += outcome
             when {
-                outcome is SyncOutcome.Failed && outcome.error.code == AUTH_CODE ->
+                outcome is SyncOutcome.Failed && outcome.error.signInRequired ->
                     return finish(RunResult.STOPPED_AUTH, outcomes)
                 outcome is SyncOutcome.Failed && outcome.error.retryable -> retry = true
                 outcome == SyncOutcome.Skipped(COOLDOWN) -> retry = true
@@ -103,7 +104,6 @@ class LibrarySyncRunner(
 
     private companion object {
         const val TAG = "LibrarySyncRunner"
-        const val AUTH_CODE = "AUTH"
         const val COOLDOWN = "cooldown"
     }
 }

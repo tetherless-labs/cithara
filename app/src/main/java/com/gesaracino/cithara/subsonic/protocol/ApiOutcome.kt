@@ -34,13 +34,6 @@ sealed interface ApiOutcome {
     /** Subsonic error 20 (the client is too old) or 30 (the server is too old). */
     data class VersionMismatch(val code: Int) : ApiOutcome
 
-    /**
-     * The server does not have this operation, however it says so: HTTP 501, HTTP 410 or HTTP 404
-     * without a Subsonic answer (the last two not for media), or one of the error messages in [ApiOutcomeClassifier.DEFAULT_NOT_SUPPORTED]
-     * (never a plain error 0).
-     */
-    data object NotSupported : ApiOutcome
-
     /** Any other Subsonic error, with the code and the message the server gave. */
     data class ServerError(val code: Int, val message: String?) : ApiOutcome
 

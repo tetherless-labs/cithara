@@ -15,7 +15,7 @@ import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode
 import com.gesaracino.cithara.subsonic.models.Podcasts
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.ui.feedback.LegacyActionMessages
@@ -55,7 +55,7 @@ class PodcastChannelPageViewModelTest {
         whenever(subsonic.podcastClient).thenReturn(client)
         return mockStatic(App::class.java).use { app ->
             app.`when`<Subsonic> { App.getSubsonicClientInstance(false) }.thenReturn(subsonic)
-            val capabilities = Capabilities(ServerProfileStore(FakeSharedPreferences()), { "srv" })
+            val capabilities = ServerOperations.forServer("srv", ServerProfileStore(FakeSharedPreferences()))
             val viewModel = PodcastChannelPageViewModel(mock(Application::class.java), PodcastRepository(capabilities), offline, 0L)
             viewModel.podcastChannel = channel
             block(viewModel)
@@ -106,8 +106,9 @@ class PodcastChannelPageViewModelTest {
     }
 
     @Test
-    fun http501IsNotSupported() {
-        assertEquals(listOf(ActionResult.NOT_SUPPORTED), withServer(httpError(501)) { download(it) })
+    fun http501IsAFailure() {
+        assertEquals(listOf(ActionResult.FAILED), withServer(httpError(501)) { download(it) })
+        // Only a server documented to have no podcasts is said not to support them.
         assertEquals(R.string.podcast_channel_not_supported_snackbar, LegacyActionMessages.podcastDownloadTextFor(ActionResult.NOT_SUPPORTED, offline = false))
     }
 
@@ -195,12 +196,14 @@ class PodcastChannelPageViewModelTest {
     }
 
     @Test
-    fun http501IsAnEmptyAnswer() {
-        val state = withServer(httpError(501)) { viewModel ->
-            viewModel.load()
-            stateOf(viewModel)
-        }
+    fun http501AndAnAnswerWithoutTheListAreCouldntUpdateNotNoEpisodes() {
+        for (call in listOf(httpError(501), answer())) {
+            val state = withServer(call) { viewModel ->
+                viewModel.load()
+                stateOf(viewModel)
+            }
 
-        assertEquals(SectionState.EMPTY, state)
+            assertEquals(SectionState.NOTICE_ONLY, state)
+        }
     }
 }

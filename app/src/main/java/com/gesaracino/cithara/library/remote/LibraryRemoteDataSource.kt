@@ -32,6 +32,12 @@ import retrofit2.awaitResponse
 data class ArtistIndex(val artists: List<ArtistID3>, val lastModified: Long?, val emptinessInferred: Boolean = false)
 
 /**
+ * The bookmarks of `getBookmarks` that name an item. [whole] is false when the answer also had entries that name
+ * none: an item missing from [entries] can then still have a bookmark on the server.
+ */
+data class BookmarkList(val entries: List<Bookmark>, val whole: Boolean)
+
+/**
  * Remote side of library sync. It reuses the Subsonic clients through [LibraryApi] and turns
  * every outcome into a [RemoteResult], so callers never see network or parsing exceptions.
  * Coroutine cancellation is not an outcome: it propagates, and cancels the underlying [Call].
@@ -39,19 +45,24 @@ data class ArtistIndex(val artists: List<ArtistID3>, val lastModified: Long?, va
 class LibraryRemoteDataSource(private val api: LibraryApi) {
 
     /**
-     * The server's bookmarks, judged one by one. An entry without an entry id is ignored on its own. An entry at
-     * position 0, or without `position` (Navidrome omits it at 0), is a valid bookmark and stays in the result: it
-     * is present on the server, which the deletion outbox needs to know. It is never a resume point, so the code that
-     * builds resume points skips it ([BookmarkSynchronizer]). A missing `bookmarks` wrapper is still malformed.
+     * The server's bookmarks, judged one by one. An entry without an entry id is left out, and the list is then not
+     * [BookmarkList.whole]. A list with entries of which none has an id says nothing about the bookmarks: it is
+     * [RemoteError.Malformed], like a missing `bookmarks` wrapper or a list sent as `null`. An entry at position 0,
+     * or without `position` (Navidrome omits it at 0), is a valid bookmark and stays in the result: it is present on
+     * the server, which the deletion outbox needs to know. It is never a resume point, so the code that builds resume
+     * points skips it ([BookmarkSynchronizer]).
      */
-    suspend fun getBookmarks(): RemoteResult<List<Bookmark>> =
-        execute({ api.bookmarks() }, requireUncached = true, classifyUnsupported = true) {
+    suspend fun getBookmarks(): RemoteResult<BookmarkList> =
+        execute({ api.bookmarks() }, requireUncached = true) {
             val wrapper = it.bookmarks
-            if (wrapper == null) RemoteResult.Failure(RemoteError.Malformed)
-            else RemoteResult.Success(wrapper.bookmarks.orEmpty().filter { item ->
-                val bookmark: Bookmark? = item
-                !bookmark?.entry?.id.isNullOrBlank()
-            })
+            // Gson can leave a null entry in the list and a null id in an entry.
+            val listed: List<Bookmark?> = wrapper?.bookmarks.orEmpty()
+            if (wrapper == null || noneHasAnId(listed) { bookmark -> bookmark.entry?.id as String? }) {
+                RemoteResult.Failure(RemoteError.Malformed)
+            } else {
+                val usable = listed.filterNotNull().filter { bookmark -> !(bookmark.entry?.id as String?).isNullOrBlank() }
+                RemoteResult.Success(BookmarkList(usable, whole = usable.size == listed.size))
+            }
         }
 
     suspend fun createBookmark(id: String, position: Long): RemoteResult<Unit> =
@@ -235,10 +246,10 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
      * refusal remains a classified failure for optional-operation UI handling.
      */
     suspend fun getGenres(): RemoteResult<List<Genre>> =
-        execute({ api.genresForSync() }, classifyUnsupported = true) { response ->
+        execute({ api.genresForSync() }) { response ->
             // Legacy optional-operation behavior treats an `ok` envelope with no genres payload
             // as unavailable: keep saved rows, but never count it as a successful sync.
-            val wrapper = response.genres ?: return@execute RemoteResult.Failure(RemoteError.UnsupportedOperation)
+            val wrapper = response.genres ?: return@execute RemoteResult.Failure(RemoteError.Malformed)
             val rawGenres = wrapper.genres.orEmpty()
             val genres = rawGenres.filterNotNull()
             if (wrapper.sentAsNull("genre") || genres.size != rawGenres.size ||
@@ -277,7 +288,8 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
      * 2. `IOException` from the request: [RemoteError.Network].
      * 3. Any other exception from the request (for example a Gson parse error): [RemoteError.Malformed].
      * 4. `raw().networkResponse == null`: [RemoteError.NotNetworkFresh].
-     * 5. Non-2xx status: [RemoteError.Http].
+     * 5. Non-2xx status: [RemoteError.Http]; but under 401 and 403 a Subsonic code with a documented meaning in the
+     *    body says more than the status: [RemoteError.Subsonic]. The body is the one already received.
      * 6. Null body or `subsonicResponse`: [RemoteError.Malformed].
      * 7. `status != ok`: [RemoteError.Subsonic].
      * 8. [extract].
@@ -287,7 +299,6 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
      */
     private suspend fun <T> execute(
         createCall: () -> Call<ApiResponse>,
-        classifyUnsupported: Boolean = false,
         requireUncached: Boolean = false,
         extract: (SubsonicResponse) -> RemoteResult<T>,
     ): RemoteResult<T> {
@@ -307,10 +318,9 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
             return failure(RemoteError.NotNetworkFresh)
         }
         if (!response.isSuccessful) {
-            if (classifyUnsupported && ApiOutcomeClassifier.DEFAULT.classify(response) is ApiOutcome.NotSupported) {
-                return failure(RemoteError.UnsupportedOperation)
-            }
-            return failure(RemoteError.Http(response.code()))
+            val status = response.code()
+            val code = if (status == 401 || status == 403) subsonicCode(ApiOutcomeClassifier.DEFAULT.classify(response)) else null
+            return failure(if (code != null) RemoteError.Subsonic(code) else RemoteError.Http(status))
         }
         // The Kotlin type is non-null, but Gson can still store null for an explicit JSON null.
         val subsonicResponse: SubsonicResponse? = response.body()?.subsonicResponse
@@ -318,13 +328,22 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
             return failure(RemoteError.Malformed)
         }
         if (subsonicResponse.status != ResponseStatus.OK) {
-            val error = RemoteError.Subsonic(subsonicResponse.error?.code)
-            if (classifyUnsupported && ApiOutcomeClassifier.DEFAULT.classify(response) is ApiOutcome.NotSupported) {
-                return failure(RemoteError.UnsupportedOperation)
-            }
-            return failure(error)
+            return failure(RemoteError.Subsonic(subsonicResponse.error?.code))
         }
         return extract(subsonicResponse)
+    }
+
+    /** The Subsonic code that decided [outcome] of a failed status, or null when the status did. */
+    private fun subsonicCode(outcome: ApiOutcome): Int? = when (outcome) {
+        ApiOutcome.WrongCredentials -> 40
+        is ApiOutcome.MethodRefused -> outcome.code
+        is ApiOutcome.AuthConflict -> outcome.code
+        ApiOutcome.NotAuthorized -> 50
+        ApiOutcome.NotFound -> 70
+        ApiOutcome.MissingParameter -> 10
+        is ApiOutcome.VersionMismatch -> outcome.code
+        is ApiOutcome.ServerError -> outcome.code
+        else -> null
     }
 
     private fun failure(error: RemoteError): RemoteResult.Failure {

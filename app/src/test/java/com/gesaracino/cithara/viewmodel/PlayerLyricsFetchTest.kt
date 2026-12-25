@@ -41,8 +41,7 @@ class PlayerLyricsFetchTest {
     }
 
     @Test
-    fun aNotSupportedExtensionAnswerAndAnEmptyFallbackIsNoLyrics() {
-        // 404/501 is reported as "not failed" by the repository: an answer with nothing.
+    fun anExtensionAnswerThatIsNoFailureAndAnEmptyFallbackIsNoLyrics() {
         run(primary = null to false, plain = null to false)
         assertEquals(listOf(LyricsAnswer.EMPTY), answers)
     }

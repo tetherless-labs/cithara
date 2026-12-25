@@ -51,24 +51,22 @@ class LoadOutcomeTest {
 
     @Test
     fun theLyricsRequestJudgesTheHttpStatusOnly() {
-        // COR-07: 501 and 404 are not failures, 500 is, and a 200 with any envelope (error 70 included) is an answer.
+        // Every HTTP error is a failure, a missing route included; a 200 with any envelope (error 70 included) is an answer.
         val body = "".toResponseBody("application/json".toMediaType())
-        assertFalse(LoadOutcome.isHttpFailureUnlessNotSupported(Response.error<ApiResponse>(501, body), null))
-        assertFalse(LoadOutcome.isHttpFailureUnlessNotSupported(Response.error<ApiResponse>(404, body), null))
-        assertTrue(LoadOutcome.isHttpFailureUnlessNotSupported(Response.error<ApiResponse>(500, body), null))
-        assertTrue(LoadOutcome.isHttpFailureUnlessNotSupported(null, IOException("offline")))
-        assertFalse(LoadOutcome.isHttpFailureUnlessNotSupported(ok(), null))
-        assertFalse(LoadOutcome.isHttpFailureUnlessNotSupported(ok(ResponseStatus.FAILED), null)) // error 70 envelope
+        for (status in listOf(404, 410, 500, 501)) {
+            assertTrue("$status", LoadOutcome.isHttpFailure(Response.error<ApiResponse>(status, body), null))
+        }
+        assertTrue(LoadOutcome.isHttpFailure(null, IOException("offline")))
+        assertFalse(LoadOutcome.isHttpFailure(ok(), null))
+        assertFalse(LoadOutcome.isHttpFailure(ok(ResponseStatus.FAILED), null)) // error 70 envelope
     }
 
     @Test
-    fun aServerWithoutTheOperationIsNotAFailureButA500Is() {
-        // COR-07: getLyricsBySongId answered 501 (or 404): an answer with nothing, not a failure.
+    fun aMissingRouteIsAFailureAsAServerErrorIs() {
         val body = "".toResponseBody("application/json".toMediaType())
-        assertFalse(LoadOutcome.isFailureUnlessNotSupported(Response.error<ApiResponse>(501, body), null))
-        assertFalse(LoadOutcome.isFailureUnlessNotSupported(Response.error<ApiResponse>(404, body), null))
-        assertTrue(LoadOutcome.isFailureUnlessNotSupported(Response.error<ApiResponse>(500, body), null))
-        assertTrue(LoadOutcome.isFailureUnlessNotSupported(null, IOException("offline")))
+        for (status in listOf(404, 410, 500, 501)) {
+            assertTrue("$status", LoadOutcome.isFailure(Response.error<ApiResponse>(status, body), null))
+        }
     }
 
     @Test

@@ -30,8 +30,8 @@ import javax.net.ssl.SSLHandshakeException
 
 /**
  * ARCH-003: every answer, API or media, gives exactly one [ApiOutcome]. The bodies are made up
- * (no real server, address or credential). Covers SUB-ERR-001 and SUB-ERR-003; the not-supported
- * rows are replayed against recorded answers by PROTO-001.
+ * (no real server, address or credential). Covers SUB-ERR-001 and SUB-ERR-003; recorded answers of the
+ * five servers are replayed by [UnsupportedOperationContractTest].
  */
 @RunWith(Enclosed::class)
 class ApiOutcomeClassifierTest {
@@ -108,19 +108,19 @@ class ApiOutcomeClassifierTest {
                 row("401 with error 40", 401, failedJson(40, "Wrong username or password"), "application/json", ApiOutcome.WrongCredentials),
                 row("403 without envelope", 403, "Forbidden", "text/plain", ApiOutcome.Http(403)),
                 row("403 with error 50", 403, failedJson(50, null), "application/json", ApiOutcome.NotAuthorized),
-                row("404 empty body", 404, NONE, "text/plain", ApiOutcome.NotSupported),
-                row("404 plain text", 404, "404 page not found", "text/plain; charset=utf-8", ApiOutcome.NotSupported),
-                row("404 html page", 404, "<html><body>Not Found</body></html>", "text/html", ApiOutcome.NotSupported),
-                row("404 json that is not a Subsonic answer", 404, """{"timestamp":"2026-01-01","status":404,"error":"Not Found"}""", "application/json", ApiOutcome.NotSupported),
+                row("404 empty body", 404, NONE, "text/plain", ApiOutcome.Http(404)),
+                row("404 plain text", 404, "404 page not found", "text/plain; charset=utf-8", ApiOutcome.Http(404)),
+                row("404 html page", 404, "<html><body>Not Found</body></html>", "text/html", ApiOutcome.Http(404)),
+                row("404 json that is not a Subsonic answer", 404, """{"timestamp":"2026-01-01","status":404,"error":"Not Found"}""", "application/json", ApiOutcome.Http(404)),
                 row("404 with error 70", 404, failedJson(70, "Album not found"), "application/json", ApiOutcome.NotFound),
-                row("404 with error 70 view not found", 404, failedJson(70, "view not found"), "application/json", ApiOutcome.NotSupported),
+                row("404 with error 70 view not found", 404, failedJson(70, "view not found"), "application/json", ApiOutcome.NotFound),
                 row("404 with plain error 0", 404, failedJson(0, "Something went wrong"), "application/json", ApiOutcome.Http(404)),
                 row("404 with a failed answer without a code", 404, """{"subsonic-response":{"status":"failed"}}""", "application/json", ApiOutcome.Http(404)),
                 // PROTO-001: Navidrome answers HTTP 410 text/plain to the operations it will never implement
-                // (navidrome-0.64.2/getVideos/unsupported-video.json): the operation is not there, for good.
-                row("410 plain text", 410, "This endpoint will not be implemented", "text/plain; charset=utf-8", ApiOutcome.NotSupported),
-                row("410 empty", 410, NONE, "text/plain", ApiOutcome.NotSupported),
-                row("410 html page", 410, "<html><body>Gone</body></html>", "text/html", ApiOutcome.NotSupported),
+                // (navidrome-0.64.2/getVideos/unsupported-video.json): a status like any other, not remembered.
+                row("410 plain text", 410, "This endpoint will not be implemented", "text/plain; charset=utf-8", ApiOutcome.Http(410)),
+                row("410 empty", 410, NONE, "text/plain", ApiOutcome.Http(410)),
+                row("410 html page", 410, "<html><body>Gone</body></html>", "text/html", ApiOutcome.Http(410)),
                 row("410 with error 70", 410, failedJson(70, "Album not found"), "application/json", ApiOutcome.NotFound),
                 row("410 with plain error 0", 410, failedJson(0, "Something went wrong"), "application/json", ApiOutcome.Http(410)),
                 row("429 plain text", 429, "Too Many Requests", "text/plain", ApiOutcome.Http(429)),
@@ -128,9 +128,10 @@ class ApiOutcomeClassifierTest {
                 row("500 empty", 500, NONE, "text/plain", ApiOutcome.Http(500)),
                 row("500 html", 500, "<html>Internal Server Error</html>", "text/html", ApiOutcome.Http(500)),
                 row("500 with error 70", 500, failedJson(70, "Gone"), "application/json", ApiOutcome.NotFound),
-                row("501 plain text", 501, "This endpoint is not implemented, but may be in future releases", "text/plain", ApiOutcome.NotSupported),
-                row("501 empty", 501, NONE, "text/plain", ApiOutcome.NotSupported),
-                row("501 with a Subsonic answer", 501, failedJson(0, "x"), "application/json", ApiOutcome.NotSupported),
+                row("501 plain text", 501, "This endpoint is not implemented, but may be in future releases", "text/plain", ApiOutcome.Http(501)),
+                row("501 empty", 501, NONE, "text/plain", ApiOutcome.Http(501)),
+                row("501 with plain error 0", 501, failedJson(0, "x"), "application/json", ApiOutcome.Http(501)),
+                row("501 with error 50", 501, failedJson(50, null), "application/json", ApiOutcome.NotAuthorized),
                 row("502", 502, "<html>Bad Gateway</html>", "text/html", ApiOutcome.Http(502)),
                 row("504 a server sent (no only-if-cached request)", 504, NONE, "text/plain", ApiOutcome.Http(504)),
             )
@@ -170,7 +171,7 @@ class ApiOutcomeClassifierTest {
                 row("XML error as text/xml", 200, "text/xml;charset=UTF-8", failedXml(70, "Song not found").toByteArray(), ApiOutcome.NotFound),
                 row("XML error as audio/mpeg", 200, "audio/mpeg", failedXml(10, "Required parameter is missing.").toByteArray(), ApiOutcome.MissingParameter),
                 row("XML error with a byte order mark and white space", 200, "text/xml", BOM + "\n  ".toByteArray() + failedXml(50, null).toByteArray(), ApiOutcome.NotAuthorized),
-                row("error 0 not implemented in media bytes", 200, "text/xml", failedXml(0, "Not implemented").toByteArray(), ApiOutcome.NotSupported),
+                row("error 0 not implemented in media bytes", 200, "text/xml", failedXml(0, "Not implemented").toByteArray(), ApiOutcome.ServerError(0, "Not implemented")),
                 row("plain error 0 in media bytes", 200, "text/xml", failedXml(0, "type of id does not contain audio").toByteArray(), ApiOutcome.ServerError(0, "type of id does not contain audio")),
                 row("failed answer without a code", 200, "text/xml", """<subsonic-response status="failed"></subsonic-response>""".toByteArray(), ApiOutcome.Malformed),
                 row("empty body", 200, "audio/mpeg", NONE, ApiOutcome.Malformed),
@@ -187,8 +188,8 @@ class ApiOutcomeClassifierTest {
                 row("416 empty", 416, null, NONE, ApiOutcome.Http(416)),
                 row("429 with plain error 0", 429, "application/json", failedJson(0, "busy").toByteArray(), ApiOutcome.Http(429)),
                 row("500 html", 500, "text/html", "<html>oops</html>".toByteArray(), ApiOutcome.Http(500)),
-                row("501", 501, "text/plain", "This endpoint is not implemented".toByteArray(), ApiOutcome.NotSupported),
-                // A 410 on a media request is a gone item, not a missing operation (the 410 rule is for API calls).
+                row("501", 501, "text/plain", "This endpoint is not implemented".toByteArray(), ApiOutcome.Http(501)),
+                // A 410 on a media request is a gone item.
                 row("410 plain text (the item is gone)", 410, "text/plain", "This endpoint will not be implemented".toByteArray(), ApiOutcome.Http(410)),
                 row("410 empty", 410, null, NONE, ApiOutcome.Http(410)),
             )
@@ -197,9 +198,12 @@ class ApiOutcomeClassifierTest {
         }
     }
 
-    /** The shapes in which the five servers say "not supported", and the errors that look like them and are not. */
+    /**
+     * The wordings in which servers say they lack an operation are plain errors: error 0 is "something went wrong",
+     * whatever it says, and Gonic's "view not found" is error 70. No message changes the outcome.
+     */
     @RunWith(Parameterized::class)
-    class NotSupportedShapes(private val name: String, private val code: Int, private val message: String?, private val expected: ApiOutcome) {
+    class ErrorWordings(private val name: String, private val code: Int, private val message: String, private val expected: ApiOutcome) {
         @Test
         fun apiAnswer() {
             assertEquals(name, expected, classifier.classify(success(failedJson(code, message))))
@@ -211,44 +215,19 @@ class ApiOutcomeClassifierTest {
         }
 
         companion object {
-            private val SUPPORTED = ApiOutcome.NotSupported
-
             @JvmStatic
             @Parameterized.Parameters(name = "{0}")
             fun rows(): List<Array<Any?>> = listOf(
-                // The shapes (HTTP 501 and 404 are in ErrorStatuses and in the rule table test).
-                row("LMS Not implemented", 0, "Not implemented", SUPPORTED),
-                row("LMS Unknown API method", 0, "Unknown API method", SUPPORTED),
-                row("Nextcloud Music Requested action", 0, "Requested action deletePodcastEpisode is not supported", SUPPORTED),
-                row("Ampache Error creating response.", 0, "Error creating response.", SUPPORTED),
-                row("Gonic view not found", 70, "view not found", SUPPORTED),
-                // Matching is on the whole message, trimmed, ignoring case.
-                row("upper case", 0, "NOT IMPLEMENTED", SUPPORTED),
-                row("padded", 0, "  Unknown API method \n", SUPPORTED),
-                row("final full stop", 0, "Not implemented.", SUPPORTED),
-                row("Requested action in lower case", 0, "requested action getShares is not supported", SUPPORTED),
-                row("view not found in capitals", 70, "View Not Found", SUPPORTED),
-                row("Error creating response without the full stop", 0, "Error creating response", SUPPORTED),
-                // A plain error 0 is not "not supported", and neither is a message that only looks like one.
-                row("plain error 0", 0, "Something went wrong", ApiOutcome.ServerError(0, "Something went wrong")),
-                row("error 0 without a message", 0, null, ApiOutcome.ServerError(0, null)),
-                row("error 0 with an empty message", 0, "", ApiOutcome.ServerError(0, "")),
-                row("longer message that starts alike", 0, "Not implemented yet", ApiOutcome.ServerError(0, "Not implemented yet")),
-                row("Nextcloud id of another type", 0, "id of type pl not supported", ApiOutcome.ServerError(0, "id of type pl not supported")),
-                row("Nextcloud malformed id", 0, "Unexpected ID format: x", ApiOutcome.ServerError(0, "Unexpected ID format: x")),
-                row("Gonic id that is not audio", 0, "type of id does not contain audio", ApiOutcome.ServerError(0, "type of id does not contain audio")),
-                row("LMS login throttled", 0, "Login throttled, too many attempts", ApiOutcome.ServerError(0, "Login throttled, too many attempts")),
-                row("LMS bad value", 0, "Parameter 'size': bad value (max is 1000)", ApiOutcome.ServerError(0, "Parameter 'size': bad value (max is 1000)")),
-                row("Navidrome internal error", 0, "Internal Server Error: boom", ApiOutcome.ServerError(0, "Internal Server Error: boom")),
-                row("Requested action without the ending", 0, "Requested action getShares", ApiOutcome.ServerError(0, "Requested action getShares")),
-                row("a real missing item is 70", 70, "Album not found", ApiOutcome.NotFound),
-                row("error 70 without a message", 70, null, ApiOutcome.NotFound),
-                row("view not found under error 0 is not Gonic's shape", 0, "view not found", ApiOutcome.ServerError(0, "view not found")),
-                row("Not implemented under another code", 50, "Not implemented", ApiOutcome.NotAuthorized),
-                row("view not found under another code", 10, "view not found", ApiOutcome.MissingParameter),
+                row("LMS Not implemented", 0, "Not implemented"),
+                row("LMS Unknown API method", 0, "Unknown API method"),
+                row("Nextcloud Music Requested action", 0, "Requested action deletePodcastEpisode is not supported"),
+                row("Ampache Error creating response.", 0, "Error creating response."),
+                arrayOf("Gonic view not found", 70, "view not found", ApiOutcome.NotFound),
+                arrayOf("Not implemented under another code", 50, "Not implemented", ApiOutcome.NotAuthorized),
             )
 
-            private fun row(name: String, code: Int, message: String?, expected: ApiOutcome): Array<Any?> = arrayOf(name, code, message, expected)
+            private fun row(name: String, code: Int, message: String): Array<Any?> =
+                arrayOf(name, code, message, ApiOutcome.ServerError(code, message))
         }
     }
 
@@ -431,45 +410,6 @@ class ApiOutcomeClassifierTest {
         }
     }
 
-    class Rules {
-        @Test
-        fun everyRowNamesItsServerAndItsEvidence() {
-            val rows = ApiOutcomeClassifier.DEFAULT_NOT_SUPPORTED
-            assertEquals(8, rows.size)
-            for (row in rows) {
-                assertTrue(row.toString(), row.server in setOf("LMS", "Navidrome", "Gonic", "Ampache", "Nextcloud Music"))
-                assertTrue(row.toString(), row.evidence.startsWith("docs/api/evidence/server-") && "line" in row.evidence)
-            }
-            assertEquals(setOf("LMS", "Navidrome", "Gonic", "Ampache", "Nextcloud Music"), rows.map { it.server }.toSet())
-        }
-
-        @Test
-        fun theRulesAreData() {
-            // PROTO-001 can add or change a row without touching the classifier.
-            val extra = NotSupportedRule(
-                server = "Test server",
-                evidence = "docs/api/evidence/server-test.md line 1",
-                shape = NotSupportedRule.ErrorMessage(0, Regex("no such thing", RegexOption.IGNORE_CASE)),
-            )
-            val custom = ApiOutcomeClassifier(ApiOutcomeClassifier.DEFAULT_NOT_SUPPORTED + extra)
-            assertEquals(ApiOutcome.NotSupported, custom.forSubsonicError(0, "No such thing"))
-            assertEquals(ApiOutcome.ServerError(0, "No such thing"), classifier.forSubsonicError(0, "No such thing"))
-            assertEquals(ApiOutcome.ServerError(0, "Not implemented"), ApiOutcomeClassifier(emptyList()).forSubsonicError(0, "Not implemented"))
-        }
-
-        @Test
-        fun theTwoHttpRowsDifferOnMedia() {
-            // 404 without a Subsonic answer means "no such operation" for an API call, "no such item" for media.
-            val html = "<html>Not Found</html>"
-            assertEquals(ApiOutcome.NotSupported, classifier.classify(Response.error(404, html.toResponseBody("text/html".toMediaType()))))
-            assertEquals(ApiOutcome.Http(404), classifier.classifyMedia(404, "text/html", html.toByteArray()))
-            // Same for 410 (PROTO-001): "will not be implemented" for an API call, a gone item for media.
-            assertEquals(ApiOutcome.NotSupported, classifier.classify(Response.error(410, "gone".toResponseBody("text/plain".toMediaType()))))
-            assertEquals(ApiOutcome.Http(410), classifier.classifyMedia(410, "text/plain", "gone".toByteArray()))
-            // 501 means "not implemented" on both.
-            assertEquals(ApiOutcome.NotSupported, classifier.classifyMedia(501, null, ByteArray(0)))
-        }
-    }
 }
 
 // Helpers shared by the nested classes. Top level, not a companion: Enclosed runs every nested class, and a companion has no tests.

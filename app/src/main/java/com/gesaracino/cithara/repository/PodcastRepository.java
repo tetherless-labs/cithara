@@ -9,11 +9,13 @@ import androidx.annotation.Nullable;
 import androidx.lifecycle.MutableLiveData;
 
 import com.gesaracino.cithara.App;
+import com.gesaracino.cithara.subsonic.models.Podcasts;
+import com.gesaracino.cithara.subsonic.models.NewestPodcasts;
+import com.gesaracino.cithara.subsonic.capability.ServerOperations;
+import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
-import com.gesaracino.cithara.subsonic.profile.Capabilities;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,70 +28,58 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Podcast calls. A server that answered "not supported" to an operation (Navidrome: HTTP 501) is not
- * asked for it again until the record expires ({@link Capabilities}, EXT-003): a list call then
- * returns the empty list a failed call gives, an action reports {@link Result.Kind#NOT_SUPPORTED}, and
- * no request is sent. The screens do not change; only the repeated requests stop.
+ * Podcast calls. A server whose API version or documentation says it has no such operation is not asked
+ * ({@link OperationCapabilities}): a list call then returns the empty list and an action reports
+ * {@link Result.Kind#NOT_SUPPORTED}. No answer of a server is ever read, or remembered, as "not supported".
+ * A list is one only when an ok answer holds it: without the container, or with the list sent as
+ * {@code null}, the load failed, and {@code {}} is the empty list.
  */
 public class PodcastRepository {
     private static final String TAG = "PodcastRepository";
 
-    // The operation names as they go on the wire, the keys of the capability records.
-    private static final String OP_GET_PODCASTS = "getPodcasts";
-    private static final String OP_GET_NEWEST_PODCASTS = "getNewestPodcasts";
-    private static final String OP_CREATE_PODCAST_CHANNEL = "createPodcastChannel";
-    private static final String OP_DELETE_PODCAST_CHANNEL = "deletePodcastChannel";
-    private static final String OP_DELETE_PODCAST_EPISODE = "deletePodcastEpisode";
-    private static final String OP_DOWNLOAD_PODCAST_EPISODE = "downloadPodcastEpisode";
+    // The operation names as they go on the wire.
+    private static final String OP_GET_PODCASTS = ServerOperations.GET_PODCASTS;
+    private static final String OP_GET_NEWEST_PODCASTS = ServerOperations.GET_NEWEST_PODCASTS;
+    private static final String OP_CREATE_PODCAST_CHANNEL = ServerOperations.CREATE_PODCAST_CHANNEL;
+    private static final String OP_DELETE_PODCAST_CHANNEL = ServerOperations.DELETE_PODCAST_CHANNEL;
+    private static final String OP_DELETE_PODCAST_EPISODE = ServerOperations.DELETE_PODCAST_EPISODE;
+    private static final String OP_DOWNLOAD_PODCAST_EPISODE = ServerOperations.DOWNLOAD_PODCAST_EPISODE;
 
-    private final Capabilities capabilities;
+    private final OperationCapabilities capabilities;
 
     public PodcastRepository() {
-        this(new Capabilities());
+        this(ServerOperations.forActiveServer());
     }
 
-    public PodcastRepository(@NonNull Capabilities capabilities) {
+    public PodcastRepository(@NonNull OperationCapabilities capabilities) {
         this.capabilities = capabilities;
     }
 
     public MutableLiveData<List<PodcastChannel>> getPodcastChannels(boolean includeEpisodes, String channelId) {
-        return getPodcastChannels(includeEpisodes, channelId, false);
-    }
-
-    /**
-     * [retryIfNotSupported]: the user asked for a refresh, so a record that the server does not
-     * support this operation is dropped and the request is sent (a transient 501 from a proxy must
-     * not hide podcasts for 7 days).
-     */
-    public MutableLiveData<List<PodcastChannel>> getPodcastChannels(boolean includeEpisodes, String channelId, boolean retryIfNotSupported) {
-        return podcastChannels(includeEpisodes, channelId, retryIfNotSupported, new ArrayList<>(), null);
+        return podcastChannels(includeEpisodes, channelId, new ArrayList<>(), null);
     }
 
     /**
      * The reporting variant for the Podcast tab and the catalogue (OUX-2.06): the list starts at null and is set
-     * only by an answer; [onOutcome], when not null, gets once, on the main thread, whether the request failed
-     * ({@code true}: no network, an HTTP error, a status other than ok) or the server answered ({@code false}).
-     * A server that does not have the operation (HTTP 501, or a record of it) answered with nothing: the list is
-     * empty and the outcome is {@code false}, as {@link LoadOutcome#isFailureUnlessNotSupported} says. The list
-     * is set before the outcome is reported.
+     * only by a usable list; [onOutcome], when not null, gets once, on the main thread, whether there was none
+     * ({@code true}: no network, an HTTP error, a status other than ok, no list in the answer) or there was one
+     * ({@code false}). A {@link ListOutcome} also learns whether the server answered. The list is set before the
+     * outcome is reported.
      */
     public MutableLiveData<List<PodcastChannel>> getPodcastChannels(@Nullable Consumer<Boolean> onOutcome) {
-        return getPodcastChannels(false, null, false, onOutcome);
+        return getPodcastChannels(false, null, onOutcome);
     }
 
     /** The reporting variant with all its parameters (the channel page asks for one channel with its episodes). */
-    public MutableLiveData<List<PodcastChannel>> getPodcastChannels(boolean includeEpisodes, String channelId, boolean retryIfNotSupported, @Nullable Consumer<Boolean> onOutcome) {
-        return podcastChannels(includeEpisodes, channelId, retryIfNotSupported, null, onOutcome);
+    public MutableLiveData<List<PodcastChannel>> getPodcastChannels(boolean includeEpisodes, String channelId, @Nullable Consumer<Boolean> onOutcome) {
+        return podcastChannels(includeEpisodes, channelId, null, onOutcome);
     }
 
-    private MutableLiveData<List<PodcastChannel>> podcastChannels(boolean includeEpisodes, String channelId, boolean retryIfNotSupported,
+    private MutableLiveData<List<PodcastChannel>> podcastChannels(boolean includeEpisodes, String channelId,
                                                                  @Nullable List<PodcastChannel> initial, @Nullable Consumer<Boolean> onOutcome) {
         MutableLiveData<List<PodcastChannel>> livePodcastChannel = new MutableLiveData<>(initial);
 
-        if (retryIfNotSupported) {
-            capabilities.forget(OP_GET_PODCASTS);
-        }
-        if (!capabilities.shouldCall(OP_GET_PODCASTS)) {
+        if (!capabilities.allows(OP_GET_PODCASTS)) {
             livePodcastChannel.setValue(new ArrayList<>());
             LoadOutcome.report(onOutcome, false);
             return livePodcastChannel;
@@ -101,25 +91,22 @@ public class PodcastRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        capabilities.record(OP_GET_PODCASTS, ApiOutcomeClassifier.Companion.getDEFAULT().classify(response));
-                        boolean failed = LoadOutcome.isFailureUnlessNotSupported(response, null);
-                        if (!failed) {
-                            // An ok answer without a list is the server's empty list; so is "not supported".
-                            List<PodcastChannel> channels = null;
-                            if (!LoadOutcome.isFailure(response, null) && response.body().getSubsonicResponse().getPodcasts() != null) {
-                                channels = response.body().getSubsonicResponse().getPodcasts().getChannels();
-                            }
-                            boolean noChannels = channels == null || channels.isEmpty();
-                            // The channel page asks for the episodes of one channel: a cached channel without any is as empty.
-                            boolean noEpisodes = includeEpisodes && !noChannels && !anyEpisode(channels);
-                            if (onOutcome != null && (noChannels || noEpisodes) && LoadOutcome.isFromHttpCache(response)) {
-                                // An empty list from the HTTP cache is not the server's answer: no list, no "known empty".
-                                LoadOutcome.report(onOutcome, true);
-                                return;
-                            }
-                            livePodcastChannel.setValue(channels != null ? channels : new ArrayList<>());
+                        Podcasts container = LoadOutcome.isFailure(response, null) ? null : response.body().getSubsonicResponse().getPodcasts();
+                        if (container == null || container.sentAsNull("channel") || (includeEpisodes && episodesSentAsNull(container.getChannels()))) {
+                            ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
+                            return;
                         }
-                        LoadOutcome.report(onOutcome, failed);
+                        List<PodcastChannel> channels = container.getChannels();
+                        boolean noChannels = channels == null || channels.isEmpty();
+                        // The channel page asks for the episodes of one channel: a cached channel without any is as empty.
+                        boolean noEpisodes = includeEpisodes && !noChannels && !anyEpisode(channels);
+                        if (onOutcome != null && (noChannels || noEpisodes) && LoadOutcome.isFromHttpCache(response)) {
+                            // An empty list from the HTTP cache is not the server's answer: no list, no "known empty".
+                            ListOutcome.report(onOutcome, ListAnswer.NONE);
+                            return;
+                        }
+                        livePodcastChannel.setValue(channels != null ? channels : new ArrayList<>());
+                        LoadOutcome.report(onOutcome, false);
                     }
 
                     @Override
@@ -131,48 +118,47 @@ public class PodcastRepository {
         return livePodcastChannel;
     }
 
+    private static boolean episodesSentAsNull(@Nullable List<PodcastChannel> channels) {
+        if (channels == null) return false;
+        for (PodcastChannel channel : channels) {
+            if (channel != null && channel.sentAsNull("episode")) return true;
+        }
+        return false;
+    }
+
     /**
      * Network-only refresh, scoped to the captured server and epoch (it also serves the pull and a confirmed
      * queued change). [onOutcome] is reported as in {@link #getPodcastChannels(Consumer)}; the list is delivered
-     * before it. [retryIfNotSupported]: the user asked, so a record that the server does not have the operation
-     * is dropped first.
+     * before it.
      */
-    public androidx.lifecycle.LiveData<List<PodcastChannel>> getPodcastChannelsFresh(boolean retryIfNotSupported, @Nullable Consumer<Boolean> onOutcome) {
-        return com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.refreshChannels(retryIfNotSupported, false, null, onOutcome);
+    public androidx.lifecycle.LiveData<List<PodcastChannel>> getPodcastChannelsFresh(@Nullable Consumer<Boolean> onOutcome) {
+        return com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.refreshChannels(false, null, onOutcome);
     }
 
     /** One channel with its episodes, network-only, as {@link #getPodcastChannelsFresh}. */
     public androidx.lifecycle.LiveData<List<PodcastChannel>> getPodcastChannelWithEpisodesFresh(String channelId, @Nullable Consumer<Boolean> onOutcome) {
-        return com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.refreshChannels(false, true, channelId, onOutcome);
+        return com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.refreshChannels(true, channelId, onOutcome);
     }
 
     /** The newest episodes, network-only, as {@link #getPodcastChannelsFresh}. */
-    public androidx.lifecycle.LiveData<List<PodcastEpisode>> getNewestPodcastEpisodesFresh(boolean retryIfNotSupported, @Nullable Consumer<Boolean> onOutcome) {
-        return com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.refreshNewest(retryIfNotSupported, onOutcome);
+    public androidx.lifecycle.LiveData<List<PodcastEpisode>> getNewestPodcastEpisodesFresh(@Nullable Consumer<Boolean> onOutcome) {
+        return com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.refreshNewest(onOutcome);
     }
 
     public MutableLiveData<List<PodcastEpisode>> getNewestPodcastEpisodes(int count) {
-        return getNewestPodcastEpisodes(count, false);
-    }
-
-    /** [retryIfNotSupported]: as in {@link #getPodcastChannels(boolean, String, boolean)}. */
-    public MutableLiveData<List<PodcastEpisode>> getNewestPodcastEpisodes(int count, boolean retryIfNotSupported) {
-        return newestPodcastEpisodes(count, retryIfNotSupported, new ArrayList<>(), null);
+        return newestPodcastEpisodes(count, new ArrayList<>(), null);
     }
 
     /** The reporting variant, as {@link #getPodcastChannels(Consumer)}: starts at null, reports one outcome. */
     public MutableLiveData<List<PodcastEpisode>> getNewestPodcastEpisodes(int count, @Nullable Consumer<Boolean> onOutcome) {
-        return newestPodcastEpisodes(count, false, null, onOutcome);
+        return newestPodcastEpisodes(count, null, onOutcome);
     }
 
-    private MutableLiveData<List<PodcastEpisode>> newestPodcastEpisodes(int count, boolean retryIfNotSupported,
+    private MutableLiveData<List<PodcastEpisode>> newestPodcastEpisodes(int count,
                                                                        @Nullable List<PodcastEpisode> initial, @Nullable Consumer<Boolean> onOutcome) {
         MutableLiveData<List<PodcastEpisode>> liveNewestPodcastEpisodes = new MutableLiveData<>(initial);
 
-        if (retryIfNotSupported) {
-            capabilities.forget(OP_GET_NEWEST_PODCASTS);
-        }
-        if (!capabilities.shouldCall(OP_GET_NEWEST_PODCASTS)) {
+        if (!capabilities.allows(OP_GET_NEWEST_PODCASTS)) {
             liveNewestPodcastEpisodes.setValue(new ArrayList<>());
             LoadOutcome.report(onOutcome, false);
             return liveNewestPodcastEpisodes;
@@ -184,22 +170,20 @@ public class PodcastRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        capabilities.record(OP_GET_NEWEST_PODCASTS, ApiOutcomeClassifier.Companion.getDEFAULT().classify(response));
-                        boolean failed = LoadOutcome.isFailureUnlessNotSupported(response, null);
-                        if (!failed) {
-                            List<PodcastEpisode> episodes = null;
-                            if (!LoadOutcome.isFailure(response, null) && response.body().getSubsonicResponse().getNewestPodcasts() != null) {
-                                episodes = response.body().getSubsonicResponse().getNewestPodcasts().getEpisodes();
-                            }
-                            if (onOutcome != null && !anyCompleted(episodes) && LoadOutcome.isFromHttpCache(response)) {
-                                // As for the channels: an empty list from the HTTP cache is no answer. The tab shows
-                                // only the downloaded ("completed") episodes, so a cached list with none is as empty.
-                                LoadOutcome.report(onOutcome, true);
-                                return;
-                            }
-                            liveNewestPodcastEpisodes.setValue(episodes != null ? episodes : new ArrayList<>());
+                        NewestPodcasts container = LoadOutcome.isFailure(response, null) ? null : response.body().getSubsonicResponse().getNewestPodcasts();
+                        if (container == null || container.sentAsNull("episode")) {
+                            ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
+                            return;
                         }
-                        LoadOutcome.report(onOutcome, failed);
+                        List<PodcastEpisode> episodes = container.getEpisodes();
+                        if (onOutcome != null && !anyCompleted(episodes) && LoadOutcome.isFromHttpCache(response)) {
+                            // As for the channels: an empty list from the HTTP cache is no answer. The tab shows
+                            // only the downloaded ("completed") episodes, so a cached list with none is as empty.
+                            ListOutcome.report(onOutcome, ListAnswer.NONE);
+                            return;
+                        }
+                        liveNewestPodcastEpisodes.setValue(episodes != null ? episodes : new ArrayList<>());
+                        LoadOutcome.report(onOutcome, false);
                     }
 
                     @Override
@@ -242,7 +226,7 @@ public class PodcastRepository {
         public enum Kind {
             /** HTTP 2xx with a body whose status is "ok". */
             OK,
-            /** HTTP 501: Navidrome answers it for podcasts when they are off. */
+            /** Nothing was sent: the server's API version or documentation says it has no such operation. */
             NOT_SUPPORTED,
             /** HTTP 2xx with a body whose status is not "ok". */
             FAILED_STATUS,
@@ -295,28 +279,27 @@ public class PodcastRepository {
     }
 
     /**
-     * Sends [operation] unless the server is recorded as not supporting it; then nothing is sent and
-     * the listener gets {@link Result.Kind#NOT_SUPPORTED}, as an HTTP 501 gives. The answer is
+     * Sends [operation] unless the server is known not to have it; then nothing is sent and the
+     * listener gets {@link Result.Kind#NOT_SUPPORTED}. The answer is
      * delivered on the main thread in both cases, after the caller returned, as Retrofit delivers it.
      */
     private void send(String operation, Supplier<Call<ApiResponse>> call, ResultListener listener, boolean guardSubsonicResponse) {
-        if (!capabilities.shouldCall(operation)) {
+        if (!capabilities.allows(operation)) {
             new Handler(Looper.getMainLooper()).post(
                     () -> listener.onResult(new Result(Result.Kind.NOT_SUPPORTED, 501, null, null)));
             return;
         }
-        call.get().enqueue(resultCallback(operation, listener, guardSubsonicResponse));
+        call.get().enqueue(resultCallback(listener, guardSubsonicResponse));
     }
 
     /**
      * [guardSubsonicResponse]: the answers of the episode actions were always checked for a missing
      * "subsonic-response"; the channel actions read its status without checking.
      */
-    private Callback<ApiResponse> resultCallback(String operation, ResultListener listener, boolean guardSubsonicResponse) {
+    private Callback<ApiResponse> resultCallback(ResultListener listener, boolean guardSubsonicResponse) {
         return new Callback<ApiResponse>() {
             @Override
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                capabilities.record(operation, ApiOutcomeClassifier.Companion.getDEFAULT().classify(response));
                 listener.onResult(classify(response, guardSubsonicResponse));
             }
 
@@ -329,9 +312,6 @@ public class PodcastRepository {
 
     private static Result classify(Response<ApiResponse> response, boolean guardSubsonicResponse) {
         int code = response.code();
-        if (code == 501) {
-            return new Result(Result.Kind.NOT_SUPPORTED, code, null, null);
-        }
         ApiResponse body = response.body();
         if (response.isSuccessful() && body != null) {
             boolean ok = guardSubsonicResponse

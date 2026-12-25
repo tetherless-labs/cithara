@@ -139,6 +139,10 @@
                 android:id="@+id/podcast_episodes_message_text_view"
                 style="@style/EmptyStateText"
                 android:text="@string/section_offline_nothing_saved" />
+
+            <Button
+                android:id="@+id/podcast_episodes_retry_button"
+                style="@style/ListRetry" />
         </LinearLayout>
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -50,7 +50,8 @@ class AnswerEvidenceClassifierTest {
             40 to AnswerEvidence.Authentication(true),
             41 to AnswerEvidence.Authentication(true),
             42 to AnswerEvidence.Authentication(true),
-            43 to AnswerEvidence.Authentication(true),
+            // 43 (several sign-in methods in one request) is a client error that no sign-in cures.
+            43 to AnswerEvidence.ServerError(43, true),
             44 to AnswerEvidence.Authentication(true),
             50 to AnswerEvidence.Authorization(true),
             10 to AnswerEvidence.MissingParameter(true),
@@ -131,17 +132,22 @@ class AnswerEvidenceClassifierTest {
     @Test
     fun authenticationStatuses() {
         assertEquals(AnswerEvidence.Authentication(false), evidence(http(401, "no", "text/plain")))
-        assertEquals(AnswerEvidence.Authentication(false), evidence(http(403, "")))
         assertEquals(AnswerEvidence.Authentication(true), evidence(http(401, failed(40))))
-        // 401 and 403 are authentication whatever the body says, an error 0 and Ampache's text included.
+        // Without a code that has a documented meaning the status decides: 401 asks for a sign-in, 403 does not.
         assertEquals(AnswerEvidence.Authentication(true), evidence(http(401, failed(0))))
-        assertEquals(AnswerEvidence.Authentication(true), evidence(http(403, failed(0))))
+        assertEquals(AnswerEvidence.Authentication(true), evidence(http(401, failed(75))))
         assertEquals(AnswerEvidence.Authentication(true), evidence(http(401, failed(0, "Error creating response."))))
+        assertEquals(AnswerEvidence.HttpError(403), evidence(http(403, "")))
+        assertEquals(AnswerEvidence.HttpError(403), evidence(http(403, failed(0))))
+        assertEquals(AnswerEvidence.HttpError(403), evidence(http(403, failed(75))))
         // Error 50 stays "not authorized" under either status: the account may not, which is not a sign-in problem.
         assertEquals(AnswerEvidence.Authorization(true), evidence(http(403, failed(50))))
         assertEquals(AnswerEvidence.Authorization(true), evidence(http(401, failed(50))))
         assertEquals(AnswerEvidence.Authentication(true), evidence(http(403, failed(41))))
-        assertEquals(AnswerEvidence.Authentication(true), evidence(http(401, failed(70))))
+        // A documented code decides under either status.
+        assertEquals(AnswerEvidence.NotFound(true), evidence(http(401, failed(70))))
+        assertEquals(AnswerEvidence.ServerError(60, true), evidence(http(403, failed(60))))
+        assertEquals(AnswerEvidence.ServerError(43, true), evidence(http(401, failed(43))))
     }
 
     @Test

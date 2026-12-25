@@ -286,7 +286,7 @@ class PlayReportOutboxWireTest {
     }
 
     @Test fun aRefusedReportStaysRefused() = runBlocking {
-        val refusals = linkedMapOf("403" to page(403), "404" to page(404), "501" to page(501), "10" to failed(10),
+        val refusals = linkedMapOf("403" to page(403), "10" to failed(10),
             "20" to failed(20), "30" to failed(30), "43" to failed(43), "50" to failed(50), "60" to failed(60), "70" to failed(70))
         for ((label, answer) in refusals) {
             db.outboxDao().forServer("a").forEach { db.outboxDao().acknowledge("a", it.operationId, it.revision) }
@@ -296,6 +296,19 @@ class PlayReportOutboxWireTest {
             passes(3)
             assertEquals(label, "refused", state())
             assertEquals(label, 1, remote.reports.size - before)
+        }
+    }
+
+    /** A proxy can answer 404, 410 or 501 after the server applied the report: it is not confirmed and never sent again. */
+    @Test fun aReportAnswered404Or410Or501IsNotConfirmedAndNotSentAgain() = runBlocking {
+        for (status in listOf(404, 410, 501)) {
+            db.outboxDao().forServer("a").forEach { db.outboxDao().acknowledge("a", it.operationId, it.revision) }
+            val before = remote.reports.size
+            remote.reportAnswers += page(status)
+            enqueue()
+            passes(3)
+            assertEquals("$status", "uncertain", state())
+            assertEquals("$status", 1, remote.reports.size - before)
         }
     }
 

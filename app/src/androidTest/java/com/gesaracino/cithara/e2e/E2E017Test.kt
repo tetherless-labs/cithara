@@ -213,10 +213,10 @@ class E2E017Test {
 
     /**
      * FEAT-SET-02 (TC-SET-02-E): "Scan library" sends `startScan` once, then asks `getScanStatus` every 2 s while the
-     * answer says it is scanning, and stops when it is not. The summary shows the server's count, or "Scanning...", or the
-     * server's own message when it refuses: LMS answers error 50 to an account that is not an administrator, Nextcloud Music
-     * has no handler (error 0, "not supported"), Ampache's is a stub that answers `ok` and does nothing. A status without a
-     * `count` (LMS) must not stop the app (LIB-001).
+     * answer says it is scanning, and stops when it is not. The summary shows the server's count, or "Scanning...", or why
+     * the scan did not start: LMS answers error 50 to an account that is not an administrator, Nextcloud Music has no
+     * handler (error 0, "not supported": a failed scan, never remembered), Ampache's is a stub that answers `ok` and does
+     * nothing. A status without a `count` (LMS) must not stop the app (LIB-001).
      *
      * One scan per server and run: the library of the shared server is read by other runs. The row is shown to every user
      * (no administrator check in the app), so the user's run asks too: where the server refuses, the refusal is the result.
@@ -254,18 +254,21 @@ class E2E017Test {
             polls > 0 -> "scanned and polled"
             summary == Ui.string(R.string.scan_requested) -> "answered ok, scan requested"
             isScanCountSummary(summary) -> "answered ok with a count, no scan running"
+            summary == Ui.string(R.string.scan_failed) -> "answered with a failure"
             else -> "refused with a specific message"
         }
         measure("scan: startScan sent $sent, getScanStatus sent $polls, outcome \"$outcome\", summary \"${Ui.safe(summary).take(80)}\", count ${status?.count ?: "not sent"}")
 
         assertEquals("startScan sent", 1, sent)
         if (status != null) assertFalse("the server still scans after the polling stopped", status.isScanning)
-        // The summary is never the generic failure, and never the row's own description once the row was tapped:
-        // a scan that ran says "Scan finished" (with a count when the server sent one), a request with no status
-        // says "Scan requested", and a refusal says why (REM-020).
-        assertNotEquals("the generic failure is not an answer for a refused or unsupported scan", Ui.string(R.string.scan_failed), summary)
+        // The summary is never the row's own description once the row was tapped: a scan that ran says "Scan finished"
+        // (with a count when the server sent one), a request with no status says "Scan requested", a refused sign-in
+        // right says who may scan, and a server without the operation answers with a failure like any other.
         assertNotEquals("the row still shows its description after a scan was started", Ui.string(R.string.settings_scan_summary), summary)
-        if (polls > 0) {
+        if (server == "nextcloud") {
+            assertEquals("Nextcloud Music has no scan: the scan fails", Ui.string(R.string.scan_failed), summary)
+            assertEquals("Nextcloud Music has no scan: nothing is polled", 0, polls)
+        } else if (polls > 0) {
             // A scan ran: it ended on "Scan finished", with or without a count (a status with no count, LIB-001).
             val finished = Ui.string(R.string.scan_finished)
             val scanning = Ui.string(R.string.scan_running_no_count)
@@ -275,12 +278,10 @@ class E2E017Test {
             )
         } else {
             // Not polled: requested, or refused with the administrator message or the unsupported one; nothing is polled.
+            assertNotEquals("the generic failure is not an answer for a refused scan", Ui.string(R.string.scan_failed), summary)
             val specific = listOf(R.string.scan_requested, R.string.scan_not_administrator, R.string.scan_unsupported)
                 .map { Ui.string(it) }
             assertTrue("the summary of a scan that did not run is \"${Ui.safe(summary)}\"", summary in specific || isScanCountSummary(summary))
-        }
-        if (server == "nextcloud") {
-            assertEquals("Nextcloud Music has no scan: nothing is polled", 0, polls)
         }
         step("scan outcome \"$outcome\"")
     }

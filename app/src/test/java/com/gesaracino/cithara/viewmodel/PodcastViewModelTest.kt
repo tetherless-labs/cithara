@@ -5,6 +5,8 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.library.sync.RefreshResult
+import com.gesaracino.cithara.repository.ListAnswer
+import com.gesaracino.cithara.repository.ListOutcome
 import com.gesaracino.cithara.repository.PodcastRepository
 import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode
@@ -36,10 +38,13 @@ class PodcastViewModelTest {
             outcome.accept(false)
         }
 
-        /** The server has no podcasts (HTTP 501): the repository answers with nothing, which is not a failure. */
+        /** The server is documented to have no podcasts: the repository answers with an empty list, not a failure. */
         fun notSupported() = answer(emptyList())
 
         fun fail() = outcome.accept(true)
+
+        /** The server answered, but without a list. */
+        fun noList() = ListOutcome.report(outcome, ListAnswer.NO_LIST)
     }
 
     private val channelRequests = mutableListOf<Pending<PodcastChannel>>()
@@ -57,8 +62,8 @@ class PodcastViewModelTest {
     private val repository = mock(PodcastRepository::class.java).also { repo ->
         doAnswer(start(channelRequests, 0)).`when`(repo).getPodcastChannels(any<Consumer<Boolean>>())
         doAnswer(start(newestRequests, 1)).`when`(repo).getNewestPodcastEpisodes(eq(20), any<Consumer<Boolean>>())
-        doAnswer(start(freshChannelRequests, 1)).`when`(repo).getPodcastChannelsFresh(eq(true), any<Consumer<Boolean>>())
-        doAnswer(start(freshNewestRequests, 1)).`when`(repo).getNewestPodcastEpisodesFresh(eq(true), any<Consumer<Boolean>>())
+        doAnswer(start(freshChannelRequests, 0)).`when`(repo).getPodcastChannelsFresh(any<Consumer<Boolean>>())
+        doAnswer(start(freshNewestRequests, 0)).`when`(repo).getNewestPodcastEpisodesFresh(any<Consumer<Boolean>>())
     }
     private val offline = MutableLiveData(false)
     private var deviceOnline = true
@@ -305,6 +310,35 @@ class PodcastViewModelTest {
 
         assertEquals(listOf(RefreshResult.DONE), results)
         assertEquals(SectionState.EMPTY, channelsState())
+    }
+
+    @Test
+    fun aPullAnsweredWithoutAListSaysSoAndKeepsWhatIsShown() {
+        viewModel.loadPodcasts()
+        channelRequests[0].answer(channels("c1"))
+        newestRequests[0].answer(emptyList())
+        assertEquals(false, withoutList())
+
+        val results = pull()
+        freshChannelRequests.single().noList()
+        freshNewestRequests.single().answer(emptyList())
+
+        assertEquals(listOf(RefreshResult.NO_LIST), results)
+        assertEquals(true, withoutList())
+        assertEquals(SectionState.DATA_WITH_NOTICE, channelsState())
+
+        val again = pull()
+        freshChannelRequests[1].fail()
+        freshNewestRequests[1].noList()
+
+        assertEquals("no answer outweighs an answer without a list", listOf(RefreshResult.FAILED), again)
+        assertEquals("no answer is not an answer without a list", false, withoutList())
+    }
+
+    private fun withoutList(): Boolean? {
+        var seen: Boolean? = null
+        viewModel.channelsAnsweredWithoutList.observeForever { seen = it }
+        return seen
     }
 
     @Test

@@ -30,8 +30,7 @@ import com.gesaracino.cithara.repository.RoomCarSavedLibrary
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.Playlist
-import com.gesaracino.cithara.library.radio.RadioCapabilities
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import androidx.media3.session.SessionError
@@ -709,8 +708,7 @@ class CarSavedLibraryTest {
         seedRadio()
         val profiles = ServerProfileStore(FakeSharedPreferences())
         val withCapabilities = AutomotiveRepository(
-            Capabilities(profiles, { active }, { 1_700_000_000_000L }),
-            RadioCapabilities.forServer(active, profiles),
+            ServerOperations.forServer(active, profiles),
             RoomCarSavedLibrary(database = { database }, activeServer = { server }, folderIdFor = { null }),
         ) { offline }
         repeat(2) {
@@ -1014,21 +1012,22 @@ class CarSavedLibraryTest {
     }
 
     @Test
-    fun podcastANotSupportedAnswerIsTheEmptyNodeThenIsNotAskedAgain() {
+    fun podcastAMissingRouteAnswerListsTheDownloadedEpisodesAndIsAskedAgain() {
         offline = false
         saveEpisodes()
+        val profiles = ServerProfileStore(FakeSharedPreferences())
         val withCapabilities = AutomotiveRepository(
-            Capabilities(ServerProfileStore(FakeSharedPreferences()), { active }, { 1_700_000_000_000L }),
+            ServerOperations.forServer(active, profiles),
             RoomCarSavedLibrary(database = { database }, activeServer = { server }, folderIdFor = { null }),
         ) { offline }
-        mock.enqueue(MockResponse.Builder().code(501).addHeader("Content-Type", "text/plain").body("Not Implemented").build())
 
-        assertTrue(items(withCapabilities.getNewestPodcastEpisodes(15)).isEmpty())
-        val asked = mock.requestCount
-        assertEquals(1, asked)
+        repeat(2) {
+            mock.enqueue(MockResponse.Builder().code(501).addHeader("Content-Type", "text/plain").body("Not Implemented").build())
+            assertEquals(listOf("e-new", "e-mid", "e-old"), episodeTitles(items(withCapabilities.getNewestPodcastEpisodes(15))))
+        }
 
-        assertTrue(items(withCapabilities.getNewestPodcastEpisodes(15)).isEmpty())
-        assertEquals("a server that does not support podcasts is not asked again", asked, mock.requestCount)
+        assertEquals("each browse asks the server", 2, mock.requestCount)
+        assertTrue(profiles.get(active).unsupportedOperations.isEmpty())
     }
 
     @Test

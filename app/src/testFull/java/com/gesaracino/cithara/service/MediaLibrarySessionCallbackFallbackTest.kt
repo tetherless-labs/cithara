@@ -14,6 +14,7 @@ import com.gesaracino.cithara.R
 import com.gesaracino.cithara.core.network.ConnectionStatus
 import com.gesaracino.cithara.core.network.FailureCause
 import com.gesaracino.cithara.repository.AutomotiveRepository
+import com.gesaracino.cithara.repository.ResponseClassifier
 import com.gesaracino.cithara.ui.activity.MainActivity
 import com.gesaracino.cithara.util.ConstantsAA
 import com.google.common.collect.ImmutableList
@@ -141,6 +142,22 @@ class MediaLibrarySessionCallbackFallbackTest {
         albumsReturn(Futures.immediateFuture(LibraryResult.ofError(SessionError(SessionError.ERROR_IO, "HTTP 500"))))
 
         assertMessageRow(browse(ConstantsAA.ALBUMS_ID), context.getString(R.string.offline_sheet_server_title, "Home server"))
+    }
+
+    @Test
+    fun aPodcastAnswerWithoutAListSaysSoAboveTheMessageRow() {
+        whenever(repository.getNewestPodcastEpisodes(anyInt()))
+            .thenReturn(Futures.immediateFuture(LibraryResult.ofError(ResponseClassifier.missingPodcastList())))
+
+        assertMessageRow(browse(ConstantsAA.PODCAST_ID), "The server didn't send a podcast list.")
+    }
+
+    @Test
+    fun aPodcastRequestWithoutAnAnswerShowsTheServerRow() {
+        whenever(repository.getNewestPodcastEpisodes(anyInt()))
+            .thenReturn(Futures.immediateFailedFuture(java.io.IOException("timeout")))
+
+        assertMessageRow(browse(ConstantsAA.PODCAST_ID), context.getString(R.string.offline_sheet_server_title, "Home server"))
     }
 
     @Test

@@ -70,7 +70,7 @@ class CarGenreShuffleLmsTest {
     }
 
     private fun car(ruleActive: Boolean) =
-        AutomotiveRepository(null, null, RoomCarSavedLibrary(), { false }, { ruleActive })
+        AutomotiveRepository(null, RoomCarSavedLibrary(), { false }, { ruleActive })
 
     @Test
     fun withTheRuleActiveTheShuffleAsksForTheSongsOfTheGenreAndMixesThemHere() {

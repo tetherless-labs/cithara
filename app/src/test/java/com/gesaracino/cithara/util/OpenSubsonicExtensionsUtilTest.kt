@@ -1,6 +1,7 @@
 package com.gesaracino.cithara.util
 
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.subsonic.models.OpenSubsonicExtension
 import com.gesaracino.cithara.subsonic.profile.LegacyOpenSubsonicFlags
@@ -184,8 +185,9 @@ class OpenSubsonicExtensionsUtilTest {
         runCurrent()
     }
 
+    // Was "a failed refresh means no extensions": a failure says nothing about the server, so the known ones stay.
     @Test
-    fun theChecksFollowTheProfileTheRefresherStoresAndAFailedRefreshMeansNoExtensions() = runTest {
+    fun theChecksFollowTheProfileTheRefresherStoresAndAFailedRefreshKeepsTheExtensions() = runTest {
         val server = Server(
             serverId = "a",
             serverName = "Server a",
@@ -209,6 +211,8 @@ class OpenSubsonicExtensionsUtilTest {
             dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler)),
             clock = { 1_700_000_000_000L },
             debounceMillis = 0L,
+            changes = ServerChangeCounter(backgroundScope),
+            reconnects = MutableStateFlow(0L),
         )
 
         // Before the first refresh of a server the profile is empty.
@@ -229,7 +233,7 @@ class OpenSubsonicExtensionsUtilTest {
         active.value = "a"
         settle()
 
-        assertFalse(supports("a", "songLyrics", 1))
-        assertFalse(supports("a", "transcodeOffset", 1))
+        assertTrue(supports("a", "songLyrics", 1))
+        assertTrue(supports("a", "transcodeOffset", 1))
     }
 }

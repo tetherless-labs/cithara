@@ -34,7 +34,7 @@ public class OpenRepository {
                                 && response.body().getSubsonicResponse() != null
                                 && response.body().getSubsonicResponse().getLyricsList() != null;
                         LyricsList list = hasList ? response.body().getSubsonicResponse().getLyricsList() : null;
-                        if (onEnded != null) onEnded.accept(list, LoadOutcome.isHttpFailureUnlessNotSupported(response, null));
+                        if (onEnded != null) onEnded.accept(list, LoadOutcome.isHttpFailure(response, null));
                         lyricsList.setValue(list);
                     }
 

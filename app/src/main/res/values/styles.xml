@@ -306,6 +306,16 @@
         <item name="android:tint">?attr/colorOnSurface</item>
     </style>
 
+    <!-- The Retry under the message of a podcast or share list that has nothing to show (ListRetry). -->
+    <style name="ListRetry" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:text">@string/action_feedback_retry</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
     <!-- A section's message, centered: a box in place of the list when there is none (SectionViews). -->
     <style name="SectionNotice">
         <item name="android:layout_width">match_parent</item>

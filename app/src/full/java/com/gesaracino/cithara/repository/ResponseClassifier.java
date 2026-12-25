@@ -74,6 +74,22 @@ public final class ResponseClassifier {
         return new SessionError(SessionError.ERROR_IO, message);
     }
 
+    /** The error of a successful answer without the list it was asked for, where that list may not be read as empty. */
+    public static SessionError missingList() {
+        return new SessionError(SessionError.ERROR_IO, "No list in the answer");
+    }
+
+    private static final String NO_PODCAST_LIST = "No podcast list in the answer";
+
+    /** The server answered the podcast request without a list: the car's message row says so. */
+    public static SessionError missingPodcastList() {
+        return new SessionError(SessionError.ERROR_IO, NO_PODCAST_LIST);
+    }
+
+    public static boolean isMissingPodcastList(@Nullable SessionError error) {
+        return error != null && NO_PODCAST_LIST.equals(error.message);
+    }
+
     /**
      * The result for a list the answer did not carry: empty when the server answered successfully,
      * an error otherwise.
@@ -86,11 +102,13 @@ public final class ResponseClassifier {
         return LibraryResult.ofItemList(ImmutableList.of(), null);
     }
 
-    // Subsonic error codes 40 to 44 all mean the sign-in is not accepted: wrong user or password,
-    // token authentication or the method not supported, several methods sent, invalid API key
+    // Subsonic error codes 40, 41, 42 and 44 mean the sign-in is not accepted: wrong user or password,
+    // token authentication or the method not supported, invalid API key. 43 (several methods sent) is
+    // a client error that no sign-in cures.
     static boolean isAuthenticationFailure(int subsonicErrorCode) {
         return subsonicErrorCode >= SubsonicApiException.WRONG_CREDENTIALS
-                && subsonicErrorCode <= SubsonicApiException.INVALID_API_KEY;
+                && subsonicErrorCode <= SubsonicApiException.INVALID_API_KEY
+                && subsonicErrorCode != SubsonicApiException.MULTIPLE_METHODS;
     }
 
     private static boolean isMethodRefused(int subsonicErrorCode) {

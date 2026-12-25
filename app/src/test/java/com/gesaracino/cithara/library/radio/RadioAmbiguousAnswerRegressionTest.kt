@@ -4,6 +4,8 @@ import android.os.Looper
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gesaracino.cithara.subsonic.capability.CapabilityState
+import com.gesaracino.cithara.library.radio.RadioCapabilities
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.database.dao.ServerDao
@@ -12,7 +14,6 @@ import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.repository.RadioRepository
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
-import com.gesaracino.cithara.subsonic.profile.Capabilities
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import kotlinx.coroutines.runBlocking
@@ -119,7 +120,7 @@ class RadioAmbiguousAnswerRegressionTest {
     }
 
     private fun oldRecordExists(): Boolean =
-        !Capabilities(serverId = { serverId }).shouldCall("getInternetRadioStations") ||
+        RadioCapabilities.forServer(serverId).state("getInternetRadioStations") == CapabilityState.NOT_SUPPORTED ||
             ServerProfileStore().get(serverId).unsupportedOperations.isNotEmpty()
 
     /** The first answer is [odd], then a normal list: the read is not "unsupported", records nothing, and the next read is sent and fresh. */

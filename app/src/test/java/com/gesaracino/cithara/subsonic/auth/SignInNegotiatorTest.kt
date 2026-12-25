@@ -235,7 +235,7 @@ class SignInNegotiatorTest {
             SignInAnswer.Refused(ApiOutcome.Http(500), Exception("500")),
             SignInAnswer.Refused(ApiOutcome.Malformed, Exception("Empty response")),
             SignInAnswer.Refused(ApiOutcome.CacheOnly, Exception("504")),
-            SignInAnswer.Refused(ApiOutcome.NotSupported, Exception("501")),
+            SignInAnswer.Refused(ApiOutcome.Http(501), Exception("501")),
         )
         for (answer in answers) {
             val transport = FakeTransport(answer)

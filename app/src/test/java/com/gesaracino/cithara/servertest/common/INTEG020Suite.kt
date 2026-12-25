@@ -494,9 +494,10 @@ class INTEG020Suite {
         assertTrue("type '${answer.type}' is not the software ${expectations.displayName}", answer.type.equals(expectations.displayName, ignoreCase = true))
         assertTrue("serverVersion '${answer.serverVersion}' does not hold ${expectations.version}", answer.serverVersion.orEmpty().contains(expectations.version))
         assertFalse("no API version", answer.apiVersion.isNullOrBlank())
-        val names = answer.extensions.mapNotNull { it.name }.toSet()
+        val extensions = checkNotNull(answer.extensions) { "the extensions request got no clear answer" }
+        val names = extensions.mapNotNull { it.name }.toSet()
         assertEquals("extensions the server declares", expectations.extensions, names)
-        for (extension in answer.extensions) {
+        for (extension in extensions) {
             assertFalse("${extension.name} has no version", extension.versions.isNullOrEmpty())
             assertTrue("${extension.name} has a version below 1", extension.versions!!.all { it >= 1 })
         }

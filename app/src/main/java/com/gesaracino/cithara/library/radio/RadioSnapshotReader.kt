@@ -2,11 +2,14 @@ package com.gesaracino.cithara.library.radio
 
 import androidx.annotation.Keep
 import com.gesaracino.cithara.library.outbox.OutboxDelivery
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
 import com.gesaracino.cithara.subsonic.capability.CapabilityState
 import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import kotlinx.coroutines.CancellationException
 import retrofit2.awaitResponse
 
@@ -18,6 +21,8 @@ sealed interface RadioRead {
     data object Authentication : RadioRead
     /** The server answered that this user may not do this (Subsonic error 50). */
     data object NotAuthorized : RadioRead
+    /** The server refused the request for another reason (HTTP 403, another client error, Subsonic error 10, 20, 30, 43 or 60). */
+    data object Refused : RadioRead
     /** The device cannot reach the server now (no answer, or only a cached one). */
     data object Unavailable : RadioRead
     /** The server answered, but not usefully (any error, a missing route, an unreadable answer): temporarily unavailable. */
@@ -31,6 +36,9 @@ sealed interface RadioRead {
  * only the documented API version or a documented server limit gives [RadioRead.Unsupported], and only a
  * usable list ([RadioRead.Fresh]) is remembered. An ok answer without the list's container, or with the list
  * sent as `null`, proves nothing about the stations ([RadioRead.ServerProblem]); `{}` is an empty list.
+ *
+ * What a failed answer means is the rule of every read that precedes a write ([OutboxWriteClient.classifyPreRead]):
+ * sign-in, a refusal, or a problem that may pass. "Not found" (error 70) is not a refusal of a list.
  */
 class RadioSnapshotReader(
     private val factory: LibraryRemoteDataSourceFactory,
@@ -47,10 +55,8 @@ class RadioSnapshotReader(
             val evidence = AnswerEvidenceClassifier.classify(response)
             val result = when (evidence) {
                 AnswerEvidence.Ok -> fresh(response)
-                is AnswerEvidence.Authentication -> RadioRead.Authentication
-                is AnswerEvidence.Authorization -> RadioRead.NotAuthorized
                 AnswerEvidence.CacheOnly, AnswerEvidence.Network -> RadioRead.Unavailable
-                else -> RadioRead.ServerProblem
+                else -> failed(response)
             }
             if (result is RadioRead.Fresh) {
                 OutboxDelivery.recordIfCurrent(server) { operations.record(RadioCapabilities.LIST, evidence) }
@@ -65,6 +71,17 @@ class RadioSnapshotReader(
             }
         }
     }
+
+    private fun failed(response: retrofit2.Response<com.gesaracino.cithara.subsonic.base.ApiResponse>): RadioRead =
+        when (val result = OutboxWriteClient.classifyPreRead("", ApiOutcomeClassifier.DEFAULT.classify(response))) {
+            is WriteResult.AuthenticationRequired -> RadioRead.Authentication
+            is WriteResult.Refused -> when (result.code) {
+                "SUBSONIC_50" -> RadioRead.NotAuthorized
+                "SUBSONIC_70" -> RadioRead.ServerProblem
+                else -> RadioRead.Refused
+            }
+            else -> RadioRead.ServerProblem
+        }
 
     // An ok answer from the cache says nothing about the server now (Unavailable); an ok answer whose stations
     // cannot be used is a problem of the server's answer.

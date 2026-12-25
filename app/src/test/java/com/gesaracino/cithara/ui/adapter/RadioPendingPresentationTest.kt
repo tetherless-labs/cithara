@@ -66,6 +66,17 @@ class RadioPendingPresentationTest {
         }
     }
 
+    @Test fun aRefusedStationListSaysNothingWasSentAndOffersKeepForANewStation() {
+        val shown = of("refused", RadioDeliveryReason.REFUSED_BEFORE_SEND)
+        assertEquals(R.string.radio_pending_failed, shown.status)
+        assertEquals(RadioCard(R.string.radio_refused_title, R.string.radio_refused_before_message, true), shown.card)
+        assertFalse(of("refused", RadioDeliveryReason.REFUSED_BEFORE_SEND, "update").card!!.keepOnDevice)
+        assertEquals(R.string.radio_refused_before_message,
+            of("delete:refused", RadioDeliveryReason.REFUSED_BEFORE_SEND, "delete").card!!.message)
+        assertFalse(of("refused", RadioDeliveryReason.REFUSED_BEFORE_SEND, "create", sent = true).card!!.keepOnDevice)
+        assertFalse(RadioDeliveryReason.requestWasSent(RadioDeliveryReason.REFUSED_BEFORE_SEND))
+    }
+
     @Test fun refusedAfterSendingKeepsTheServerCard() {
         val shown = of("refused", RadioDeliveryReason.REFUSED_AFTER_SEND)
         assertEquals(R.string.radio_pending_failed, shown.status)

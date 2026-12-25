@@ -7,6 +7,8 @@ import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
+import com.gesaracino.cithara.repository.ListAnswer;
+import com.gesaracino.cithara.repository.ListOutcome;
 import com.gesaracino.cithara.ui.section.SectionStateLiveData;
 
 import java.util.List;
@@ -26,6 +28,8 @@ import java.util.function.UnaryOperator;
 final class PodcastFeed<T> {
     private final MutableLiveData<List<T>> items = new MutableLiveData<>(null);
     private final MutableLiveData<Boolean> failed = new MutableLiveData<>(null);
+    // Whether the last request that ended was answered by the server, but without a usable list.
+    private final MutableLiveData<Boolean> noList = new MutableLiveData<>(false);
     private final MediatorLiveData<Boolean> knownEmpty = new MediatorLiveData<>();
     private final UnaryOperator<List<T>> shape;
     // The last answer as it came, so a change of what is laid over it (the queued changes) can be shown without a request.
@@ -69,6 +73,11 @@ final class PodcastFeed<T> {
         else if (items.getValue() != null) items.setValue(null);
     }
 
+    /** True when the server answered the last request without a usable list; false for a list and for no answer. */
+    LiveData<Boolean> answeredWithoutList() {
+        return noList;
+    }
+
     LiveData<List<T>> items() {
         return items;
     }
@@ -100,17 +109,29 @@ final class PodcastFeed<T> {
     }
 
     /**
-     * Sends a request. [start] sends it to the repository, which reports its outcome to the consumer it gets
-     * (after delivering the answer). [onEnded], when not null, gets whether this request failed, once, when it ends.
+     * The user's Retry: one request, none while one is on its way. The list says "Loading…" meanwhile.
      */
-    void request(@NonNull Function<Consumer<Boolean>, LiveData<List<T>>> start, @Nullable Consumer<Boolean> onEnded) {
+    void retry(@NonNull Function<Consumer<Boolean>, LiveData<List<T>>> start) {
+        if (busy()) return;
+        failed.setValue(null);
+        request(start, null);
+    }
+
+    /**
+     * Sends a request. [start] sends it to the repository, which reports its outcome to the consumer it gets
+     * (after delivering the answer). [onEnded], when not null, gets how this request ended, once.
+     */
+    void request(@NonNull Function<Consumer<Boolean>, LiveData<List<T>>> start, @Nullable Consumer<ListAnswer> onEnded) {
         int number = ++requestNumber;
         running++;
-        LiveData<List<T>> answer = start.apply(didFail -> {
+        LiveData<List<T>> answer = start.apply(new ListOutcome(ended -> {
             running--;
-            if (number == requestNumber) failed.setValue(didFail);
-            if (onEnded != null) onEnded.accept(didFail);
-        });
+            if (number == requestNumber) {
+                noList.setValue(ended == ListAnswer.NO_LIST);
+                failed.setValue(ended != ListAnswer.LIST);
+            }
+            if (onEnded != null) onEnded.accept(ended);
+        }));
         answer.observeForever(new Observer<List<T>>() {
             @Override
             public void onChanged(List<T> list) {

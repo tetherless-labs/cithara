@@ -12,9 +12,10 @@ import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
 import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.repository.RadioRepository.WriteResult.Kind
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import mockwebserver3.MockResponse
@@ -35,13 +36,11 @@ import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 /**
- * EXT-004 (APP-CAP-001, F-09). After a server answered a share or scan operation with "not
- * supported", [SharingRepository] and [ScanRepository] send no more requests for it until the record
- * expires (7 days) and give what a failed call gives. Radio is different: [RadioRepository] stops
- * asking only when the API version says the operation is missing, and an answer that looks like "no
- * radio" is asked again every time. Runs the real Subsonic client against a local mock server, so the
- * assertions are on the request count of the server, over a real [Capabilities] (shares, scan) and a
- * real [OperationCapabilities] (radio) with an in-memory profile store.
+ * APP-CAP-001. [SharingRepository], [ScanRepository] and [RadioRepository] stop asking a server only where its API
+ * version or documentation says it has no such operation: they then give what they give without it. An answer that
+ * looks like "not supported" is a failure like any other: nothing is remembered and the next call is sent. Runs the
+ * real Subsonic client against a local mock server, so the assertions are on the request count of the server, over the
+ * real capabilities with an in-memory profile store. Every call is awaited by the end it reports.
  *
  * The answers are inline JSON shaped like the evidence notes (docs/api/evidence, not in the
  * repository): LMS has no internet radio and no shares (server-lms.md lines 116 and 211-215: HTTP 200,
@@ -63,27 +62,24 @@ class RadioShareScanCapabilityTest {
     @get:Rule
     val instantTaskExecutor = InstantTaskExecutorRule()
 
-    private var now = 1_700_000_000_000L
+    private val now = 1_700_000_000_000L
     private var active: String? = "srv-a"
     private lateinit var store: ServerProfileStore
-    private lateinit var capabilities: Capabilities
     private lateinit var radio: RadioRepository
     private lateinit var sharing: SharingRepository
     private lateinit var scan: ScanRepository
     private lateinit var database: AppDatabase
     private var databaseBefore: AppDatabase? = null
 
-    private val day = TimeUnit.DAYS.toMillis(1)
-
     @Before
     fun setUp() {
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
         store = ServerProfileStore(FakeSharedPreferences())
-        capabilities = Capabilities(store, { active }, { now })
         radio = RadioRepository(OperationCapabilities(store, { active }, { now }, RadioCapabilities.OPERATIONS))
-        sharing = SharingRepository(capabilities)
-        scan = ScanRepository(capabilities)
+        val operations = OperationCapabilities(store, { active }, { now }, ServerOperations.MANAGED)
+        sharing = SharingRepository(operations)
+        scan = ScanRepository(operations)
 
         // The radio list reads the stations of the device: a real database, in memory.
         database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
@@ -124,18 +120,14 @@ class RadioShareScanCapabilityTest {
             shadowOf(Looper.getMainLooper()).idle()
             if (condition()) return
             check(System.nanoTime() < deadline) { "Timed out waiting for $what" }
-            Thread.sleep(10)
+            Thread.sleep(5)
         }
     }
 
-    /** Lets everything that is pending finish, then checks that the server saw [expected] requests in all. */
-    private fun assertRequests(expected: Int) {
-        // A request that should not have been sent would arrive within this time.
-        repeat(5) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(20)
-        }
-        assertEquals(expected, mock.requestCount)
+    private fun nothingRecorded(server: String? = active) {
+        val profile = store.get(server!!)
+        assertTrue(profile.unsupportedOperations.isEmpty())
+        assertTrue(profile.supportedOperations.isEmpty())
     }
 
     @Test
@@ -159,30 +151,47 @@ class RadioShareScanCapabilityTest {
         assertEquals(false, result)
     }
 
-    // --- the ten operations as the repositories send them ---
+    // --- the operations as the repositories send them ---
 
-    private class Op(val repository: String, val name: String, val run: () -> Unit)
+    /** An operation as a screen asks for it; [run] hands over once whether it succeeded. */
+    private class Op(val name: String, val run: ((Boolean) -> Unit) -> Unit)
 
-    private class NoCallback : ScanCallback {
-        override fun onSuccess(isScanning: Boolean, count: Long?) {}
-        override fun onError(exception: Exception) {}
+    private fun scanCallback(end: (Boolean) -> Unit) = object : ScanCallback {
+        override fun onSuccess(isScanning: Boolean, count: Long?) = end(true)
+        override fun onFailed(result: ActionResult) = end(false)
+        override fun onRequested() = end(true)
     }
 
     private fun shareOps() = listOf(
-        Op("sharing", "getShares") { sharing.getShares() },
-        Op("sharing", "createShare") { sharing.createShare("al-1", "Album", null) },
-        Op("sharing", "updateShare") { sharing.updateShare("s1", "Album", null) {} },
-        Op("sharing", "deleteShare") { sharing.deleteShare("s1") {} },
+        Op("getShares") { end -> sharing.getShares { failed -> end(!failed) } },
+        Op("createShare") { end -> sharing.createShare("al-1", "Album", null) { result -> end(result == ActionResult.DONE) } },
+        Op("updateShare") { end -> sharing.updateShare("s1", "Album", null) { end(it) } },
+        Op("deleteShare") { end -> sharing.deleteShare("s1") { end(it) } },
     )
 
     private fun scanOps() = listOf(
-        Op("scan", "startScan") { scan.startScan(NoCallback()) },
-        Op("scan", "getScanStatus") { scan.getScanStatus(NoCallback()) },
+        Op("startScan") { end -> scan.startScan(scanCallback(end)) },
+        Op("getScanStatus") { end -> scan.getScanStatus(scanCallback(end)) },
     )
 
     private fun allOps() = shareOps() + scanOps()
 
-    /** One way a server says "not supported": enqueues the answer to [Op.name]. */
+    private fun succeeded(op: Op): Boolean {
+        var seen: Boolean? = null
+        op.run { seen = it }
+        waitFor(op.name) { seen != null }
+        return seen!!
+    }
+
+    /** Asks for the saved and the server's stations and waits for the end of the load. */
+    private fun loadRadio(): Boolean {
+        var failed: Boolean? = null
+        radio.getInternetRadioStations({}, { failed = it })
+        waitFor("the radio load") { failed != null }
+        return failed!!
+    }
+
+    /** One way a server says it lacks an operation: enqueues the answer to [Op.name]. */
     private class Shape(val server: String, val enqueue: (RadioShareScanCapabilityTest, String) -> Unit)
 
     private val shapes = listOf(
@@ -198,45 +207,24 @@ class RadioShareScanCapabilityTest {
         },
     )
 
-    private fun recorded(op: Op) = !capabilities.shouldCall(op.name)
-
-    // --- not supported is recorded and the next call sends nothing ---
+    // --- an answer is never "not supported" ---
 
     @SpecRequirement("APP-CAP-001")
     @Test
-    fun anOperationThatGotNotSupportedIsNotSentAgainWhateverTheServerSaidIt() {
+    fun anOperationAnsweredAsMissingFailsAndIsSentAgainWhateverTheServerSaid() {
         var n = 0
         for (shape in shapes) {
             for (op in allOps()) {
                 active = "srv-${n++}"
                 val before = mock.requestCount
-                shape.enqueue(this, op.name)
-                op.run()
-                waitFor("${op.name} recorded (${shape.server})") { recorded(op) }
-                assertEquals("${op.name} (${shape.server})", before + 1, mock.requestCount)
-
-                op.run()
-                op.run()
-
-                assertRequests(before + 1)
+                repeat(2) {
+                    shape.enqueue(this, op.name)
+                    assertFalse("${op.name} (${shape.server})", succeeded(op))
+                }
+                assertEquals("${op.name} (${shape.server})", before + 2, mock.requestCount)
+                nothingRecorded()
             }
         }
-    }
-
-    @Test
-    fun theOperationsAreRecordedOneByOne() {
-        // LMS has no shares but it does answer the scan: one answer says nothing about the others.
-        enqueueFailed(0, "Not implemented")
-        sharing.getShares()
-        waitFor("getShares recorded") { !capabilities.shouldCall("getShares") }
-
-        for (name in listOf("createShare", "updateShare", "deleteShare", "startScan", "getScanStatus")) {
-            assertTrue(name, capabilities.shouldCall(name))
-        }
-        enqueueOk(""","scanStatus":{"scanning":false,"count":3}""")
-        scan.getScanStatus(NoCallback())
-        waitFor("the scan status asked") { mock.requestCount == 2 }
-        assertRequests(2)
     }
 
     // --- radio ---
@@ -258,7 +246,7 @@ class RadioShareScanCapabilityTest {
         assertEquals(listOf("Blues FM", "Jazz FM"), first.value!!.map { it.name })
         assertEquals(listOf("Blues FM", "Jazz FM"), second.value!!.map { it.name })
         assertEquals(listOf("local", "local"), second.value!!.map { it.source })
-        assertRequests(0)
+        assertEquals(0, mock.requestCount)
     }
 
     @Test
@@ -266,7 +254,8 @@ class RadioShareScanCapabilityTest {
         store.put("srv-a", ServerProfile(apiVersion = "1.8.0"))
         val first = radio.getInternetRadioStations()
         val second = radio.getInternetRadioStations()
-        assertRequests(0)
+        assertFalse(loadRadio())
+        assertEquals(0, mock.requestCount)
 
         assertEquals(emptyList<Any>(), first.value)
         assertEquals(emptyList<Any>(), second.value)
@@ -279,12 +268,10 @@ class RadioShareScanCapabilityTest {
             val before = mock.requestCount
             repeat(2) {
                 shape.enqueue(this, "getInternetRadioStations")
-                radio.getInternetRadioStations()
+                assertTrue(shape.server, loadRadio())
             }
-            waitFor("both requests of ${shape.server}") { mock.requestCount == before + 2 }
-            assertRequests(before + 2)
-            val profile = store.get(active!!)
-            assertTrue(shape.server, profile.unsupportedOperations.isEmpty() && profile.supportedOperations.isEmpty())
+            assertEquals(shape.server, before + 2, mock.requestCount)
+            nothingRecorded()
         }
     }
 
@@ -318,7 +305,7 @@ class RadioShareScanCapabilityTest {
             waitFor("$name refused") { result.isNotEmpty() }
             assertEquals(name, Kind.NOT_SUPPORTED, result.single().kind)
         }
-        assertRequests(0)
+        assertEquals(0, mock.requestCount)
     }
 
     @Test
@@ -329,87 +316,39 @@ class RadioShareScanCapabilityTest {
         assertTrue(result.isEmpty())
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(Kind.NOT_SUPPORTED, result.single().kind)
-        assertRequests(0)
+        assertEquals(0, mock.requestCount)
     }
 
     // --- shares ---
 
     @SpecRequirement("APP-CAP-001")
     @Test
-    fun aShareListThatGotNotSupportedIsNotRequestedAgainAndIsEmptyAsAFailureGivesIt() {
-        enqueueFailed(70, "view not found") // Gonic
-        val first = sharing.getShares()
-        waitFor("recorded") { !capabilities.shouldCall("getShares") }
+    fun aServerWhoseApiVersionPredatesSharesAndTheScanIsNotAsked() {
+        store.put("srv-a", ServerProfile(apiVersion = "1.5.0"))
 
-        val second = sharing.getShares()
-        val third = sharing.getShares()
-
-        assertRequests(1)
-        assertEquals(emptyList<Any>(), first.value)
-        assertEquals(emptyList<Any>(), second.value)
-        assertEquals(emptyList<Any>(), third.value)
-    }
-
-    @Test
-    fun theReportingShareListTreatsNotSupportedAsAnEmptyAnswerNotAFailure() {
         val outcomes = mutableListOf<Boolean>()
-        enqueueFailed(0, "Not implemented") // LMS
-        val first = sharing.getShares { outcomes += it }
-        waitFor("the first outcome") { outcomes.size == 1 }
-        assertEquals(listOf(false), outcomes)
-        assertEquals(emptyList<Any>(), first.value)
-        waitFor("recorded") { !capabilities.shouldCall("getShares") }
-
-        val second = sharing.getShares { outcomes += it }
-
-        assertEquals("reported after the caller returned, on the main thread", 1, outcomes.size)
+        val list = sharing.getShares { outcomes += it }
+        assertTrue("reported after the caller returned, on the main thread", outcomes.isEmpty())
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf(false, false), outcomes)
-        assertEquals("an empty list, as the server's own answer", emptyList<Any>(), second.value)
-        assertRequests(1)
+        assertEquals(listOf(false), outcomes)
+        assertEquals(emptyList<Any>(), list.value)
+        val created = mutableListOf<Any?>()
+        sharing.createShare("al-1", "Album", null) { created += it }.observeForever {}
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf<Any?>(ActionResult.NOT_SUPPORTED), created)
+        for (op in shareOps().drop(2) + scanOps()) assertFalse(op.name, succeeded(op))
+
+        assertEquals(0, mock.requestCount)
     }
 
     @Test
-    fun theReportingShareListStillReportsARealFailureWithNoValue() {
+    fun aFailedShareListReportsAFailureWithNoValue() {
         val outcomes = mutableListOf<Boolean>()
         mock.enqueue(MockResponse.Builder().code(500).build())
         val list = sharing.getShares { outcomes += it }
         waitFor("the outcome") { outcomes.size == 1 }
         assertEquals(listOf(true), outcomes)
         assertNull(list.value)
-        assertTrue(capabilities.shouldCall("getShares"))
-    }
-
-    @Test
-    fun aShareCreatedOnAServerWithoutSharesGivesNullAsAFailureGivesItAndSendsNothing() {
-        enqueueFailed(0, "Requested action createShare is not supported") // Nextcloud Music
-        val first = mutableListOf<Any?>()
-        sharing.createShare("al-1", "Album", null).observeForever { first += it }
-        waitFor("recorded") { !capabilities.shouldCall("createShare") }
-        assertEquals(listOf<Any?>(null), first)
-
-        val second = mutableListOf<Any?>()
-        sharing.createShare("al-1", "Album", null).observeForever { second += it }
-
-        assertTrue("delivered later, on the main thread", second.isEmpty())
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(listOf<Any?>(null), second)
-        assertRequests(1)
-    }
-
-    @SpecRequirement("APP-CAP-001")
-    @Test
-    fun theShareWritesOfAServerWithoutSharesAreNotSent() {
-        enqueueFailed(70, "view not found") // Gonic
-        sharing.updateShare("s1", "Album", null) {}
-        enqueueFailed(70, "view not found")
-        sharing.deleteShare("s1") {}
-        waitFor("both recorded") { !capabilities.shouldCall("updateShare") && !capabilities.shouldCall("deleteShare") }
-
-        sharing.updateShare("s1", "Album", null) {}
-        sharing.deleteShare("s1") {}
-
-        assertRequests(2)
     }
 
     @Test
@@ -427,14 +366,13 @@ class RadioShareScanCapabilityTest {
             waitFor("created $i") { created.isNotEmpty() }
             assertEquals(listOf<String?>("n$i"), created)
         }
-        enqueueOk()
-        sharing.updateShare("s1", "Album", null) {}
-        enqueueOk()
-        sharing.deleteShare("s1") {}
+        for (op in shareOps().drop(2)) {
+            enqueueOk()
+            assertTrue(op.name, succeeded(op))
+        }
 
-        waitFor("all sent") { mock.requestCount == 7 }
-        assertRequests(7)
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
+        assertEquals(7, mock.requestCount)
+        nothingRecorded()
     }
 
     // --- scan ---
@@ -453,29 +391,24 @@ class RadioShareScanCapabilityTest {
 
     @SpecRequirement("APP-CAP-001")
     @Test
-    fun aScanThatGotNotSupportedIsNotSentAgainAndTheCallbackGetsAnError() {
+    fun aScanAnsweredAsMissingGivesTheServersTextEveryTime() {
         val operations = listOf<Pair<String, (ScanCallback) -> Unit>>(
             "startScan" to { c -> scan.startScan(c) },
             "getScanStatus" to { c -> scan.getScanStatus(c) },
         )
         for ((name, run) in operations) {
             val before = mock.requestCount
-            enqueueFailed(0, "Requested action $name is not supported") // Nextcloud Music
-            val first = Recorder()
-            run(first)
-            waitFor("$name answered") { first.errors.isNotEmpty() && !capabilities.shouldCall(name) }
-            // The first answer carries the server's own text, as before.
-            assertEquals(name, listOf<String?>("Requested action $name is not supported"), first.errors)
-
-            val second = Recorder()
-            run(second)
-            assertTrue("$name: delivered later, on the main thread", second.errors.isEmpty())
-            shadowOf(Looper.getMainLooper()).idle()
-
-            assertEquals(name, listOf<String?>(null), second.errors)
-            assertTrue(name, second.successes.isEmpty())
-            assertRequests(before + 1)
+            repeat(2) {
+                enqueueFailed(0, "Requested action $name is not supported") // Nextcloud Music
+                val recorder = Recorder()
+                run(recorder)
+                waitFor("$name answered") { recorder.errors.isNotEmpty() }
+                assertEquals(name, listOf<String?>("Requested action $name is not supported"), recorder.errors)
+                assertTrue(name, recorder.successes.isEmpty())
+            }
+            assertEquals(name, before + 2, mock.requestCount)
         }
+        nothingRecorded()
     }
 
     @Test
@@ -498,29 +431,6 @@ class RadioShareScanCapabilityTest {
         assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
     }
 
-    // --- another server is unaffected ---
-
-    @Test
-    fun aRecordOfOneServerDoesNotStopTheOtherServer() {
-        for (op in allOps()) {
-            active = "srv-a-${op.name}"
-            enqueueFailed(0, "Not implemented")
-            op.run()
-            waitFor("${op.name} recorded") { recorded(op) }
-
-            val before = mock.requestCount
-            active = "srv-b-${op.name}"
-            enqueueOk()
-            op.run()
-            waitFor("${op.name} sent to the other server") { mock.requestCount == before + 1 }
-
-            // The first server still waits for its record to expire.
-            active = "srv-a-${op.name}"
-            assertTrue("${op.name} stays recorded for its own server", recorded(op))
-            assertRequests(before + 1)
-        }
-    }
-
     // --- what records nothing ---
 
     @Test
@@ -528,103 +438,39 @@ class RadioShareScanCapabilityTest {
         for (op in allOps()) {
             val before = mock.requestCount
             enqueueFailed(0, "A generic error")
-            enqueueOk()
-            op.run()
-            waitFor("${op.name} answered") { mock.requestCount == before + 1 }
-            assertRequests(before + 1)
-
-            assertTrue("${op.name} stays enabled", capabilities.shouldCall(op.name))
-            op.run()
-            waitFor("${op.name} sent again") { mock.requestCount == before + 2 }
+            assertFalse(op.name, succeeded(op))
+            enqueueOk(""","scanStatus":{"scanning":false,"count":1}""")
+            succeeded(op)
+            assertEquals(op.name, before + 2, mock.requestCount)
         }
-        assertRequests(allOps().size * 2)
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
-    }
-
-    @Test
-    fun anErrorAboutAMissingItemIsNotAMissingOperation() {
-        // Gonic's "view not found" is the operation, "Share not found" is an item: only the first records.
-        enqueueFailed(70, "Share not found")
-        sharing.updateShare("gone", "x", null) {}
-        enqueueFailed(70, "Playlist not found")
-        sharing.deleteShare("gone") {}
-        waitFor("both answered") { mock.requestCount == 2 }
-        assertRequests(2)
-
-        assertTrue(capabilities.shouldCall("updateShare"))
-        assertTrue(capabilities.shouldCall("deleteShare"))
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
+        nothingRecorded()
     }
 
     @Test
     fun otherHttpErrorsRecordNothing() {
-        // Not 404: the classifier reads a 404 without a Subsonic body as "no such operation" (its own rule).
-        var expected = 0
         for (op in allOps()) {
-            for (status in listOf(400, 403, 500, 503)) {
+            for (status in listOf(400, 403, 404, 500, 503)) {
+                val before = mock.requestCount
                 mock.enqueue(MockResponse.Builder().code(status).body("nope").build())
-                op.run()
-                expected++
-                waitFor("${op.name} answer $status") { mock.requestCount == expected }
-                assertRequests(expected)
-                assertTrue("${op.name} $status", capabilities.shouldCall(op.name))
+                assertFalse("${op.name} $status", succeeded(op))
+                assertEquals("${op.name} $status", before + 1, mock.requestCount)
             }
         }
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
+        nothingRecorded()
     }
 
     @Test
     fun aNetworkFailureRecordsNothing() {
+        val offline = OfflineModeState()
         for (op in allOps()) {
             val before = mock.requestCount
-            // OkHttp retries a connection that failed once, so more than one disconnect is queued.
-            repeat(4) { mock.enqueue(MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAtStart).build()) }
-            op.run()
-            waitFor("${op.name} failed") { mock.requestCount > before }
-            repeat(5) {
-                shadowOf(Looper.getMainLooper()).idle()
-                Thread.sleep(20)
-            }
-            assertTrue("${op.name} stays enabled", capabilities.shouldCall(op.name))
+            // The request is read, then the connection is cut. OkHttp may retry, so more than one is queued.
+            repeat(4) { mock.enqueue(MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build()) }
+            assertFalse(op.name, succeeded(op))
+            assertTrue("${op.name} reached the server", mock.requestCount > before)
+            // The cut connection marks the server unreachable for the process, and then nothing would be sent.
+            offline.forgetServer()
         }
-        assertTrue(store.get("srv-a").unsupportedOperations.isEmpty())
-    }
-
-    // --- the record ends ---
-
-    @Test
-    fun theOperationIsSentAgainAfterSevenDays() {
-        for (op in allOps()) {
-            val before = mock.requestCount
-            enqueueFailed(0, "Not implemented")
-            op.run()
-            waitFor("${op.name} recorded") { recorded(op) }
-
-            now += 7 * day - 1
-            op.run()
-            assertRequests(before + 1)
-
-            now += 1
-            enqueueOk()
-            op.run()
-            waitFor("${op.name} sent again") { mock.requestCount == before + 2 }
-            now += 8 * day // a clean start for the next operation
-            assertRequests(before + 2)
-        }
-    }
-
-    @Test
-    fun anOperationThatTheServerNowHasIsRecordedNoMoreAfterItsRecordExpired() {
-        enqueueFailed(70, "view not found")
-        sharing.getShares()
-        waitFor("recorded") { !capabilities.shouldCall("getShares") }
-
-        now += 7 * day
-        enqueueOk(""","shares":{"share":[{"id":"s1","url":"http://share.example/1"}]}""")
-        val list = sharing.getShares()
-        waitFor("the list") { list.value?.isNotEmpty() == true }
-
-        assertTrue(capabilities.shouldCall("getShares"))
-        assertFalse(store.get("srv-a").unsupportedOperations.containsKey("getShares"))
+        nothingRecorded()
     }
 }

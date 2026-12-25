@@ -87,6 +87,6 @@ class HomeMixTapsSourceTest {
         }
         assertEquals("You\\'re offline. This needs your server: try again when you\\'re back online.", stringOf("home_mix_offline"))
         assertEquals("Couldn\\'t start the mix. Try again.", stringOf("home_mix_failed"))
-        assertEquals("No songs found for this mix.", stringOf("home_mix_no_songs"))
+        assertEquals("No similar songs received.", stringOf("home_mix_no_songs"))
     }
 }

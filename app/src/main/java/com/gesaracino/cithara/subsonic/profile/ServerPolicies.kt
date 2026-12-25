@@ -87,6 +87,16 @@ object ServerPolicies {
     /** `type` sent by LMS. */
     const val TYPE_LMS = "lms"
 
+    /**
+     * Ampache keeps a share's expiry as a whole number of days, so the date it lists is less than a day away from the
+     * one that was sent (consumer: the queued share edit, which compares the two). Recorded on 8.4.0: a share created
+     * at 07:51:12 was sent the expiry 1798243200000 (2026-12-26T00:00:00Z) and lists 2026-12-26T07:51:12+00:00
+     * (fixtures `ampache-8.4.0/updateShare/description-and-expiry` and `ampache-8.4.0/getShares/after-update`,
+     * read by `ShareEditUnknownOutcomeTest`).
+     */
+    fun keepsShareExpiryInWholeDays(profile: ServerProfile): Boolean =
+        profile.type?.equals(TYPE_AMPACHE, ignoreCase = true) == true
+
     /** `type` sent by Ampache in OpenSubsonic mode. */
     const val TYPE_AMPACHE = "ampache"
 

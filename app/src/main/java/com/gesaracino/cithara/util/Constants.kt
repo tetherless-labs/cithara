@@ -112,6 +112,7 @@ object Constants {
     const val DOWNLOAD_GROUP_SUBTITLE = "download_group_subtitle"
 
     const val SHARE_OBJECT = "share_object"
+    const val SHARE_LISTED_VALUE = "share_listed_value"
 
     const val PLAYABLE_MEDIA_LIMIT = 100
     const val PRE_PLAYABLE_MEDIA = 15

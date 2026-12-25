@@ -628,7 +628,7 @@ class LibraryRemoteContractTest(private val folder: String) {
         val list = need(Op.ALBUMS)
         val scan = need(Op.SCAN)
         serve(list)
-        for (code in listOf(40, 41, 42, 43, 44)) {
+        for (code in listOf(40, 41, 42, 44)) {
             serve(failedAnswer(scan, code))
             val outcome = albumSync().sync(SERVER_ID, force = true)
 
@@ -999,8 +999,8 @@ class LibraryRemoteContractTest(private val folder: String) {
 
     @Test
     @SpecRequirement("SUB-ERR-001", "OS-AUTH-002")
-    fun theSignInCodes40To44AreAuthOnEveryOperation() = forEachOperation { op, base ->
-        for (code in 40..44) {
+    fun theSignInCodes40To42And44AreAuthOnEveryOperation() = forEachOperation { op, base ->
+        for (code in listOf(40, 41, 42, 44)) {
             serve(failedAnswer(base, code))
 
             val error = failureOf(call(op))

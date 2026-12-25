@@ -103,6 +103,9 @@ class DownloadHarness {
         /** Answers 401 to a request that carries one of these secret labels. */
         @Volatile var refused: Set<String> = emptySet()
 
+        /** Answers this instead of the song. */
+        @Volatile var answers: MockResponse? = null
+
         /** Breaks the connection halfway through the song. */
         @Volatile var cutOff = false
 
@@ -132,6 +135,7 @@ class DownloadHarness {
                     redirect?.let { return MockResponse.Builder().code(302).addHeader("Location", it(url.encodedQuery.orEmpty())).build() }
                     if (down) return MockResponse.Builder().code(503).build()
                     if (entry.secret in refused) return MockResponse.Builder().code(401).build()
+                    answers?.let { return it }
                     val answer = MockResponse.Builder().code(200).addHeader("Content-Type", "audio/mpeg")
                         .body(Buffer().write(content(label, url.queryParameter("id"))))
                     // In chunks: a client sees that the answer broke off, whatever it knows of the length.

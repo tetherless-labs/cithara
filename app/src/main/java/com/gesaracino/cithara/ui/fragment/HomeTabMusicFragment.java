@@ -70,6 +70,7 @@ import com.gesaracino.cithara.ui.itemmenu.ServerActions;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.MissingStarred;
 import com.gesaracino.cithara.ui.section.SectionHeaders;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionViews;
 import com.gesaracino.cithara.ui.section.StarredDownloadRow;
@@ -863,7 +864,10 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
                 }
             });
             // With sharing off in the settings the section is not shown at all, so no state.
-            observeSectionState(homeViewModel.getSharesState(), bind.sharesSector, bind.sharesRecyclerView, bind.sharesNotice);
+            homeViewModel.getSharesState().observe(getViewLifecycleOwner(), state -> showSharesState());
+            homeViewModel.getSharesAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showSharesState());
+            ListRetry.onTap(bind.sharesRetry, R.string.home_title_shares,
+                    () -> homeViewModel.retryShares(getViewLifecycleOwner()));
             final java.util.Set<String> requestedShareEdits = new java.util.HashSet<>();
             com.gesaracino.cithara.library.shares.ShareRevocationBridge.pendingEdits().observe(getViewLifecycleOwner(), edits -> {
                 if (bind == null) return;
@@ -939,6 +943,16 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
         });
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), reconnects ->
                 homeViewModel.onReconnects(getViewLifecycleOwner(), reconnects));
+    }
+
+    /** The Shares section: as the others, plus what a list only the server has says, and its Retry. */
+    private void showSharesState() {
+        SectionState state = homeViewModel.getSharesState().getValue();
+        if (bind == null || state == null) return;
+
+        SectionViews.apply(state, bind.sharesSector, bind.sharesRecyclerView, bind.sharesNotice);
+        ListRetry.apply(state, bind.sharesNotice, bind.sharesRetry,
+                Boolean.TRUE.equals(homeViewModel.getSharesAnsweredWithoutList().getValue()), R.string.share_list_missing);
     }
 
     /** Shows a section as its state says (see SectionViews). */

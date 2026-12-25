@@ -8,7 +8,7 @@ import com.gesaracino.cithara.library.sync.SyncOutcome
  * Reports the sign-in evidence of library work to [ServerReachability]. The flag describes the
  * active server only, so everything about another server is ignored.
  *
- * - a sync that failed with `AUTH` (Subsonic error 40 to 44, as `RemoteError` classifies them) or
+ * - a sync that failed asking for a sign-in (as `RemoteError.signInRequired` says) or
  *   an outbox write that needs authentication sets the flag;
  * - a sync that fetched successfully clears it.
  *
@@ -23,7 +23,7 @@ class SignInSignals(
     fun onSyncOutcome(key: SyncKey, outcome: SyncOutcome) {
         if (key.serverId != activeServerId()) return
         when {
-            outcome is SyncOutcome.Failed && outcome.error.code == AUTH -> reachability().recordSignInRefused()
+            outcome is SyncOutcome.Failed && outcome.error.signInRequired -> reachability().recordSignInRefused()
             outcome == SyncOutcome.Success -> reachability().recordSignedIn()
         }
     }
@@ -36,9 +36,5 @@ class SignInSignals(
     /** A sign-in to [serverId] was accepted. */
     fun onSignedIn(serverId: String) {
         if (serverId == activeServerId()) reachability().recordSignedIn()
-    }
-
-    private companion object {
-        const val AUTH = "AUTH"
     }
 }

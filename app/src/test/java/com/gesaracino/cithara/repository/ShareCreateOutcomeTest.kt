@@ -4,7 +4,7 @@ import android.os.Looper
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.subsonic.models.Share
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
@@ -46,8 +46,7 @@ class ShareCreateOutcomeTest {
     fun setUp() {
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
-        val capabilities = Capabilities(ServerProfileStore(FakeSharedPreferences()), { "srv-a" }, { 1_700_000_000_000L })
-        sharing = SharingRepository(capabilities)
+        sharing = SharingRepository(ServerOperations.forServer("srv-a", ServerProfileStore(FakeSharedPreferences())))
     }
 
     @After
@@ -121,12 +120,15 @@ class ShareCreateOutcomeTest {
     }
 
     @Test
-    fun http501IsNotSupported() {
-        mock.enqueue(MockResponse.Builder().code(501).addHeader("Content-Type", "text/plain").body("Not Implemented").build())
+    fun http501IsAFailureAndTheNextShareIsSentAgain() {
+        repeat(2) {
+            mock.enqueue(MockResponse.Builder().code(501).addHeader("Content-Type", "text/plain").body("Not Implemented").build())
 
-        val created = create()
+            val created = create()
 
-        assertEquals(ActionResult.NOT_SUPPORTED, created.result)
-        assertNull(created.share)
+            assertEquals(ActionResult.FAILED, created.result)
+            assertNull(created.share)
+        }
+        assertEquals(2, mock.requestCount)
     }
 }

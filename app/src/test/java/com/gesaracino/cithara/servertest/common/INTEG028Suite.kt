@@ -15,7 +15,7 @@ import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.Assert.assertEquals
@@ -40,8 +40,8 @@ import java.util.UUID
  * does with each shape:
  *
  * - the row waits (`retry`) and is not refused, no create request is sent, and nothing is recorded about the operation
- *   in the profile's capability records (the old `Capabilities` still says the operation may be called and holds no
- *   record);
+ *   in the profile's capability records (the operation may still be called and there is no record of an
+ *   unsupported operation);
  * - once the fault is cleared and the backoff has passed, the next delivery reads the list again at once (not after
  *   a record has expired): where the server has a working list the station is delivered once and the server holds
  *   it, where it has none (LMS answers error 0 "Not implemented" to the real request) the row stays `retry` and no
@@ -133,12 +133,12 @@ class INTEG028Suite {
     private fun inject(shape: Shape) = live.answerWith(setOf(LIST), shape.status, shape.contentType, shape.body)
 
     /**
-     * Nothing was recorded about the list in the profile: the old capability record is absent (the operation may be
-     * called) and the profile's map of unsupported operations holds nothing.
+     * Nothing was recorded about the list in the profile: the operation may still be called and the profile's map of
+     * unsupported operations holds nothing.
      */
     private fun assertNothingRecorded(h: RadioOutboxHarness, created: RadioOutboxHarness.StationWrite) {
         h.checkAt(Stage.ANSWERED, created) {
-            assertTrue("the radio list was recorded as not supported", Capabilities(serverId = { h.serverId }).shouldCall(LIST))
+            assertTrue("the radio list was recorded as not supported", ServerOperations.forServer(h.serverId).allows(LIST))
             assertTrue("the profile holds a record of an unsupported operation: ${h.profile().unsupportedOperations.keys}", h.profile().unsupportedOperations.isEmpty())
         }
     }

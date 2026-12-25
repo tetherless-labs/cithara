@@ -70,7 +70,7 @@ class BookmarkDeletionAckInvalidatesReadsTest {
         val resume = object : com.gesaracino.cithara.library.bookmark.ResumePointState {
             override fun generation(server: String) = 0L
             override fun invalidation(server: String) = invalidation
-            override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>): List<Preferences.ResumePoint>? {
+            override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>, gone: Set<String>?): List<Preferences.ResumePoint>? {
                 if (invalidation != this@BookmarkDeletionAckInvalidatesReadsTest.invalidation) return null
                 merges += points
                 return emptyList()

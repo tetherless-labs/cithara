@@ -119,8 +119,8 @@ public class QueueRepository {
 
     /**
      * As {@link #getPlayQueue()}, and reports how the call ended before the value is posted:
-     * DONE with a queue, EMPTY when the server answered that it has none saved, NOT_SUPPORTED, or
-     * FAILED (no answer). Main thread.
+     * DONE with a queue, EMPTY when the server answered that it has none saved, or FAILED (no
+     * answer, or an error answer). Main thread.
      */
     public MutableLiveData<PlayQueue> getPlayQueue(@Nullable Consumer<ActionResult> onOutcome) {
         MutableLiveData<PlayQueue> playQueue = new MutableLiveData<>();

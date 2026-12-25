@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit
  * end. A transport failure keeps the rows of the active server for a retry (OTH-09), and the
  * counted reconnect re-sends them; but a download failure alone never takes the app offline, so
  * with no other request no reconnect is ever counted. This is one bounded one-off work for that
- * case, not polling: it exists only after a failure that kept a row, and it stops by itself.
+ * case, not polling: it exists only after a failure that kept a row, and it stops by itself. A row
+ * kept after an HTTP 403 without a reason schedules none: the server was reached and refused.
  *
  * - Unique name [UNIQUE_NAME], `ExistingWorkPolicy.KEEP`: six failures in a row (one per track)
  *   must not restart the delay each time, or an album that keeps failing would never be tried. A

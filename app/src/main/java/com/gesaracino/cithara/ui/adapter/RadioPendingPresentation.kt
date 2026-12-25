@@ -26,6 +26,7 @@ data class RadioPendingPresentation(@StringRes val status: Int?, val card: Radio
  * | --- | --- | --- | --- |
  * | refused, not supported | not supported | not supported (nothing was sent) | new station |
  * | refused, permission before or after sending | not allowed | no permission (sent or not) | new station |
+ * | refused before sending | couldn't save | the server refused, nothing was sent | new station |
  * | auth | waiting for sign-in | sign-in needed | new station |
  * | retry, server problem | server not answering | server not answering, will try again | new station |
  * | pending, sending, retry (no reason or unreachable) | waiting to sync | none | - |
@@ -62,6 +63,8 @@ object RadioPendingPresentations {
                     card(R.string.radio_not_allowed_title, R.string.radio_not_allowed_before_message)
                 RadioDeliveryReason.PERMISSION_AFTER_SEND -> R.string.radio_pending_not_allowed to
                     card(R.string.radio_not_allowed_title, R.string.radio_not_allowed_after_message)
+                RadioDeliveryReason.REFUSED_BEFORE_SEND -> R.string.radio_pending_failed to
+                    card(R.string.radio_refused_title, R.string.radio_refused_before_message)
                 // The request was sent and refused: the server's own answer.
                 RadioDeliveryReason.REFUSED_AFTER_SEND -> R.string.radio_pending_failed to
                     card(R.string.radio_refused_title, R.string.radio_refused_message)

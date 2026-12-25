@@ -1,12 +1,13 @@
 package com.gesaracino.cithara.repository;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier;
 import com.gesaracino.cithara.subsonic.models.ResponseStatus;
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
 import com.gesaracino.cithara.subsonic.utils.JsonMembersAware;
 
 import java.util.function.Consumer;
@@ -38,34 +39,20 @@ final class LoadOutcome {
         return subsonic == null || !ResponseStatus.OK.equals(subsonic.getStatus());
     }
 
-    /**
-     * True when the server answered that it does not have the operation at all ({@link
-     * ApiOutcome.NotSupported}: HTTP 501, or a 404 with no Subsonic answer, or a known error
-     * message). That is an answer: the server has nothing of this kind to give. Never true for a
-     * transport failure, and no other failed answer counts.
+    /** Failure judged by the HTTP status only: a transport failure, no response, or a non-2xx status. An HTTP 2xx answer
+     * is an answer whatever its Subsonic envelope says (an error 70 included). For the lyrics request, where "nothing"
+     * is never a failure.
      */
-    static boolean isNotSupported(@Nullable Response<ApiResponse> response, @Nullable Throwable failure) {
-        return failure == null && response != null
-                && ApiOutcomeClassifier.Companion.getDEFAULT().classify(response) instanceof ApiOutcome.NotSupported;
+    static boolean isHttpFailure(@Nullable Response<ApiResponse> response, @Nullable Throwable failure) {
+        return failure != null || response == null || !response.isSuccessful();
     }
 
     /**
-     * Like {@link #isFailure}, except that a server that does not have the operation
-     * ({@link #isNotSupported}) answered with nothing: it is not a failure. Not for an answer that
-     * replaces a saved copy: see {@link #savable}.
+     * How a list load whose answer held no usable list ended: {@link ListAnswer#NO_LIST} when the server answered now,
+     * {@link ListAnswer#NONE} when the HTTP cache answered or could not.
      */
-    static boolean isFailureUnlessNotSupported(@Nullable Response<ApiResponse> response, @Nullable Throwable failure) {
-        return isFailure(response, failure) && !isNotSupported(response, failure);
-    }
-
-    /**
-     * Failure judged by the HTTP status only: a transport failure, no response, or a non-2xx status
-     * that is not "not supported". An HTTP 2xx answer is an answer whatever its Subsonic envelope says
-     * (an error 70 included). For the lyrics request, where "nothing" is never a failure.
-     */
-    static boolean isHttpFailureUnlessNotSupported(@Nullable Response<ApiResponse> response, @Nullable Throwable failure) {
-        if (failure != null || response == null) return true;
-        return !response.isSuccessful() && !isNotSupported(response, null);
+    static ListAnswer withoutList(@NonNull Response<ApiResponse> response) {
+        return AnswerEvidenceClassifier.INSTANCE.classify(response) instanceof AnswerEvidence.CacheOnly ? ListAnswer.NONE : ListAnswer.NO_LIST;
     }
 
     /**
@@ -84,8 +71,8 @@ final class LoadOutcome {
      * The container of an answer that may replace a saved copy (artist information, top songs, album
      * notes), or null when it may not: only a live ok answer ({@link #isFailure} false and not
      * {@link #isFromHttpCache}; a revalidated one is live) that holds the container says anything.
-     * An empty container is an answer with nothing. A missing route or "not supported" is not one,
-     * and neither is {@code listMember} sent as {@code null}.
+     * An empty container is an answer with nothing. An error or a missing route is not one, and neither is
+     * {@code listMember} sent as {@code null}.
      *
      * @param listMember the name of the list in the container, or null when it holds none
      */

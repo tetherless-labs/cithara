@@ -38,7 +38,16 @@ class OutboxWriteClientClassificationTest {
         assertEquals(WriteResult.Refused("r", "SUBSONIC_20"), write(ApiOutcome.VersionMismatch(20)))
         assertEquals(WriteResult.Refused("r", "SUBSONIC_30"), write(ApiOutcome.VersionMismatch(30)))
         assertEquals(WriteResult.Refused("r", "SUBSONIC_70"), write(ApiOutcome.NotFound))
-        assertEquals(WriteResult.Refused("r", "HTTP_404"), write(ApiOutcome.Http(404)))
+        assertEquals(WriteResult.Refused("r", "HTTP_400"), write(ApiOutcome.Http(400)))
+        assertEquals(WriteResult.Refused("r", "HTTP_413"), write(ApiOutcome.Http(413)))
+    }
+
+    @Test fun aMissingRouteDoesNotSayWhatTheServerDidAndAnUnhandledRequestWaits() {
+        for (status in listOf(404, 410, 501)) assertEquals(WriteResult.Uncertain("r", "HTTP_$status"), write(ApiOutcome.Http(status)))
+        for (status in listOf(421, 425)) {
+            assertEquals(WriteResult.Retryable("r", "HTTP_$status"), write(ApiOutcome.Http(status)))
+            assertEquals(WriteResult.Retryable("r", "HTTP_$status"), read(ApiOutcome.Http(status)))
+        }
     }
 
     @Test fun anExpiredTrialIsARefusalAndEveryOtherUnknownCodeStaysUncertain() {

@@ -83,8 +83,7 @@ public class AlbumRepository {
      * keeps its list when the call fails.
      *
      * @param onOutcome called once, on the main thread, when the call ends: true if it failed,
-     *                  false if the server answered (also with no albums, and also a server
-     *                  that does not have the operation, which has no albums to give). An ok answer
+     *                  false if the server answered (also with no albums). An ok answer
      *                  without a usable list is a failure. May be null.
      */
     public MutableLiveData<List<AlbumID3>> getAlbums(String type, int size, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome) {
@@ -100,16 +99,14 @@ public class AlbumRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        // Reporting: a server without the operation answered with no albums.
-                        boolean failed = reporting ? LoadOutcome.isFailureUnlessNotSupported(response, null) : LoadOutcome.isFailure(response, null);
                         List<AlbumID3> albums = usableAlbums(response);
                         // An ok answer without a usable list says nothing about the albums.
-                        if (albums == null && !LoadOutcome.isFailure(response, null)) failed = true;
+                        boolean failed = albums == null || LoadOutcome.isFailure(response, null);
                         if (albums != null) {
                             listLiveAlbums.setValue(albums);
                         } else {
                             Log.e("AlbumRepository", "API Error on getAlbums. HTTP Code: " + response.code());
-                            if (!reporting || !failed) {
+                            if (!reporting) {
                                 listLiveAlbums.setValue(new ArrayList<>());
                             }
                         }

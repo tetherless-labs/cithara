@@ -63,6 +63,16 @@ public class PodcastChannelCatalogueViewModel extends AndroidViewModel {
         return state;
     }
 
+    /** True when the server answered the last channel request, but without a usable list. */
+    public LiveData<Boolean> getAnsweredWithoutList() {
+        return channels.answeredWithoutList();
+    }
+
+    /** The user's Retry: asks the server once. Main thread only. */
+    public void retry() {
+        channels.retry(done -> podcastRepository.getPodcastChannelsFresh(done));
+    }
+
     /** Asks for the channels unless the server already answered or a request is on its way. Main thread only. */
     public void load() {
         channels.loadIfNeeded(done -> podcastRepository.getPodcastChannels(done));

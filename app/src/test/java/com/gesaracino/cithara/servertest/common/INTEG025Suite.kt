@@ -1092,7 +1092,7 @@ class INTEG025Suite {
 
             val failure = (result as? RemoteResult.Failure)?.error?.code
             assertTrue("the production bookmark read failed with $failure", result is RemoteResult.Success)
-            val bookmarks = (result as RemoteResult.Success).value
+            val bookmarks = (result as RemoteResult.Success).value.entries
             val normal = bookmarks.filter { it.entry?.id == normalSong.id }
             assertEquals("bookmarks of the normal song", 1, normal.size)
             assertEquals("position of the normal bookmark", BOOKMARK_POSITION, normal.single().position)

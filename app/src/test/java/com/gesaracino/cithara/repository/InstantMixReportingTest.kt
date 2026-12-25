@@ -8,6 +8,7 @@ import com.gesaracino.cithara.subsonic.api.browsing.BrowsingClient
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.AlbumWithSongsID3
 import com.gesaracino.cithara.subsonic.models.Child
+import com.gesaracino.cithara.subsonic.models.Error
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
 import com.gesaracino.cithara.subsonic.models.SimilarSongs
 import com.gesaracino.cithara.subsonic.models.SimilarSongs2
@@ -138,6 +139,43 @@ class InstantMixReportingTest {
 
             assertEquals(listOf("seed"), mix)
             assertEquals(listOf(false), seen)
+        }
+    }
+
+    private fun errorAnswer(code: Int) = answer(ResponseStatus.FAILED) { error = Error().apply { this.code = code } }
+
+    private fun httpAnswer(status: Int): Call<ApiResponse> =
+        FakeCall(Response.error(status, "".toResponseBody("text/plain".toMediaType())))
+
+    /** Error 0, error 70 and a gone route only say there are none to give: the seed still plays. */
+    @Test
+    fun anErrorThatOnlySaysThereAreNoSimilarSongsStillPlaysTheSeed() {
+        for (call in listOf(errorAnswer(0), errorAnswer(70), httpAnswer(410))) {
+            val (seen, mix) = reporting(Browsing(song = theSong("seed"), similar = call))
+
+            assertEquals(listOf("seed"), mix)
+            assertEquals(listOf(false), seen)
+        }
+    }
+
+    @Test
+    fun aServerFaultOrARefusedSignInOnTheSimilarSongsRequestIsAFailure() {
+        for (call in listOf(httpAnswer(500), httpAnswer(503), errorAnswer(40), errorAnswer(50))) {
+            val (seen, mix) = reporting(Browsing(song = theSong("seed"), similar = call))
+
+            assertNull(mix)
+            assertEquals(listOf(true), seen)
+        }
+    }
+
+    /** Only the similar-songs request may answer "none" with an error: the seed itself has to be read. */
+    @Test
+    fun aMissingRouteOrErrorZeroOnTheSeedRequestIsAFailure() {
+        for (call in listOf(httpAnswer(404), httpAnswer(501), errorAnswer(0), errorAnswer(70))) {
+            val (seen, mix) = reporting(Browsing(song = call, similar = similar("a")))
+
+            assertNull(mix)
+            assertEquals(listOf(true), seen)
         }
     }
 

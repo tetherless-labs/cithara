@@ -822,45 +822,6 @@ class E2E016Test {
         return window.count(operation)
     }
 
-    /**
-     * EXT-003 and EXT-004: the first visit asks the server (once; a server that answers slowly can get a second request
-     * out before the first answer is recorded, because the screen starts two loads at once, which is measured and
-     * allowed up to two), and no later visit asks again.
-     */
-    private fun assertNoRepeat(operation: String, first: Int, total: Int, visits: String) {
-        assertTrue("$operation was not asked on the first visit", first >= 1)
-        assertTrue("$operation was asked $first times on the first visit", first <= 2)
-        if (first == 2) reportE2e("e016", "$server $operation: the first visit sent two requests before the answer was recorded")
-        assertEquals("$operation requests after the first visit, over $visits", first, total)
-    }
-
-    /**
-     * Drops what the app learnt about the server's missing operations, so the case sees the first request. The server
-     * profile itself is kept: a record is only honoured under the server version the profile holds, and a profile
-     * wiped here would get its version after the first answer and void the record (the case would then see two requests).
-     */
-    private fun forgetUnsupported(vararg operations: String) {
-        learnServerVersion()
-        val capabilities = com.gesaracino.cithara.subsonic.profile.Capabilities()
-        for (operation in operations) capabilities.forget(operation)
-    }
-
-    /**
-     * Starts the app once and waits (up to 20 s) until the server profile holds the server's version, then closes it.
-     * The profile of a signed-in server gets its version from the first start; a "not supported" record learnt before
-     * that is dropped at the next start (it is only valid under the version it was learnt under). A server that does
-     * not report a version keeps none, and the wait ends.
-     */
-    private fun learnServerVersion() {
-        val id = provisioning.server!!.serverId
-        launchApp()
-        val store = com.gesaracino.cithara.subsonic.profile.ServerProfileStore()
-        val deadline = SystemClock.elapsedRealtime() + 20_000
-        while (SystemClock.elapsedRealtime() < deadline && runCatching { store.get(id).serverVersion }.getOrNull() == null) Thread.sleep(500)
-        scenario?.close()
-        scenario = null
-    }
-
     // ---- radio roles, waits and the outbox
 
     private val mayWriteRadio: Boolean get() = e2e.config.server.mayWriteRadio(e2e.config.role)
@@ -1352,17 +1313,16 @@ class E2E016Test {
     }
 
     /**
-     * EXT-003 for podcasts (TC-POD-01-E): Navidrome answers HTTP 501 to every podcast request. The app asks `getPodcasts`
-     * and `getNewestPodcasts` once, however often Home's Podcast tab opens, also after the app starts again. Counted
-     * in the app's own request lines.
+     * TC-POD-01-E: Navidrome answers HTTP 501 to every podcast request. Such an answer is never remembered as "not
+     * supported": the app asks `getPodcasts` and `getNewestPodcasts` again on later visits of Home's Podcast tab and
+     * after it starts again. Counted in the app's own request lines.
      */
     @Test
-    fun aServerWithoutPodcastsIsAskedOnce() {
+    fun aServerWithoutPodcastsIsAskedEveryTime() {
         if (e2e.config.server.supportsOperation("getPodcasts")) {
-            E2eRule.skip(E2eSkipCategory.NOT_APPLICABLE, "${e2e.config.server.displayName} has podcasts: the list is asked every time")
+            E2eRule.skip(E2eSkipCategory.NOT_APPLICABLE, "${e2e.config.server.displayName} has podcasts: the case is for a server without them")
         }
         provisioning.signIn(e2e.config)
-        forgetUnsupported("getPodcasts", "getNewestPodcasts")
         val window = RequestLog.mark()
         launchApp()
         var first = 0
@@ -1381,9 +1341,10 @@ class E2E016Test {
         launchApp()
         PodcastTabRobot().open()
         Ui.device.waitForIdle(1_000)
-        assertNoRepeat("getPodcasts", first, window.count("getPodcasts"), "${OPENS + 1} visits and a restart")
-        assertNoRepeat("getNewestPodcasts", firstNewest, window.count("getNewestPodcasts"), "${OPENS + 1} visits and a restart")
-        step("podcast asked once")
+        assertTrue("getPodcasts was not asked on the first visit", first >= 1)
+        assertTrue("getPodcasts was not asked again", window.count("getPodcasts") > first)
+        assertTrue("getNewestPodcasts was not asked again", window.count("getNewestPodcasts") > firstNewest)
+        step("podcast asked every time")
     }
 
     // ---- podcast fixtures
@@ -1780,17 +1741,16 @@ class E2E016Test {
     }
 
     /**
-     * EXT-004 for shares (TC-SHR-02-E): Gonic, LMS and Nextcloud Music have no sharing. With sharing on, the app asks
-     * `getShares` once over several visits of Home and, on Share, `createShare` once and says that sharing is not
-     * supported. Counted in the app's own request lines.
+     * TC-SHR-02-E: Gonic, LMS and Nextcloud Music have no sharing, and no answer of theirs is remembered as "not
+     * supported". With sharing on, the app asks `getShares` again on later visits of Home and, on Share, sends
+     * `createShare` once and says the share was not created. Counted in the app's own request lines.
      */
     @Test
-    fun aServerWithoutSharesIsAskedOnce() {
+    fun aServerWithoutSharesIsAskedEveryTime() {
         if (e2e.config.server.supportsOperation("createShare")) {
-            E2eRule.skip(E2eSkipCategory.NOT_APPLICABLE, "${e2e.config.server.displayName} has shares: they are asked every time")
+            E2eRule.skip(E2eSkipCategory.NOT_APPLICABLE, "${e2e.config.server.displayName} has shares: the case is for a server without them")
         }
         provisioning.signIn(e2e.config)
-        forgetUnsupported("getShares", "createShare")
         enableSharing()
         val window = RequestLog.mark()
         launchApp()
@@ -1801,14 +1761,15 @@ class E2E016Test {
             BottomBar.select(com.gesaracino.cithara.e2e.screens.Tab.LIBRARY)
             if (visit == 0) first = settledCount(window, "getShares")
         }
-        assertNoRepeat("getShares", first, window.count("getShares"), "$OPENS visits of Home")
+        assertTrue("getShares was not asked on the first visit", first >= 1)
+        assertTrue("getShares was not asked again", settledCount(window, "getShares") > first)
         openLyricsAlbum()
         ClipboardProbe.plant(SENTINEL)
         ShareEntries.openSongMenu(SILENT_TITLE).share()
-        Feedback.awaitShown(R.string.share_unsupported_error)
+        Feedback.awaitShown(R.string.share_failed)
         assertEquals("the clipboard changed", SENTINEL, ClipboardProbe.text())
         assertEquals("createShare requests", 1, window.count("createShare"))
-        step("shares asked once")
+        step("shares asked every time")
     }
 
     // ---- share fixtures
@@ -1875,8 +1836,12 @@ class E2E016Test {
 
     /** The clipboard changed to the link of the one new share described by [description]. */
     private fun checkSharedLink(description: String, before: Set<String>) {
-        if (Feedback.isShown(R.string.share_unsupported_error, Ui.GLANCE_TIMEOUT_MS)) {
-            E2eRule.skip(E2eSkipCategory.NEEDS_CONFIGURATION, "${e2e.config.server.displayName} refused createShare: sharing is switched off on this install")
+        if (Feedback.isShown(R.string.share_failed, Ui.GLANCE_TIMEOUT_MS)) {
+            // Skipped only when the server itself refuses the same request; a share it makes means the app failed.
+            if (!api.call(api.client.sharingClient.createShare(api.firstSongId(), runId(), null)).ok) {
+                E2eRule.skip(E2eSkipCategory.NEEDS_CONFIGURATION, "${e2e.config.server.displayName} refused createShare: sharing is switched off on this install")
+            }
+            throw AssertionError("the app says the share was not created, although the server makes one")
         }
         val copied = ClipboardProbe.awaitChangeFrom(SENTINEL)
         val created = pollFor("the server to list the new share", Ui.ACTION_TIMEOUT_MS / 1000) {

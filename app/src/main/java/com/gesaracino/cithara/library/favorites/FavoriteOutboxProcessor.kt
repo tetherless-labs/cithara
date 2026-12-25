@@ -50,15 +50,16 @@ internal object FavoriteOutcomePolicy {
     /** How many times one row may be answered with a failure in one process run, and which delays apply. */
     enum class Budget(val maxAttempts: Int) {
         /**
-         * Failures that may pass: no answer, a server or gateway fault, a rate limit, an error 0. The same cap as the
-         * outbox's wake-ups (8 attempts, about 45 minutes on the same backoff), so a like and a rating behind the same
-         * gateway error get the same automatic window (COR-42).
+         * Everything that leaves it unknown whether the server applied the like, and a rate limit: no answer, a server or
+         * gateway fault, a route that is missing for now, error 0. The same cap as the outbox's wake-ups (8 attempts,
+         * about 45 minutes on the same backoff), so a like and a rating behind the same gateway error get the same
+         * automatic window (COR-42).
          */
         TRANSIENT(8),
 
         /**
-         * Failures that probably will not pass: error 60 and any other Subsonic code that is not a refusal. A short try-again
-         * limit. The outbox keeps a conclusive refusal (a 4xx, error 50, an operation the server lacks) as refused instead.
+         * A refusal that no one keeps: a processor built without `refuse` counts it, with a short try-again limit. The app
+         * keeps every conclusive refusal as refused instead ([definitiveRefusal]).
          */
         PERMANENT(3),
     }
@@ -83,34 +84,32 @@ internal object FavoriteOutcomePolicy {
         // Sign-in errors say nothing about this like, and each further request would be one more
         // failed sign-in: stop, keep the row, count nothing. Not retryable by the pass: the
         // credentials (or the limiter, Navidrome answers 40 for 20 s) decide, and the next trigger asks again.
-        ApiOutcome.WrongCredentials -> Decision(stopPass = true, error = RemoteError.Subsonic(40))
-        is ApiOutcome.MethodRefused -> Decision(stopPass = true, error = RemoteError.Subsonic(outcome.code))
-        is ApiOutcome.AuthConflict -> Decision(stopPass = true, error = RemoteError.Subsonic(outcome.code))
+        ApiOutcome.WrongCredentials -> signIn(40)
+        is ApiOutcome.MethodRefused -> signIn(outcome.code)
+        // 43 is a client error that no sign-in cures: a refusal like the others.
+        is ApiOutcome.AuthConflict -> if (definitiveRefusal(outcome) == null) signIn(outcome.code) else refused(outcome)
         // OkHttp's offline answer: the server was never asked. Wait for the network, count nothing.
         ApiOutcome.CacheOnly -> Decision(stopPass = true, error = RemoteError.NotNetworkFresh)
-        // No answer: the server is out of reach, the other rows would fail the same way.
-        is ApiOutcome.Network -> Decision(stopPass = true, budget = Budget.TRANSIENT, error = RemoteError.Network)
-        is ApiOutcome.Http -> when {
-            outcome.status == 429 -> Decision(stopPass = true, budget = Budget.TRANSIENT, error = RemoteError.Http(429))
-            outcome.status in 500..599 -> Decision(budget = Budget.TRANSIENT, error = RemoteError.Http(outcome.status))
-            // A redirect was not delivered: the saved address needs fixing, the like waits (it may pass once it is).
-            // Reported as a network failure, which the work retries; the other rows would be redirected too.
-            outcome.status in 300..399 -> Decision(stopPass = true, budget = Budget.TRANSIENT, error = RemoteError.Network)
-            outcome.status == 408 -> Decision(budget = Budget.TRANSIENT, error = RemoteError.Network)
-            else -> Decision(budget = Budget.PERMANENT, error = RemoteError.Http(outcome.status))
-        }
-        // An unusable answer is often a proxy's or portal's page: it may pass.
+        // What the app's sender reports for a row that names no item: it says nothing about the other rows.
         ApiOutcome.Malformed -> Decision(budget = Budget.TRANSIENT, error = RemoteError.Network)
-        // 404 without an envelope, 501: the server does not know the operation.
-        ApiOutcome.NotSupported -> Decision(budget = Budget.PERMANENT, error = RemoteError.Malformed)
-        ApiOutcome.NotAuthorized -> Decision(budget = Budget.PERMANENT, error = RemoteError.Subsonic(50))
-        ApiOutcome.MissingParameter -> Decision(budget = Budget.PERMANENT, error = RemoteError.Subsonic(10))
-        is ApiOutcome.VersionMismatch -> Decision(budget = Budget.PERMANENT, error = RemoteError.Subsonic(outcome.code))
-        // A plain error 0 is what LMS answers while its sign-in is throttled: it may pass.
-        is ApiOutcome.ServerError ->
-            if (outcome.code == 0) Decision(budget = Budget.TRANSIENT, error = RemoteError.Network)
-            else Decision(budget = Budget.PERMANENT, error = RemoteError.Subsonic(outcome.code))
+        else -> when {
+            outcome is ApiOutcome.Http && outcome.status == 401 -> signIn(40)
+            outcome is ApiOutcome.Http && outcome.status == 429 ->
+                Decision(stopPass = true, budget = Budget.TRANSIENT, error = RemoteError.Http(429))
+            definitiveRefusal(outcome) != null -> refused(outcome)
+            // Unknown, or not delivered: the other rows would most likely fail the same way. Reported as a network
+            // failure, which the work retries.
+            else -> Decision(stopPass = true, budget = Budget.TRANSIENT, error = RemoteError.Network)
+        }
     }
+
+    private fun signIn(code: Int) = Decision(stopPass = true, error = RemoteError.Subsonic(code))
+
+    // Not a reason to stop: the other rows are unaffected.
+    private fun refused(outcome: ApiOutcome) = Decision(budget = Budget.PERMANENT, error = when (outcome) {
+        is ApiOutcome.Http -> RemoteError.Http(outcome.status)
+        else -> RemoteError.Subsonic(checkNotNull(definitiveRefusal(outcome)).removePrefix("SUBSONIC_").toInt())
+    })
 
     /**
      * Whether the notification heart reports [outcome] as the server's final no instead of queueing
@@ -129,10 +128,10 @@ internal object FavoriteOutcomePolicy {
      * The code to keep on a row the server DEFINITIVELY refused, or null when the answer is not one. A like follows the
      * classification of every other write ([OutboxWriteClient.classify], one source): every answer it calls a refusal is
      * definitive, with its classified reason as the code. That is Subsonic 50, 10, 20, 30 and 43, HTTP 403 and the other
-     * conclusive 4xx (not 408 or 429), and an operation the server does not support. Never a lack of answer or an
+     * conclusive 4xx (not 404, 408, 410, 421, 425 or 429). Never a lack of answer or an
      * exhausted budget. Not definitive: error 70 (the item is gone: the row is removed), every sign-in answer (they pause
-     * the like), and the answers that may pass (error 0 and other codes, 5xx, 408, 429, no network), which keep the
-     * bounded budget. Error 60 (the trial is over) is a refusal like any other: the server said so, and only a change on
+     * the like), and the answers that may pass (error 0 and other codes, 404, 410, 5xx, 408, 421, 425, 429, no network),
+     * which keep the bounded budget. Error 60 (the trial is over) is a refusal like any other: the server said so, and only a change on
      * the server cures it (the person can Try again after that).
      */
     fun definitiveRefusal(outcome: ApiOutcome): String? =
@@ -167,11 +166,11 @@ internal object FavoriteOutcomePolicy {
  * - the pass stops sending when the active server changes
  *
  * The answer decides what happens to a row (SYNC-001, [FavoriteOutcomePolicy]): it is deleted when
- * the server accepted it or the item is gone (error 70) and kept otherwise. Rows are sent one at a
- * time, so a sign-in error (40 to 44), a rate limit, a failed request or the offline answer stops
- * the pass at once. A failed row is held back for a growing delay (30 s, 1, 2, 4, 8 min, at most
- * 15 min) and given up on after [FavoriteOutcomePolicy.Budget] attempts: 8 for failures that may
- * pass, 3 for the others. The count lives in memory, per process run and per row (the row's
+ * the server accepted it or the item is gone (error 70) and kept otherwise; a conclusive refusal is kept
+ * as refused and not sent again by itself. Rows are sent one at a time, so a sign-in error (40, 41, 42,
+ * 44, HTTP 401), the offline answer, a rate limit and every unknown answer stop the pass at once; a
+ * refusal does not. A row without a clear answer is held back for a growing delay (30 s, 1, 2, 4, 8 min,
+ * at most 15 min) and given up on after 8 attempts ([FavoriteOutcomePolicy.Budget]). The count lives in memory, per process run and per row (the row's
  * timestamp is its key), so there is no schema change and a restart tries again. Scheduling is
  * unchanged: a pass that holds a row back for a retryable reason reports a retryable failure, which
  * the existing `favorite-outbox` work retries as before.

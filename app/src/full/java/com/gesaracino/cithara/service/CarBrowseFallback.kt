@@ -15,6 +15,7 @@ import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.core.network.ProbeProfile
 import com.gesaracino.cithara.core.network.Reachability
 import com.gesaracino.cithara.database.AppDatabase
+import com.gesaracino.cithara.repository.ResponseClassifier
 import com.gesaracino.cithara.ui.activity.MainActivity
 import com.gesaracino.cithara.util.ConstantsAA
 import com.gesaracino.cithara.util.Preferences
@@ -107,7 +108,7 @@ class CarBrowseInputs(
  *   folders go on to the phone's HTTP cache, which holds the levels opened before; the message row
  *   stands in only when nothing is saved or cached. An unreachable server is also checked once in
  *   the background, because the mark is lifted only when the server answers.
- * - A request that failed: the message row.
+ * - A request that failed: the message row. For the Podcast node answered without a list, its heading says so.
  * - Anything else, an empty list included: unchanged.
  */
 @UnstableApi
@@ -140,6 +141,9 @@ class CarBrowseFallback(
         /** Show the message row: the server did not answer. */
         SERVER_FAILED,
 
+        /** Show the message row: the server answered without a podcast list. */
+        NO_PODCAST_LIST,
+
         /** Go on to the repository without a request: it answers from what the phone saved. */
         SAVED_LIBRARY,
     }
@@ -165,6 +169,7 @@ class CarBrowseFallback(
     /** After the request answered with [result]. */
     fun afterResult(needsServer: Boolean, result: LibraryResult<ImmutableList<MediaItem>>): Verdict {
         if (!needsServer || result.resultCode == LibraryResult.RESULT_SUCCESS) return Verdict.PROCEED
+        if (ResponseClassifier.isMissingPodcastList(result.sessionError)) return Verdict.NO_PODCAST_LIST
         return when (result.resultCode) {
             SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED -> Verdict.SIGN_IN
             // an id nobody knows is a mistake of the caller, not a server that is down

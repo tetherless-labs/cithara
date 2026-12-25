@@ -111,10 +111,28 @@ class RadioSnapshotReaderTest {
         assertRead(RadioRead.ServerProblem, text(500))
     }
 
+    private fun failed(code: Int, status: Int = 200) =
+        json("""{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":$code,"message":"x"}}}""", status)
+
     @Test fun otherSubsonicErrorsAreServerProblems() {
-        for (code in listOf(10, 20, 30, 70, 75)) {
-            assertRead(RadioRead.ServerProblem, json("""{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":$code,"message":"x"}}}"""))
-        }
+        // "Not found" of a list and a code without a documented meaning may pass.
+        for (code in listOf(70, 75)) assertRead(RadioRead.ServerProblem, failed(code))
+    }
+
+    /** What a new attempt cannot change: the same answer would come back. */
+    @Test fun aRefusalOfTheListIsRefused() {
+        for (code in listOf(10, 20, 30, 43, 60)) assertRead(RadioRead.Refused, failed(code))
+        for (status in listOf(400, 403, 413)) assertRead(RadioRead.Refused, text(status, "no"))
+        assertRead(RadioRead.Refused, failed(0, 403))
+        assertRead(RadioRead.Refused, failed(60, 403))
+        assertRead(RadioRead.NotAuthorized, failed(50, 403))
+        assertRead(RadioRead.Authentication, failed(40, 403))
+    }
+
+    @Test fun anUnhandledOrUnclearAnswerToTheListIsAServerProblem() {
+        // The HTTP client asks a read once more after a 408.
+        assertRead(RadioRead.ServerProblem, text(408, "later"), text(408, "later"))
+        for (status in listOf(421, 425, 429)) assertRead(RadioRead.ServerProblem, text(status, "later"))
     }
 
     @Test fun anAnswerThatIsNotASubsonicAnswerIsAServerProblem() =

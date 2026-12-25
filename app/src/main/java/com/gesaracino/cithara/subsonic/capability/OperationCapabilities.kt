@@ -29,8 +29,8 @@ enum class CapabilityState { SUPPORTED, NOT_SUPPORTED, UNKNOWN }
  *   removed the first time this class reads or writes that server's profile and are never used;
  *   those of other operations are left alone. Positive records learnt under another server
  *   version are removed when read or written.
- * - Operation names are used like [com.gesaracino.cithara.subsonic.profile.Capabilities] does
- *   (trimmed, without a trailing `.view`). An operation that is not in [managed] is always
+ * - Operation names are the ones sent on the wire, used trimmed and without a trailing `.view`
+ *   (`getPodcasts` and `getPodcasts.view` are one operation); case matters. An operation that is not in [managed] is always
  *   [CapabilityState.UNKNOWN] and never recorded.
  * - Everything is kept per server id in the [ServerProfileStore]. With no server id, an unreadable
  *   profile or a blank name the state is [CapabilityState.UNKNOWN] and nothing is recorded.
@@ -48,6 +48,13 @@ class OperationCapabilities(
 ) {
     private val managed: Set<String> = managed.mapNotNull(::normalise).toSet()
 
+    /**
+     * The same evaluator bound to [server], for an answer that belongs to the server that was asked, whatever
+     * server is active when the answer is read.
+     */
+    fun boundTo(server: String): OperationCapabilities =
+        OperationCapabilities(store, { server }, clock, managed, declarations)
+
     /** The state of [operation] for the server of [serverId]. */
     fun state(operation: String): CapabilityState {
         val key = normalise(operation)?.takeIf { it in managed } ?: return CapabilityState.UNKNOWN
@@ -63,6 +70,9 @@ class OperationCapabilities(
             CapabilityState.UNKNOWN
         }
     }
+
+    /** True unless [state] is [CapabilityState.NOT_SUPPORTED]: the operation may be sent. */
+    fun allows(operation: String): Boolean = state(operation) != CapabilityState.NOT_SUPPORTED
 
     /** Stores a positive record of [operation] when [evidence] is [AnswerEvidence.Ok]; stores nothing for any other evidence. */
     fun record(operation: String, evidence: AnswerEvidence) {

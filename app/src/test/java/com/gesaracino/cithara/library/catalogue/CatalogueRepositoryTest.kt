@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.catalogue
 
+import com.gesaracino.cithara.database.library.entity.LibrarySyncStateEntity
 import com.gesaracino.cithara.library.fakes.FakeLibrarySyncStateDao
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.sync.*
@@ -29,7 +30,7 @@ class CatalogueRepositoryTest {
         a.cancel(); b.cancel()
     }
 
-    @Test fun offlineFailureUnsupportedAndReconnect() = runTest {
+    @Test fun offlineFailureAndReconnect() = runTest {
         val h = Harness(this)
         h.offline = true
         val states = mutableListOf<CatalogueState<String>>()
@@ -38,12 +39,14 @@ class CatalogueRepositoryTest {
         assertTrue(states.last().settled)
         assertFalse(states.last().loadFailed)
         h.offline = false
-        h.fail = RemoteError.UnsupportedOperation
+        // A missing route is an ordinary failure.
+        h.fail = RemoteError.Http(501)
         h.finish.complete(Unit)
         h.reconnects.value++
         runCurrent()
         assertTrue(states.last().settled)
-        assertFalse(states.last().loadFailed)
+        assertTrue(states.last().loadFailed)
+        assertEquals("HTTP_501", states.last().lastErrorCode)
         h.fail = RemoteError.Network
         h.repo.refresh()
         runCurrent()
@@ -117,6 +120,17 @@ class CatalogueRepositoryTest {
         assertFalse(states.last().loadFailed)
     }
 
+    @Test fun aStoredErrorOfAnOlderVersionReadsAsAnOrdinaryFailure() = runTest {
+        val h = Harness(this)
+        h.offline = true // nothing is asked: the stored state alone is read
+        h.dao.upsert(LibrarySyncStateEntity("a", SyncResource.GENRE_INDEX.name, SyncScopes.ALL, null, null, null, "UNSUPPORTED", 1L, null))
+        val states = mutableListOf<CatalogueState<String>>()
+        backgroundScope.launch { h.repo.observe().toList(states) }
+        runCurrent()
+        assertEquals("UNSUPPORTED", states.last().lastErrorCode)
+        assertTrue(states.last().loadFailed)
+    }
+
     @Test fun failureRetainsSavedRows() = runTest {
         val h = Harness(this)
         h.rows.value = mapOf("a" to listOf("Saved"))
@@ -134,7 +148,8 @@ class CatalogueRepositoryTest {
         val active = MutableStateFlow<String?>("a")
         val reconnects = MutableStateFlow(0L)
         val changes = ServerChangeCounter(test.backgroundScope)
-        val state = SyncStateStore(FakeLibrarySyncStateDao()) { 100L }
+        val dao = FakeLibrarySyncStateDao()
+        val state = SyncStateStore(dao) { 100L }
         val coordinator = SyncCoordinator(test.backgroundScope)
         val rows = MutableStateFlow<Map<String, List<String>>>(emptyMap())
         var calls = 0

@@ -69,6 +69,14 @@ class MediaAnswerCheckTest {
         assertFalse(MediaAnswerCheck.refusalOf("text/html", "<p>busy</p>".toByteArray())!!.isFinal)
     }
 
+    /** The words of an error 0 never make it final: a server can use them for a passing fault too. */
+    @Test
+    fun anError0ThatSaysNotImplementedIsNotFinal() {
+        val worded = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":0,"message":"Not implemented"}}}"""
+
+        assertFalse(MediaAnswerCheck.refusalOf("audio/mpeg", worded.toByteArray())!!.isFinal)
+    }
+
     @Test
     fun theMessageCarriesNoAddressAndNoCredential() {
         val message = MediaAnswerCheck.refusalOf("text/html", "<p>http://host/rest/stream?u=a&p=secret</p>".toByteArray())!!.message

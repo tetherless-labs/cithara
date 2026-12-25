@@ -50,7 +50,7 @@ public class ShareBottomSheetDialog extends BottomSheetDialogFragment implements
 
         homeViewModel = new ViewModelProvider(requireActivity()).get(HomeViewModel.class);
         shareBottomSheetViewModel = new ViewModelProvider(requireActivity()).get(ShareBottomSheetViewModel.class);
-        shareBottomSheetViewModel.setShare(share);
+        shareBottomSheetViewModel.setShare(share, args.getParcelable(Constants.SHARE_LISTED_VALUE));
 
         init(view);
 

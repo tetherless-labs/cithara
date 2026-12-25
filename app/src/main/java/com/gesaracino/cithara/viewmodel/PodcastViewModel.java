@@ -12,6 +12,7 @@ import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.library.podcast.PendingPodcastAction;
 import com.gesaracino.cithara.library.podcast.PodcastOverlay;
 import com.gesaracino.cithara.library.sync.RefreshResult;
+import com.gesaracino.cithara.repository.ListAnswer;
 import com.gesaracino.cithara.repository.PodcastRepository;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
@@ -30,8 +31,9 @@ import java.util.stream.Collectors;
  * The Podcast tab (OUX-2.06). Its two lists, the channels and the newest episodes, follow section 6 of the
  * offline-first architecture through {@link PodcastFeed}: items shown (null until delivered), the outcome of the
  * last request and the offline mode give the {@link SectionState} of each. The tab's own empty state ("No podcasts
- * yet" and Hide tab) belongs to {@link SectionState#EMPTY} of the channels only: a real empty answer, or a server
- * that does not have podcasts. A request that could not be made or answered never counts as an empty answer.
+ * yet" and Hide tab) belongs to {@link SectionState#EMPTY} of the channels only: a real empty list (or a server
+ * documented to have no podcasts). A request that could not be made or answered, and an answer without the list,
+ * never count as an empty list.
  */
 public class PodcastViewModel extends AndroidViewModel {
     private static final int NEWEST_COUNT = 20;
@@ -107,6 +109,26 @@ public class PodcastViewModel extends AndroidViewModel {
         return channelsState;
     }
 
+    /** True when the server answered the last channel request, but without a usable list. */
+    public LiveData<Boolean> getChannelsAnsweredWithoutList() {
+        return channels.answeredWithoutList();
+    }
+
+    /** True when the server answered the last newest-episodes request, but without a usable list. */
+    public LiveData<Boolean> getNewestAnsweredWithoutList() {
+        return newest.answeredWithoutList();
+    }
+
+    /** The user's Retry of the channels: asks the server once. Main thread only. */
+    public void retryChannels() {
+        channels.retry(done -> podcastRepository.getPodcastChannelsFresh(done));
+    }
+
+    /** The user's Retry of the newest episodes: asks the server once. Main thread only. */
+    public void retryNewest() {
+        newest.retry(done -> podcastRepository.getNewestPodcastEpisodesFresh(done));
+    }
+
     /** What the Newest podcasts section shows. */
     public LiveData<SectionState> getNewestState() {
         return newestState;
@@ -135,9 +157,9 @@ public class PodcastViewModel extends AndroidViewModel {
 
     /**
      * The pull that reports: probes first when the server is marked unreachable ({@code ManualRefresh}; nothing is
-     * sent without a device network, the result is OFFLINE), then asks the server again for both lists, whatever
-     * a record says about podcasts being unsupported, and tells {@code onResult}, exactly once, on the main
-     * thread: DONE (the server answered both, an empty answer or "not supported" included), FAILED or OFFLINE.
+     * sent without a device network, the result is OFFLINE), then asks the server again for both lists and tells
+     * {@code onResult}, exactly once, on the main thread: DONE (the server sent both lists, empty ones included),
+     * NO_LIST (it answered, but without one of them), FAILED or OFFLINE.
      * What is shown stays whatever the result. A pull that arrives while one runs joins it. Main thread only.
      * Offline, the result is OFFLINE (after the probe, at most 1.5 s, when the server is marked unreachable); if the probe that {@code ManualRefresh} keeps
      * running then finds the server, both lists are asked for again once more, quietly (no result is
@@ -151,14 +173,10 @@ public class PodcastViewModel extends AndroidViewModel {
                 finishRefresh(RefreshResult.OFFLINE);
                 return;
             }
-            boolean[] anyFailed = {false};
-            int[] left = {2};
-            Consumer<Boolean> ended = failed -> {
-                if (failed) anyFailed[0] = true;
-                if (--left[0] == 0) finishRefresh(anyFailed[0] ? RefreshResult.FAILED : RefreshResult.DONE);
-            };
-            channels.request(done -> podcastRepository.getPodcastChannelsFresh(true, done), ended);
-            newest.request(done -> podcastRepository.getNewestPodcastEpisodesFresh(true, done), ended);
+            RefreshResult.Collector lists = new RefreshResult.Collector(2, this::finishRefresh);
+            Consumer<ListAnswer> ended = answer -> lists.add(RefreshResult.of(answer));
+            channels.request(done -> podcastRepository.getPodcastChannelsFresh(done), ended);
+            newest.request(done -> podcastRepository.getNewestPodcastEpisodesFresh(done), ended);
         }, () -> {
             if (!cleared) reloadPodcasts();
         });
@@ -175,18 +193,18 @@ public class PodcastViewModel extends AndroidViewModel {
         for (Consumer<RefreshResult> consumer : toTell) consumer.accept(result);
     }
 
-    /** A confirmed queued change asks for a real answer without changing capability records. */
+    /** A confirmed queued change asks for a real answer. */
     public void refreshPodcastChannelsAfterWrite() {
-        channels.request(done -> podcastRepository.getPodcastChannelsFresh(false, done), null);
+        channels.request(done -> podcastRepository.getPodcastChannelsFresh(done), null);
     }
 
     public void refreshNewestPodcastEpisodesAfterWrite() {
-        newest.request(done -> podcastRepository.getNewestPodcastEpisodesFresh(false, done), null);
+        newest.request(done -> podcastRepository.getNewestPodcastEpisodesFresh(done), null);
     }
 
-    /** The user changed a channel in the editor: both lists are asked for again; an unsupported record is dropped. */
+    /** The user changed a channel in the editor: both lists are asked for again. */
     public void reloadPodcasts() {
-        channels.request(done -> podcastRepository.getPodcastChannelsFresh(true, done), null);
-        newest.request(done -> podcastRepository.getNewestPodcastEpisodesFresh(true, done), null);
+        channels.request(done -> podcastRepository.getPodcastChannelsFresh(done), null);
+        newest.request(done -> podcastRepository.getNewestPodcastEpisodesFresh(done), null);
     }
 }

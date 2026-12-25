@@ -21,7 +21,9 @@ import com.gesaracino.cithara.ui.feedback.ActionFeedback;
 import com.gesaracino.cithara.ui.feedback.LegacyActionMessages;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
+import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.library.podcast.PendingPodcastAction;
 import com.gesaracino.cithara.library.podcast.PodcastOutboxBridge;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
@@ -132,10 +134,10 @@ public class PodcastChannelPageFragment extends Fragment implements ClickCallbac
         });
 
         // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show.
-        podcastChannelPageViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                ScreenViews.apply(state, bind.podcastEpisodesRecyclerView, bind.podcastEpisodesEmptyLayout,
-                        bind.podcastEpisodesMessageTextView, bind.podcastEpisodesNoticeTextView,
-                        R.string.podcast_channel_page_title_no_episode_available));
+        podcastChannelPageViewModel.getState().observe(getViewLifecycleOwner(), state -> showState());
+        podcastChannelPageViewModel.getAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showState());
+        ListRetry.onTap(bind.podcastEpisodesRetryButton, R.string.podcast_channel_page_title_episode_section,
+                podcastChannelPageViewModel::retry);
 
         // Asks again for the episodes when the app leaves offline mode after the request failed.
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), podcastChannelPageViewModel::onReconnects);
@@ -152,6 +154,18 @@ public class PodcastChannelPageFragment extends Fragment implements ClickCallbac
         });
 
         podcastChannelPageViewModel.load();
+    }
+
+    private void showState() {
+        SectionState state = podcastChannelPageViewModel.getState().getValue();
+        if (bind == null || state == null) return;
+
+        ScreenViews.apply(state, bind.podcastEpisodesRecyclerView, bind.podcastEpisodesEmptyLayout,
+                bind.podcastEpisodesMessageTextView, bind.podcastEpisodesNoticeTextView,
+                R.string.podcast_channel_page_title_no_episode_available);
+        ListRetry.apply(state, bind.podcastEpisodesMessageTextView, bind.podcastEpisodesRetryButton,
+                Boolean.TRUE.equals(podcastChannelPageViewModel.getAnsweredWithoutList().getValue()),
+                R.string.podcast_episode_list_missing);
     }
 
     private void initializeMediaBrowser() {

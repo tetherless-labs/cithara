@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
@@ -158,9 +159,9 @@ class FavoriteRefusalTest {
         val definitive = mapOf<ApiOutcome, String>(
             ApiOutcome.NotAuthorized to "SUBSONIC_50", ApiOutcome.MissingParameter to "SUBSONIC_10",
             ApiOutcome.VersionMismatch(20) to "SUBSONIC_20", ApiOutcome.VersionMismatch(30) to "SUBSONIC_30",
-            // The same refusals as every other kind of change: a 43, an HTTP 403 and the other conclusive 4xx, "not supported".
+            // The same refusals as every other kind of change: a 43, an HTTP 403 and the other conclusive 4xx.
             ApiOutcome.AuthConflict(43) to "SUBSONIC_43", ApiOutcome.Http(403) to "HTTP_403", ApiOutcome.Http(400) to "HTTP_400",
-            ApiOutcome.Http(404) to "HTTP_404", ApiOutcome.NotSupported to "NOT_SUPPORTED",
+            ApiOutcome.Http(413) to "HTTP_413",
             // The trial is over: the server's own conclusive answer, like every other kind of change.
             ApiOutcome.ServerError(60, null) to "SUBSONIC_60",
         )
@@ -174,6 +175,8 @@ class FavoriteRefusalTest {
         val notDefinitive = listOf<ApiOutcome>(
             ApiOutcome.Network(java.io.IOException()), ApiOutcome.CacheOnly, ApiOutcome.Malformed,
             ApiOutcome.ServerError(0, null), ApiOutcome.ServerError(7, "x"),
+            // A missing route and a request the server did not handle say nothing final about the like.
+            ApiOutcome.Http(404), ApiOutcome.Http(410), ApiOutcome.Http(421), ApiOutcome.Http(425),
             ApiOutcome.Http(408), ApiOutcome.Http(429), ApiOutcome.Http(500), ApiOutcome.Http(503),
             ApiOutcome.WrongCredentials, ApiOutcome.MethodRefused(41), ApiOutcome.MethodRefused(42), ApiOutcome.AuthConflict(44),
         )
@@ -309,8 +312,11 @@ class FavoriteRefusalTest {
 
         // The flag clears (a sign-in): the paused like is sent without anything else.
         answer = { ApiOutcome.Ok }
-        val resume = scope.launch { OutboxAuthResume(reachability.signInCleared, { "a" }, {}, { p.requestFlush() }).run() }
-        delay(100)
+        // The clearing is announced to those listening only: sign in once the resume listens.
+        val listening = CompletableDeferred<Unit>()
+        val cleared = reachability.signInCleared.onSubscription { listening.complete(Unit) }
+        val resume = scope.launch { OutboxAuthResume(cleared, { "a" }, {}, { p.requestFlush() }).run() }
+        withTimeout(10_000) { listening.await() }
         reachability.recordSignedIn()
         withTimeout(10_000) { while (rows("s").isNotEmpty()) delay(10) }
         resume.cancel()

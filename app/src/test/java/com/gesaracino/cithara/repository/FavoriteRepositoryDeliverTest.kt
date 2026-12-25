@@ -130,9 +130,8 @@ class FavoriteRepositoryDeliverTest {
     fun httpErrorsAreToldWithTheirStatus() {
         deliverOutcome(Response.error(500, "".toResponseBody(null)))
         deliverOutcome(Response.error(401, "".toResponseBody(null)))
-        // A 404 without a Subsonic answer is "no such operation" for an API call.
         deliverOutcome(Response.error(404, "".toResponseBody(null)))
-        assertEquals(listOf(ApiOutcome.Http(500), ApiOutcome.Http(401), ApiOutcome.NotSupported), outcomes)
+        assertEquals(listOf(ApiOutcome.Http(500), ApiOutcome.Http(401), ApiOutcome.Http(404)), outcomes)
         assertEquals(List(3) { "outcome" }, events)
     }
 

@@ -7,9 +7,10 @@ import com.gesaracino.cithara.App
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.server.ActiveServer
-import com.gesaracino.cithara.library.server.ServerIdentity
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.subsonic.RetrofitClient
 import com.gesaracino.cithara.subsonic.Subsonic
@@ -25,6 +26,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -34,6 +36,7 @@ import retrofit2.awaitResponse
 import retrofit2.http.GET
 import retrofit2.http.Headers
 import retrofit2.http.QueryMap
+import java.util.Collections
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
@@ -42,45 +45,45 @@ import kotlin.coroutines.cancellation.CancellationException
  * Fills the [ServerProfile] of the active server from the server's own answers (ARCH-004, F-08,
  * F-22). [LibraryRuntime][com.gesaracino.cithara.library.LibraryRuntime] starts it once per process.
  *
- * What it does:
+ * When it asks:
  * - It follows [activeServerId]. For the first id and for every change of it (a first sign-in is a
  *   change from "none" to an id, a switch of server is a change from one id to another) it waits
  *   [debounceMillis] and then refreshes the profile of the new id once. A sign-in that is undone
  *   within the wait (the sign-in screen clears the id when the server refuses) starts no refresh,
  *   and a second change inside the wait replaces the first.
- * - A refresh reads the `server` row of the id, builds a client from it (the address a library sync
- *   would use), sends `ping` and, when the answer says `openSubsonic`, `getOpenSubsonicExtensions`,
- *   both with `Cache-Control: no-cache`. An answer that was not served by the network
- *   (`raw().networkResponse == null`: the HTTP cache, or OkHttp's synthetic 504 when the phone is
- *   offline) is ignored, so a stale cache can never fill the profile.
- * - On success it stores `type` (literally as the server sent it), `serverVersion`, the API
- *   `version` as [ServerProfile.apiVersion], the `openSubsonic` flag, the extensions with their
- *   versions and `refreshedAt`.
- * - On failure (no answer, not from the network, a failed Subsonic answer, an unreadable one, or an
- *   extension list that failed for another reason than "the server has no such operation") it
- *   stores the profile as unknown: not OpenSubsonic, no extensions, `refreshedAt` 0. A failed
- *   refresh is not retried by a timer: the next change of the active server or the next sign-in
- *   (which clears and sets the id) refreshes again.
+ * - While no refresh has succeeded in this process for what the active server's row says now (id,
+ *   address and user), each rise of [reconnects] starts one attempt. A rise counted while an
+ *   attempt runs starts nothing more. There is no timer and no other trigger.
  *
- * What it keeps and what it resets (FU-17, FU-10):
- * - The profile is changed only through [ServerProfileStore.update], by copying the stored one, so
- *   `unsupportedOperations` (recorded by [Capabilities]) survive a refresh. A failed refresh also
- *   keeps `type`, `serverVersion` and `apiVersion` of the stored profile: they are facts about the
- *   same library, and `Capabilities` drops a record learnt under another `serverVersion`, so
- *   blanking the version would silently drop every unsupported-operation record.
- * - An edit that changes a saved server's address or user keeps its id and so its profile. The
- *   refresher remembers, per id and for the life of the process, the `server` row of its last
- *   refresh; when the row it refreshes now is not [ServerIdentity.isSameLibrary] as that one (the
- *   normalised public address or the user name differ) the stored profile is replaced by an empty
- *   one, unsupported operations included, before it is filled. It compares nothing else: not the
- *   `type` (only [ServerPolicies] may read it), not the password or headers. After
- *   a restart nothing is remembered, so an edit made in an earlier process is not noticed here.
+ * What a refresh does: it reads the `server` row of the id, builds a client from it (the address a
+ * library sync would use), sends `ping` and, when the answer says `openSubsonic`,
+ * `getOpenSubsonicExtensions`, both with `Cache-Control: no-cache`. An answer that was not served
+ * by the network (`raw().networkResponse == null`: the HTTP cache, or OkHttp's synthetic 504 when
+ * the phone is offline) is ignored, so a stale cache can never fill the profile.
  *
- * Legacy flags: the global `open_subsonic` and `open_subsonic_extensions` preferences, which
- * `OpenSubsonicExtensionsUtil` still reads, stay written for one release ([legacy]). They are
- * cleared at every change of the active server after the first one (and whenever there is none),
- * and written after a successful refresh of the server that is still active, so a second server
- * never reads the first one's extensions. A failed refresh does not write them.
+ * What it stores:
+ * - On success: `type` (literally as the server sent it), `serverVersion`, the API `version` as
+ *   [ServerProfile.apiVersion], the `openSubsonic` flag, the extensions with their versions (an
+ *   `ok` answer with an empty list is "none") and `refreshedAt`.
+ * - A good `ping` with an unclear extensions answer (anything but `ok` with the list): the facts of
+ *   the `ping`; the known extensions stay while the server version is the same, else they are
+ *   cleared. `refreshedAt` stays, and this is not a success.
+ * - No usable `ping` (no answer, not from the network, a failed or unreadable one): nothing. The
+ *   stored profile stays as it is.
+ *
+ * The profile is changed only through [ServerProfileStore.update], by copying the stored one, so
+ * the operation records (see `OperationCapabilities`) survive a refresh; one learnt under another
+ * server version no longer counts. An answer is stored only if no purge of the server's library
+ * started since before the request ([changes]) and the row still has the address and user that
+ * were asked, else it is dropped. The profile of an entry that becomes another library is removed
+ * where the entry is changed (`ServerRepository`), in the same step as the purge; a deleted
+ * entry's profile is removed with it.
+ *
+ * Legacy flags: the global `open_subsonic` and `open_subsonic_extensions` preferences, kept
+ * written for one release ([legacy]). They say what the stored profile of the active server says:
+ * written at every change of the active server after the first one (cleared when there is none or
+ * nothing is stored for it), and after a refresh that stored something for the server that is
+ * still active. A failed refresh does not write them.
  *
  * Constructor parameters are production defaults; tests pass their own. [activeServerId] defaults to
  * [ActiveServer.serverId], so build the refresher after `App.onCreate`.
@@ -96,21 +99,35 @@ class ServerProfileRefresher(
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     private val clock: () -> Long = System::currentTimeMillis,
     private val debounceMillis: Long = DEBOUNCE_MILLIS,
+    private val changes: ServerChangeCounter = LibraryGraph.serverChangeCounter,
+    private val reconnects: StateFlow<Long> = NetworkGraph.reconnects,
 ) {
     private val lock = Any()
 
-    // Guarded by lock: the id the legacy flags may be written for, and the row of each id's last refresh.
+    // Guarded by lock: the id the legacy flags may be written for.
     private var activeId: String? = null
-    private val lastRefreshed = HashMap<String, Server>()
+
+    // What a refresh has succeeded for in this process.
+    private val succeeded: MutableSet<Identity> = Collections.synchronizedSet(HashSet())
+
+    private data class Identity(val id: String, val address: String, val username: String)
+
+    private fun identity(server: Server) = Identity(server.serverId, server.address, server.username)
 
     /** Starts following the active server in [scope]. Call it once. */
     fun start(): Job = scope.launch {
         val first = AtomicBoolean(true)
         activeServerId.distinctUntilChanged().collectLatest { id ->
             onActiveServerChanged(id, firstEmission = first.getAndSet(false))
-            if (id != null) {
-                delay(debounceMillis)
-                refresh(id)
+            if (id == null) return@collectLatest
+            delay(debounceMillis)
+            refresh(id)
+            // The rises counted up to the end of an attempt start nothing more.
+            var seen = reconnects.value
+            reconnects.collect { count ->
+                if (count <= seen) return@collect
+                refresh(id, onlyWithoutSuccess = true)
+                seen = reconnects.value
             }
         }
     }
@@ -119,73 +136,71 @@ class ServerProfileRefresher(
         synchronized(lock) {
             activeId = id
             // The first id of the process keeps the flags the last run wrote for it.
-            if (!firstEmission || id == null) clearLegacy()
+            if (id == null) writeLegacy(ServerProfile.EMPTY)
+            else if (!firstEmission) writeLegacy(store.get(id))
         }
     }
 
-    private suspend fun refresh(id: String) {
+    /** One attempt for [id]. [onlyWithoutSuccess]: none when one has succeeded for what its row says now. */
+    private suspend fun refresh(id: String, onlyWithoutSuccess: Boolean = false) {
         try {
-            val server = withContext(dispatchers.io) { servers(id) }
-            if (server == null) {
-                synchronized(lock) { lastRefreshed.remove(id) }
-                return
-            }
-            val fetch = withContext(dispatchers.io) { fetcher.fetch(server) }
+            // Taken before the row is read: a purge of the server's library from here on drops the answer.
+            val epoch = changes.current(id)
+            val asked = withContext(dispatchers.io) { servers(id) } ?: return
+            if (onlyWithoutSuccess && identity(asked) in succeeded && store.get(id).isRefreshed) return
+            val fetch = withContext(dispatchers.io) { fetcher.fetch(asked) }
             currentCoroutineContext().ensureActive()
-            withContext(dispatchers.io) { record(id, server, fetch) }
+            if (fetch !is ProfileFetch.Answer) return
+            changes.commitIfCurrentSuspending(id, epoch) {
+                withContext(dispatchers.io) { record(id, asked, fetch) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // The profile is rebuildable: the next change or sign-in tries again.
+            // The profile is rebuildable: the next change, sign-in or reconnect tries again.
             Log.w(TAG, "profile refresh failed: ${e.javaClass.simpleName}")
         }
     }
 
-    private fun record(id: String, server: Server, fetch: ProfileFetch) {
+    private suspend fun record(id: String, asked: Server, answer: ProfileFetch.Answer) {
+        val row = servers(id) ?: return
+        // An edit can keep the library, and so the epoch: the answer of the old address or user is not the row's.
+        if (row.address != asked.address || row.username != asked.username) return
         val now = clock()
-        val previous = synchronized(lock) { lastRefreshed.put(id, server) }
-        val sameLibrary = previous == null || ServerIdentity.isSameLibrary(previous, server)
-
-        store.update(id) { stored ->
-            val kept = if (sameLibrary) stored else ServerProfile.EMPTY
-            when (fetch) {
-                is ProfileFetch.Answer -> kept.copy(
-                    openSubsonic = fetch.openSubsonic,
-                    type = fetch.type,
-                    serverVersion = fetch.serverVersion,
-                    apiVersion = fetch.apiVersion,
-                    extensions = fetch.extensions.toVersionMap(),
-                    refreshedAt = now,
-                )
-                ProfileFetch.Failed -> kept.copy(
-                    openSubsonic = false,
-                    extensions = emptyMap(),
-                    refreshedAt = 0L,
-                )
-            }
+        val extensions = answer.extensions?.toVersionMap()
+        val profile = store.update(id) { stored ->
+            stored.copy(
+                openSubsonic = answer.openSubsonic,
+                type = answer.type,
+                serverVersion = answer.serverVersion,
+                apiVersion = answer.apiVersion,
+                extensions = extensions
+                    ?: stored.extensions.takeIf { stored.serverVersion == answer.serverVersion }.orEmpty(),
+                refreshedAt = if (extensions != null) now else stored.refreshedAt,
+            )
         }
-
-        if (fetch is ProfileFetch.Answer) {
-            synchronized(lock) {
-                // Only for the server that is active now: a refresh that finished late must not write another's flags.
-                if (activeId == id) writeLegacy(fetch)
-            }
+        if (extensions != null) succeeded += identity(asked)
+        synchronized(lock) {
+            // Only for the server that is active now: a refresh that finished late must not write another's flags.
+            if (activeId == id) writeLegacy(profile)
         }
     }
 
-    private fun writeLegacy(answer: ProfileFetch.Answer) {
+    private fun writeLegacy(profile: ServerProfile) {
         try {
-            legacy.write(answer.openSubsonic, answer.extensions)
+            if (!profile.openSubsonic && profile.extensions.isEmpty() && !profile.isRefreshed) {
+                legacy.clear()
+                return
+            }
+            val extensions = profile.extensions.map { (name, versions) ->
+                OpenSubsonicExtension().apply {
+                    this.name = name
+                    this.versions = versions
+                }
+            }
+            legacy.write(profile.openSubsonic, extensions)
         } catch (e: Exception) {
             Log.w(TAG, "legacy flags not written: ${e.javaClass.simpleName}")
-        }
-    }
-
-    private fun clearLegacy() {
-        try {
-            legacy.clear()
-        } catch (e: Exception) {
-            Log.w(TAG, "legacy flags not cleared: ${e.javaClass.simpleName}")
         }
     }
 
@@ -202,13 +217,16 @@ class ServerProfileRefresher(
 
 /** What one refresh learnt from the network. */
 sealed interface ProfileFetch {
-    /** Both requests were answered by the network. [extensions] is empty when the server is not OpenSubsonic. */
+    /**
+     * `ping` was answered by the network. [extensions] is empty when the server has none (not OpenSubsonic, or it
+     * listed none) and null when the extensions request was not answered clearly.
+     */
     data class Answer(
         val type: String?,
         val serverVersion: String?,
         val apiVersion: String?,
         val openSubsonic: Boolean,
-        val extensions: List<OpenSubsonicExtension>,
+        val extensions: List<OpenSubsonicExtension>?,
     ) : ProfileFetch
 
     /** No usable answer from the network. */
@@ -222,8 +240,7 @@ fun interface ProfileFetcher {
 
 /**
  * The global preferences the profile replaced (`open_subsonic`, `open_subsonic_extensions`), kept
- * written for one release so a downgrade still finds them. The readers are in
- * `OpenSubsonicExtensionsUtil` (EXT-001 switches them to the profile).
+ * written for one release so a downgrade still finds them.
  */
 interface LegacyOpenSubsonicFlags {
     fun write(openSubsonic: Boolean, extensions: List<OpenSubsonicExtension>)
@@ -258,9 +275,9 @@ interface ProfileService {
  *
  * - [addressFor] gives the address to ask (default: the one a library sync uses).
  * - [serviceFor] builds the two requests for a client.
- * - A reply that was not served by the network is [ProfileFetch.Failed]. A server without
- *   `getOpenSubsonicExtensions` (the outcome is not supported or not found) is OpenSubsonic with no
- *   extensions; any other failure of that request fails the refresh.
+ * - A `ping` that was not served by the network, or not answered `ok`, is [ProfileFetch.Failed].
+ * - An extensions request that was not answered `ok` from the network with the list (a missing
+ *   route, "not found", any error, no answer) leaves [ProfileFetch.Answer.extensions] null.
  * - Nothing here logs an address, a request line or a message of an exception: only outcome and
  *   exception type names.
  */
@@ -279,18 +296,11 @@ class NetworkProfileFetcher(
             val service = serviceFor(client)
             val params = client.params
 
-            val ping = answer(service.ping(params), "ping")
-            if (ping.kind != Kind.OK) return ProfileFetch.Failed
-            val pingBody = ping.body ?: return ProfileFetch.Failed
+            val pingBody = answer(service.ping(params), "ping") ?: return ProfileFetch.Failed
             val openSubsonic = pingBody.openSubsonic == true
 
             val extensions = if (openSubsonic) {
-                val reply = answer(service.getOpenSubsonicExtensions(params), "getOpenSubsonicExtensions")
-                when (reply.kind) {
-                    Kind.OK -> reply.body?.openSubsonicExtensions.orEmpty()
-                    Kind.MISSING -> emptyList()
-                    Kind.FAILED -> return ProfileFetch.Failed
-                }
+                answer(service.getOpenSubsonicExtensions(params), "getOpenSubsonicExtensions")?.openSubsonicExtensions
             } else {
                 emptyList()
             }
@@ -310,11 +320,8 @@ class NetworkProfileFetcher(
         }
     }
 
-    private enum class Kind { OK, MISSING, FAILED }
-
-    private class Reply(val kind: Kind, val body: SubsonicResponse? = null)
-
-    private suspend fun answer(call: Call<ApiResponse>, operation: String): Reply {
+    /** The body of an `ok` answer of the network, else null. */
+    private suspend fun answer(call: Call<ApiResponse>, operation: String): SubsonicResponse? {
         call.timeout().timeout(timeoutSeconds, TimeUnit.SECONDS)
         val response = try {
             call.awaitResponse()
@@ -322,25 +329,20 @@ class NetworkProfileFetcher(
             throw e
         } catch (e: Exception) {
             Log.d(TAG, "$operation: no answer (${e.javaClass.simpleName})")
-            return Reply(Kind.FAILED)
+            return null
         }
 
         // The HTTP cache, or OkHttp's synthetic 504 while offline, says nothing about the server now.
         if (response.raw().networkResponse == null) {
             Log.d(TAG, "$operation: not served by the network, ignored")
-            return Reply(Kind.FAILED)
+            return null
         }
 
         val outcome = classifier.classify(response)
-        return when (outcome) {
-            ApiOutcome.Ok -> Reply(Kind.OK, response.body()?.subsonicResponse)
-            ApiOutcome.NotSupported, ApiOutcome.NotFound -> Reply(Kind.MISSING)
-            else -> {
-                // The outcome's class only: a server's error message is not ours to log.
-                Log.d(TAG, "$operation: ${outcome.javaClass.simpleName}")
-                Reply(Kind.FAILED)
-            }
-        }
+        if (outcome == ApiOutcome.Ok) return response.body()?.subsonicResponse
+        // The outcome's class only: a server's error message is not ours to log.
+        Log.d(TAG, "$operation: ${outcome.javaClass.simpleName}")
+        return null
     }
 
     private companion object {

@@ -201,7 +201,7 @@ object MediaAnswerCheck {
         outcome is ApiOutcome.NotFound || outcome is ApiOutcome.NotAuthorized ||
             outcome is ApiOutcome.WrongCredentials || outcome is ApiOutcome.MethodRefused ||
             outcome is ApiOutcome.AuthConflict || outcome is ApiOutcome.MissingParameter ||
-            outcome is ApiOutcome.VersionMismatch || outcome is ApiOutcome.NotSupported
+            outcome is ApiOutcome.VersionMismatch
 }
 
 /**

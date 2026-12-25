@@ -65,7 +65,7 @@ import java.util.concurrent.TimeUnit
  * - **Sign-in limiter** (F-10, OS-AUTH-002): five failed sign-ins in 20 s make the server answer error 40 to a valid
  *   request, which the app cannot tell from a wrong password; the lock ends when the window ends. Exclusive (see below).
  * - **Podcasts** (F-09, SUB-ERR-003): the seven podcast operations answer HTTP 501 with a plain-text body, only after the
- *   credentials were accepted, and the app's production classifier reads each as "not supported".
+ *   credentials were accepted, and the app's production classifier reads each as HTTP 501.
  * - **Smart and file-synced playlists** (F-18, OS-PLAYLIST-001): listed with `readonly: true` and `validUntil` (smart),
  *   contents re-evaluated on every read. Read only: no write is sent to a dataset playlist, because the other agents of
  *   the shared server read them.
@@ -270,8 +270,8 @@ class NavidromeSpecificSuite {
     /**
      * F-09, SUB-ERR-003, evidence section 2 (d): the seven podcast operations are not implemented and answer HTTP 501,
      * a plain-text body and no Subsonic envelope, and only once the credentials were accepted (a wrong password still gets
-     * HTTP 200 and error 40). The production classifier reads each as [ApiOutcome.NotSupported], which is what the
-     * record of unsupported operations is made from. `expectations.unsupportedOperations` lists the same seven.
+     * HTTP 200 and error 40). The production classifier reads each as the HTTP status, from which nothing is
+     * remembered. `expectations.unsupportedOperations` lists the same seven.
      *
      * The `create` and `delete` calls are refused before they do anything.
      */
@@ -303,7 +303,7 @@ class NavidromeSpecificSuite {
             assertTrue("$operation: the body is not plain text ($type)", type.startsWith("text/plain"))
             assertFalse("$operation: the body is a Subsonic answer", text.contains("subsonic-response"))
             assertTrue("$operation: the body does not say it is not implemented", text.contains("not implemented", ignoreCase = true))
-            assertEquals("$operation: what the production classifier reads", ApiOutcome.NotSupported, ApiOutcomeClassifier.DEFAULT.classify(response))
+            assertEquals("$operation: what the production classifier reads", ApiOutcome.Http(501), ApiOutcomeClassifier.DEFAULT.classify(response))
             RequestAssertions.of(live.takeRequests().single()).method("GET").operation(operation)
         }
 

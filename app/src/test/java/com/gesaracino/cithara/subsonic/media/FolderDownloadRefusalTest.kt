@@ -109,6 +109,19 @@ class FolderDownloadRefusalTest {
     }
 
     @Test
+    fun aWordedError0IsRetried() {
+        for (message in listOf("Not implemented", "Unknown API method", "Requested action download is not supported",
+            "Error creating response.")) {
+            assertRefused(response("audio/mpeg", errorXml(0, message)), FolderTransferOutcome.RETRY)
+        }
+    }
+
+    @Test
+    fun gonicsViewNotFoundIsGivenUp() {
+        assertRefused(response("audio/mpeg", errorXml(70, "view not found")), FolderTransferOutcome.GIVE_UP)
+    }
+
+    @Test
     fun aRealSongIsSavedByteForByte() {
         val audio = ByteArray(4096) { (it * 31 + 7).toByte() }
         answers["song"] = MockResponse.Builder().code(200).addHeader("Content-Type", "audio/mpeg").body(okio.Buffer().write(audio)).build()
@@ -131,10 +144,10 @@ class FolderDownloadRefusalTest {
     private fun response(contentType: String, body: String): MockResponse =
         MockResponse.Builder().code(200).addHeader("Content-Type", contentType).body(body).build()
 
-    private fun errorXml(code: Int) =
+    private fun errorXml(code: Int, message: String = "Not available.") =
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<subsonic-response xmlns=\"http://subsonic.org/restapi\" status=\"failed\" version=\"1.16.1\">" +
-            "<error code=\"$code\" message=\"Not available.\"/></subsonic-response>"
+            "<error code=\"$code\" message=\"$message\"/></subsonic-response>"
 
     private fun transfer(id: String): FolderTransferOutcome {
         val song = Child(id).apply {

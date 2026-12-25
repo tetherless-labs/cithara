@@ -485,7 +485,9 @@ internal class PodcastTabRobot {
         return this
     }
 
-    fun isEmptyShown(): Boolean = Ui.isShown(Ui.id("empty_podcast_layout"))
+    /** "No podcasts yet". The same layout, with Retry, says that no list came: that is not the empty list. */
+    fun isEmptyShown(): Boolean =
+        Ui.isShown(Ui.id("empty_podcast_layout")) && Ui.device.findObject(Ui.id("empty_podcast_retry")) == null
 
     fun openAddDialog(): PodcastEditorRobot {
         Ui.tap("the Add channel button", Ui.id("podcast_channels_pre_text_view"))

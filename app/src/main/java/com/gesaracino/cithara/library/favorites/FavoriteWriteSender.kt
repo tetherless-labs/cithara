@@ -56,7 +56,6 @@ class FavoriteWriteSender(private val client: OutboxWriteClient, private val cha
                 "SUBSONIC_10" -> ApiOutcome.MissingParameter
                 "SUBSONIC_20", "SUBSONIC_30" -> ApiOutcome.VersionMismatch(result.code.removePrefix("SUBSONIC_").toInt())
                 "SUBSONIC_43" -> ApiOutcome.AuthConflict(43)
-                "NOT_SUPPORTED" -> ApiOutcome.NotSupported
                 else -> result.code.removePrefix("HTTP_").takeIf { result.code.startsWith("HTTP_") }?.toIntOrNull()?.let { ApiOutcome.Http(it) }
                     ?: result.code.removePrefix("SUBSONIC_").takeIf { result.code.startsWith("SUBSONIC_") }?.toIntOrNull()
                         ?.let { ApiOutcome.ServerError(it, null) }

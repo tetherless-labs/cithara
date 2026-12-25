@@ -186,14 +186,20 @@ class QueueSnapshotOutbox(
         }
     }
 
-    override suspend fun send(entry: OutboxEntry): WriteResult = inspectAndSend(entry)
-    override suspend fun reconcile(entry: OutboxEntry): WriteResult = inspectAndSend(entry)
+    override suspend fun send(entry: OutboxEntry): WriteResult = checkNotNull(inspectAndSend(entry, unconfirmed = false))
+    override suspend fun reconcile(entry: OutboxEntry): WriteResult? = inspectAndSend(entry, unconfirmed = true)
 
-    private suspend fun inspectAndSend(entry: OutboxEntry): WriteResult {
+    /**
+     * Null, only for an [unconfirmed] save: the read gave no queue (it failed or was refused), so nothing was learnt
+     * and the save stays unconfirmed. Such a row has no timed wake-up: it is read again at the next event.
+     */
+    private suspend fun inspectAndSend(entry: OutboxEntry, unconfirmed: Boolean): WriteResult? {
         val current = when (val answer = read(entry.serverId)) {
             is QueueRead.Fresh -> answer.snapshot
             QueueRead.Authentication -> return WriteResult.AuthenticationRequired(entry.revision, "QUEUE_AUTH")
-            QueueRead.Unavailable -> return WriteResult.Retryable(entry.revision, "QUEUE_READ_UNAVAILABLE")
+            // A failed or refused read says nothing about a save that may have arrived.
+            is QueueRead.Refused -> return if (unconfirmed) null else WriteResult.Refused(entry.revision, answer.code)
+            QueueRead.Unavailable -> return if (unconfirmed) null else WriteResult.Retryable(entry.revision, "QUEUE_READ_UNAVAILABLE")
         }
         val value = intent(entry)
         if (current.sameContent(value.desired)) {

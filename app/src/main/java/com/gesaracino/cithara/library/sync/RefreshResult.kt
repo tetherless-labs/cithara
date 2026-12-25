@@ -1,15 +1,21 @@
 package com.gesaracino.cithara.library.sync
 
 import android.util.Log
-import com.gesaracino.cithara.library.remote.RemoteError
+import com.gesaracino.cithara.repository.ListAnswer
 
 /** What one user-forced refresh ended with, for the screen to report. */
 enum class RefreshResult {
-    /** The server was asked and answered (also: the server does not support the operation). */
+    /** The server was asked and answered. */
     DONE,
 
     /** Nothing was asked because the app is offline. */
     OFFLINE,
+
+    /**
+     * The server answered, but without the list asked for (the podcast and share parts). The section says so itself,
+     * and the server is there.
+     */
+    NO_LIST,
 
     /** The server was asked and the request failed. */
     FAILED,
@@ -64,21 +70,29 @@ enum class RefreshResult {
         private const val TAG = "RefreshResult"
 
         /**
-         * `Skipped("offline")` is [OFFLINE]; `Failed` with anything but `UnsupportedOperation` is
-         * [FAILED]; everything else is [DONE].
+         * `Skipped("offline")` is [OFFLINE]; `Failed` is [FAILED]; everything else is [DONE].
          */
         @JvmStatic
         fun of(outcome: SyncOutcome): RefreshResult = when (outcome) {
             is SyncOutcome.Skipped -> if (outcome.reason == OFFLINE_REASON) OFFLINE else DONE
-            is SyncOutcome.Failed -> if (outcome.error is RemoteError.UnsupportedOperation) DONE else FAILED
+            is SyncOutcome.Failed -> FAILED
             SyncOutcome.Success -> DONE
         }
 
-        /** Combines the results of one pull's parts: any [FAILED], else any [OFFLINE], else [DONE]. */
+        /** The result of a podcast or share part that ended with [answer]. */
+        @JvmStatic
+        fun of(answer: ListAnswer): RefreshResult = when (answer) {
+            ListAnswer.LIST -> DONE
+            ListAnswer.NO_LIST -> NO_LIST
+            ListAnswer.NONE -> FAILED
+        }
+
+        /** Combines the results of one pull's parts: any [FAILED], else any [OFFLINE], else any [NO_LIST], else [DONE]. */
         @JvmStatic
         fun combine(results: Collection<RefreshResult>): RefreshResult = when {
             results.any { it == FAILED } -> FAILED
             results.any { it == OFFLINE } -> OFFLINE
+            results.any { it == NO_LIST } -> NO_LIST
             else -> DONE
         }
     }

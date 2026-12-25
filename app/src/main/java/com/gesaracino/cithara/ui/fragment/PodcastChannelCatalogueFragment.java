@@ -33,7 +33,9 @@ import com.gesaracino.cithara.ui.adapter.PodcastChannelCatalogueAdapter;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
+import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.viewmodel.PodcastChannelCatalogueViewModel;
 
 @OptIn(markerClass = UnstableApi.class)
@@ -108,10 +110,10 @@ public class PodcastChannelCatalogueFragment extends Fragment implements ClickCa
         });
 
         // The grid, a notice over it, or the empty state (illustration and line) when there is nothing to show.
-        podcastChannelCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                ScreenViews.apply(state, bind.podcastChannelCatalogueRecyclerView, bind.podcastChannelCatalogueEmptyLayout,
-                        bind.podcastChannelCatalogueMessageTextView, bind.podcastChannelCatalogueNoticeTextView,
-                        R.string.podcast_info_empty_title));
+        podcastChannelCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state -> showState());
+        podcastChannelCatalogueViewModel.getAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showState());
+        ListRetry.onTap(bind.podcastChannelCatalogueRetryButton, R.string.podcast_channel_catalogue_title,
+                podcastChannelCatalogueViewModel::retry);
 
         // Asks again for the channels when the app leaves offline mode after the request failed.
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), podcastChannelCatalogueViewModel::onReconnects);
@@ -123,6 +125,18 @@ public class PodcastChannelCatalogueFragment extends Fragment implements ClickCa
             hideKeyboard(v);
             return false;
         });
+    }
+
+    private void showState() {
+        SectionState state = podcastChannelCatalogueViewModel.getState().getValue();
+        if (bind == null || state == null) return;
+
+        ScreenViews.apply(state, bind.podcastChannelCatalogueRecyclerView, bind.podcastChannelCatalogueEmptyLayout,
+                bind.podcastChannelCatalogueMessageTextView, bind.podcastChannelCatalogueNoticeTextView,
+                R.string.podcast_info_empty_title);
+        ListRetry.apply(state, bind.podcastChannelCatalogueMessageTextView, bind.podcastChannelCatalogueRetryButton,
+                Boolean.TRUE.equals(podcastChannelCatalogueViewModel.getAnsweredWithoutList().getValue()),
+                R.string.podcast_list_missing);
     }
 
     @Override

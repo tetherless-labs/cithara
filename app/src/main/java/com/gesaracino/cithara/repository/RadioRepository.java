@@ -216,10 +216,10 @@ public class RadioRepository {
      * The stations of a list answer that may replace the saved ones, or null when it says nothing
      * about them: not a live ok answer, no container, the list sent as {@code null}, or a station
      * without an id. An empty list is the server's own. Only a usable list is remembered as
-     * supported.
+     * supported, for the server that was asked ([serverId], taken before the request).
      */
     @Nullable
-    private List<InternetRadioStation> usableStations(Response<ApiResponse> response) {
+    private List<InternetRadioStation> usableStations(Response<ApiResponse> response, String serverId) {
         AnswerEvidence evidence = AnswerEvidenceClassifier.INSTANCE.classify(response);
         if (!(evidence instanceof AnswerEvidence.Ok)) return null;
         InternetRadioStations container = response.body().getSubsonicResponse().getInternetRadioStations();
@@ -230,7 +230,7 @@ public class RadioRepository {
             if (station == null || station.getId() == null || station.getId().trim().isEmpty()) return null;
         }
         OperationCapabilities c = capabilities();
-        if (c != null) c.record(OP_GET_INTERNET_RADIO_STATIONS, evidence);
+        if (c != null && !serverId.isEmpty()) c.boundTo(serverId).record(OP_GET_INTERNET_RADIO_STATIONS, evidence);
         return stations;
     }
 
@@ -278,7 +278,7 @@ public class RadioRepository {
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (changes.current(serverId) != count) return;
                         final AtomicReference<List<InternetRadioStation>> usable = new AtomicReference<>();
-                        if (!changes.deliverIfCurrent(serverId, count, () -> usable.set(usableStations(response)))) return;
+                        if (!changes.deliverIfCurrent(serverId, count, () -> usable.set(usableStations(response, serverId)))) return;
                         List<InternetRadioStation> stations = usable.get();
                         if (stations != null) {
                             dropBlankHomePages(stations);
@@ -357,7 +357,7 @@ public class RadioRepository {
                         }
                         final AtomicReference<List<InternetRadioStation>> usable = new AtomicReference<>();
                         if (!changes.deliverIfCurrent(serverId, count, () -> {
-                            usable.set(usableStations(response));
+                            usable.set(usableStations(response, serverId));
                             if (manual && usable.get() != null) releaseRadioRetries(serverId);
                         })) {
                             postToMain(() -> onOutcome.accept(true));
@@ -620,7 +620,7 @@ public class RadioRepository {
             OK,
             /** The intent is saved on this device and waiting for the server. */
             PENDING,
-            /** The server does not manage radio stations: HTTP 501 on a create, or "Not implemented". */
+            /** Nothing was saved: the server's API version or documentation says it does not manage radio stations. */
             NOT_SUPPORTED,
             /** The server refused with a message of its own. */
             SERVER_MESSAGE,

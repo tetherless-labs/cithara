@@ -6,7 +6,7 @@ import android.os.Looper
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.App
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
@@ -46,8 +46,7 @@ class PodcastCachedEmptyTest {
     fun setUp() {
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
-        val capabilities = Capabilities(ServerProfileStore(FakeSharedPreferences()), { "srv-a" }, { 1_700_000_000_000L })
-        repository = PodcastRepository(capabilities)
+        repository = PodcastRepository(ServerOperations.forServer("srv-a", ServerProfileStore(FakeSharedPreferences())))
     }
 
     @After
@@ -59,7 +58,7 @@ class PodcastCachedEmptyTest {
         MockResponse.Builder()
             .addHeader("Content-Type", "application/json")
             .addHeader("Cache-Control", "public, max-age=600")
-            .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""")
+            .body("""{"subsonic-response":{"status":"ok","version":"1.16.1","podcasts":{},"newestPodcasts":{}}}""")
             .build(),
     )
 
@@ -126,14 +125,14 @@ class PodcastCachedEmptyTest {
         // COR-09 (a): the channel exists, its episode list is empty.
         enqueueCacheable("""{"subsonic-response":{"status":"ok","version":"1.16.1","podcasts":{"channel":[{"id":"c1","episode":[]}]}}}""")
         var online: Boolean? = null
-        val first = repository.getPodcastChannels(true, "c1", false) { online = it }
+        val first = repository.getPodcastChannels(true, "c1") { online = it }
         waitFor { online != null }
         assertEquals(false, online)
         assertEquals(1, first.value!!.size) // the network's answer: the channel has no episodes
 
         goOffline()
         var offline: Boolean? = null
-        val second = repository.getPodcastChannels(true, "c1", false) { offline = it }
+        val second = repository.getPodcastChannels(true, "c1") { offline = it }
         waitFor { offline != null }
         assertEquals(true, offline)
         assertNull(second.value)
@@ -143,12 +142,12 @@ class PodcastCachedEmptyTest {
     fun aCachedChannelWithEpisodesIsStillServedFromTheCache() {
         enqueueCacheable("""{"subsonic-response":{"status":"ok","version":"1.16.1","podcasts":{"channel":[{"id":"c1","episode":[{"id":"e1","status":"new"}]}]}}}""")
         var online: Boolean? = null
-        repository.getPodcastChannels(true, "c1", false) { online = it }
+        repository.getPodcastChannels(true, "c1") { online = it }
         waitFor { online != null }
 
         goOffline()
         var offline: Boolean? = null
-        val second = repository.getPodcastChannels(true, "c1", false) { offline = it }
+        val second = repository.getPodcastChannels(true, "c1") { offline = it }
         waitFor { offline != null }
         assertEquals(false, offline)
         assertEquals("e1", second.value!![0].episodes!![0].id)

@@ -98,6 +98,17 @@ class RefreshFeedbackTest {
     }
 
     @Test
+    fun reportOfAnAnswerWithoutAListSaysNothingAndAsksForTheDeliveryOfWaitingChanges() {
+        var delivered = 0
+        RefreshFeedback.onServerAnswered = { delivered++ }
+
+        RefreshFeedback.report(activity(), RefreshResult.NO_LIST)
+
+        assertNull(ShadowToast.getLatestToast())
+        assertEquals(1, delivered)
+    }
+
+    @Test
     fun aPullThatGotNoAnswerAsksForNoDelivery() {
         var delivered = 0
         RefreshFeedback.onServerAnswered = { delivered++ }

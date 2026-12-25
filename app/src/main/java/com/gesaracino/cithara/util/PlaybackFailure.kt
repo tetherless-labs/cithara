@@ -11,7 +11,7 @@ enum class PlaybackFailureReason {
     NOT_ON_SERVER,
     UNSUPPORTED_FORMAT,
 
-    /** The server did not accept the sign-in: Subsonic error 40 to 44 in place of the audio. */
+    /** The server did not accept the sign-in: Subsonic error 40, 41, 42 or 44 in place of the audio. */
     SIGNIN_PROBLEM,
 
     /** The server answered with a Subsonic error that has no sentence of its own; the code is shown with it. */
@@ -163,7 +163,7 @@ object PlaybackFailure {
 
     /**
      * What to tell the user. A Subsonic error the server sent in place of the audio
-     * ([subsonicCode]) comes first: 70 is a song that is gone, 50 a refused access, 40 to 44 a sign-in
+     * ([subsonicCode]) comes first: 70 is a song that is gone, 50 a refused access, 40, 41, 42 and 44 a sign-in
      * the server did not accept, any other code a server error shown with its number. Then a network
      * error with the device offline is "no connection"; the other network errors are the server not
      * answering; 401 and 403 are a refused access; 404, 410 and a missing file are a song that is
@@ -176,7 +176,7 @@ object PlaybackFailure {
             null -> Unit
             70 -> return PlaybackFailureReason.NOT_ON_SERVER
             50 -> return PlaybackFailureReason.ACCESS_REFUSED
-            in 40..44 -> return PlaybackFailureReason.SIGNIN_PROBLEM
+            40, 41, 42, 44 -> return PlaybackFailureReason.SIGNIN_PROBLEM
             else -> return PlaybackFailureReason.SERVER_ERROR
         }
         when (httpStatus) {

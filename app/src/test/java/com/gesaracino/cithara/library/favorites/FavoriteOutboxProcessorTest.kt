@@ -3,6 +3,7 @@ package com.gesaracino.cithara.library.favorites
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
 import com.gesaracino.cithara.database.dao.FavoriteDao
 import com.gesaracino.cithara.interfaces.StarCallback
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -701,7 +702,6 @@ class FavoriteOutboxProcessorTest {
             ApiOutcome.WrongCredentials,
             ApiOutcome.MethodRefused(41),
             ApiOutcome.MethodRefused(42),
-            ApiOutcome.AuthConflict(43),
             ApiOutcome.AuthConflict(44),
         )) {
             val h = Harness(this, listOf(fav(1, song = "a")))
@@ -713,6 +713,19 @@ class FavoriteOutboxProcessorTest {
             assertTrue("$outcome", result is SyncOutcome.Failed && !result.error.retryable)
             assertEquals("AUTH", (result as SyncOutcome.Failed).error.code)
         }
+    }
+
+    /** Error 43 is the app's own mistake: the like is kept as refused, and the pass does not ask for a sign-in. */
+    @Test
+    fun error43KeepsTheRowAndAsksForNoSignIn() = runTest {
+        val h = Harness(this, listOf(fav(1, song = "a")))
+        answerAll(h, ApiOutcome.AuthConflict(43))
+
+        val outcome = h.processor.flush()
+
+        assertEquals(listOf(1L), h.dao.timestamps())
+        assertEquals(SyncOutcome.Failed(RemoteError.Subsonic(43)), outcome)
+        assertFalse((outcome as SyncOutcome.Failed).error.signInRequired)
     }
 
     @Test
@@ -773,52 +786,70 @@ class FavoriteOutboxProcessorTest {
         assertEquals(emptyList<Long>(), h.dao.timestamps())
     }
 
-    @Test
-    fun a404IsRetriedWithADelayAndThenGivenUpOnWithinTheRun() = runTest {
-        val h = Harness(this, listOf(fav(1, song = "a")))
-        answerAll(h, ApiOutcome.NotSupported) // 404 without an answer, 501
+    /** What the app's sender hears for an answer to a like: the write client's reading of it, as the outbox gets it. */
+    private fun heard(answer: ApiOutcome) = FavoriteWriteSender.outcomeOf(OutboxWriteClient.classify("r", answer))
 
-        for (pass in 1..3) {
+    @Test
+    fun a404IsUnknownAndGivenUpOnAfterEightAttemptsWithinTheRun() = runTest {
+        val h = Harness(this, listOf(fav(1, song = "a")))
+        answerAll(h, heard(ApiOutcome.Http(404)))
+
+        for (pass in 1..7) {
             val outcome = h.processor.flush()
             assertEquals("pass $pass", pass, h.sender.calls.size)
-            assertTrue("pass $pass", outcome is SyncOutcome.Failed && !outcome.error.retryable)
+            assertTrue("pass $pass", outcome is SyncOutcome.Failed && outcome.error.retryable)
             h.now += FavoriteOutcomePolicy.MAX_DELAY_MILLIS
         }
         // The limit is reached: the row stays in the table and is not sent again in this run.
-        repeat(3) {
+        repeat(4) {
             assertEquals(SyncOutcome.Skipped("retry-limit"), h.processor.flush())
             h.now += FavoriteOutcomePolicy.MAX_DELAY_MILLIS
         }
 
-        assertEquals(3, h.sender.calls.size)
+        assertEquals(8, h.sender.calls.size)
         assertEquals(listOf(1L), h.dao.timestamps())
         assertEquals(0, h.flushed)
     }
 
+    /** The table says for an answer as it came what the outbox does with the sender's reading of it. */
     @Test
-    fun anHttp404WithAnAnswerIsLimitedToo() = runTest {
-        val h = Harness(this, listOf(fav(1, song = "a")))
-        answerAll(h, ApiOutcome.Http(404))
-
-        repeat(6) {
-            h.processor.flush()
-            h.now += FavoriteOutcomePolicy.MAX_DELAY_MILLIS
+    fun thePolicyTableDecidesAsTheAppsSenderReports() {
+        val answers = listOf(
+            ApiOutcome.Ok, ApiOutcome.NotFound, ApiOutcome.CacheOnly, ApiOutcome.Network(IOException()),
+            ApiOutcome.WrongCredentials, ApiOutcome.MethodRefused(41), ApiOutcome.AuthConflict(44), ApiOutcome.Http(401),
+            ApiOutcome.NotAuthorized, ApiOutcome.MissingParameter, ApiOutcome.VersionMismatch(20), ApiOutcome.AuthConflict(43),
+            ApiOutcome.ServerError(60, null), ApiOutcome.ServerError(0, null), ApiOutcome.ServerError(7, null),
+        ) + listOf(302, 400, 403, 404, 408, 410, 421, 425, 429, 500, 501, 502).map { ApiOutcome.Http(it) }
+        for (answer in answers) {
+            val told = FavoriteOutcomePolicy.decide(answer)
+            val heard = FavoriteOutcomePolicy.decide(heard(answer))
+            assertEquals("$answer delete", heard.delete, told.delete)
+            assertEquals("$answer stop", heard.stopPass, told.stopPass)
+            assertEquals("$answer budget", heard.budget, told.budget)
         }
+    }
 
-        assertEquals(3, h.sender.calls.size)
-        assertEquals(listOf(1L), h.dao.timestamps())
+    @Test
+    fun anUnknownAnswerStopsThePassSoALaterLikeWaits() = runTest {
+        val h = Harness(this, listOf(fav(1, song = "a"), fav(2, song = "b")))
+        answerAll(h, heard(ApiOutcome.Http(404)))
+
+        h.processor.flush()
+
+        assertEquals(listOf("a"), h.sender.calls.map { it.id })
+        assertEquals(listOf(1L, 2L), h.dao.timestamps())
     }
 
     @Test
     fun a500IsRetriedWithAGrowingDelay() = runTest {
         val h = Harness(this, listOf(fav(1, song = "a")))
-        answerAll(h, ApiOutcome.Http(500))
+        answerAll(h, heard(ApiOutcome.Http(500)))
 
         // First failure: held back for 30 s. The pass reports a failure the work retries.
-        assertEquals(SyncOutcome.Failed(RemoteError.Http(500)), h.processor.flush())
+        assertEquals(SyncOutcome.Failed(RemoteError.Network), h.processor.flush())
         assertEquals(1, h.sender.calls.size)
         h.now += 29_999
-        assertEquals(SyncOutcome.Failed(RemoteError.Http(500)), h.processor.flush())
+        assertEquals(SyncOutcome.Failed(RemoteError.Network), h.processor.flush())
         assertEquals(1, h.sender.calls.size)
         h.now += 1
         h.processor.flush()
@@ -1009,7 +1040,7 @@ class FavoriteOutboxProcessorTest {
             ApiOutcome.Ok, ApiOutcome.NotFound, ApiOutcome.NotAuthorized, ApiOutcome.WrongCredentials,
             ApiOutcome.MethodRefused(41), ApiOutcome.MethodRefused(42), ApiOutcome.AuthConflict(43), ApiOutcome.AuthConflict(44),
             ApiOutcome.MissingParameter, ApiOutcome.VersionMismatch(20), ApiOutcome.VersionMismatch(30),
-            ApiOutcome.NotSupported, ApiOutcome.ServerError(0, null), ApiOutcome.ServerError(60, "x"),
+            ApiOutcome.Http(501), ApiOutcome.ServerError(0, null), ApiOutcome.ServerError(60, "x"),
             ApiOutcome.Http(401), ApiOutcome.Http(404), ApiOutcome.Http(429), ApiOutcome.Http(500), ApiOutcome.Http(503),
             ApiOutcome.Http(301), ApiOutcome.Network(IOException()), ApiOutcome.CacheOnly, ApiOutcome.Malformed,
         )
@@ -1028,7 +1059,7 @@ class FavoriteOutboxProcessorTest {
         val queued = listOf(
             ApiOutcome.Ok, ApiOutcome.WrongCredentials, ApiOutcome.MethodRefused(41), ApiOutcome.MethodRefused(42),
             ApiOutcome.AuthConflict(43), ApiOutcome.AuthConflict(44),
-            ApiOutcome.ServerError(0, null), ApiOutcome.NotSupported, ApiOutcome.Http(401), ApiOutcome.Http(404),
+            ApiOutcome.ServerError(0, null), ApiOutcome.Http(501), ApiOutcome.Http(401), ApiOutcome.Http(404),
             ApiOutcome.Http(429), ApiOutcome.Http(500), ApiOutcome.Http(301), ApiOutcome.Network(IOException()), ApiOutcome.CacheOnly,
             ApiOutcome.Malformed,
         )

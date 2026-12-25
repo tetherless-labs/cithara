@@ -62,5 +62,7 @@ class QueueSnapshotReaderTest {
         assertEquals(QueueRead.Unavailable, QueueSnapshotReader.parse("""{"subsonic-response":{"status":"ok","playQueue":"bad"}}"""))
         assertEquals(QueueRead.Unavailable, QueueSnapshotReader.parse("""{"subsonic-response":{"status":"ok","playQueue":{"current":"song"}}}"""))
         assertEquals(QueueRead.Authentication, QueueSnapshotReader.parse("""{"subsonic-response":{"status":"failed","error":{"code":40}}}"""))
+        assertEquals(QueueRead.Refused("SUBSONIC_43"), QueueSnapshotReader.parse("""{"subsonic-response":{"status":"failed","error":{"code":43}}}"""))
+        assertEquals(QueueRead.Unavailable, QueueSnapshotReader.parse("""{"subsonic-response":{"status":"failed"}}"""))
     }
 }

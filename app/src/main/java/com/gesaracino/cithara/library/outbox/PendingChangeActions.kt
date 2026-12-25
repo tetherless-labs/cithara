@@ -32,6 +32,7 @@ object LibraryPendingChangeActions : PendingChangeActions {
         val epoch = LibraryGraph.serverChangeCounter.current(entry.serverId)
         return when (entry.kind) {
             PlaylistMetadataOutbox.KIND, PlaylistMetadataOutbox.DELETE -> LibraryGraph.playlistMetadataOutbox.retry(entry, epoch)
+            ShareRevocation.EDIT_KIND -> LibraryGraph.shareMetadataOutbox.retry(entry, epoch)
             else -> LibraryGraph.outboxStore.retry(entry.serverId, entry.operationId, entry.revision, System.currentTimeMillis())
         }
     }

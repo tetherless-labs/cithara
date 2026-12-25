@@ -23,15 +23,22 @@ interface ResumePointState {
     fun generation(server: String): Long
     fun invalidation(server: String): Long
 
-    /** The pending local points when the merge applied, null when the answer was outdated. */
-    fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>): List<Preferences.ResumePoint>?
+    /**
+     * The pending local points when the merge applied, null when the answer was outdated. [gone] is null for a whole
+     * answer: a synced point that [points] does not name is removed. For an answer that is not whole it holds the
+     * bookmark ids whose synced point may be removed, and every other point stays.
+     */
+    fun merge(
+        server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>, gone: Set<String>?,
+    ): List<Preferences.ResumePoint>?
 }
 
 internal object PreferencesResumePointState : ResumePointState {
     override fun generation(server: String) = Preferences.serverResumeGeneration(server)
     override fun invalidation(server: String) = Preferences.serverResumeInvalidation(server)
-    override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>) =
-        Preferences.mergeServerResumePointsIfValid(server, generation, invalidation, points)
+    override fun merge(
+        server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>, gone: Set<String>?,
+    ) = Preferences.mergeServerResumePointsIfValid(server, generation, invalidation, points, gone)
 }
 
 /**
@@ -104,16 +111,20 @@ class BookmarkSynchronizer(
             if (activeServerId() != serverId || resumePoints.invalidation(serverId) != invalidation) return@commitIfCurrentSuspending
             if (result is RemoteResult.Success) {
                 // A bookmark at position 0 is present on the server but is no resume point.
-                val points = result.value.filter { it.position > 0L }.associate { bm ->
+                val points = result.value.entries.filter { it.position > 0L }.associate { bm ->
                     val entry = requireNotNull(bm.entry)
                     val id = entry.id
                     id to Preferences.ResumePoint(id, bm.position, entry.title, entry.album, entry.artist,
                         entry.albumId, entry.coverArtId, entry.type,
                         bm.changed?.time ?: System.currentTimeMillis(), (entry.duration ?: 0) * 1000L)
                 }
+                // An answer that is not whole proves no absence: only a bookmark it names without a position is gone.
+                val gone = if (result.value.whole) null else {
+                    result.value.entries.map { requireNotNull(it.entry).id }.toSet() - points.keys
+                }
                 // Merge first: an answer the resume state moved past is recorded as nothing, so the
                 // next call asks again.
-                val applied0 = resumePoints.merge(serverId, generation, invalidation, points - hiddenIds(serverId))
+                val applied0 = resumePoints.merge(serverId, generation, invalidation, points - hiddenIds(serverId), gone)
                 if (applied0 == null) {
                     outdated = true
                     return@commitIfCurrentSuspending
@@ -121,7 +132,7 @@ class BookmarkSynchronizer(
                 merged = applied0
                 tx.run {
                     stateStore.beginAttempt(key)
-                    stateStore.markSuccess(key, fullPass = true, changeToken = null)
+                    stateStore.markSuccess(key, fullPass = result.value.whole, changeToken = null)
                 }
             } else if (result is RemoteResult.Failure) {
                 tx.run {

@@ -245,8 +245,8 @@ class MediaResponseGuardTest {
         }
         assertEquals(PlaybackFailureReason.NOT_ON_SERVER, reasonFor(70))
         assertEquals(PlaybackFailureReason.ACCESS_REFUSED, reasonFor(50))
-        for (code in 40..44) assertEquals("error $code", PlaybackFailureReason.SIGNIN_PROBLEM, reasonFor(code))
-        for (code in listOf(0, 10, 20, 30, 60)) assertEquals("error $code", PlaybackFailureReason.SERVER_ERROR, reasonFor(code))
+        for (code in listOf(40, 41, 42, 44)) assertEquals("error $code", PlaybackFailureReason.SIGNIN_PROBLEM, reasonFor(code))
+        for (code in listOf(0, 10, 20, 30, 43, 60)) assertEquals("error $code", PlaybackFailureReason.SERVER_ERROR, reasonFor(code))
 
         // No code (an empty answer, a page of text): the player's error code decides, and it is no network error.
         val empty = refused("", "audio/mpeg")

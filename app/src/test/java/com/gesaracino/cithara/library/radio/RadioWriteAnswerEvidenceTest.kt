@@ -162,9 +162,9 @@ class RadioWriteAnswerEvidenceTest {
         nothingNegativeIsStored()
     }
 
-    @Test fun aCreateAnswered401Or403WithAnErrorZeroBodyWaitsForSignInAndIsSentOnce() = runBlocking {
+    @Test fun aCreateAnswered401WithAnErrorZeroBodyWaitsForSignInAndIsSentOnce() = runBlocking {
         val generic = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":0,"message":"x"}}}"""
-        for (status in listOf(401, 403)) for ((label, body) in listOf("Ampache text" to ampacheError, "generic" to generic)) {
+        for (status in listOf(401)) for ((label, body) in listOf("Ampache text" to ampacheError, "generic" to generic)) {
             val before = remote.requestCount
             remote.enqueue(json(body, status))
             val outbox = outbox()
@@ -179,6 +179,24 @@ class RadioWriteAnswerEvidenceTest {
             assertTrue("HTTP $status $label", com.gesaracino.cithara.ui.adapter.RadioPendingPresentations.of(shown.pendingState, shown.pendingReason, shown.pendingAction, shown.pendingSent).card!!.keepOnDevice)
             assertTrue("HTTP $status $label", outbox.keepOnDevice("a", 0, temp, db.outboxDao().get("a", "radio:$temp")!!.revision))
             assertEquals("HTTP $status $label", null, db.outboxDao().get("a", "radio:$temp"))
+        }
+        nothingNegativeIsStored()
+    }
+
+    /** HTTP 403 without a documented code does not say whether the station was created, unlike 401. */
+    @Test fun aCreateAnswered403WithoutADocumentedCodeIsUncertainNeverKeptAndSentOnce() = runBlocking {
+        for ((label, answer) in listOf("Ampache text" to { json(ampacheError, 403) }, "generic" to { json(genericError(0), 403) },
+            "unlisted code" to { json(genericError(75), 403) }, "no body" to { text(403) })) {
+            val before = remote.requestCount
+            remote.enqueue(answer())
+            val outbox = outbox()
+            val temp = outbox.create("a", 0, "station $label", "https://stream.test", null)!!
+            deliver(outbox); deliver(outbox); deliver(outbox)
+            assertEquals(label, 1, remote.requestCount - before)
+            assertEquals(label, OutboxProcessor.UNCERTAIN, db.outboxDao().get("a", "radio:$temp")!!.state)
+            val shown = outbox.overlay("a", emptyList()).single { it.pendingKey == temp }
+            assertEquals(label, null, shown.pendingReason)
+            assertFalse(label, RadioKeepOnDevice.allowed(shown.pendingAction, shown.pendingState, shown.pendingReason, shown.pendingSent))
         }
         nothingNegativeIsStored()
     }

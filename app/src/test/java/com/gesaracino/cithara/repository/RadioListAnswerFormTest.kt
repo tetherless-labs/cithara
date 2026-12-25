@@ -50,7 +50,7 @@ import java.util.function.Consumer
 
 /**
  * The radio tab's list against every form of an ok answer that says nothing about the stations, and
- * against a list the HTTP cache still holds (V-07). Such an answer is a failed request: the saved
+ * against a list the HTTP cache still holds. Such an answer is a failed request: the saved
  * stations stay, support is not recorded and no waiting change is made due. The real
  * [RadioRepository], client and database against a mock server; synthetic data only.
  */
@@ -114,7 +114,7 @@ class RadioListAnswerFormTest(private val form: Form, private val path: Path) {
     }
 }
 
-/** A list the HTTP cache still holds, lists that are really empty, and what a cached answer proves (V-07). */
+/** A list the HTTP cache still holds, lists that are really empty, and what a cached answer proves. */
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 class RadioStoredAndEmptyListTest {
     private val fixture = RadioTabFixture()

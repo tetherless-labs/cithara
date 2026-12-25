@@ -44,7 +44,7 @@ import java.util.UUID
  *   on the shared server); `startScan` followed by a poll (exclusive runs only: it rescans the shared library).
  * - **Unknown operations** (F-09): an operation Gonic has no route for, and the share operations, answer HTTP 200
  *   with error 70 "view not found", in JSON and in the XML that Gonic sends when `f` is absent; the production
- *   classifier reads that as "not supported", and still reads error 70 of an unknown song id as "not found".
+ *   classifier reads that as "not found", like error 70 of an unknown song id.
  * - **Play counts** (F-26): a "now playing" scrobble raises the play count, and so does the play that follows.
  * - **By year** (F-27): `byYear` answers newest first whatever the order of `fromYear` and `toYear`.
  * - **Playlist indexes**: `updatePlaylist` addresses the raw lines of the playlist file while `getPlaylist` drops
@@ -330,12 +330,12 @@ class GonicSpecificSuite {
 
     /**
      * F-09: the share operations (the matrix lists all four as unsupported by Gonic) get the same answer, and the
-     * production classifier reads it as "not supported" by its code and message, while error 70 of an unknown song
-     * id (same code, other message) stays "not found": the code alone cannot tell the two apart.
+     * production classifier reads it as "not found", as it reads error 70 of an unknown song id (same code, other
+     * message): an answer never says that the server lacks an operation.
      */
     @Test
     @SpecRequirement("SUB-ERR-003", "SUB-ERR-001")
-    fun theShareOperationsAreMissingAndTheClassifierReadsThemAsNotSupported() {
+    fun theShareOperationsAreMissingAndTheClassifierReadsThemAsNotFound() {
         gonicOnly()
         val client = live.client(AccountRole.USER)
         val classifier = ApiOutcomeClassifier.DEFAULT
@@ -356,7 +356,7 @@ class GonicSpecificSuite {
             assertEquals("$operation: status", ResponseStatus.FAILED, answer?.status)
             assertEquals("$operation: error code", 70, answer?.error?.code)
             assertEquals("$operation: error message", "view not found", answer?.error?.message)
-            assertEquals("$operation: the classifier's reading", ApiOutcome.NotSupported, outcome)
+            assertEquals("$operation: the classifier's reading", ApiOutcome.NotFound, outcome)
         }
         live.takeRequests()
 

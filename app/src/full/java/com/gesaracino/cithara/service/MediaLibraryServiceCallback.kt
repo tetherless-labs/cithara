@@ -173,6 +173,8 @@ class MediaLibrarySessionCallback(
         CarBrowseFallback.Verdict.PROCEED, CarBrowseFallback.Verdict.SAVED_LIBRARY -> null
         CarBrowseFallback.Verdict.SIGN_IN ->
             Futures.immediateFuture(carMessages.signIn(carInputs.openAppIntent()))
+        CarBrowseFallback.Verdict.NO_PODCAST_LIST ->
+            Futures.immediateFuture(carMessages.noPodcastList())
         CarBrowseFallback.Verdict.NO_NETWORK ->
             Futures.immediateFuture(carMessages.messageRow(noNetwork = true, serverName = null))
         CarBrowseFallback.Verdict.SERVER_FAILED ->

@@ -94,9 +94,9 @@ class PodcastPendingOverlayTest {
         }.`when`(repo).getPodcastChannels(any<Consumer<Boolean>>())
         doAnswer { i ->
             val live = MutableLiveData<List<PodcastChannel>>(null)
-            @Suppress("UNCHECKED_CAST") channelRequests += live to (i.arguments[1] as Consumer<Boolean>)
+            @Suppress("UNCHECKED_CAST") channelRequests += live to (i.arguments[0] as Consumer<Boolean>)
             live as LiveData<List<PodcastChannel>>
-        }.`when`(repo).getPodcastChannelsFresh(eq(true), any<Consumer<Boolean>>())
+        }.`when`(repo).getPodcastChannelsFresh(any<Consumer<Boolean>>())
         doAnswer { i ->
             val live = MutableLiveData<List<PodcastEpisode>>(null)
             @Suppress("UNCHECKED_CAST") newestRequests += live to (i.arguments[1] as Consumer<Boolean>)
@@ -104,9 +104,9 @@ class PodcastPendingOverlayTest {
         }.`when`(repo).getNewestPodcastEpisodes(eq(20), any<Consumer<Boolean>>())
         doAnswer { i ->
             val live = MutableLiveData<List<PodcastEpisode>>(null)
-            @Suppress("UNCHECKED_CAST") newestRequests += live to (i.arguments[1] as Consumer<Boolean>)
+            @Suppress("UNCHECKED_CAST") newestRequests += live to (i.arguments[0] as Consumer<Boolean>)
             live as LiveData<List<PodcastEpisode>>
-        }.`when`(repo).getNewestPodcastEpisodesFresh(eq(true), any<Consumer<Boolean>>())
+        }.`when`(repo).getNewestPodcastEpisodesFresh(any<Consumer<Boolean>>())
     }
     private val offline = MutableLiveData(false)
     private val viewModel by lazy { PodcastViewModel(mock(Application::class.java), repository, offline, 0L) { done, _ -> done.accept(true) } }

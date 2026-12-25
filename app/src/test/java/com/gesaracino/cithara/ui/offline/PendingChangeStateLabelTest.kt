@@ -31,6 +31,7 @@ class PendingChangeStateLabelTest {
 
     @Test fun aStationChangeTheServerRefusedAfterSendingAndAnyOtherKindKeepTheirLabels() {
         assertEquals(R.string.pending_change_state_refused, change(PendingChangeKind.RADIO, PendingChangeState.REFUSED, RadioDeliveryReason.REFUSED_AFTER_SEND).stateLabel())
+        assertEquals(R.string.pending_change_state_refused, change(PendingChangeKind.RADIO, PendingChangeState.REFUSED, RadioDeliveryReason.REFUSED_BEFORE_SEND).stateLabel())
         assertEquals(R.string.pending_change_state_refused, change(PendingChangeKind.RATING, PendingChangeState.REFUSED, RadioDeliveryReason.NOT_SUPPORTED).stateLabel())
         assertEquals(R.string.pending_change_state_waiting, change(PendingChangeKind.RADIO, PendingChangeState.WAITING).stateLabel())
         assertEquals(R.string.pending_change_state_waiting, change(PendingChangeKind.RADIO, PendingChangeState.WAITING, RadioDeliveryReason.UNREACHABLE).stateLabel())

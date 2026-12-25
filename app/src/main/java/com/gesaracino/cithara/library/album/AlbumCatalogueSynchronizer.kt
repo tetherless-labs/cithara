@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
  *   and joins this job first.
  * - The sweep and the `markSuccess` bookkeeping share one transaction.
  * - Scan status is an optimisation: a failing `getScanStatus` never blocks a sync (D-9), except
- *   for an AUTH failure (error 40 to 44), which ends the sync. Any other failure, error 50
+ *   for a failure that asks for a sign-in ([RemoteError.signInRequired]), which ends the sync. Any other failure, error 50
  *   included, means "no change token".
  * - A scan seen around the pass prevents the sweep: with a change token, one that runs after the
  *   pages or moved the token; without one, one that was running at the start.
@@ -104,7 +104,7 @@ class AlbumCatalogueSynchronizer(
         var scanning = false
         val token: String? = when (val scan = remote.getScanStatus()) {
             is RemoteResult.Failure -> {
-                if (scan.error.isAuth()) {
+                if (scan.error.signInRequired) {
                     // Record the attempt too, or last_attempt_at stays null and the failure
                     // cool-down never throttles a server with bad credentials.
                     stateStore.beginAttempt(key)
@@ -162,7 +162,7 @@ class AlbumCatalogueSynchronizer(
         // a mix of old and new data, so do not sweep. The unit stays STALE and is retried.
         if (token != null) {
             when (val after = remote.getScanStatus()) {
-                is RemoteResult.Failure -> if (after.error.isAuth()) return fail(key, after.error)
+                is RemoteResult.Failure -> if (after.error.signInRequired) return fail(key, after.error)
                 is RemoteResult.Success ->
                     if (after.value.isScanning || after.value.lastScan != token) return skipped("scan-in-progress")
             }
@@ -196,8 +196,6 @@ class AlbumCatalogueSynchronizer(
         Log.d(TAG, "catalogue sync skipped: $reason")
         return SyncOutcome.Skipped(reason)
     }
-
-    private fun RemoteError.isAuth(): Boolean = code == "AUTH"
 
     companion object {
         private const val TAG = "AlbumCatalogueSync"

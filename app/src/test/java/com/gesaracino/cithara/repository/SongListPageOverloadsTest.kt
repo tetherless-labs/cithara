@@ -32,8 +32,8 @@ import java.util.function.Consumer
  * The calls behind the song list page (AOS-5): the genre's songs (`getGenreSample`, on either of its
  * two requests), a later page of a genre (`getSongsByGenre`) and the genre filter (`getSongsByGenres`).
  * Each reporting overload follows the failure signal: a failed call posts nothing and reports true, an
- * answer posts its list (empty if none) and reports false, and a server without the operation
- * answered with no songs. The old signatures keep their behaviour. The retrofit client is mocked behind
+ * answer posts its list (empty if none) and reports false. A missing route is a failed call like any
+ * other. The old signatures keep their behaviour. The retrofit client is mocked behind
  * `App` (static mock); [FakeCall] answers synchronously and [HeldCall] when the test says so.
  */
 class SongListPageOverloadsTest {
@@ -50,7 +50,7 @@ class SongListPageOverloadsTest {
 
     private fun failures() = listOf(httpError(), answer(ResponseStatus.FAILED), transportFailure())
 
-    private fun notSupported(): List<Call<ApiResponse>> = listOf(
+    private fun missingRoute(): List<Call<ApiResponse>> = listOf(
         FakeCall(Response.error(501, "Not Implemented".toResponseBody("text/plain".toMediaType()))),
         FakeCall(Response.error(404, "404 page not found".toResponseBody("text/plain".toMediaType()))),
     )
@@ -137,14 +137,14 @@ class SongListPageOverloadsTest {
     }
 
     @Test
-    fun aServerWithoutTheOperationAnsweredTheGenreSampleWithNoSongs() {
+    fun aMissingRouteOnTheGenreSampleIsAFailureThatPostsNothing() {
         listOf(false, true).forEach { needsSongsByGenre ->
-            notSupported().forEach { call ->
+            missingRoute().forEach { call ->
                 val seen = outcomes()
                 val live = withClient(genreSampleClient(call)) { repository(needsSongsByGenre).getGenreSample(500, 3000, "Rock", seen.sink()) }
 
-                assertEquals(emptyList<String>(), ids(live.value))
-                assertEquals(listOf(false), seen)
+                assertNull(live.value)
+                assertEquals(listOf(true), seen)
             }
         }
     }
@@ -223,13 +223,13 @@ class SongListPageOverloadsTest {
     }
 
     @Test
-    fun aServerWithoutTheOperationAnsweredALaterPageWithNoSongs() {
-        notSupported().forEach { call ->
+    fun aMissingRouteOnALaterPageIsAFailureThatPostsNothing() {
+        missingRoute().forEach { call ->
             val seen = outcomes()
             val live = withClient(pageClient(call)) { SongRepository().getSongsByGenre("Rock", 2, seen.sink()) }
 
-            assertEquals(emptyList<String>(), ids(live.value))
-            assertEquals(listOf(false), seen)
+            assertNull(live.value)
+            assertEquals(listOf(true), seen)
         }
     }
 
@@ -329,15 +329,15 @@ class SongListPageOverloadsTest {
     }
 
     @Test
-    fun aServerWithoutTheOperationAnsweredTheGenreFilterWithNoSongs() {
-        notSupported().forEach { call ->
+    fun aMissingRouteOnOneGenreFailsTheWholeGenreFilter() {
+        missingRoute().forEach { call ->
             val seen = outcomes()
             val live = withClient(genresClient("Rock" to call, "Jazz" to songsByGenre("j1"))) {
                 SongRepository().getSongsByGenres(arrayListOf("Rock", "Jazz"), seen.sink())
             }
 
-            assertEquals(listOf("j1"), ids(live.value))
-            assertEquals(listOf(false), seen)
+            assertNull(live.value)
+            assertEquals(listOf(true), seen)
         }
     }
 

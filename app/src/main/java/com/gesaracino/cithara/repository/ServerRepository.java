@@ -207,7 +207,11 @@ public class ServerRepository {
                         LibraryGraph.mutateServerAndPurge(server.getServerId(), () -> {
                             Preferences.beginResumeServerChange(server.getServerId(), ServerIdentity.fingerprint(old));
                             resumeGate[0] = true;
-                            return AppDatabase.getInstance().serverMutationDao().updateAndInvalidate(server);
+                            boolean changed = AppDatabase.getInstance().serverMutationDao().updateAndInvalidate(server);
+                            // Another library from here on: what was learnt from the old one goes with it, while
+                            // the fence still refuses every answer asked for before.
+                            if (changed) new ServerProfileStore().remove(server.getServerId());
+                            return changed;
                         });
                     } finally {
                         if (resumeGate[0]) {

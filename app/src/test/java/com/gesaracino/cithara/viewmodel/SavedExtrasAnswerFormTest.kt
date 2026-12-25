@@ -70,7 +70,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.Consumer
 
 /**
- * The saved top songs, artist information and album notes against every answer that is none (V-06):
+ * The saved top songs, artist information and album notes against every answer that is none:
  * only a live ok answer that holds its container replaces the saved copy, and top songs of which none
  * has an id are no answer either. The real view model,
  * repository, client, store and database against a mock server; synthetic data only.

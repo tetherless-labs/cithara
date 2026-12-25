@@ -105,12 +105,18 @@ class PlaylistPreReadClassificationTest {
         assertEquals("retry" to 1, trackReadFails(0))
     }
 
-    @Test fun anInconclusiveNotSupportedAnswerOnTheReadIsRetriedNotRefused() {
+    @Test fun aMissingRouteOnTheReadIsRetriedNotRefused() {
         // A 404 without a Subsonic body may be a proxy's: nothing was written, so the change is retried (not a refusal that only Discard clears).
         assertEquals("retry" to 1, trackReadAnswered(MockResponse.Builder().code(404).body("not found").build()))
-        assertEquals(WriteResult.Retryable("r", "READ_FAILED"), OutboxWriteClient.classifyPreRead("r", ApiOutcome.NotSupported))
-        // A write's "not supported" stays a refusal.
-        assertEquals(WriteResult.Refused("r", "NOT_SUPPORTED"), OutboxWriteClient.classify("r", ApiOutcome.NotSupported))
+        for (status in listOf(404, 410, 501)) {
+            assertEquals("$status", WriteResult.Retryable("r", "READ_FAILED"), OutboxWriteClient.classifyPreRead("r", ApiOutcome.Http(status)))
+        }
+        // A sent write answered 404, 410, 501 or error 0 may have been applied.
+        for (status in listOf(404, 410, 501)) {
+            assertEquals("$status", WriteResult.Uncertain("r", "HTTP_$status"), OutboxWriteClient.classify("r", ApiOutcome.Http(status)))
+        }
+        assertEquals(WriteResult.Uncertain("r", "SUBSONIC_0"), OutboxWriteClient.classify("r", ApiOutcome.ServerError(0, "Not implemented")))
+        assertEquals(WriteResult.Retryable("r", "READ_FAILED"), OutboxWriteClient.classifyPreRead("r", ApiOutcome.ServerError(0, "Not implemented")))
     }
 
     @Test fun aPermissionRefusalOnTheListReadBeforeACreateIsARefusalSentOnce() {

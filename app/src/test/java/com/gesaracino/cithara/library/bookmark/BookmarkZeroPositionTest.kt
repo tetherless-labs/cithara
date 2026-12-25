@@ -4,6 +4,7 @@ import com.gesaracino.cithara.library.fakes.FakeLibrarySyncStateDao
 import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.remote.BookmarkList
 import com.gesaracino.cithara.library.remote.FakeLibraryApi
 import com.gesaracino.cithara.library.remote.LibraryApi
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
@@ -24,7 +25,6 @@ import com.gesaracino.cithara.library.sync.TransactionRunner
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.subsonic.base.ApiResponse
-import com.gesaracino.cithara.subsonic.models.Bookmark
 import com.gesaracino.cithara.subsonic.models.Bookmarks
 import com.gesaracino.cithara.subsonic.models.BookmarksDeserializer
 import com.gesaracino.cithara.subsonic.utils.EmptyDateTypeAdapter
@@ -66,7 +66,7 @@ class BookmarkZeroPositionTest {
     @Test fun aListWithZeroAndPositionLessBookmarksIsReadAndKeepsThemAsPresent() = runTest {
         val result = source(mixed).getBookmarks()
         assertTrue("$result", result is RemoteResult.Success)
-        val bookmarks = (result as RemoteResult.Success).value
+        val bookmarks = (result as RemoteResult.Success).value.entries
         assertEquals(listOf("zero", "omitted", "normal"), bookmarks.map { it.entry?.id })
         assertEquals(listOf(0L, 0L, 90_000L), bookmarks.map { it.position })
     }
@@ -75,10 +75,10 @@ class BookmarkZeroPositionTest {
         val answer = parse("""{"bookmark":[{"position":5000},{"entry":{"title":"no id"},"position":6000},{"entry":{"id":" "},"position":7000},{"entry":{"id":"normal"},"position":90000}]}""")
         val result = source(answer).getBookmarks()
         assertTrue("$result", result is RemoteResult.Success)
-        assertEquals(listOf("normal"), (result as RemoteResult.Success).value.map { it.entry?.id })
-        // The old malformed case: only an entry without an id.
+        assertEquals(listOf("normal"), (result as RemoteResult.Success).value.entries.map { it.entry?.id })
+        // A list of only such entries names nothing: it is not an empty list.
         val only = source(parse("""{"bookmark":[{}]}""")).getBookmarks()
-        assertTrue("$only", only is RemoteResult.Success && only.value.isEmpty())
+        assertEquals(RemoteError.Malformed, (only as RemoteResult.Failure).error)
     }
 
     @Test fun aMissingWrapperAndACachedAnswerBehaveAsBefore() = runTest {
@@ -93,7 +93,7 @@ class BookmarkZeroPositionTest {
     private val resume = object : ResumePointState {
         override fun generation(server: String) = 0L
         override fun invalidation(server: String) = 0L
-        override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>): List<Preferences.ResumePoint>? {
+        override fun merge(server: String, generation: Long, invalidation: Long, points: Map<String, Preferences.ResumePoint>, gone: Set<String>?): List<Preferences.ResumePoint>? {
             merges += points
             return emptyList()
         }
@@ -118,7 +118,7 @@ class BookmarkZeroPositionTest {
         """{"mediaId":"m","bookmarkId":"zero","completedToken":null}""", 0, 0, 0, "PENDING")
 
     private fun outbox(fresh: ApiResponse?): BookmarkDeletionOutbox {
-        val read: suspend (String) -> RemoteResult<List<Bookmark>>? = { fresh?.let { source(it).getBookmarks() } }
+        val read: suspend (String) -> RemoteResult<BookmarkList>? = { fresh?.let { source(it).getBookmarks() } }
         return BookmarkDeletionOutbox(mock<AppDatabase>(), mock<OutboxStore>(), ServerChangeCounter(),
             { _, rev, _: WriteOperation, _ -> WriteResult.Refused(rev, "SUBSONIC_70") },
             { _, _, _, _ -> true }, read)

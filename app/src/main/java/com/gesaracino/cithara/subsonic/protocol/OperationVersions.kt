@@ -17,7 +17,7 @@ package com.gesaracino.cithara.subsonic.protocol
  * not list) is never refused by version.
  *
  * Keys are operation names as sent on the wire, without a trailing `.view`, case sensitive (the same
- * keys [com.gesaracino.cithara.subsonic.profile.Capabilities] uses).
+ * keys [com.gesaracino.cithara.subsonic.capability.OperationCapabilities] uses).
  */
 object OperationVersions {
     private val INTRODUCED_IN: Map<String, String> = mapOf(

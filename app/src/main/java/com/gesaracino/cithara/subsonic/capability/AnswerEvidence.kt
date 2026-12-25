@@ -30,7 +30,7 @@ sealed interface AnswerEvidence {
     /** Any other HTTP status that is not success and carries no Subsonic answer. */
     data class HttpError(val status: Int) : AnswerEvidence
 
-    /** HTTP 401 or 403 with no Subsonic answer, or Subsonic error 40 to 44. */
+    /** HTTP 401 without a Subsonic code that says otherwise, or Subsonic error 40, 41, 42 or 44. */
     data class Authentication(val hasSubsonicBody: Boolean) : AnswerEvidence
 
     /** Subsonic error 50: the user may not do this. */
@@ -45,7 +45,10 @@ sealed interface AnswerEvidence {
     /** Subsonic error 70, whatever its message says: it may be a missing item or a missing operation. */
     data class NotFound(val hasSubsonicBody: Boolean) : AnswerEvidence
 
-    /** Any other Subsonic error, error 0 included: "something went wrong" on every server. */
+    /**
+     * Any other Subsonic error: 0 ("something went wrong" on every server), 43 (several sign-in methods sent: a client
+     * error), 60 (the trial is over) and codes without a documented meaning.
+     */
     data class ServerError(val code: Int, val hasSubsonicBody: Boolean) : AnswerEvidence
 
     /** An answer that is not a usable Subsonic answer. */
@@ -56,21 +59,20 @@ sealed interface AnswerEvidence {
 }
 
 /**
- * Reads a raw answer into an [AnswerEvidence]. It does not use [ApiOutcomeClassifier]'s table of
- * "not supported" shapes and never reads an error message: the same status or code can mean
+ * Reads a raw answer into an [AnswerEvidence]. It never reads an error message: the same status or code can mean
  * several things, and this class only reports which one it saw.
  *
  * - A Retrofit answer: one the HTTP cache served without the network, whatever its status, and
  *   OkHttp's synthetic only-if-cached miss are [AnswerEvidence.CacheOnly]. A
  *   status that is not 2xx is read through at most [MAX_HEAD] bytes of its error body (not
- *   consumed): for 401 and 403 a body with error 50 is [AnswerEvidence.Authorization] and anything
- *   else (error 40 to 44, another code, error 0, no code, no body) is [AnswerEvidence.Authentication]:
- *   the status decides unless the body says "not authorized" (its `hasSubsonicBody` tells whether a
- *   Subsonic error came with it); otherwise a failed Subsonic
+ *   consumed): for 401 and 403 a code with a documented meaning (10, 20, 30, 40 to 44, 50, 60, 70)
+ *   is classified by that code, and anything else (error 0, another code, no code, no body) by the
+ *   status, 401 as [AnswerEvidence.Authentication] (its `hasSubsonicBody` tells whether a Subsonic
+ *   error came with it) and 403 as [AnswerEvidence.HttpError]; for the other statuses a failed Subsonic
  *   answer with a code is classified by that code; otherwise 404, 410 and 501 are
  *   [AnswerEvidence.NoRoute], any other status [AnswerEvidence.HttpError]. A 2xx answer is [AnswerEvidence.Ok] for status `ok`, by
  *   code for status `failed` with a code, and [AnswerEvidence.Malformed] otherwise.
- * - Codes: 40 to 44 authentication, 50 authorization, 10 missing parameter, 20 and 30 version
+ * - Codes: 40, 41, 42 and 44 authentication, 50 authorization, 10 missing parameter, 20 and 30 version
  *   mismatch, 70 not found, every other code (0 included) a server error.
  * - An exception ([classify]): cancellation and any `Error` are rethrown, a JSON parse failure is
  *   [AnswerEvidence.Malformed], any other `IOException` [AnswerEvidence.Network], anything else
@@ -79,6 +81,9 @@ sealed interface AnswerEvidence {
 object AnswerEvidenceClassifier {
     /** Most bytes of an error body that are read. */
     const val MAX_HEAD = 2048
+
+    private const val CONFLICTING_SIGN_IN = 43
+    private val DOCUMENTED_CODES = setOf(10, 20, 30, 40, 41, 42, 43, 44, 50, 60, 70)
 
     /** The evidence in a Retrofit answer. Reads at most [MAX_HEAD] bytes of the error body, without consuming it. */
     fun classify(response: Response<ApiResponse>): AnswerEvidence {
@@ -95,9 +100,14 @@ object AnswerEvidenceClassifier {
                 null
             }
             val status = response.code()
-            // 401 and 403 are the authentication answer unless the body says "not authorized" (error 50: this account may not).
+            // Under 401 and 403 a code with a documented meaning decides; otherwise the status does. 401 asks for a
+            // sign-in; 403 does not say that the credentials are invalid (RFC 9110 15.5.4).
             if (status == 401 || status == 403) {
-                return if (code == 50) AnswerEvidence.Authorization(hasSubsonicBody = true) else AnswerEvidence.Authentication(hasSubsonicBody = code != null)
+                return when {
+                    code != null && code in DOCUMENTED_CODES -> forCode(code, hasSubsonicBody = true)
+                    status == 401 -> AnswerEvidence.Authentication(hasSubsonicBody = code != null)
+                    else -> AnswerEvidence.HttpError(status)
+                }
             }
             if (code != null) return forCode(code, hasSubsonicBody = true)
             return when (status) {
@@ -116,12 +126,13 @@ object AnswerEvidenceClassifier {
     }
 
     /**
-     * Whether [evidence] says the server did not serve the operation: any server error, a missing route, an HTTP 5xx, 408 or 429, a
-     * malformed answer, "not found". Not: connectivity (network, cache only), sign-in and permission answers, a missing parameter,
+     * Whether [evidence] says the server did not serve the operation: any server error but 43 (a client error), a missing
+     * route, an HTTP 5xx, 408 or 429, a malformed answer, "not found". Not: connectivity (network, cache only), sign-in and permission answers, a missing parameter,
      * a version mismatch, any other HTTP 4xx, and [AnswerEvidence.Ok]. Android Auto answers the saved stations for these.
      */
     fun isServerFailure(evidence: AnswerEvidence): Boolean = when (evidence) {
-        is AnswerEvidence.ServerError, is AnswerEvidence.NoRoute, is AnswerEvidence.Malformed, is AnswerEvidence.NotFound -> true
+        is AnswerEvidence.ServerError -> evidence.code != CONFLICTING_SIGN_IN
+        is AnswerEvidence.NoRoute, is AnswerEvidence.Malformed, is AnswerEvidence.NotFound -> true
         is AnswerEvidence.HttpError -> evidence.status in 500..599 || evidence.status == 408 || evidence.status == 429
         AnswerEvidence.Ok, AnswerEvidence.Network, AnswerEvidence.CacheOnly,
         is AnswerEvidence.Authentication, is AnswerEvidence.Authorization,
@@ -138,7 +149,7 @@ object AnswerEvidenceClassifier {
     }
 
     private fun forCode(code: Int, hasSubsonicBody: Boolean): AnswerEvidence = when (code) {
-        40, 41, 42, 43, 44 -> AnswerEvidence.Authentication(hasSubsonicBody)
+        40, 41, 42, 44 -> AnswerEvidence.Authentication(hasSubsonicBody)
         50 -> AnswerEvidence.Authorization(hasSubsonicBody)
         10 -> AnswerEvidence.MissingParameter(hasSubsonicBody)
         20, 30 -> AnswerEvidence.VersionMismatch(code, hasSubsonicBody)

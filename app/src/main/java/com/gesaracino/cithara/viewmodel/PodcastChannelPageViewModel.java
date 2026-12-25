@@ -93,7 +93,18 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
     public void load() {
         String id = podcastChannel.getId();
         episodes.loadIfNeeded(done -> Transformations.map(
-                podcastRepository.getPodcastChannels(true, id, false, done), PodcastChannelPageViewModel::episodesOf));
+                podcastRepository.getPodcastChannels(true, id, done), PodcastChannelPageViewModel::episodesOf));
+    }
+
+    /** True when the server answered the last episode request, but without a usable list. */
+    public LiveData<Boolean> getAnsweredWithoutList() {
+        return episodes.answeredWithoutList();
+    }
+
+    /** The user's Retry: asks the server once. Main thread only. */
+    public void retry() {
+        episodes.retry(done -> Transformations.map(
+                podcastRepository.getPodcastChannelWithEpisodesFresh(podcastChannel.getId(), done), PodcastChannelPageViewModel::episodesOf));
     }
 
     /** A queued change was confirmed: asks the server again, network only. Main thread only. */
@@ -107,7 +118,7 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
         if (!reconnectGate.backOnline(reconnects)) return;
         String id = podcastChannel.getId();
         episodes.retryIfFailed(done -> Transformations.map(
-                podcastRepository.getPodcastChannels(true, id, false, done), PodcastChannelPageViewModel::episodesOf));
+                podcastRepository.getPodcastChannels(true, id, done), PodcastChannelPageViewModel::episodesOf));
     }
 
     /**

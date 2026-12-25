@@ -290,9 +290,8 @@ class DownloaderManagerRequestIdTest {
         val causes = listOf(
             IOException("wrapped", refusal(ApiOutcome.WrongCredentials)),
             IOException("wrapped", refusal(ApiOutcome.MethodRefused(41))),
-            IOException("wrapped", refusal(ApiOutcome.AuthConflict(43))),
+            IOException("wrapped", refusal(ApiOutcome.AuthConflict(44))),
             refusedWith(401),
-            refusedWith(403),
         )
         for ((index, cause) in causes.withIndex()) {
             DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("A", "s$index"), Download.STATE_FAILED), cause)
@@ -300,11 +299,37 @@ class DownloaderManagerRequestIdTest {
 
         writesDone()
         verify(dao, never()).deleteFailed(any(), any())
-        assertEquals(setOf("s0", "s1", "s2", "s3", "s4"), DownloaderManager.failedSongIds("A"))
+        assertEquals(setOf("s0", "s1", "s2", "s3"), DownloaderManager.failedSongIds("A"))
         assertEquals("the sign-in state is told once per refusal", causes.size, refusals.size)
         assertTrue(refusals.all { it == "A" })
         retryScheduled()
         assertTrue("no retry of its own: the same credentials cannot work", retryWorkInfos(workManager).isEmpty())
+    }
+
+    @Test
+    fun anHttp403WithoutAReasonKeepsTheRowAsksForNoSignInAndSchedulesNoRetry() {
+        val workManager = initWorkManager()
+
+        DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("A", "s1"), Download.STATE_FAILED), refusedWith(403))
+
+        writesDone()
+        verify(dao, never()).deleteFailed(any(), any())
+        assertEquals(setOf("s1"), DownloaderManager.failedSongIds("A"))
+        assertTrue(refusals.isEmpty())
+        retryScheduled()
+        assertTrue(retryWorkInfos(workManager).isEmpty())
+    }
+
+    /** Error 43 is the app's own mistake, not a sign-in: it ends the download as any refused request does. */
+    @Test
+    fun error43IsARefusalOfTheRequestAndNoSignInProblem() {
+        val cause = IOException("wrapped", refusal(ApiOutcome.AuthConflict(43)))
+        assertFalse(DownloaderManager.isAuthRefusal(cause))
+
+        DownloaderManager.failRequestDownload(completed(DownloadIds.requestId("A", "s1"), Download.STATE_FAILED), cause)
+
+        verify(dao, timeout(5000)).deleteFailed("A", "s1")
+        assertTrue(refusals.isEmpty())
     }
 
     @Test

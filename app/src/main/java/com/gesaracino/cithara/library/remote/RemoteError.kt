@@ -11,6 +11,9 @@ sealed interface RemoteError {
     /** Whether trying the same request again later may succeed. */
     val retryable: Boolean
 
+    /** Whether the server asks for a sign-in: every other request of the same kind would be refused too. */
+    val signInRequired: Boolean get() = false
+
     /** The request failed with an `IOException` (no connection, timeout, cancelled socket). */
     data object Network : RemoteError {
         override val code: String = "NETWORK"
@@ -26,31 +29,28 @@ sealed interface RemoteError {
         override val retryable: Boolean = true
     }
 
-    /** The server explicitly says this optional operation is unavailable. */
-    data object UnsupportedOperation : RemoteError {
-        override val code: String = "UNSUPPORTED"
-        override val retryable: Boolean = false
-    }
-
     /** A non-2xx HTTP status. Retryable for 5xx and 429. */
     data class Http(val status: Int) : RemoteError {
         override val code: String get() = "HTTP_$status"
         override val retryable: Boolean get() = status in 500..599 || status == 429
+        override val signInRequired: Boolean get() = status == 401
     }
 
     /**
-     * A Subsonic-level failure (`status != ok`). The sign-in codes 40 to 44 map to `"AUTH"`. Error
+     * A Subsonic-level failure (`status != ok`). The sign-in codes 40, 41, 42 and 44 map to `"AUTH"`.
+     * Error 43 (several sign-in methods sent) is a client error that no sign-in cures. Error
      * 50 ("not authorised for this operation") is not a sign-in failure: the credentials are
      * accepted and only this operation is refused, so it keeps its own code `"SUBSONIC_50"` and does
      * not stop the background run. A missing code is stored as `"SUBSONIC_UNKNOWN"`. Never retryable.
      */
     data class Subsonic(val subsonicCode: Int?) : RemoteError {
         override val code: String
-            get() = if (subsonicCode in AUTH_CODES) "AUTH" else "SUBSONIC_${subsonicCode ?: "UNKNOWN"}"
+            get() = if (signInRequired) "AUTH" else "SUBSONIC_${subsonicCode ?: "UNKNOWN"}"
         override val retryable: Boolean get() = false
+        override val signInRequired: Boolean get() = subsonicCode in AUTH_CODES
 
         private companion object {
-            val AUTH_CODES = setOf(40, 41, 42, 43, 44)
+            val AUTH_CODES = setOf(40, 41, 42, 44)
         }
     }
 

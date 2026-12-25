@@ -1,6 +1,7 @@
 package com.gesaracino.cithara.library.sync
 
 import com.gesaracino.cithara.library.remote.RemoteError
+import com.gesaracino.cithara.repository.ListAnswer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,7 +20,7 @@ class RefreshResultTest {
             SyncOutcome.Failed(RemoteError.Http(500)) to RefreshResult.FAILED,
             SyncOutcome.Failed(RemoteError.Http(503)) to RefreshResult.FAILED,
             SyncOutcome.Failed(RemoteError.Malformed) to RefreshResult.FAILED,
-            SyncOutcome.Failed(RemoteError.UnsupportedOperation) to RefreshResult.DONE,
+            SyncOutcome.Failed(RemoteError.Http(501)) to RefreshResult.FAILED,
         )
         for ((outcome, expected) in table) assertEquals(outcome.toString(), expected, RefreshResult.of(outcome))
     }
@@ -33,6 +34,18 @@ class RefreshResultTest {
         assertEquals(o, RefreshResult.combine(listOf(d, o, d)))
         assertEquals(d, RefreshResult.combine(listOf(d, d)))
         assertEquals(d, RefreshResult.combine(emptyList()))
+    }
+
+    @Test
+    fun aPartThatGotNoListRanksAfterFailedAndOfflineAndBeforeDone() {
+        val d = RefreshResult.DONE
+        val n = RefreshResult.NO_LIST
+        assertEquals(n, RefreshResult.combine(listOf(d, n, d)))
+        assertEquals(RefreshResult.OFFLINE, RefreshResult.combine(listOf(n, RefreshResult.OFFLINE, d)))
+        assertEquals(RefreshResult.FAILED, RefreshResult.combine(listOf(n, RefreshResult.OFFLINE, RefreshResult.FAILED)))
+        assertEquals(d, RefreshResult.of(ListAnswer.LIST))
+        assertEquals(n, RefreshResult.of(ListAnswer.NO_LIST))
+        assertEquals(RefreshResult.FAILED, RefreshResult.of(ListAnswer.NONE))
     }
 
     @Test

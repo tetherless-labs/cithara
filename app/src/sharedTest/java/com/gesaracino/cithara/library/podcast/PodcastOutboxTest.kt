@@ -135,12 +135,13 @@ class PodcastOutboxTest {
         db.close()
     }
 
-    @Test fun notFoundOnAChannelOrEpisodeRemovalIsConfirmedButNotOnAnAdd() = runBlocking {
+    @Test fun notFoundOnARemovalIsConfirmedWhenTheFreshListNoLongerHoldsItButNotOnAnAdd() = runBlocking {
         val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a"))
         val changes = ServerChangeCounter(); val store = OutboxStore(db, changes)
         val factory = LibraryRemoteDataSourceFactory(db.serverDao())
         val handler = PodcastOutbox(db.outboxDao(), store, factory, OutboxWriteClient(factory), { _, _ -> true },
-            { _, revision, _, _ -> WriteResult.Refused(revision, "SUBSONIC_70") })
+            { _, revision, _, _ -> WriteResult.Refused(revision, "SUBSONIC_70") },
+            { answer("""{"subsonic-response":{"status":"ok","podcasts":{}}}""", true) })
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(handler))
         assertTrue(handler.removeEpisode("a", 0, "c", "e")); processor.run("a")
         assertTrue("the episode is already gone", db.outboxDao().forServer("a").none { it.kind == PodcastOutbox.KIND })

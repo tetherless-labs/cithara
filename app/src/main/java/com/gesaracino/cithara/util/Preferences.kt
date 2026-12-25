@@ -404,25 +404,31 @@ object Preferences {
     /** Discard a response whose request predates a detected server change. */
     @JvmStatic
     @Synchronized
-    fun mergeServerResumePointsIfCurrent(server: String, generation: Long, points: Map<String, ResumePoint>): List<ResumePoint>? {
+    fun mergeServerResumePointsIfCurrent(server: String, generation: Long, points: Map<String, ResumePoint>, gone: Set<String>? = null): List<ResumePoint>? {
         if (serverResumeGeneration(server) != generation) return null
-        return mergeServerResumePoints(server, points)
+        return mergeServerResumePoints(server, points, gone)
     }
 
     @JvmStatic
     @Synchronized
-    fun mergeServerResumePointsIfValid(server: String, generation: Long, invalidation: Long, points: Map<String, ResumePoint>): List<ResumePoint>? {
+    fun mergeServerResumePointsIfValid(server: String, generation: Long, invalidation: Long, points: Map<String, ResumePoint>, gone: Set<String>? = null): List<ResumePoint>? {
         if (serverResumeInvalidation(server) != invalidation) return null
-        return mergeServerResumePointsIfCurrent(server, generation, points)
+        return mergeServerResumePointsIfCurrent(server, generation, points, gone)
     }
 
-    /** Merge a fresh authoritative answer and return the pending writes to retry once. */
+    /**
+     * Merge a fresh authoritative answer and return the pending writes to retry once. A synced point that [points] does
+     * not name is removed. For an answer that is not whole, [gone] names the only bookmark ids whose synced point may go.
+     */
     @JvmStatic
     @Synchronized
-    fun mergeServerResumePoints(server: String, points: Map<String, ResumePoint>): List<ResumePoint> {
+    fun mergeServerResumePoints(server: String, points: Map<String, ResumePoint>, gone: Set<String>? = null): List<ResumePoint> {
         val pts = getResumePoints(server)
         pts.entries.removeAll { (_, p) -> p.serverId == server && !currentLibraryPoint(server, p) }
-        pts.entries.removeAll { (_, p) -> p.serverId == server && !p.pending && (p.bookmarkId ?: p.id) !in points }
+        pts.entries.removeAll { (_, p) ->
+            val remoteId = p.bookmarkId ?: p.id
+            p.serverId == server && !p.pending && remoteId !in points && (gone == null || remoteId in gone)
+        }
         for ((id, incoming) in points) {
             val existing = pts.values.firstOrNull { it.serverId == server && (it.bookmarkId ?: it.id) == id }
             val k = key(server, existing?.id ?: id)

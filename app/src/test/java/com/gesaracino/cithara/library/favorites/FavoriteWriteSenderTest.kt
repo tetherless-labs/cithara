@@ -99,7 +99,7 @@ class FavoriteWriteSenderTest {
         // One source: whatever the generic classification calls a refusal is a definitive refusal for a like (but 70, which removes the row).
         fun out(r: com.gesaracino.cithara.library.outbox.WriteResult) = FavoriteWriteSender.outcomeOf(r)
         val refused = { code: String -> com.gesaracino.cithara.library.outbox.WriteResult.Refused("r", code) }
-        for (code in listOf("SUBSONIC_50", "SUBSONIC_10", "SUBSONIC_20", "SUBSONIC_30", "SUBSONIC_43", "SUBSONIC_60", "HTTP_403", "HTTP_400", "HTTP_404", "NOT_SUPPORTED")) {
+        for (code in listOf("SUBSONIC_50", "SUBSONIC_10", "SUBSONIC_20", "SUBSONIC_30", "SUBSONIC_43", "SUBSONIC_60", "HTTP_403", "HTTP_400", "HTTP_413")) {
             assertEquals(code, FavoriteOutcomePolicy.definitiveRefusal(out(refused(code))))
         }
         assertEquals(null, FavoriteOutcomePolicy.definitiveRefusal(out(refused("SUBSONIC_70"))))
@@ -109,6 +109,9 @@ class FavoriteWriteSenderTest {
             com.gesaracino.cithara.library.outbox.WriteResult.AuthenticationRequired("r", "SUBSONIC_44"),
             com.gesaracino.cithara.library.outbox.WriteResult.AuthenticationRequired("r", "HTTP_401"),
             com.gesaracino.cithara.library.outbox.WriteResult.Retryable("r", "HTTP_429"),
+            com.gesaracino.cithara.library.outbox.WriteResult.Retryable("r", "HTTP_421"),
+            com.gesaracino.cithara.library.outbox.WriteResult.Uncertain("r", "HTTP_404"),
+            com.gesaracino.cithara.library.outbox.WriteResult.Uncertain("r", "HTTP_410"),
             com.gesaracino.cithara.library.outbox.WriteResult.Uncertain("r", "HTTP_408"),
             com.gesaracino.cithara.library.outbox.WriteResult.Uncertain("r", "SUBSONIC_0"),
             com.gesaracino.cithara.library.outbox.WriteResult.Uncertain("r", "SUBSONIC_61"),

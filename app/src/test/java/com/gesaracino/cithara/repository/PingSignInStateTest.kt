@@ -30,11 +30,18 @@ class PingSignInStateTest {
 
     @Test
     fun theSignInCodesSetTheFlag() = runTest {
-        for (code in 40..44) {
+        for (code in listOf(40, 41, 42, 44)) {
             val r = reachability()
             PingSignInState.record(r, failed(code))
             assertEquals("error $code", true, r.condition.value.signInNeeded)
         }
+    }
+
+    @Test
+    fun error43IsAClientErrorAndDoesNotSetTheFlag() = runTest {
+        val r = reachability()
+        PingSignInState.record(r, failed(43))
+        assertEquals(false, r.condition.value.signInNeeded)
     }
 
     @Test

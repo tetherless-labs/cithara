@@ -4,9 +4,14 @@ import androidx.annotation.Keep
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
 import com.gesaracino.cithara.library.outbox.OutboxDelivery
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.subsonic.RetrofitClient
 import com.gesaracino.cithara.subsonic.Subsonic
+import com.gesaracino.cithara.subsonic.base.ApiResponse
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import retrofit2.Retrofit
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -17,6 +22,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.ResponseBody
 import retrofit2.Call
+import retrofit2.Response
 import retrofit2.awaitResponse
 import retrofit2.http.GET
 import retrofit2.http.Headers
@@ -35,6 +41,8 @@ data class QueueSnapshot(val ids: List<String>, val current: String?, val positi
 sealed interface QueueRead {
     data class Fresh(val snapshot: QueueSnapshot) : QueueRead
     data object Authentication : QueueRead
+    /** A conclusive refusal of the read, with its classified [code]: asking again would get the same. */
+    data class Refused(val code: String) : QueueRead
     data object Unavailable : QueueRead
 }
 
@@ -61,8 +69,12 @@ class QueueSnapshotReader internal constructor(
                 val url = client.url.toHttpUrl().newBuilder().addPathSegment("getPlayQueue")
                 client.params.forEach { (key, value) -> url.addQueryParameter(key, value) }
                 val response = retrofitForClient(client).create(QueueReadService::class.java).read(url.build().toString()).awaitResponse()
-                if (response.code() == 401 || response.code() == 403) return@withContext QueueRead.Authentication
-                if (!response.isSuccessful || response.raw().networkResponse == null || response.raw().cacheResponse != null) return@withContext QueueRead.Unavailable
+                if (response.raw().networkResponse == null || response.raw().cacheResponse != null) return@withContext QueueRead.Unavailable
+                if (!response.isSuccessful) {
+                    // The classifier reads a code from the start of the error body; a specific code wins over the status.
+                    val error = Response.error<ApiResponse>(checkNotNull(response.errorBody()), response.raw())
+                    return@withContext failed(ApiOutcomeClassifier.DEFAULT.classify(error))
+                }
                 val body = response.body()?.use { it.string() } ?: return@withContext QueueRead.Unavailable
                 parse(body)
             } catch (e: CancellationException) {
@@ -81,13 +93,21 @@ class QueueSnapshotReader internal constructor(
             } }
         }
 
+        /** What the classification of a failed read before a write says, as for every other such read. */
+        private fun failed(outcome: ApiOutcome): QueueRead =
+            when (val result = OutboxWriteClient.classifyPreRead("", outcome)) {
+                is WriteResult.AuthenticationRequired -> QueueRead.Authentication
+                is WriteResult.Refused -> QueueRead.Refused(result.code)
+                else -> QueueRead.Unavailable
+            }
+
         /** Only documented empty shapes and complete, parseable queue entries are accepted. */
         internal fun parse(body: String): QueueRead {
             return try {
             val wrapper = JsonParser.parseString(body).asJsonObject.getAsJsonObject("subsonic-response") ?: return QueueRead.Unavailable
             if (wrapper.get("status")?.asString != "ok") {
                 val code = wrapper.getAsJsonObject("error")?.get("code")?.asInt
-                return if (code in setOf(40, 41, 42, 43, 44)) QueueRead.Authentication else QueueRead.Unavailable
+                return failed(ApiOutcomeClassifier.DEFAULT.forSubsonicError(code, null))
             }
             val value = wrapper.get("playQueue")
             if (value == null || value.isJsonNull || (value.isJsonArray && value.asJsonArray.size() == 0)) {

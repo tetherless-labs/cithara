@@ -8,8 +8,8 @@ import okhttp3.HttpUrl
 /**
  * Reads a ping answer for the sign-in flag of [ServerReachability]:
  * - status `ok` clears it (the credentials were accepted);
- * - status `failed` with a sign-in code sets it. The codes are the ones `RemoteError.Subsonic`
- *   calls `AUTH` (40 to 44); error 50 means the credentials are accepted, so it changes nothing;
+ * - status `failed` with a sign-in code sets it. The codes are the ones for which `RemoteError.Subsonic`
+ *   says a sign-in is required (40, 41, 42, 44); error 50 means the credentials are accepted, so it changes nothing;
  * - anything else (no body, another code, a missing status) changes nothing.
  *
  * Only an answer to a request for the active server counts. The interceptor does not look into
@@ -29,9 +29,7 @@ object PingSignInState {
         when (answer?.status) {
             ResponseStatus.OK -> reachability.recordSignedIn()
             ResponseStatus.FAILED ->
-                if (RemoteError.Subsonic(answer.error?.code).code == AUTH) reachability.recordSignInRefused()
+                if (RemoteError.Subsonic(answer.error?.code).signInRequired) reachability.recordSignInRefused()
         }
     }
-
-    private const val AUTH = "AUTH"
 }

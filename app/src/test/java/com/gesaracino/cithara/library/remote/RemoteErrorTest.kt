@@ -30,16 +30,24 @@ class RemoteErrorTest {
 
     @Test
     fun subsonicAuthCodesMapToAuth() {
-        for (code in listOf(40, 41, 42, 43, 44)) {
+        for (code in listOf(40, 41, 42, 44)) {
             assertEquals("$code", "AUTH", RemoteError.Subsonic(code).code)
+            assertTrue("$code", RemoteError.Subsonic(code).signInRequired)
         }
     }
 
     @Test
-    fun codes40To44AreStillAuth() {
-        for (code in 40..44) {
-            assertEquals("$code", "AUTH", RemoteError.Subsonic(code).code)
-        }
+    fun error43IsAClientErrorThatAsksForNoSignIn() {
+        assertEquals("SUBSONIC_43", RemoteError.Subsonic(43).code)
+        assertFalse(RemoteError.Subsonic(43).signInRequired)
+    }
+
+    @Test
+    fun onlyHttp401AsksForASignInAndKeepsItsCode() {
+        assertTrue(RemoteError.Http(401).signInRequired)
+        assertEquals("HTTP_401", RemoteError.Http(401).code)
+        for (status in listOf(400, 403, 404, 500)) assertFalse("$status", RemoteError.Http(status).signInRequired)
+        assertFalse(RemoteError.Network.signInRequired)
     }
 
     @Test

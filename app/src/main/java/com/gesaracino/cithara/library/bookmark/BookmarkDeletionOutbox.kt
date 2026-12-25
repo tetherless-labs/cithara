@@ -1,11 +1,11 @@
 package com.gesaracino.cithara.library.bookmark
 
 import androidx.annotation.Keep
+import com.gesaracino.cithara.library.remote.BookmarkList
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.library.remote.RemoteResult
-import com.gesaracino.cithara.subsonic.models.Bookmark
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.library.outbox.OutboxDelivery
@@ -30,7 +30,7 @@ class BookmarkDeletionOutbox(
     private val changes: ServerChangeCounter,
     private val writer: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult,
     private val clearCompleted: (String, String, String, String?) -> Boolean = Preferences::clearCompletedResumePoint,
-    private val readBookmarks: suspend (String) -> RemoteResult<List<Bookmark>>? = { null },
+    private val readBookmarks: suspend (String) -> RemoteResult<BookmarkList>? = { null },
     /** Called when the deletion is acknowledged: older bookmark reads must not merge. */
     private val invalidateReads: (String) -> Unit = Preferences::invalidateResumeReads,
 ) : OutboxHandler {
@@ -91,10 +91,11 @@ class BookmarkDeletionOutbox(
         }
         if (!send) return WriteResult.Confirmed(entry.revision)
         val result = writer(entry.serverId, entry.revision, WriteOperation.DELETE_BOOKMARK, listOf("id" to value.bookmarkId))
-        // Some servers reject a repeat deletion; only an authoritative absence confirms it.
+        // Some servers reject a repeat deletion; only an authoritative absence, in a whole list, confirms it.
         if (result is WriteResult.Refused && result.code == "SUBSONIC_70") {
             val fresh = readBookmarks(entry.serverId)
-            if (fresh is RemoteResult.Success && fresh.value.none { it.entry?.id == value.bookmarkId }) {
+            if (fresh is RemoteResult.Success && fresh.value.whole &&
+                fresh.value.entries.none { it.entry?.id == value.bookmarkId }) {
                 return WriteResult.Confirmed(entry.revision)
             }
         }

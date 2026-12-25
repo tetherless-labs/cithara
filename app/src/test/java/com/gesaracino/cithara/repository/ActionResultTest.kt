@@ -34,13 +34,13 @@ class ActionResultTest {
     }
 
     @Test
-    fun http501IsNotSupported() {
-        assertEquals(ActionResult.NOT_SUPPORTED, ActionResults.of(http(501), null))
+    fun http501IsAFailureNotAFactAboutTheServer() {
+        assertEquals(ActionResult.FAILED, ActionResults.of(http(501), null))
     }
 
     @Test
-    fun a404WithoutAnEnvelopeIsNotSupported() {
-        assertEquals(ActionResult.NOT_SUPPORTED, ActionResults.of(http(404, "404 page not found"), null))
+    fun a404WithoutAnEnvelopeIsAFailureNotAFactAboutTheServer() {
+        assertEquals(ActionResult.FAILED, ActionResults.of(http(404, "404 page not found"), null))
     }
 
     @Test

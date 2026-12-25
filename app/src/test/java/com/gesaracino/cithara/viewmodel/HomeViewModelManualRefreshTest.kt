@@ -27,6 +27,7 @@ import com.gesaracino.cithara.util.Constants
 import com.gesaracino.cithara.util.Preferences
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketPolicy
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.After
 import org.junit.Before
@@ -234,20 +235,51 @@ class HomeViewModelManualRefreshTest {
         return Triple(results, model, states)
     }
 
+    /** A pull of the shares part that the server answered without a list: said by the section, never as "No content". */
+    private fun assertPullSaysNoList(answer: MockResponse) {
+        val (results, model, states) = pullSharesPart(answer)
+
+        assertEquals(listOf(RefreshResult.NO_LIST), results)
+        assertTrue(states.toString(), states.last() != SectionState.EMPTY)
+        var noList: Boolean? = null
+        model.sharesAnsweredWithoutList.observeForever { noList = it }
+        assertEquals(true, noList)
+    }
+
     @Test
-    fun aServerWithoutSharesMakesTheSharesPartDoneAndTheSectionEmptyNotFailed() {
-        val (results, _, states) = pullSharesPart(MockResponse.Builder().code(501).build())
+    fun aSharesLoadAnsweredAsMissingMakesThePullSayNoListAndTheSectionNotEmpty() =
+        assertPullSaysNoList(MockResponse.Builder().code(501).build())
+
+    @Test
+    fun aSharesLoadAnsweredWithoutItsContainerMakesThePullSayNoListAndTheSectionNotEmpty() =
+        assertPullSaysNoList(MockResponse.Builder().addHeader("Content-Type", "application/json")
+            .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""").build())
+
+    @Test
+    fun anEmptyShareListMakesThePullDoneAndTheSectionEmpty() {
+        val (results, _, states) = pullSharesPart(
+            MockResponse.Builder().addHeader("Content-Type", "application/json").body("""{"subsonic-response":{"status":"ok","version":"1.16.1","shares":{}}}""").build())
 
         assertEquals(listOf(RefreshResult.DONE), results)
         assertEquals(SectionState.EMPTY, states.last())
     }
 
     @Test
-    fun aFailedSharesLoadMakesThePullFailedAndTheSectionFailed() {
-        val (results, _, states) = pullSharesPart(MockResponse.Builder().code(500).build())
+    fun aSharesLoadAnsweredWithAServerErrorMakesThePullSayNoList() =
+        assertPullSaysNoList(MockResponse.Builder().code(500).build())
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
-        assertTrue(states.toString(), states.last() != SectionState.EMPTY)
+    @Test
+    fun aSharesLoadWithNoAnswerMakesThePullFailedAndTheSectionFailed() {
+        try {
+            val (results, _, states) = pullSharesPart(
+                MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build())
+
+            assertEquals(listOf(RefreshResult.FAILED), results)
+            assertTrue(states.toString(), states.last() != SectionState.EMPTY)
+        } finally {
+            // The cut connection marks the server unreachable for the process.
+            OfflineModeState().forgetServer()
+        }
     }
 
     // ---- the bookmarks (SCR-15)
@@ -295,7 +327,7 @@ class HomeViewModelManualRefreshTest {
     fun aFreshSkipSetsTheKnownEmptyInputButOtherSkipsAndFailuresDoNot() {
         val model = home(Constants.HOME_SECTOR_CONTINUE_LISTENING)
         for (outcome in listOf(SyncOutcome.Skipped("offline"), SyncOutcome.Skipped("cooldown"),
-            SyncOutcome.Skipped("server-changed"), SyncOutcome.Failed(RemoteError.UnsupportedOperation))) {
+            SyncOutcome.Skipped("server-changed"), SyncOutcome.Failed(RemoteError.Http(501)))) {
             model.syncBookmarks(false, null)
             bookmarkRequests.removeAt(0).accept(outcome)
             assertEquals(outcome.toString(), false, bookmarksAnswered(model))
@@ -345,7 +377,7 @@ class HomeViewModelManualRefreshTest {
 
     @Test
     fun theBookmarksPartOfThePullReportsTheClassifiedOutcome() {
-        assertEquals(RefreshResult.DONE, pullBookmarkPart(SyncOutcome.Failed(RemoteError.UnsupportedOperation)))
+        assertEquals(RefreshResult.FAILED, pullBookmarkPart(SyncOutcome.Failed(RemoteError.Http(501))))
         assertEquals(RefreshResult.DONE, pullBookmarkPart(SyncOutcome.Skipped("server-changed")))
         assertEquals(RefreshResult.FAILED, pullBookmarkPart(SyncOutcome.Failed(RemoteError.Network)))
         assertEquals(RefreshResult.OFFLINE, pullBookmarkPart(SyncOutcome.Skipped(RefreshResult.OFFLINE_REASON)))

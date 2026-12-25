@@ -12,6 +12,7 @@ import com.gesaracino.cithara.interfaces.ScanCallback
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
+import com.gesaracino.cithara.repository.ActionResult
 import com.gesaracino.cithara.repository.PodcastRepository
 import com.gesaracino.cithara.repository.RadioRepository
 import com.gesaracino.cithara.repository.ScanRepository
@@ -45,7 +46,7 @@ import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
 import com.gesaracino.cithara.subsonic.capability.CapabilityState
 import com.gesaracino.cithara.subsonic.capability.OperationCapabilities
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
@@ -76,6 +77,7 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -94,13 +96,10 @@ import java.util.concurrent.atomic.AtomicReference
  *   `getLyrics`. LYR-05 (auto-download) sends the same two requests as LYR-01 and stores the answer locally, so it adds
  *   no case.
  * - **Unsupported operations** (EXT-002 to EXT-004; F-09): for each operation the matrix says the server lacks, one
- *   request; Cithara's classifier reads the server's own shape (HTTP 501, error 70 "view not found", error 0 "Not
- *   implemented" or "Requested action X is not supported") as "not supported" and `Capabilities` records it, so the
- *   operation is not sent again; the production repositories (`SharingRepository`, `PodcastRepository`,
- *   `ScanRepository`) are then run twice more over the route and send nothing. Ampache's `startScan` is a stub (it
- *   answers `ok`): that is what is asserted, and it is not recorded. Internet radio does not use that mechanism: the
- *   answer of a server without radio (LMS: error 0) is a failure of that request, read as evidence that proves
- *   nothing, never remembered as "not supported", and `RadioRepository` asks again every time.
+ *   request; the server's own shape (HTTP 501, error 70 "view not found", error 0 "Not implemented" or "Requested
+ *   action X is not supported") is a failure of that request only, never remembered as "not supported" (ADR-007), so
+ *   the production repositories (`SharingRepository`, `PodcastRepository`, `ScanRepository`, `RadioRepository`) send
+ *   the next request too. Ampache's `startScan` is a stub (it answers `ok`): that is what is asserted.
  * - **Internet radio** (RAD-01, RAD-03 to RAD-05, RAD-08; F-19, F-24): the list; add, edit and delete of a station
  *   that points at the local Icecast stream, through the production outbox (see the next paragraph) with every
  *   lifecycle stage checked; the home page left out (F-19; on Ampache also the single space SYNC-002 sends for it, on a
@@ -239,8 +238,9 @@ class INTEG026Suite {
     private fun requestsOf(operation: String): List<RecordedRequest> =
         live.takeRequests().filter { it.requestUrl!!.pathSegments.last() == operation }
 
-    /** A Cithara capability record over an in-memory store, for the server of this run. */
-    private fun newCapabilities() = Capabilities(ServerProfileStore(FakeSharedPreferences()), { CAPABILITY_SERVER_ID })
+    /** Cithara's capability record over an in-memory store, for the server of this run. */
+    private fun newCapabilities() = OperationCapabilities(ServerProfileStore(FakeSharedPreferences()), { CAPABILITY_SERVER_ID },
+        managed = ServerOperations.MANAGED)
 
     /** Lets the client's threads and the main looper (where Retrofit delivers its answers) run until [condition] holds. */
     private fun waitFor(what: String, seconds: Long = 20, condition: () -> Boolean) {
@@ -543,17 +543,17 @@ class INTEG026Suite {
 
     /**
      * What the matrix calls a stub: the operation is in the table of the server's operations, and answers `ok` without
-     * doing anything, so no answer says "not supported" and Cithara cannot learn it (`server-ampache.md` line 205:
+     * doing anything, so the answer does not tell that it does nothing (`server-ampache.md` line 205:
      * `startScan` "does not start anything; returns the same `scanStatus` as `getScanStatus`").
      */
     private val stubs: Set<String> get() = if (sut.name == "ampache") setOf("startScan") else emptySet()
 
     /**
      * One request for each operation of [ops] that the server lacks (the matrix: `ServerExpectations`): the answer, in
-     * whatever shape the server gives it, is read by Cithara's classifier as "not supported", and the capability record
-     * (EXT-002) then stops the operation being sent again, without touching the operations the server has.
+     * whatever shape the server gives it, is a failure of that request only. It proves nothing about the server
+     * (ADR-007): nothing is remembered, and the operation may be sent again. A stub answers `ok`.
      */
-    private fun unsupportedAnswersAreRecognised(group: String, ops: List<Op>) {
+    private fun lackedOperationsAreNeverRecorded(group: String, ops: List<Op>) {
         val lacking = ops.filter { !expectations.supportsOperation(it.name) }
         if (lacking.isEmpty()) notApplicable("${expectations.displayName} implements every $group operation")
         drain()
@@ -561,21 +561,19 @@ class INTEG026Suite {
         for (op in lacking) {
             val client = live.client(sut.assumeAccount(op.role))
             scenario(op.name, "unsupported", "the server's own way of saying it does not have the operation")
-            val outcome = outcomeOf(op.send(client))
+            val response = op.send(client).execute()
+            val outcome = ApiOutcomeClassifier.DEFAULT.classify(response)
             measure("${op.name} unsupported: ${shapeOf(outcome)}")
+            capabilities.record(op.name, AnswerEvidenceClassifier.classify(response))
             if (op.name in stubs) {
                 assertEquals("${op.name} is a stub: it answers ok and does nothing", ApiOutcome.Ok, outcome)
-                capabilities.record(op.name, outcome)
-                assertTrue("an ok answer must not switch ${op.name} off", capabilities.shouldCall(op.name))
             } else {
-                assertEquals("${op.name} outcome", ApiOutcome.NotSupported, outcome)
-                assertTrue("${op.name} is sent before the answer", capabilities.shouldCall(op.name))
-                capabilities.record(op.name, outcome)
-                assertFalse("${op.name} is sent again after the server said it lacks it", capabilities.shouldCall(op.name))
+                assertNotEquals("${op.name}: a failure is not a success", ApiOutcome.Ok, outcome)
+                assertEquals("${op.name} after the answer", CapabilityState.UNKNOWN, capabilities.state(op.name))
             }
         }
-        for (op in ops - lacking.toSet()) {
-            assertTrue("${op.name} is an operation of the server: it stays callable", capabilities.shouldCall(op.name))
+        for (op in ops) {
+            assertTrue("${op.name}: no answer switches an operation off", capabilities.allows(op.name))
         }
         assertEquals("one request for each operation", lacking.size, live.takeRequests().size)
     }
@@ -609,28 +607,26 @@ class INTEG026Suite {
     /** SUB-ERR-003, F-09: the share operations of a server without shares (Gonic: error 70 "view not found"; LMS, Nextcloud Music: error 0). */
     @Test
     @SpecRequirement("SUB-ERR-003")
-    fun aServerWithoutSharesAnswersNotSupportedOnEveryShareOperation() = unsupportedAnswersAreRecognised("share", shareOps)
+    fun aServerWithoutSharesAnswersNotSupportedOnEveryShareOperation() = lackedOperationsAreNeverRecorded("share", shareOps)
 
     /** SUB-ERR-003, F-09: the podcast operations a server lacks (Navidrome: HTTP 501 on all of them; Nextcloud Music: error 0 on two). */
     @Test
     @SpecRequirement("SUB-ERR-003")
-    fun aServerWithoutPodcastsAnswersNotSupportedOnTheMissingPodcastOperations() = unsupportedAnswersAreRecognised("podcast", podcastOps)
+    fun aServerWithoutPodcastsAnswersNotSupportedOnTheMissingPodcastOperations() = lackedOperationsAreNeverRecorded("podcast", podcastOps)
 
     /** SUB-ERR-003, F-09: `startScan` where the server has no handler (Nextcloud Music) or only a stub (Ampache). */
     @Test
     @SpecRequirement("SUB-ERR-003", "SUB-BROWSE-003")
-    fun aServerWithoutScanAnswersNotSupportedOrAnOkThatDoesNothing() = unsupportedAnswersAreRecognised("scan", scanOps)
+    fun aServerWithoutScanAnswersNotSupportedOrAnOkThatDoesNothing() = lackedOperationsAreNeverRecorded("scan", scanOps)
 
     /**
-     * EXT-003, EXT-004: the production repositories, over the route, learn from the first answer. The share list on
-     * Gonic, LMS and Nextcloud Music, the channel list on Navidrome and `startScan` on Nextcloud Music are each sent
-     * once; the next calls send nothing and give what a failed call gives (an empty list). Only the first request of
-     * each reaches the server. The radio list is the exception: such an answer is never remembered, so each call is
-     * sent.
+     * The production repositories, over the route, take nothing from such an answer. The share list on Gonic, LMS and
+     * Nextcloud Music, the channel list on Navidrome, `startScan` on Nextcloud Music and the radio list are asked twice:
+     * both calls reach the server, and nothing is remembered about the operation.
      */
     @Test
     @SpecRequirement("SUB-ERR-003")
-    fun aRepositoryDoesNotAskAgainForAnOperationTheServerLacks() {
+    fun aRepositoryAsksAgainForAnOperationTheServerLacks() {
         val lacksRadio = !expectations.supportsOperation("getInternetRadioStations")
         val lacksShares = !expectations.supportsOperation("getShares")
         val lacksPodcasts = !expectations.supportsOperation("getPodcasts")
@@ -649,15 +645,20 @@ class INTEG026Suite {
             }
             if (lacksShares) {
                 scenario("getShares", "unsupported", "the server's own way of saying it has no shares")
-                askTwice("getShares", capabilities) { SharingRepository(capabilities).getShares() }
+                askTwice("getShares", capabilities) { done -> SharingRepository(capabilities).getSharesFresh { done() } }
             }
             if (lacksPodcasts) {
                 scenario("getPodcasts", "unsupported", "the server's own way of saying it has no podcasts")
-                askTwice("getPodcasts", capabilities) { PodcastRepository(capabilities).getPodcastChannels(false, null) }
+                askTwice("getPodcasts", capabilities) { done -> PodcastRepository(capabilities).getPodcastChannels { done() } }
             }
             if (lacksScan) {
                 scenario("startScan", "unsupported", "the server's own way of saying it cannot scan")
-                askTwice("startScan", capabilities) { ScanRepository(capabilities).startScan(object : ScanCallback {}) }
+                askTwice("startScan", capabilities) { done ->
+                    ScanRepository(capabilities).startScan(object : ScanCallback {
+                        override fun onFailed(result: ActionResult) = done()
+                        override fun onError(exception: Exception) = done()
+                    })
+                }
             }
         }
     }
@@ -679,20 +680,17 @@ class INTEG026Suite {
         measure("getInternetRadioStations: asked twice, nothing remembered")
     }
 
-    /** Runs [ask] until the capability record has [operation], then twice more: the server sees the first request only. */
-    private fun askTwice(operation: String, capabilities: Capabilities, ask: () -> Unit) {
+    /** Runs [ask] twice, each time to its end: the server sees both requests, and nothing is remembered. */
+    private fun askTwice(operation: String, capabilities: OperationCapabilities, ask: (done: () -> Unit) -> Unit) {
         val before = live.requestCount
-        ask()
-        waitFor("$operation to be answered and recorded") { !capabilities.shouldCall(operation) }
-        assertEquals("$operation: the first call reaches the server", before + 1, live.requestCount)
-        ask()
-        ask()
-        repeat(5) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(40)
+        repeat(2) { call ->
+            val ended = AtomicBoolean()
+            ask { ended.set(true) }
+            waitFor("$operation to be answered") { ended.get() }
+            assertEquals("$operation: each call reaches the server", before + call + 1, live.requestCount)
         }
-        assertEquals("$operation: nothing is sent again", before + 1, live.requestCount)
-        measure("$operation: asked once, then recorded as not supported")
+        assertEquals(CapabilityState.UNKNOWN, capabilities.state(operation))
+        measure("$operation: asked twice, nothing remembered")
     }
 
     // ==== Internet radio (RAD-01, RAD-03 to RAD-05, RAD-08; F-19, F-24) =======================================

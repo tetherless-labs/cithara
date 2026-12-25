@@ -98,8 +98,8 @@ class GenreCatalogueViewModelTest {
 
         reporting.refresh { results += it }
         prepares.removeAt(0).accept(true)
-        callbacks.removeAt(0).accept(SyncOutcome.Failed(RemoteError.UnsupportedOperation))
-        assertEquals(RefreshResult.DONE, results.last())
+        callbacks.removeAt(0).accept(SyncOutcome.Failed(RemoteError.Http(501)))
+        assertEquals(RefreshResult.FAILED, results.last())
         assertEquals(2, results.size)
     }
 

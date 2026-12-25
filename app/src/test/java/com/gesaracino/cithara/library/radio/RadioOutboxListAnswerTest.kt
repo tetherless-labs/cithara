@@ -46,7 +46,7 @@ import java.net.InetAddress
 
 /**
  * A waiting radio change against every station list that cannot be used, before and after the change
- * is sent (V-08): it stays waiting or uncertain, nothing is sent for it again, and it is neither
+ * is sent: it stays waiting or uncertain, nothing is sent for it again, and it is neither
  * confirmed nor put in conflict. The production outbox, list reader and write client against a mock
  * server and a real database; synthetic data only.
  */
@@ -158,7 +158,7 @@ class RadioOutboxListAnswerTest(private val form: Form) {
     }
 }
 
-/** The controls of V-08: a list that is really empty, and one that holds the new station. */
+/** The controls: a list that is really empty, and one that holds the new station. */
 @RunWith(RobolectricTestRunner::class)
 class RadioOutboxEmptyListTest {
     private val fixture = RadioOutboxFixture()

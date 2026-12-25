@@ -12,7 +12,7 @@ import com.gesaracino.cithara.library.outbox.OutboxStore
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import kotlinx.coroutines.*
 import mockwebserver3.Dispatcher
@@ -77,7 +77,7 @@ class PodcastRefreshHoldsLockTest {
 
     private fun refresher(): PodcastRefresher {
         val factory = LibraryRemoteDataSourceFactory(db.serverDao())
-        return PodcastRefresher(changes, { id }, factory::clientForServer, { server -> Capabilities(serverId = { server }) })
+        return PodcastRefresher(changes, { id }, factory::clientForServer, { ServerOperations.forServer(it) })
     }
     private fun waitFor(what: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
@@ -94,7 +94,7 @@ class PodcastRefreshHoldsLockTest {
 
     @Test fun anEnqueueCompletesWhileGetPodcastsIsHeld() = runBlocking {
         val outcomes = CopyOnWriteArrayList<Boolean>(); var shown: List<*>? = null
-        refresher().refreshChannels(false, false, null, Consumer { outcomes += it }).observeForever { shown = it }
+        refresher().refreshChannels(false, null, Consumer { outcomes += it }).observeForever { shown = it }
         assertEnqueueCompletesWhileHeld()
         release.complete(Unit)
         waitFor("the outcome") { outcomes.isNotEmpty() }
@@ -104,7 +104,7 @@ class PodcastRefreshHoldsLockTest {
     @Test fun anEnqueueCompletesWhileGetNewestPodcastsIsHeld() = runBlocking {
         holdPath = "getNewestPodcasts"
         val outcomes = CopyOnWriteArrayList<Boolean>(); var shown: List<*>? = null
-        refresher().refreshNewest(false, Consumer { outcomes += it }).observeForever { shown = it }
+        refresher().refreshNewest(Consumer { outcomes += it }).observeForever { shown = it }
         assertEnqueueCompletesWhileHeld()
         release.complete(Unit)
         waitFor("the outcome") { outcomes.isNotEmpty() }
@@ -121,7 +121,7 @@ class PodcastRefreshHoldsLockTest {
 
     @Test fun aPurgeDuringHeldGetPodcastsDiscardsItsAnswer() = runBlocking {
         val outcomes = CopyOnWriteArrayList<Boolean>(); var shown: List<*>? = null
-        refresher().refreshChannels(false, false, null, Consumer { outcomes += it }).observeForever { shown = it }
+        refresher().refreshChannels(false, null, Consumer { outcomes += it }).observeForever { shown = it }
         withTimeout(30_000) { reached.await() }
         changes.beginPurge(id); changes.endPurge(id)
         release.complete(Unit)
@@ -132,7 +132,7 @@ class PodcastRefreshHoldsLockTest {
     @Test fun aPurgeDuringHeldGetNewestPodcastsDiscardsItsAnswer() = runBlocking {
         holdPath = "getNewestPodcasts"
         val outcomes = CopyOnWriteArrayList<Boolean>(); var shown: List<*>? = null
-        refresher().refreshNewest(false, Consumer { outcomes += it }).observeForever { shown = it }
+        refresher().refreshNewest(Consumer { outcomes += it }).observeForever { shown = it }
         withTimeout(30_000) { reached.await() }
         changes.beginPurge(id); changes.endPurge(id)
         release.complete(Unit)

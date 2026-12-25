@@ -34,7 +34,8 @@ import kotlin.coroutines.cancellation.CancellationException
  *   whenever its sign-in flag clears
  * - a delivery when a gateway error clears (a request got a 2xx again), at most once per 5 minutes per server (COR-46)
  * - the server profile refresher, which fills the active server's profile (type, versions,
- *   OpenSubsonic extensions) from the network for the first id and for every change of it
+ *   OpenSubsonic extensions) from the network for the first id and for every change of it, and
+ *   once per reconnect while that has not succeeded
  * - the background sync controller, which keeps the periodic refresh in line with the active server
  *   and the settings (P6-T2)
  *

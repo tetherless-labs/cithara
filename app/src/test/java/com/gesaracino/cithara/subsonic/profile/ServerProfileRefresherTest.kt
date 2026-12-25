@@ -6,7 +6,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gesaracino.cithara.subsonic.capability.CapabilityState
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
 import com.gesaracino.cithara.subsonic.models.OpenSubsonicExtension
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
@@ -176,6 +179,8 @@ class ServerProfileRefresherTest {
             dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler)),
             clock = { now },
             debounceMillis = debounce,
+            changes = ServerChangeCounter(backgroundScope),
+            reconnects = MutableStateFlow(0L),
         ).start()
         return Harness(active, fetcher, legacy)
     }
@@ -328,13 +333,20 @@ class ServerProfileRefresherTest {
         assertEquals(mapOf("songLyrics" to listOf(1)), store.get("a").extensions)
     }
 
+    // Was "clears the extensions": a failure says nothing about the server, so it no longer changes the profile.
     @Test
-    fun aFailureAfterASuccessClearsTheExtensionsAndKeepsTheUnsupportedOperationsAndTheVersion() = runTest {
+    fun aFailureAfterASuccessChangesNothing() = runTest {
         rows["a"] = row("a")
         val fetcher = FakeFetcher().apply { answers["a"] = answer(extensions = listOf(extension("songLyrics", 1))) }
         val h = harness("a", fetcher)
         waitDebounce()
-        store.update("a") { it.copy(unsupportedOperations = mapOf("getPodcasts" to UnsupportedOperation(now, "0.64.2"))) }
+        store.update("a") {
+            it.copy(
+                unsupportedOperations = mapOf("getPodcasts" to UnsupportedOperation(now, "0.64.2")),
+                supportedOperations = mapOf("getInternetRadioStations" to SupportedOperation(now, "0.64.2")),
+            )
+        }
+        val before = store.get("a")
 
         fetcher.answers["a"] = ProfileFetch.Failed
         h.active.value = null
@@ -342,14 +354,9 @@ class ServerProfileRefresherTest {
         h.active.value = "a"
         waitDebounce()
 
-        val profile = store.get("a")
-        assertFalse(profile.isRefreshed)
-        assertFalse(profile.openSubsonic)
-        assertTrue(profile.extensions.isEmpty())
-        assertEquals(setOf("getPodcasts"), profile.unsupportedOperations.keys)
-        // The record is only worth something under the version it was learnt under (Capabilities).
-        assertEquals("0.64.2", profile.serverVersion)
-        assertTrue(Capabilities(store, { "a" }, { now }).shouldCall("getPodcasts").not())
+        assertEquals(listOf("a", "a"), fetcher.askedIds)
+        assertEquals(before, store.get("a"))
+        assertEquals(CapabilityState.SUPPORTED, ServerOperations.forServer("a", store).state("getInternetRadioStations"))
     }
 
     // ---- FU-17 and FU-10
@@ -376,45 +383,8 @@ class ServerProfileRefresherTest {
         assertEquals(setOf("songLyrics"), store.get("a").extensions.keys)
     }
 
-    @Test
-    fun anEditOfTheAddressResetsTheProfileIncludingTheUnsupportedOperationsBeforeItIsFilled() = runTest {
-        rows["a"] = row("a")
-        val fetcher = FakeFetcher().apply { answers["a"] = answer(extensions = listOf(extension("songLyrics", 1))) }
-        val h = harness("a", fetcher)
-        waitDebounce()
-        store.update("a") { it.copy(unsupportedOperations = mapOf("getPodcasts" to UnsupportedOperation(now, "0.64.2"))) }
-
-        rows["a"] = row("a", address = "https://elsewhere.example.test")
-        fetcher.answers["a"] = answer(type = "gonic", serverVersion = "0.23.0", extensions = listOf(extension("formPost", 1)))
-        h.active.value = null
-        waitDebounce()
-        h.active.value = "a"
-        waitDebounce()
-
-        val profile = store.get("a")
-        assertTrue("the old library's unsupported operations are gone", profile.unsupportedOperations.isEmpty())
-        assertEquals(mapOf("formPost" to listOf(1)), profile.extensions)
-        assertEquals("gonic", profile.type)
-        assertEquals("0.23.0", profile.serverVersion)
-    }
-
-    @Test
-    fun anEditOfTheUserResetsTheProfileAndAFailureThenLeavesItEmpty() = runTest {
-        rows["a"] = row("a", user = "alice")
-        val fetcher = FakeFetcher().apply { answers["a"] = answer(extensions = listOf(extension("songLyrics", 1))) }
-        val h = harness("a", fetcher)
-        waitDebounce()
-        store.update("a") { it.copy(unsupportedOperations = mapOf("getPodcasts" to UnsupportedOperation(now, "0.64.2"))) }
-
-        rows["a"] = row("a", user = "bob")
-        fetcher.answers["a"] = ProfileFetch.Failed
-        h.active.value = null
-        waitDebounce()
-        h.active.value = "a"
-        waitDebounce()
-
-        assertEquals(ServerProfile.EMPTY, store.get("a"))
-    }
+    // The two cases "an edit of the address / user resets the profile" moved to ServerProfileSurvivalTest: the
+    // reset now happens where the entry is edited, not at the next refresh, which missed edits of an earlier process.
 
     // ---- debounce
 
@@ -618,7 +588,7 @@ class ServerProfileRefresherTest {
                 "indexBasedQueue" to listOf(1), "transcoding" to listOf(1), "playbackReport" to listOf(1),
                 "topSongsByArtistId" to listOf(1),
             ),
-            fetched.extensions.associate { it.name to it.versions },
+            fetched.extensions!!.associate { it.name to it.versions },
         )
     }
 
@@ -629,30 +599,43 @@ class ServerProfileRefresherTest {
         val fetched = fetcher().fetch(subsonic.server()) as ProfileFetch.Answer
 
         assertFalse(fetched.openSubsonic)
-        assertTrue(fetched.extensions.isEmpty())
+        assertTrue(fetched.extensions!!.isEmpty())
         assertNull(fetched.type)
         assertEquals("1.16.1", fetched.apiVersion)
         assertEquals(1, mock.requestCount)
     }
 
+    // The three cases below expected "no extensions" or a failed refresh: an unclear answer to the extensions request
+    // is neither, and the facts of the good ping are kept.
     @Test
-    fun aServerWithoutTheExtensionsOperationIsOpenSubsonicWithNoExtensions() = runBlocking {
+    fun aServerWithoutTheExtensionsOperationLeavesTheExtensionsUnknown() = runBlocking {
         enqueueJson(openPing)
         mock.enqueue(MockResponse.Builder().code(501).body("Not Implemented").build())
 
         val fetched = fetcher().fetch(subsonic.server()) as ProfileFetch.Answer
 
         assertTrue(fetched.openSubsonic)
-        assertTrue(fetched.extensions.isEmpty())
+        assertNull(fetched.extensions)
         assertEquals("navidrome", fetched.type)
     }
 
     @Test
-    fun anExtensionRequestThatFailsFailsTheRefresh() = runBlocking {
+    fun anExtensionRequestThatFailsKeepsTheFactsOfThePing() = runBlocking {
         enqueueJson(openPing)
         mock.enqueue(MockResponse.Builder().code(500).body("boom").build())
 
-        assertEquals(ProfileFetch.Failed, fetcher().fetch(subsonic.server()))
+        val fetched = fetcher().fetch(subsonic.server()) as ProfileFetch.Answer
+
+        assertNull(fetched.extensions)
+        assertEquals("0.64.2", fetched.serverVersion)
+    }
+
+    @Test
+    fun aGeneralErrorThatSaysNotImplementedOnTheExtensionsIsNotAnEmptyList() = runBlocking {
+        enqueueJson(openPing)
+        enqueueJson("""{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":0,"message":"Not implemented"}}}""")
+
+        assertNull((fetcher().fetch(subsonic.server()) as ProfileFetch.Answer).extensions)
     }
 
     @Test
@@ -681,7 +664,7 @@ class ServerProfileRefresherTest {
         enqueueJson(openPing, cacheControl = "max-age=3600")
         enqueueJson("""{"subsonic-response":{"status":"ok","version":"1.16.1","openSubsonic":true,"openSubsonicExtensions":[{"name":"songLyrics","versions":[1]}]}}""", cacheControl = "max-age=3600")
         val online = fetcher().fetch(server) as ProfileFetch.Answer
-        assertEquals(listOf("songLyrics"), online.extensions.map { it.name })
+        assertEquals(listOf("songLyrics"), online.extensions!!.map { it.name })
         assertEquals(2, mock.requestCount)
 
         goOffline()
@@ -707,7 +690,7 @@ class ServerProfileRefresherTest {
         val fresh = fetcher().fetch(server) as ProfileFetch.Answer
 
         assertTrue(fresh.openSubsonic)
-        assertEquals(listOf("formPost"), fresh.extensions.map { it.name })
+        assertEquals(listOf("formPost"), fresh.extensions!!.map { it.name })
         assertEquals(3, mock.requestCount)
     }
 
@@ -729,6 +712,8 @@ class ServerProfileRefresherTest {
                 legacy = legacy,
                 scope = scope,
                 debounceMillis = 0L,
+                changes = ServerChangeCounter(scope),
+                reconnects = MutableStateFlow(0L),
             ).start()
 
             active.value = server.serverId // the sign-in

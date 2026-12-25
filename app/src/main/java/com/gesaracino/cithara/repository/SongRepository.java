@@ -16,6 +16,9 @@ import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.library.starred.StarredRepository;
 import com.gesaracino.cithara.library.starred.StarredState;
 import com.gesaracino.cithara.library.sync.SyncOutcome;
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier;
+import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
@@ -170,9 +173,10 @@ public class SongRepository {
      *   <li>a request that failed (transport, non-2xx, status other than ok, and the similar-songs request
      *       of a mix that still needs it) posts nothing and reports true: a partial mix is not played
      *       as if it were the whole one;</li>
-     *   <li>an answer posts the mix, an empty list when there are no songs, and reports false. A server
-     *       without the operation answered with nothing, which is not a failure; the mix is then what
-     *       the seed gave (a track gives itself).</li>
+     *   <li>an answer posts the mix, an empty list when there are no songs, and reports false. A similar-songs
+     *       request the server answered without songs counts as such an answer also when it is an error that only
+     *       says it has none to give ({@link #isAnswerWithoutSimilarSongs}); the mix is then what the seed gave
+     *       (a track gives itself).</li>
      * </ul>
      * The LiveData has no value until the mix ends.
      *
@@ -229,31 +233,48 @@ public class SongRepository {
         switch (type) {
             case ARTIST:
                 enqueueMixStep(App.getSubsonicClientInstance(false).getBrowsingClient().getSimilarSongs2(id, count),
-                        res -> res.getSimilarSongs2() != null ? firstSongs(res.getSimilarSongs2().getSongs(), count) : null, step);
+                        res -> res.getSimilarSongs2() != null ? firstSongs(res.getSimilarSongs2().getSongs(), count) : null, true, step);
                 break;
             case ALBUM:
                 enqueueMixStep(App.getSubsonicClientInstance(false).getBrowsingClient().getAlbum(id),
-                        res -> res.getAlbum() != null ? firstSongs(res.getAlbum().getSongs(), count) : null, step);
+                        res -> res.getAlbum() != null ? firstSongs(res.getAlbum().getSongs(), count) : null, false, step);
                 break;
             case TRACK:
                 enqueueMixStep(App.getSubsonicClientInstance(false).getBrowsingClient().getSong(id),
-                        res -> res.getSong() != null ? Collections.singletonList(res.getSong()) : null, step);
+                        res -> res.getSong() != null ? Collections.singletonList(res.getSong()) : null, false, step);
                 break;
         }
     }
 
     private void fetchSimilarOnlyStep(String id, int count, MixStep step) {
         enqueueMixStep(App.getSubsonicClientInstance(false).getBrowsingClient().getSimilarSongs(id, count),
-                res -> res.getSimilarSongs() != null ? firstSongs(res.getSimilarSongs().getSongs(), count) : null, step);
+                res -> res.getSimilarSongs() != null ? firstSongs(res.getSimilarSongs().getSongs(), count) : null, true, step);
     }
 
-    private void enqueueMixStep(Call<ApiResponse> call, java.util.function.Function<SubsonicResponse, List<Child>> songsOf, MixStep step) {
+    /**
+     * True when the server answered a similar-songs request with an error that only says it has nothing to give: HTTP
+     * 404, 410 or 501, or Subsonic error 0 or 70. Such servers differ (some have no similar songs at all), so it is an
+     * answer with no songs, and nothing is remembered about the server. A cached answer, a sign-in refusal and every
+     * other error are failures.
+     */
+    private static boolean isAnswerWithoutSimilarSongs(@NonNull Response<ApiResponse> response) {
+        if (AnswerEvidenceClassifier.INSTANCE.classify(response) instanceof AnswerEvidence.CacheOnly) return false;
+        ApiOutcome outcome = ApiOutcomeClassifier.Companion.getDEFAULT().classify(response);
+        if (outcome instanceof ApiOutcome.Http) {
+            int status = ((ApiOutcome.Http) outcome).getStatus();
+            return status == 404 || status == 410 || status == 501;
+        }
+        return outcome instanceof ApiOutcome.NotFound
+                || outcome instanceof ApiOutcome.ServerError && ((ApiOutcome.ServerError) outcome).getCode() == 0;
+    }
+
+    private void enqueueMixStep(Call<ApiResponse> call, java.util.function.Function<SubsonicResponse, List<Child>> songsOf,
+                                boolean similarSongs, MixStep step) {
         call.enqueue(new Callback<ApiResponse>() {
             @Override
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                // A server without the operation answered with no songs: an empty list, not a failure.
-                if (LoadOutcome.isFailureUnlessNotSupported(response, null)) {
-                    step.onStep(null);
+                if (LoadOutcome.isFailure(response, null)) {
+                    step.onStep(similarSongs && isAnswerWithoutSimilarSongs(response) ? new ArrayList<>() : null);
                     return;
                 }
                 List<Child> songs = null;
@@ -486,8 +507,7 @@ public class SongRepository {
      * a sample keeps it.
      *
      * @param onOutcome called once, on the main thread, after the list was posted: true if it
-     *                  failed, false if the server answered (also with no songs, and also a server
-     *                  that does not have the operation, which has no songs to give). May be null.
+     *                  failed, false if the server answered (also with no songs). May be null.
      */
     public MutableLiveData<List<Child>> getRandomSample(int number, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome) {
         return loadRandomSample(number, fromYear, toYear, onOutcome, true);
@@ -497,8 +517,7 @@ public class SongRepository {
         MutableLiveData<List<Child>> randomSongsSample = new MutableLiveData<>();
         App.getSubsonicClientInstance(false).getAlbumSongListClient().getRandomSongs(number, fromYear, toYear).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                // A server without the operation answered with no songs: an empty list, not a failure.
-                if (reporting && LoadOutcome.isFailureUnlessNotSupported(response, null)) {
+                if (reporting && LoadOutcome.isFailure(response, null)) {
                     LoadOutcome.report(onOutcome, true);
                     return;
                 }
@@ -545,8 +564,7 @@ public class SongRepository {
 
         App.getSubsonicClientInstance(false).getAlbumSongListClient().getRandomSongs(number, fromYear, toYear, genre).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                // A server without the operation answered with no songs: an empty list, not a failure.
-                if (reporting && LoadOutcome.isFailureUnlessNotSupported(response, null)) {
+                if (reporting && LoadOutcome.isFailure(response, null)) {
                     LoadOutcome.report(onOutcome, true);
                     return;
                 }
@@ -583,8 +601,7 @@ public class SongRepository {
     /**
      * Reporting mode: like {@link #getGenreSample(int, int, String)} (same request choice), except
      * that a failed call posts nothing, so a caller that already has a sample keeps it, and a valid
-     * answer always posts, an empty list when the genre has no songs. A server that does not have the
-     * operation answered with no songs.
+     * answer always posts, an empty list when the genre has no songs.
      *
      * @param onOutcome called once, on the main thread, after the list was posted: true if the call
      *                  failed, false if the server answered (also with no songs). May be null.
@@ -615,7 +632,7 @@ public class SongRepository {
 
         App.getSubsonicClientInstance(false).getAlbumSongListClient().getSongsByGenre(genre, number, 0).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                if (reporting && LoadOutcome.isFailureUnlessNotSupported(response, null)) {
+                if (reporting && LoadOutcome.isFailure(response, null)) {
                     LoadOutcome.report(onOutcome, true);
                     return;
                 }
@@ -667,7 +684,7 @@ public class SongRepository {
     /**
      * Reporting mode: like {@link #getSongsByGenre(String, int)} (a later page of a genre), except
      * that a failed call posts nothing and a valid answer always posts, an empty list when the page
-     * has no songs. A server that does not have the operation answered with no songs.
+     * has no songs.
      *
      * @param onOutcome called once, on the main thread, after the list was posted: true if the call
      *                  failed, false if the server answered (also with no songs). May be null.
@@ -681,7 +698,7 @@ public class SongRepository {
         App.getSubsonicClientInstance(false).getAlbumSongListClient().getSongsByGenre(id, 100, 100 * page).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (reporting) {
-                    if (LoadOutcome.isFailureUnlessNotSupported(response, null)) {
+                    if (LoadOutcome.isFailure(response, null)) {
                         LoadOutcome.report(onOutcome, true);
                         return;
                     }
@@ -711,8 +728,7 @@ public class SongRepository {
      * with the songs of one genre only. This one asks every genre, waits for all of them and posts
      * once the songs of all, in the order of {@code genresId} and without a song twice. If any genre
      * got no usable answer the load failed as a whole: nothing is posted and it reports true, so a
-     * caller that has a list keeps it. A server that does not have the operation answered with no
-     * songs. With no genre at all it posts an empty list.
+     * caller that has a list keeps it. With no genre at all it posts an empty list.
      *
      * @param onOutcome called once, on the main thread, after the list was posted: true if the load
      *                  failed, false if the server answered (also with no songs). May be null.
@@ -733,7 +749,7 @@ public class SongRepository {
             int index = i;
             App.getSubsonicClientInstance(false).getAlbumSongListClient().getSongsByGenre(genresId.get(i), 500, 0).enqueue(new Callback<ApiResponse>() {
                 @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                    if (LoadOutcome.isFailureUnlessNotSupported(response, null)) {
+                    if (LoadOutcome.isFailure(response, null)) {
                         failed[0] = true;
                     } else {
                         List<Child> songs = new ArrayList<>();

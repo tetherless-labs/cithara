@@ -20,7 +20,7 @@ import com.gesaracino.cithara.model.Server
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -115,7 +115,8 @@ class ShareRevocationTest {
         db.close()
     }
 
-    @Test fun inFlightEditFinishesBeforeRevokeAndLaterEditsAreBlocked() = runBlocking {
+    /** A save never waits for a request in flight: the revoke is kept at once and sent after the edit's answer. */
+    @Test fun aRevokeIsSavedWhileAnEditIsSentAndNoEditFollowsIt() = runBlocking {
         val db = TestDatabases.inMemory(context)
         db.serverDao().insertNew(server("a"))
         val changes = ServerChangeCounter()
@@ -123,12 +124,13 @@ class ShareRevocationTest {
         val factory = LibraryRemoteDataSourceFactory(db.serverDao())
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        var edits = 0
+        val sent = mutableListOf<String>()
         val writer = OutboxWriteClient(factory)
-        val handler = ShareRevocation(db.outboxDao(), store, changes, factory, writer)
+        val handler = ShareRevocation(db.outboxDao(), store, changes, factory, writer,
+            sendWrite = { _, revision, operation, _ -> sent += operation.path; WriteResult.Confirmed(revision) })
         val metadata = ShareMetadataOutbox(db.outboxDao(), store, factory, changes, writer,
-            sendWrite = { _, revision, _, _ ->
-                edits++
+            sendWrite = { _, revision, operation, _ ->
+                sent += operation.path
                 entered.complete(Unit)
                 release.await()
                 WriteResult.Confirmed(revision)
@@ -138,14 +140,19 @@ class ShareRevocationTest {
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(handler, metadata))
         val edit = async { processor.run("a") }
         entered.await()
-        val revoke = async { handler.enqueue("a", epoch, "s") }
-        yield()
-        assertFalse("enqueue must wait for an in-flight edit", revoke.isCompleted)
+
+        // The edit is answered only further down. The limit ends a test whose save waits for it, which would never return.
+        assertTrue(withTimeout(20_000) { handler.enqueue("a", epoch, "s") })
+        assertEquals("pending", db.outboxDao().get("a", ShareRevocation.operationId("s"))!!.state)
+        assertTrue("the edit is still held", edit.isActive)
+        assertFalse(metadata.enqueue("a", epoch, "s", "late", null))
+
         release.complete(Unit)
         edit.await()
-        assertTrue(revoke.await())
-        assertFalse(metadata.enqueue("a", epoch, "s", "late", null))
-        assertEquals(1, edits)
+        processor.run("a")
+        assertEquals(listOf("updateShare", "deleteShare"), sent)
+        assertNotNull(db.outboxDao().get("a", ShareRevocation.confirmedId("s")))
+        assertFalse(metadata.enqueue("a", epoch, "s", "later", null))
         db.close()
     }
 
@@ -165,14 +172,15 @@ class ShareRevocationTest {
         db.close()
     }
 
-    @Test fun notFoundOnRevokeMeansTheShareIsAlreadyGoneSoItIsConfirmed() = runBlocking {
+    @Test fun notFoundOnRevokeIsConfirmedWhenTheFreshListNoLongerHoldsTheShare() = runBlocking {
         val db = TestDatabases.inMemory(context)
         db.serverDao().insertNew(server("a"))
         val changes = ServerChangeCounter()
         val store = OutboxStore(db, changes)
         val factory = LibraryRemoteDataSourceFactory(db.serverDao())
         val handler = ShareRevocation(db.outboxDao(), store, changes, factory, OutboxWriteClient(factory),
-            sendWrite = { _, revision, _, _ -> WriteResult.Refused(revision, "SUBSONIC_70") })
+            sendWrite = { _, revision, _, _ -> WriteResult.Refused(revision, "SUBSONIC_70") },
+            readFresh = { answer("""{"subsonic-response":{"status":"ok","shares":{}}}""", true) })
         val processor = OutboxProcessor(db.outboxDao(), store, changes, listOf(handler))
         assertTrue(handler.enqueue("a", changes.current("a"), "s"))
         processor.run("a")

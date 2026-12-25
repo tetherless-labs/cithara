@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.library.outbox.PreparedWriteAnswer
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
@@ -238,12 +240,13 @@ class RadioOutboxTest {
         val db = TestDatabases.inMemory(context); db.serverDao().insertNew(server("a")); db.serverDao().insertNew(server("b"))
         val changes = ServerChangeCounter()
         var writes = 0
-        // The old classification read Ampache's "Error creating response." as "not supported".
+        // Ampache's "Error creating response.", as the write client reads it.
+        val answered = ApiOutcome.ServerError(0, "Error creating response.")
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(emptyList()) }, { _, revision, _, _ ->
-            WriteResult.Refused(revision, "NOT_SUPPORTED")
+            OutboxWriteClient.classify(revision, answered)
         }, { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
             writes++
-            PreparedWriteAnswer(WriteResult.Refused(revision, "NOT_SUPPORTED"), evidence = AnswerEvidence.ServerError(0, true))
+            PreparedWriteAnswer(OutboxWriteClient.classify(revision, answered), evidence = AnswerEvidence.ServerError(0, true))
         })
         val temp = outbox.create("a", 0, "station", "https://stream.test", null)!!
         val processor = OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox))
@@ -264,7 +267,7 @@ class RadioOutboxTest {
         db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "r", name = "original", streamUrl = "https://stream.test"))
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(original)) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
             { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
-            PreparedWriteAnswer(WriteResult.Refused(revision, "NOT_SUPPORTED"), evidence = AnswerEvidence.NoRoute(404))
+            PreparedWriteAnswer(OutboxWriteClient.classify(revision, ApiOutcome.Http(404)), evidence = AnswerEvidence.NoRoute(404))
         })
         assertTrue(outbox.edit("a", 0, "r", "edited", "https://stream.test", null))
         OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")
@@ -280,7 +283,7 @@ class RadioOutboxTest {
         db.internetRadioStationDao().insertFor("a", InternetRadioStationCache(id = "r", name = "original", streamUrl = "https://stream.test"))
         val outbox = RadioOutbox(db, changes, { RadioRead.Fresh(listOf(original)) }, { _, revision, _, _ -> WriteResult.Confirmed(revision) },
             { false }, { RadioCapabilities.forServer(it, store) }, { _, revision, _, _ ->
-            PreparedWriteAnswer(WriteResult.Refused(revision, "NOT_SUPPORTED"), evidence = AnswerEvidence.NotFound(true))
+            PreparedWriteAnswer(OutboxWriteClient.classify(revision, ApiOutcome.NotFound), evidence = AnswerEvidence.NotFound(true))
         })
         assertTrue(outbox.edit("a", 0, "r", "edited", "https://stream.test", null))
         OutboxProcessor(db.outboxDao(), OutboxStore(db, changes), changes, listOf(outbox)).run("a")

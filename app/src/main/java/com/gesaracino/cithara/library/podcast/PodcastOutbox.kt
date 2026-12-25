@@ -11,7 +11,8 @@ import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.subsonic.base.ApiResponse
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.models.PodcastChannel
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import com.google.gson.Gson
@@ -31,7 +32,7 @@ class PodcastOutbox(
     private val store: OutboxStore,
     private val remote: LibraryRemoteDataSourceFactory,
     private val writer: OutboxWriteClient,
-    private val canCall: (String, String) -> Boolean = { server, operation -> Capabilities(serverId = { server }).shouldCall(operation) },
+    private val canCall: (String, String) -> Boolean = { server, operation -> ServerOperations.forServer(server).allows(operation) },
     private val sendWrite: suspend (String, String, WriteOperation, List<Pair<String, String>>) -> WriteResult = writer::send,
     private val readFresh: suspend (String) -> Response<ApiResponse>? = { server ->
         OutboxDelivery.clientFor(server, remote::clientForServer)?.podcastClient?.getPodcastsFresh(true, null)
@@ -117,12 +118,16 @@ class PodcastOutbox(
         // a fresh channel list, never sent again blindly. The removals set a state, so they keep the retry.
         if (value.action == ADD && result is WriteResult.Retryable && result.code in AMBIGUOUS_GATEWAY_CODES)
             return WriteResult.Uncertain(result.revision, result.code)
-        if (result is WriteResult.Refused && result.code == "NOT_SUPPORTED")
-            OutboxDelivery.recordIfCurrent(entry.serverId) {
-                Capabilities(serverId = { entry.serverId }).record(operation.path, ApiOutcome.NotSupported)
+        // Error 70 (not found) on a removal proves nothing by itself: a server can answer it for an operation it lacks. Only
+        // a complete, fresh list without the channel or episode shows that the removal is done.
+        if (result is WriteResult.Refused && result.code == "SUBSONIC_70" && value.action != ADD) {
+            val channels = freshChannels(entry.serverId)
+            return when (channels?.let { isListed(it, value) }) {
+                false -> WriteResult.Confirmed(entry.revision)
+                true -> result
+                null -> WriteResult.Uncertain(entry.revision, result.code)
             }
-        // Error 70 (not found) on a removal: the channel or episode is already gone, which is what was wanted.
-        if (result is WriteResult.Refused && result.code == "SUBSONIC_70" && value.action != ADD) return WriteResult.Confirmed(entry.revision)
+        }
         return result
     }
 
@@ -138,28 +143,42 @@ class PodcastOutbox(
 
     override suspend fun reconcile(entry: OutboxEntry): WriteResult? {
         val value = payload(entry) ?: return WriteResult.Refused(entry.revision, "INVALID_PAYLOAD")
-        if (!canCall(entry.serverId, "getPodcasts")) return null
-        val response = try { readFresh(entry.serverId) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
-        if (ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return null
-        val podcasts = response.body()?.subsonicResponse?.podcasts ?: return null
-        val channels = podcasts.channels.orEmpty()
-        if (channels.any { it.id.isNullOrBlank() }) return null
+        val channels = freshChannels(entry.serverId) ?: return null
         return when (value.action) {
             // The complete fresh channel list proves the requested subscription exists; it need
             // not prove which caller created it. Missing URLs or duplicate matches stay ambiguous.
             ADD -> if (!value.feedUrl.isNullOrBlank() && channels.none { it.url.isNullOrBlank() } && channels.count { it.url == value.feedUrl } == 1) WriteResult.Confirmed(entry.revision) else null
-            CHANNEL -> if (channels.none { it.id == value.id }) WriteResult.Confirmed(entry.revision) else WriteResult.Retryable(entry.revision, "STILL_PRESENT")
-            EPISODE -> {
-                val channel = channels.firstOrNull { it.id == value.channelId }
-                if (channel == null) WriteResult.Confirmed(entry.revision)
-                else {
-                    val episodes = channel.episodes ?: return null
-                    if (episodes.any { it.id.isNullOrBlank() }) return null
-                    if (episodes.none { it.id == value.id }) WriteResult.Confirmed(entry.revision) else WriteResult.Retryable(entry.revision, "STILL_PRESENT")
-                }
+            CHANNEL, EPISODE -> when (isListed(channels, value)) {
+                false -> WriteResult.Confirmed(entry.revision)
+                true -> WriteResult.Retryable(entry.revision, "STILL_PRESENT")
+                null -> null
             }
             else -> WriteResult.Refused(entry.revision, "INVALID_PAYLOAD")
         }
+    }
+
+    /** The server's complete, fresh channel list with its episodes; null when no usable list was read. */
+    private suspend fun freshChannels(server: String): List<PodcastChannel>? {
+        if (!canCall(server, "getPodcasts")) return null
+        val response = try { readFresh(server) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
+        if (ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return null
+        val podcasts = response.body()?.subsonicResponse?.podcasts ?: return null
+        // A list sent as null is not an empty list.
+        if (podcasts.sentAsNull("channel")) return null
+        val channels = podcasts.channels.orEmpty()
+        return channels.takeUnless { list -> list.any { it.id.isNullOrBlank() } }
+    }
+
+    /**
+     * Whether [channels] still holds what the removal [value] is about; null when the list cannot tell. An episode the
+     * server lists with the status `deleted` is gone: some servers keep such rows.
+     */
+    private fun isListed(channels: List<PodcastChannel>, value: PodcastIntent): Boolean? {
+        if (value.action == CHANNEL) return channels.any { it.id == value.id }
+        val channel = channels.firstOrNull { it.id == value.channelId } ?: return false
+        val episodes = channel.episodes ?: return null
+        if (episodes.any { it.id.isNullOrBlank() }) return null
+        return episodes.any { it.id == value.id && it.status != DELETED_STATUS }
     }
     /**
      * Drops a queued podcast addition or removal on the person's request: the row was its only projection, so
@@ -180,5 +199,6 @@ class PodcastOutbox(
         private val AMBIGUOUS_GATEWAY_CODES = setOf("HTTP_502", "HTTP_504")
         const val CHANNEL = "channel"
         const val EPISODE = "episode"
+        private const val DELETED_STATUS = "deleted"
     }
 }

@@ -41,9 +41,12 @@ class GenreIndexSynchronizerTest {
         assertEquals(1, api.calls)
         now += 1
         call = httpErrorCall(501)
-        assertEquals(SyncOutcome.Failed(RemoteError.UnsupportedOperation), sync.sync("a", true))
-        assertEquals(RemoteError.UnsupportedOperation.code, state.get(key)?.lastError)
+        assertEquals(SyncOutcome.Failed(RemoteError.Http(501)), sync.sync("a", true))
+        assertEquals("HTTP_501", state.get(key)?.lastError)
         assertEquals(2, dao.rowsOf("a").size)
+        // A server fault like any other 5xx: the background run tries again, within the attempt cap of its worker.
+        assertTrue(RemoteError.Http(501).retryable)
+        assertEquals("one request for this load", 2, api.calls)
         assertEquals(SyncOutcome.Skipped("cooldown"), sync.sync("a", false))
         call = successCall(okApiResponse { genres = Genres() })
         assertEquals(SyncOutcome.Success, sync.sync("a", true))

@@ -40,7 +40,7 @@ interface PROTO001Wire {
 
 /**
  * PROTO-001: how each live server answers an operation it lacks, and what Cithara's classifier makes of the answer
- * (F-09, SUB-ERR-003). The "not supported" rows of `ApiOutcomeClassifier` came from reading the servers' source; this
+ * (F-09, SUB-ERR-003). The classifier reads each as the failure of that one request and nothing is remembered. This
  * suite sends one request for each operation a server lacks and keeps the answer as a fixture
  * (`unsupported-<group>`), so that `UnsupportedOperationContractTest` can replay it without a server.
  *
@@ -48,13 +48,13 @@ interface PROTO001Wire {
  * operation of its group):
  * - each operation of the radio, share, podcast and scan groups that the server lacks (`ServerExpectations`, which
  *   copies the matrix rows marked UNSUPPORTED), with values that look right and a name or id of this task
- *   (`it-p001-...`); Ampache's `startScan` is a stub and is asserted as such (it answers `ok`, so no answer can say
- *   "not supported");
+ *   (`it-p001-...`); Ampache's `startScan` is a stub and is asserted as such (it answers `ok`, so no answer can tell
+ *   that it does nothing);
  * - `getVideos` and `getVideoInfo` (Cithara has the methods, nothing calls them) where the server does not have them:
  *   Navidrome answers HTTP 410 to them, a status the evidence note lists next to its own 501;
  * - an operation name that no server has (`getNoSuchOperation`);
  * - two controls on operations the server has: a required parameter missing (error 10) and an id of the right shape
- *   that no item has (error 70). They must not read as "not supported".
+ *   that no item has (error 70). Each reads as its own outcome.
  *
  * Each answer goes through `ApiOutcomeClassifier.DEFAULT.classify`, the call every production repository makes on a
  * Retrofit answer. Every request goes through [LiveRoute], so `-PserverRecord=true` records it and a run without the
@@ -94,6 +94,14 @@ class PROTO001UnsupportedSuite {
         is ApiOutcome.ServerError -> "ServerError(code ${outcome.code})"
         is ApiOutcome.Http -> "Http(${outcome.status})"
         else -> outcome.toString()
+    }
+
+    /** The ways a server answers an operation it lacks: error 0, error 70 "view not found", HTTP 404, 410 or 501. */
+    private fun isAnswerOfALackedOperation(outcome: ApiOutcome): Boolean = when (outcome) {
+        is ApiOutcome.ServerError -> outcome.code == 0
+        ApiOutcome.NotFound -> true
+        is ApiOutcome.Http -> outcome.status in setOf(404, 410, 501)
+        else -> false
     }
 
     private fun wire(client: Subsonic): PROTO001Wire = RetrofitClient(client).retrofit.create(PROTO001Wire::class.java)
@@ -151,8 +159,8 @@ class PROTO001UnsupportedSuite {
     private val createdName: String = uniqueName()
 
     /**
-     * Operations a server answers with an `ok` that does nothing: no answer says "not supported", so Cithara cannot
-     * learn that it lacks them. `server-ampache.md` line 205: `startScan` "does not start anything; returns the same
+     * Operations a server answers with an `ok` that does nothing: the answer does not tell that the operation does
+     * nothing. `server-ampache.md` line 205: `startScan` "does not start anything; returns the same
      * `scanStatus` as `getScanStatus`"; the live run on 2026-11-26 (`ampache-8.4.0/startScan/unsupported.json`) shows it.
      */
     private val stubs: Set<String> get() = if (sut.name == "ampache") setOf("startScan") else emptySet()
@@ -173,7 +181,8 @@ class PROTO001UnsupportedSuite {
 
     /**
      * One request for each operation of [ops] that the server lacks, scenario `unsupported-<group>`: the answer must be
-     * "not supported" for the classifier (an `ok` for a stub), and an operation that is not lacking is not sent.
+     * one of the ways a server answers what it lacks (an `ok` for a stub), and an operation that is not lacking is not
+     * sent. Cithara remembers nothing from such an answer (ADR-007).
      * Whatever the server unexpectedly made is deleted at the end.
      */
     private fun lackedOperationsAreRecognised(group: String, ops: List<Op>) {
@@ -188,12 +197,12 @@ class PROTO001UnsupportedSuite {
                 live.scenario(op.name, "unsupported-$group", expected = "the server's own way of saying it does not have the operation")
                 val outcome = outcomeOf(op.send(client))
                 measure("${op.name}: ${shapeOf(outcome)}")
-                val wanted = if (op.name in stubs) ApiOutcome.Ok else ApiOutcome.NotSupported
-                if (outcome != wanted) unexpected += op to outcome
+                val expected = if (op.name in stubs) outcome == ApiOutcome.Ok else isAnswerOfALackedOperation(outcome)
+                if (!expected) unexpected += op to outcome
             }
             sent = live.takeRequests().size
         } finally {
-            // Only after an answer that is not "not supported": the cleanup's own requests would otherwise be
+            // Only after an unexpected answer: the cleanup's own requests would otherwise be
             // recorded under the scenario of the operation they use (the last scenario named wins).
             removeWhatWasMade(unexpected.map { it.first })
         }
@@ -248,7 +257,7 @@ class PROTO001UnsupportedSuite {
         val outcome = outcomeOf(wire(client).call(NO_SUCH_OPERATION, client.params))
         measure("$NO_SUCH_OPERATION: ${shapeOf(outcome)}")
         assertEquals("one request", 1, live.takeRequests().size)
-        assertEquals("$NO_SUCH_OPERATION outcome", ApiOutcome.NotSupported, outcome)
+        assertTrue("$NO_SUCH_OPERATION outcome: ${shapeOf(outcome)}", isAnswerOfALackedOperation(outcome))
     }
 
     /**
@@ -302,8 +311,8 @@ class PROTO001UnsupportedSuite {
      * unknown operation name and also for an operation it has but whose feature is off. `getSimilarSongs` and
      * `getSimilarSongs2` are that second case with the server's default settings: they answer it for a real song, a real
      * artist and an unknown id alike (`server-ampache.md` section 11: error 0 unless `show_similar` is set). The
-     * classifier reads it as "not supported", which here means "this server gives no similar songs": the known limit of
-     * that row. Other servers answer these operations normally.
+     * classifier reads it as a server error 0 like any other: the operation is not remembered as missing. Other servers
+     * answer these operations normally.
      */
     @Test
     @SpecRequirement("SUB-ERR-003")
@@ -321,7 +330,7 @@ class PROTO001UnsupportedSuite {
         val outcome = outcomeOf(client.browsingClient.getSimilarSongs2(songId, 5))
         measure("getSimilarSongs2 of a real song: ${shapeOf(outcome)}")
         assertEquals("one request", 1, live.takeRequests().size)
-        assertEquals("getSimilarSongs2 of a real song", ApiOutcome.NotSupported, outcome)
+        assertTrue("getSimilarSongs2 of a real song: ${shapeOf(outcome)}", outcome is ApiOutcome.ServerError && outcome.code == 0)
     }
 
     // ---- cleanup of anything a lacking operation made ---------------------------------------------------------

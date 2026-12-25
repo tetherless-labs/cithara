@@ -7,8 +7,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketPolicy
 import okhttp3.Cache
 import okhttp3.ExperimentalOkHttpApi
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -234,6 +237,53 @@ class OutboxWriteClientTest {
         assertTrue(send() is WriteResult.Uncertain)
         request()
         assertEquals(1, server.requestCount)
+    }
+
+    /** One attempt is one write at the server, also for the answers the HTTP client would repeat or a lost connection. */
+    @Test fun everyAttemptIsOneWriteAtTheServer() {
+        val answers = listOf(
+            "421" to MockResponse.Builder().code(421).build() to WriteResult.Retryable("revision-1", "HTTP_421"),
+            "425" to MockResponse.Builder().code(425).build() to WriteResult.Retryable("revision-1", "HTTP_425"),
+            "408" to MockResponse.Builder().code(408).build() to WriteResult.Uncertain("revision-1", "HTTP_408"),
+            "503 with Retry-After 0" to MockResponse.Builder().code(503).addHeader("Retry-After", "0").build() to
+                WriteResult.Uncertain("revision-1", "NETWORK"),
+            "cut" to MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build() to
+                WriteResult.Uncertain("revision-1", "NETWORK"),
+        )
+        for ((answer, expected) in answers) {
+            val (label, response) = answer
+            val before = server.requestCount
+            server.enqueue(response)
+            assertEquals(label, expected, send())
+            assertEquals(label, 1, server.requestCount - before)
+            request()
+        }
+    }
+
+    /**
+     * The HTTP client repeats a 421 by itself on a shared HTTP/2 connection, which this server cannot offer. The repeat is
+     * asked here by an interceptor of the same chain, so the guard that blocks it is the one in use.
+     */
+    @Test fun aBlockedRepeatAfter421WaitsAndOneAfterAnotherStatusStaysUnknown() {
+        var status = 0
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse.Builder().code(status).build()
+        }
+        for ((code, expected) in listOf(421 to WriteResult.Retryable("revision-1", "HTTP_421"),
+            500 to WriteResult.Uncertain("revision-1", "NETWORK"))) {
+            val repeating = http.newBuilder().addInterceptor { chain ->
+                chain.proceed(chain.request()).close()
+                chain.proceed(chain.request())
+            }.build()
+            val repeated = OutboxWriteClient({ client }, { false }, { retrofit.newBuilder().client(repeating).build() }, io)
+            val before = server.requestCount
+            status = code
+            assertEquals("$code", expected, runBlocking {
+                repeated.send("server-a", "revision-1", WriteOperation.STAR, listOf("id" to "song"))
+            })
+            assertEquals("$code: the second request never reaches the server", 1, server.requestCount - before)
+            request()
+        }
     }
 
     @Test fun reservedMetadataCannotBeOverridden() {

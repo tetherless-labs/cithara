@@ -202,7 +202,7 @@ class LibraryViewModelPullRefreshTest {
 
         pull.albums.single().accept(SyncOutcome.Success)
         pull.artists.single().accept(SyncOutcome.Skipped("offline"))
-        pull.genres.single().accept(SyncOutcome.Failed(RemoteError.UnsupportedOperation))
+        pull.genres.single().accept(SyncOutcome.Failed(RemoteError.Http(501)))
         pull.playlists.single().accept(SyncOutcome.Success)
         org.junit.Assert.assertTrue(results.isEmpty())
         pull.folders.single().accept(true)

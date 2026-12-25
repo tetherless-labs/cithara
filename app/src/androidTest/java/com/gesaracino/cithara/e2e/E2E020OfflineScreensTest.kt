@@ -780,7 +780,10 @@ class E2E020OfflineScreensTest {
     private enum class PodcastShows { LOADING, CHANNELS, EMPTY, NOTHING_SAVED, FAILED, UNKNOWN }
 
     private fun podcastShows(): PodcastShows {
-        if (Ui.isShown(Ui.id("empty_podcast_layout"))) return PodcastShows.EMPTY
+        // The empty layout with Retry says that no list came: a failure, not "No podcasts yet".
+        if (Ui.isShown(Ui.id("empty_podcast_layout"))) {
+            return if (Ui.device.findObject(Ui.id("empty_podcast_retry")) != null) PodcastShows.FAILED else PodcastShows.EMPTY
+        }
         return when (Ui.device.findObject(Ui.id("podcast_channels_notice"))?.text) {
             Ui.string(R.string.section_loading) -> PodcastShows.LOADING
             Ui.string(R.string.section_offline_nothing_saved) -> PodcastShows.NOTHING_SAVED

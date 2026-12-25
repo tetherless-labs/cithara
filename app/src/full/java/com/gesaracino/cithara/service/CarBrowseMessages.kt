@@ -104,6 +104,10 @@ class CarBrowseMessages(private val context: Context) {
         return LibraryResult.ofItemList(ImmutableList.of(row), null)
     }
 
+    /** The message row of the Podcast node when the server answered without a list and nothing is downloaded. */
+    fun noPodcastList(): LibraryResult<ImmutableList<MediaItem>> =
+        messageRow(context.getString(R.string.podcast_list_missing))
+
     /** What a voice command found nothing for: the car shows it, whatever was playing goes on. */
     fun nothingFound(query: String): SessionError =
         notices.nothingFound(query)

@@ -518,6 +518,10 @@
                 tools:text="@string/section_offline_nothing_saved"
                 tools:visibility="visible" />
 
+            <Button
+                android:id="@+id/shares_retry"
+                style="@style/ListRetry" />
+
             <TextView
                 android:id="@+id/shares_revocation_pending"
                 style="@style/SectionNotice"

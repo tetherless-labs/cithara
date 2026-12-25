@@ -148,7 +148,7 @@ public class SystemRepository {
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (response.isSuccessful() && response.body() != null) {
                             SubsonicResponse answer = response.body().getSubsonicResponse();
-                            // The sign-in flag follows the answer (a 40 to 44 sets it, ok clears it).
+                            // The sign-in flag follows the answer (40, 41, 42 or 44 sets it, ok clears it).
                             PingSignInState.record(answer, call.request().url());
                             pingResult.postValue(answer);
                         } else {

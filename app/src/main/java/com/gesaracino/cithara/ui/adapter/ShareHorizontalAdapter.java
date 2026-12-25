@@ -51,7 +51,7 @@ public class ShareHorizontalAdapter extends RecyclerView.Adapter<ShareHorizontal
         com.gesaracino.cithara.library.shares.PendingShareEdit edit = edits.get(share.getId());
         Share displayed = com.gesaracino.cithara.library.shares.ShareRevocationBridge.project(share, edit);
         holder.item.shareTitleTextView.setText(displayed.getDescription());
-        holder.item.shareSubtitleTextView.setText(pending.contains(share.getId()) ? holder.itemView.getContext().getString(R.string.share_revoke_pending) : edit != null && !"confirmed".equals(edit.getState()) && !"confirmed-partial".equals(edit.getState()) ? holder.itemView.getContext().getString("auth".equals(edit.getState()) ? R.string.sign_in_needed_waiting : "refused".equals(edit.getState()) ? R.string.share_update_failure : R.string.share_update_pending) : holder.itemView.getContext().getString(R.string.share_subtitle_item, UIUtil.getReadableDate(displayed.getExpires())));
+        holder.item.shareSubtitleTextView.setText(pending.contains(share.getId()) ? holder.itemView.getContext().getString(R.string.share_revoke_pending) : edit != null && !"confirmed".equals(edit.getState()) && !"confirmed-partial".equals(edit.getState()) ? holder.itemView.getContext().getString(com.gesaracino.cithara.library.shares.ShareRevocationBridge.statusText(edit)) : holder.itemView.getContext().getString(R.string.share_subtitle_item, UIUtil.getReadableDate(displayed.getExpires())));
 
         if (share.getEntries() != null && !share.getEntries().isEmpty()) CustomGlideRequest.Builder
                 .from(holder.itemView.getContext(), share.getEntries().get(0).getCoverArtId(), CustomGlideRequest.ResourceType.Album)
@@ -136,6 +136,8 @@ public class ShareHorizontalAdapter extends RecyclerView.Adapter<ShareHorizontal
             Bundle bundle = new Bundle();
             Share share = shares.get(getBindingAdapterPosition());
             bundle.putParcelable(Constants.SHARE_OBJECT, com.gesaracino.cithara.library.shares.ShareRevocationBridge.project(share, edits.get(share.getId())));
+            // The dialog shows the waiting edit; the edit it saves has to know the server's value.
+            bundle.putParcelable(Constants.SHARE_LISTED_VALUE, com.gesaracino.cithara.library.shares.ShareRevocationBridge.listedValue(share));
 
             click.onShareLongClick(bundle);
 

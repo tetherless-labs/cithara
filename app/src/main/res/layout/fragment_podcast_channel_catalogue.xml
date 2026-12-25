@@ -68,6 +68,10 @@
                 android:id="@+id/podcast_channel_catalogue_message_text_view"
                 style="@style/EmptyStateText"
                 android:text="@string/section_offline_nothing_saved" />
+
+            <Button
+                android:id="@+id/podcast_channel_catalogue_retry_button"
+                style="@style/ListRetry" />
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>

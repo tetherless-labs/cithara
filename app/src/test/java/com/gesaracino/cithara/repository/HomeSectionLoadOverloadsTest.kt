@@ -122,14 +122,14 @@ class HomeSectionLoadOverloadsTest {
     }
 
     @Test
-    fun randomSampleOnAServerWithoutTheOperationIsAnAnswerWithNoSongsNotAFailure() {
-        // HTTP 501: the server does not have getRandomSongs. It has no songs to give, which is an answer.
+    fun randomSampleOnAMissingRouteIsAFailureThatPostsNothing() {
+        // HTTP 501 says nothing about the songs: the saved pick is not replaced by an empty one.
         val seen = outcomes()
         val live = withClients(random = FakeCall(Response.error(501, "".toResponseBody("application/json".toMediaType())))) {
             SongRepository().getRandomSample(10, null, null, seen.sink())
         }
-        assertEquals(listOf(false), seen)
-        assertEquals(emptyList<Child>(), live.value)
+        assertEquals(listOf(true), seen)
+        assertNull(live.value)
     }
 
     @Test

@@ -10,7 +10,8 @@ import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
-import com.gesaracino.cithara.subsonic.profile.Capabilities
+import com.gesaracino.cithara.subsonic.models.Share
+import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import com.google.gson.Gson
@@ -19,6 +20,17 @@ import kotlin.coroutines.cancellation.CancellationException
 import retrofit2.awaitResponse
 import retrofit2.Response
 import com.gesaracino.cithara.subsonic.base.ApiResponse
+
+/**
+ * The share list of an answer that can prove something about a share: ok, from the network, with the container and
+ * with an id on every share. Null otherwise. A list sent as `null` is not an empty list.
+ */
+internal fun completeShares(response: Response<ApiResponse>): List<Share>? {
+    if (ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return null
+    val container = response.body()?.subsonicResponse?.shares ?: return null
+    if (container.sentAsNull("share")) return null
+    return container.shares.orEmpty().takeIf { list -> list.none { it.id.isNullOrBlank() } }
+}
 
 /** Payload deliberately contains no URL or access token. */
 @Keep
@@ -63,13 +75,16 @@ class ShareRevocation(
 
     override suspend fun send(entry: OutboxEntry): WriteResult {
         val data = payload(entry) ?: return WriteResult.Refused(entry.revision, "INVALID_PAYLOAD")
-        val caps = Capabilities(serverId = { entry.serverId })
-        if (!caps.shouldCall("deleteShare")) return WriteResult.Refused(entry.revision, "NOT_SUPPORTED")
+        if (!ServerOperations.forServer(entry.serverId).allows(ServerOperations.DELETE_SHARE))
+            return WriteResult.Refused(entry.revision, "NOT_SUPPORTED")
         val result = sendWrite(entry.serverId, entry.revision, WriteOperation.DELETE_SHARE, listOf("id" to data.id))
-        if (result is WriteResult.Refused && result.code == "NOT_SUPPORTED")
-            OutboxDelivery.recordIfCurrent(entry.serverId) { caps.record("deleteShare", ApiOutcome.NotSupported) }
-        // Error 70 (not found): the share is already gone, which is what the revoke wanted.
-        if (result is WriteResult.Refused && result.code == "SUBSONIC_70") return WriteResult.Confirmed(entry.revision)
+        // Error 70 (not found) alone proves nothing: a server can answer it for an operation it lacks. Only a complete,
+        // fresh list without the share shows that the revoke is done.
+        if (result is WriteResult.Refused && result.code == "SUBSONIC_70") return when (isListed(entry, data.id)) {
+            false -> WriteResult.Confirmed(entry.revision)
+            true -> result
+            null -> WriteResult.Uncertain(entry.revision, result.code)
+        }
         return result
     }
 
@@ -83,17 +98,18 @@ class ShareRevocation(
 
     override suspend fun reconcile(entry: OutboxEntry): WriteResult? {
         val data = payload(entry) ?: return WriteResult.Refused(entry.revision, "INVALID_PAYLOAD")
-        val caps = Capabilities(serverId = { entry.serverId })
-        if (!caps.shouldCall("getShares")) return null
+        return when (isListed(entry, data.id)) {
+            false -> WriteResult.Confirmed(entry.revision)
+            true -> WriteResult.Retryable(entry.revision, "STILL_PRESENT")
+            null -> null
+        }
+    }
+
+    /** Whether the server's complete, fresh share list holds [id]; null when no usable list was read. */
+    private suspend fun isListed(entry: OutboxEntry, id: String): Boolean? {
+        if (!ServerOperations.forServer(entry.serverId).allows(ServerOperations.GET_SHARES)) return null
         val response = try { readFresh(entry.serverId) } catch (e: CancellationException) { throw e } catch (_: Exception) { return null } ?: return null
-        val outcome = ApiOutcomeClassifier.DEFAULT.classify(response)
-        OutboxDelivery.recordIfCurrent(entry.serverId) { caps.record("getShares", outcome) }
-        if (outcome !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return null
-        val shares = response.body()?.subsonicResponse?.shares ?: return null
-        val entries = shares.shares.orEmpty()
-        if (entries.any { it.id.isNullOrBlank() }) return null
-        return if (entries.none { it.id == data.id }) WriteResult.Confirmed(entry.revision)
-        else WriteResult.Retryable(entry.revision, "STILL_PRESENT")
+        return completeShares(response)?.any { it.id == id }
     }
 
     /**

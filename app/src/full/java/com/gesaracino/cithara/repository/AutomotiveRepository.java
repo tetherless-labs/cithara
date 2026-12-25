@@ -44,16 +44,17 @@ import com.gesaracino.cithara.subsonic.models.Playlist;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
 import com.gesaracino.cithara.subsonic.models.Genre;
+import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.radio.RadioCapabilities;
+import com.gesaracino.cithara.library.server.ActiveServer;
+import com.gesaracino.cithara.library.sync.ServerChangeCounter;
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier;
-import com.gesaracino.cithara.subsonic.capability.CapabilityState;
 import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
-import com.gesaracino.cithara.library.server.ActiveServer;
-import com.gesaracino.cithara.subsonic.profile.Capabilities;
+import com.gesaracino.cithara.subsonic.capability.ServerOperations;
+import com.gesaracino.cithara.subsonic.models.InternetRadioStations;
+import com.gesaracino.cithara.subsonic.models.NewestPodcasts;
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
-import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
 import com.gesaracino.cithara.util.AppLocale;
 import com.gesaracino.cithara.util.CarGroupTitle;
 import com.gesaracino.cithara.util.Constants;
@@ -92,20 +93,16 @@ public class AutomotiveRepository {
 
     private static final String TAG = "AutomotiveRepository";
 
-    // The operation names as they go on the wire: the keys of the capability records, the same as the
-    // phone repositories use (PodcastRepository), so one record serves both.
-    private static final String OP_GET_NEWEST_PODCASTS = "getNewestPodcasts";
+    // The operation names as they go on the wire, the same as the phone repositories use.
+    private static final String OP_GET_NEWEST_PODCASTS = ServerOperations.GET_NEWEST_PODCASTS;
     private static final String OP_GET_INTERNET_RADIO_STATIONS = RadioCapabilities.LIST;
 
     public final InstantMixBuilder instantMixBuilder = new InstantMixBuilder(this);
     public final MadeForYouBuilder madeForYouBuilder = new MadeForYouBuilder(this);
 
+    /** What is known of the operations of the active server, by the phone's rules; opened on first use. */
     @Nullable
-    private Capabilities capabilities;
-
-    /** What is known of internet radio on the active server, by the phone's rules; opened on first use. */
-    @Nullable
-    private OperationCapabilities radioCapabilities;
+    private OperationCapabilities capabilities;
 
     /** What the phone has saved of the active server's library: the car's answer while the server cannot be asked. */
     @NonNull
@@ -124,30 +121,20 @@ public class AutomotiveRepository {
         this(null, new RoomCarSavedLibrary(), AutomotiveRepository::isOfflineNow);
     }
 
-    public AutomotiveRepository(@NonNull Capabilities capabilities) {
+    public AutomotiveRepository(@NonNull OperationCapabilities capabilities) {
         this(capabilities, new RoomCarSavedLibrary(), AutomotiveRepository::isOfflineNow);
     }
 
-    public AutomotiveRepository(@NonNull Capabilities capabilities, @NonNull OperationCapabilities radioCapabilities) {
-        this(capabilities, radioCapabilities, new RoomCarSavedLibrary(), AutomotiveRepository::isOfflineNow);
-    }
-
-    public AutomotiveRepository(@Nullable Capabilities capabilities, @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline) {
-        this(capabilities, null, savedLibrary, offline);
-    }
-
-    public AutomotiveRepository(@Nullable Capabilities capabilities, @Nullable OperationCapabilities radioCapabilities,
-                                @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline) {
-        this(capabilities, radioCapabilities, savedLibrary, offline,
+    public AutomotiveRepository(@Nullable OperationCapabilities capabilities, @NonNull CarSavedLibrary savedLibrary,
+                                @NonNull BooleanSupplier offline) {
+        this(capabilities, savedLibrary, offline,
                 () -> SongRepository.genreSampleNeedsSongsByGenre(new ServerProfileStore(), ActiveServer.current()));
     }
 
-    public AutomotiveRepository(@Nullable Capabilities capabilities, @Nullable OperationCapabilities radioCapabilities,
-                                @NonNull CarSavedLibrary savedLibrary, @NonNull BooleanSupplier offline,
-                                @NonNull BooleanSupplier randomSongsIgnoreGenre) {
+    public AutomotiveRepository(@Nullable OperationCapabilities capabilities, @NonNull CarSavedLibrary savedLibrary,
+                                @NonNull BooleanSupplier offline, @NonNull BooleanSupplier randomSongsIgnoreGenre) {
         this.randomSongsIgnoreGenre = randomSongsIgnoreGenre;
         this.capabilities = capabilities;
-        this.radioCapabilities = radioCapabilities;
         this.savedLibrary = savedLibrary;
         this.offline = offline;
     }
@@ -464,49 +451,17 @@ public class AutomotiveRepository {
                 && Constants.MEDIA_TYPE_MUSIC.equals(extras.getString("type"));
     }
 
-    /**
-     * The capabilities, opened on first use so that building the repository needs no profile store.
-     * Null when the store cannot be opened: then every operation is sent and none is recorded.
-     */
+    /** The capabilities of the active server; null when the profile store cannot be opened (then everything is asked). */
     @Nullable
-    private synchronized Capabilities capabilities() {
+    private synchronized OperationCapabilities capabilities() {
         if (capabilities == null) {
             try {
-                capabilities = new Capabilities();
+                capabilities = ServerOperations.forActiveServer();
             } catch (RuntimeException e) {
                 return null;
             }
         }
         return capabilities;
-    }
-
-    /** The radio capabilities of the active server; null when the profile store cannot be opened (the list is then asked). */
-    @Nullable
-    private synchronized OperationCapabilities radioCapabilities() {
-        if (radioCapabilities == null) {
-            try {
-                radioCapabilities = RadioCapabilities.forActiveServer();
-            } catch (RuntimeException e) {
-                return null;
-            }
-        }
-        return radioCapabilities;
-    }
-
-    /** False when the active server is recorded as not supporting [operation] (EXT-003, EXT-004). */
-    private boolean shouldCall(String operation) {
-        Capabilities c = capabilities();
-        return c == null || c.shouldCall(operation);
-    }
-
-    /** Hands the server's answer to the capability records (only "not supported" is kept) and returns its outcome. */
-    private ApiOutcome record(String operation, Response<ApiResponse> response) {
-        ApiOutcome outcome = ApiOutcomeClassifier.Companion.getDEFAULT().classify(response);
-        Capabilities c = capabilities();
-        if (c != null) {
-            c.record(operation, outcome);
-        }
-        return outcome;
     }
 
     /**
@@ -1278,16 +1233,15 @@ public class AutomotiveRepository {
 
     /**
      * The car's Podcast node: the server's newest episodes online; the episodes downloaded to the phone while the
-     * server cannot be asked or when the request fails. The car cannot dim rows as the phone does, so the episodes
-     * that are not on the phone are left out rather than listed and unplayable.
+     * server cannot be asked, when the request fails, when its answer holds no list, and where the server is known
+     * to have no podcasts. The car cannot dim rows as the phone does, so the episodes that are not on the phone are
+     * left out rather than listed and unplayable.
      */
     public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> getNewestPodcastEpisodes(int count) {
-        // A server that said "not supported" is not asked again: the node is empty, as the phone's list is
-        // (no request, and never an error screen). The node itself stays in the tree.
-        if (!shouldCall(OP_GET_NEWEST_PODCASTS)) {
-            final SettableFuture<LibraryResult<ImmutableList<MediaItem>>> empty = SettableFuture.create();
-            empty.set(LibraryResult.ofItemList(ImmutableList.of(), null));
-            return empty;
+        OperationCapabilities known = capabilities();
+        if (known != null && !known.allows(OP_GET_NEWEST_PODCASTS)) {
+            final CarLists.Request downloads = newList();
+            return runSaved(() -> savedPodcastEpisodeItems(count, downloads));
         }
 
         final CarLists.Request list = newList();
@@ -1313,13 +1267,12 @@ public class AutomotiveRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        ApiOutcome outcome = record(OP_GET_NEWEST_PODCASTS, response);
-                        SubsonicResponse subsonicResponse = getSubsonicResponseOrNull(response);
-                        if (ApiOutcome.NotSupported.INSTANCE.equals(outcome)) {
-                            // The same empty node the next calls give without a request.
-                            listenableFuture.set(LibraryResult.ofItemList(ImmutableList.of(), null));
-                        } else if (response.isSuccessful() && subsonicResponse != null && subsonicResponse.getNewestPodcasts() != null && subsonicResponse.getNewestPodcasts().getEpisodes() != null) {
-                            List<PodcastEpisode> episodes = subsonicResponse.getNewestPodcasts().getEpisodes();
+                        SessionError error = ResponseClassifier.classify(response);
+                        NewestPodcasts container = error == null ? response.body().getSubsonicResponse().getNewestPodcasts() : null;
+                        // An empty list of the HTTP cache says nothing about now, as on the phone.
+                        if (container != null && !container.sentAsNull("episode")
+                                && !((container.getEpisodes() == null || container.getEpisodes().isEmpty()) && LoadOutcome.isFromHttpCache(response))) {
+                            List<PodcastEpisode> episodes = container.getEpisodes() != null ? container.getEpisodes() : new ArrayList<>();
 
                             List<MediaItem> mediaItems = new ArrayList<>();
 
@@ -1349,7 +1302,13 @@ public class AutomotiveRepository {
 
                             listenableFuture.set(libraryResult);
                         } else {
-                            listenableFuture.set(ResponseClassifier.emptyOrError(response));
+                            // No list: an error, so that the downloads stand in, and the message row where there are none.
+                            // A refused sign-in stays itself; a server that answered now says that no list came.
+                            if (error == null || error.code != SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED) {
+                                error = LoadOutcome.withoutList(response) == ListAnswer.NO_LIST
+                                        ? ResponseClassifier.missingPodcastList() : ResponseClassifier.missingList();
+                            }
+                            listenableFuture.set(LibraryResult.ofError(error));
                         }
                     }
 
@@ -1363,8 +1322,8 @@ public class AutomotiveRepository {
     }
 
     /**
-     * The radio stations, by the phone's rule: an ok answer lists the server's stations with the ones stored
-     * on the device; any other answer, and a server whose API version predates the call, lists what is saved
+     * The radio stations, by the phone's rule: an ok answer with the list shows the server's stations with the ones
+     * stored on the device; any other answer, and a server whose API version predates the call, lists what is saved
      * (an empty saved list is an empty list). A refused sign-in is not covered by what is saved: it goes on as
      * the error, and so does a failed answer when nothing is saved ({@link #savedOrServer}).
      */
@@ -1392,11 +1351,15 @@ public class AutomotiveRepository {
 
         // The list is not asked only where the server's documented API version (or documentation) says it has none:
         // the node lists what is saved, as the phone does. An answer that merely looks like it is never remembered.
-        OperationCapabilities radio = radioCapabilities();
-        if (radio != null && radio.state(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
+        OperationCapabilities radio = capabilities();
+        if (radio != null && !radio.allows(OP_GET_INTERNET_RADIO_STATIONS)) {
             listenableFuture.setFuture(runSaved(() -> savedRadioItems(list)));
             return listenableFuture;
         }
+        // Whose answer this will be: taken before the request, so that a later switch or edit cannot give it away.
+        final String asked = savedServer();
+        final ServerChangeCounter changes = LibraryGraph.getServerChangeCounter();
+        final long epoch = asked == null ? 0L : changes.current(asked);
 
         App.getSubsonicClientInstance(false)
                 .getInternetRadioClient()
@@ -1404,11 +1367,7 @@ public class AutomotiveRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        // Only an ok answer is remembered, as supported.
                         AnswerEvidence evidence = AnswerEvidenceClassifier.INSTANCE.classify(response);
-                        if (radio != null) {
-                            radio.record(OP_GET_INTERNET_RADIO_STATIONS, evidence);
-                        }
 
                         SessionError error = ResponseClassifier.classify(response);
                         if (error != null) {
@@ -1433,10 +1392,26 @@ public class AutomotiveRepository {
                         // An ok answer is the server's whole list: a server with no stations omits the list (an
                         // empty list is an empty node, not an error: F-24), but the user's locally-added radios
                         // must still appear, so the local stations are always merged in below. See #810.
-                        final List<InternetRadioStation> serverStations = new ArrayList<>();
                         SubsonicResponse subsonicResponse = getSubsonicResponseOrNull(response);
-                        if (subsonicResponse != null && subsonicResponse.getInternetRadioStations() != null && subsonicResponse.getInternetRadioStations().getInternetRadioStations() != null) {
-                            serverStations.addAll(subsonicResponse.getInternetRadioStations().getInternetRadioStations());
+                        InternetRadioStations container = subsonicResponse == null ? null : subsonicResponse.getInternetRadioStations();
+                        if (container == null || container.sentAsNull("internetRadioStation")) {
+                            // The answer says nothing about the stations: what is saved stands in.
+                            listenableFuture.setFuture(runSaved(() -> savedRadioItems(list)));
+                            return;
+                        }
+                        final List<InternetRadioStation> serverStations = new ArrayList<>();
+                        if (container.getInternetRadioStations() != null) {
+                            serverStations.addAll(container.getInternetRadioStations());
+                        }
+                        if (!allHaveIds(serverStations)) {
+                            // As on the phone: a list with a station without an id is not a usable one.
+                            listenableFuture.setFuture(runSaved(() -> savedRadioItems(list)));
+                            return;
+                        }
+                        // Only a usable list is remembered, as supported, for the server that was asked.
+                        if (radio != null && asked != null && !asked.isEmpty()) {
+                            changes.deliverIfCurrent(asked, epoch,
+                                    () -> radio.boundTo(asked).record(OP_GET_INTERNET_RADIO_STATIONS, evidence));
                         }
 
                         listLocalAndServerStations(listenableFuture, serverStations, list);
@@ -1460,6 +1435,13 @@ public class AutomotiveRepository {
                 });
 
         return listenableFuture;
+    }
+
+    private static boolean allHaveIds(List<InternetRadioStation> stations) {
+        for (InternetRadioStation station : stations) {
+            if (station == null || station.getId() == null || station.getId().trim().isEmpty()) return false;
+        }
+        return true;
     }
 
     // Completes [listenableFuture] with the server's stations merged with the ones stored on the device.

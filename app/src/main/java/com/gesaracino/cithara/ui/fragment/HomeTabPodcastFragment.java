@@ -30,6 +30,7 @@ import com.gesaracino.cithara.ui.adapter.PodcastChannelHorizontalAdapter;
 import com.gesaracino.cithara.ui.adapter.PodcastEpisodeAdapter;
 import com.gesaracino.cithara.ui.dialog.PodcastChannelEditorDialog;
 import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.SectionHeaders;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionViews;
@@ -78,6 +79,9 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         // for both lists once, and asks again for a list that failed when the app leaves offline mode.
         podcastViewModel.getChannelsState().observe(getViewLifecycleOwner(), state -> showPodcasts());
         podcastViewModel.getNewestState().observe(getViewLifecycleOwner(), state -> showPodcasts());
+        // A later request can end the other way while the state stays the same.
+        podcastViewModel.getChannelsAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showPodcasts());
+        podcastViewModel.getNewestAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showPodcasts());
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), podcastViewModel::onReconnects);
         podcastViewModel.loadPodcasts();
         // Each refusal is announced once per revision for the session of the activity, not on every visit to the tab.
@@ -151,6 +155,10 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         SectionHeaders.labelSeeAll(bind.podcastChannelsTextViewClickable, bind.podcastChannelsTitle);
         bind.podcastChannelsTextViewClickable.setOnClickListener(v -> activity.navController.navigate(R.id.action_homeFragment_to_podcastChannelCatalogueFragment));
         bind.hideSectionButton.setOnClickListener(v -> Preferences.setPodcastSectionHidden());
+
+        ListRetry.onTap(bind.podcastChannelsRetry, R.string.home_title_podcast_channels, podcastViewModel::retryChannels);
+        ListRetry.onTap(bind.emptyPodcastRetry, R.string.home_title_podcast_channels, podcastViewModel::retryChannels);
+        ListRetry.onTap(bind.newestPodcastsRetry, R.string.home_title_newest_podcasts, podcastViewModel::retryNewest);
     }
 
     private void initPodcastChannelsView() {
@@ -178,7 +186,7 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
      * The tab follows the state of its channels. Only {@link SectionState#EMPTY} (the server answered with no
      * channel, or has no podcasts) shows the tab's own empty state with Hide tab; offline, "Loading…" and
      * "Couldn't update" are the sections' messages, and the Newest podcasts section waits for the channels, so
-     * the tab says one thing.
+     * the tab says one thing. What a list without an answer says is {@link PodcastTabViews}'.
      */
     private void showPodcasts() {
         if (bind == null) return;
@@ -188,7 +196,9 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         if (channelsState == null) channelsState = SectionState.LOADING;
         if (newestState == null) newestState = SectionState.LOADING;
 
-        PodcastTabViews.apply(bind, channelsState, newestState);
+        PodcastTabViews.apply(bind, channelsState, newestState,
+                Boolean.TRUE.equals(podcastViewModel.getChannelsAnsweredWithoutList().getValue()),
+                Boolean.TRUE.equals(podcastViewModel.getNewestAnsweredWithoutList().getValue()));
     }
 
     private void initializeMediaBrowser() {

@@ -23,6 +23,7 @@ import com.gesaracino.cithara.library.starred.StarredState;
 import com.gesaracino.cithara.library.sync.RefreshResult;
 import com.gesaracino.cithara.library.sync.SyncOutcome;
 import com.gesaracino.cithara.library.sync.SyncScopes;
+import com.gesaracino.cithara.repository.ListAnswer;
 import com.gesaracino.cithara.repository.QueueRepository;
 import com.gesaracino.cithara.model.Chronology;
 import com.gesaracino.cithara.model.HomeSector;
@@ -111,6 +112,7 @@ public class HomeViewModel extends AndroidViewModel {
     // own section. A "failed" section is what the reconnect reloads. See SectionStateLiveData.
     private final MutableLiveData<Boolean> yearsFailed = new MutableLiveData<>(null);
     private final MutableLiveData<Boolean> sharesFailed = new MutableLiveData<>(null);
+    private final MutableLiveData<Boolean> sharesWithoutList = new MutableLiveData<>(false);
     private final LatestSectionLoad<List<Integer>> yearLoad = new LatestSectionLoad<>(years, yearsFailed);
     private final LatestSectionLoad<List<Share>> sharesLoad = new LatestSectionLoad<>(shares, sharesFailed);
     private final LiveData<Boolean> isOffline = NetworkGraph.getOfflineMode().isOfflineLiveData();
@@ -651,28 +653,48 @@ public class HomeViewModel extends AndroidViewModel {
 
     private java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> confirmedShareEdits = java.util.Collections.emptyList();
 
+    /** What a read after a confirmed share edit does with its row. */
+    @androidx.annotation.VisibleForTesting
+    java.util.function.BiConsumer<java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit>, List<Share>> confirmShares =
+            com.gesaracino.cithara.library.shares.ShareRevocationBridge::refreshConfirmed;
+
     public void setConfirmedShareEdits(java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> edits) {
         confirmedShareEdits = edits == null ? java.util.Collections.emptyList() : new java.util.ArrayList<>(edits);
     }
 
     public void refreshShares(LifecycleOwner owner) {
-        if (confirmedShareEdits.isEmpty()) sharesLoad.load(owner, sharingRepository::getShares);
+        if (confirmedShareEdits.isEmpty()) sharesLoad.loadList(owner, sharingRepository::getShares, sharesWithoutList, null, null);
         else refreshSharesAfterWrite(owner);
+    }
+
+    /**
+     * The user's Retry of the shares: one network-only read, none while a share request is on its way. It only
+     * reads: waiting and confirmed share changes are left as they are.
+     */
+    public void retryShares(LifecycleOwner owner) {
+        if (sharesLoad.isBusy()) return;
+        sharesFailed.setValue(null);
+        sharesLoad.loadList(owner, sharingRepository::getSharesFresh, sharesWithoutList, null, null);
+    }
+
+    /** True when the server answered the last share request, but without a usable list. */
+    public LiveData<Boolean> getSharesAnsweredWithoutList() {
+        return sharesWithoutList;
     }
 
     public void refreshSharesAfterWrite(LifecycleOwner owner) {
         refreshSharesAfterWrite(owner, null);
     }
 
-    private void refreshShares(LifecycleOwner owner, @Nullable Consumer<Boolean> onEnded) {
-        if (confirmedShareEdits.isEmpty()) sharesLoad.load(owner, sharingRepository::getShares, null, onEnded);
+    private void refreshShares(LifecycleOwner owner, @Nullable Consumer<ListAnswer> onEnded) {
+        if (confirmedShareEdits.isEmpty()) sharesLoad.loadList(owner, sharingRepository::getShares, sharesWithoutList, null, onEnded);
         else refreshSharesAfterWrite(owner, onEnded);
     }
 
-    private void refreshSharesAfterWrite(LifecycleOwner owner, @Nullable Consumer<Boolean> onEnded) {
+    private void refreshSharesAfterWrite(LifecycleOwner owner, @Nullable Consumer<ListAnswer> onEnded) {
         java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> snapshot = new java.util.ArrayList<>(confirmedShareEdits);
-        sharesLoad.load(owner, sharingRepository::getSharesFresh, freshShares ->
-                com.gesaracino.cithara.library.shares.ShareRevocationBridge.refreshConfirmed(snapshot, freshShares), onEnded);
+        sharesLoad.loadList(owner, sharingRepository::getSharesFresh, sharesWithoutList, freshShares ->
+                confirmShares.accept(snapshot, freshShares), onEnded);
     }
 
     /**
@@ -765,7 +787,8 @@ public class HomeViewModel extends AndroidViewModel {
      * {@code ManualRefresh} (a probe first when the server is marked unreachable; nothing is sent
      * without a device network), every enabled server section is forced and {@code onResult} gets
      * the combined result: FAILED if any part failed, else OFFLINE if the app is offline, else
-     * DONE. Exactly once, on the main thread. Main thread only.
+     * NO_LIST if the server answered the shares without a list, else DONE. Exactly once, on the
+     * main thread. Main thread only.
      */
     public void refreshAll(LifecycleOwner owner, @NonNull Consumer<RefreshResult> onResult) {
         refreshAll(owner, ManualRefresh.PROBE_GRACE_MILLIS, () -> { }, onResult);
@@ -821,7 +844,7 @@ public class HomeViewModel extends AndroidViewModel {
                 parts.put("flashback", done -> refreshYearList(owner, failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE)));
             }
             if (isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED) && Preferences.isSharingEnabled()) {
-                parts.put("shares", done -> refreshShares(owner, failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE)));
+                parts.put("shares", done -> refreshShares(owner, answer -> done.accept(RefreshResult.of(answer))));
             }
             if (starred) {
                 // One forced revalidation serves every section built on the starred data.

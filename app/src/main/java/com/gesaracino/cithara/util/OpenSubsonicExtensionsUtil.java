@@ -17,11 +17,10 @@ import java.util.List;
  *   <li>The answer is true only when the profile lists the extension with the asked version. The
  *   profile holds the versions the server supports, so v1 asked of a server that lists only v2 is
  *   false. An extension listed without versions is not supported at any version.</li>
- *   <li>No active server, no profile for it, a profile that was never filled, a failed refresh
- *   (the refresher stores "no extensions" then) or a profile that cannot be read: false. Nothing
- *   here throws. Before the first refresh of a server this session (it starts about a second after
- *   the server becomes active) the answer comes from the profile stored by an earlier run, or is
- *   false for a server never refreshed.</li>
+ *   <li>No active server, no profile for it, a profile that was never filled or a profile that
+ *   cannot be read: false. Nothing here throws. A refresh that fails changes nothing, so before the
+ *   first successful refresh of a server this session the answer comes from the profile stored by
+ *   an earlier run, or is false for a server never refreshed.</li>
  *   <li>The extension name is matched exactly. A blank or null name is never supported.</li>
  * </ul>
  */

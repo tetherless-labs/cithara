@@ -2,6 +2,8 @@ package com.gesaracino.cithara.subsonic.models
 
 import android.os.Parcelable
 import androidx.annotation.Keep
+import com.gesaracino.cithara.subsonic.utils.JsonMembers
+import com.gesaracino.cithara.subsonic.utils.JsonMembersAware
 import com.google.gson.annotations.SerializedName
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
@@ -20,4 +22,8 @@ class PodcastChannel(
     var originalImageUrl: String? = null,
     var status: String? = null,
     var errorMessage: String? = null,
-) : Parcelable
+) : Parcelable, JsonMembersAware {
+    @Transient
+    @IgnoredOnParcel
+    override var jsonMembers: JsonMembers? = null
+}

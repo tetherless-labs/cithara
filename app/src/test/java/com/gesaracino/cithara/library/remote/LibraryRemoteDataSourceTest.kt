@@ -446,7 +446,7 @@ class LibraryRemoteDataSourceTest {
     fun genreIndexRequiresItsWrapperAndAcceptsAValidEmptyWrapper() = runTest {
         val source = source(successCall(okApiResponse { genres = Genres() }))
         assertEquals(RemoteResult.Success(emptyList<Genre>()), source.getGenres())
-        assertEquals(RemoteError.UnsupportedOperation, failureOf(source(successCall(okApiResponse())).getGenres()))
+        assertEquals(RemoteError.Malformed, failureOf(source(successCall(okApiResponse())).getGenres()))
     }
 
     @Test
@@ -503,7 +503,7 @@ class LibraryRemoteDataSourceTest {
         assertEquals(RemoteError.Subsonic(40), failureOf(source(successCall(failedApiResponse(40))).getPlaylists()))
         assertEquals(RemoteError.Http(500), failureOf(source(httpErrorCall(500)).getGenres()))
         assertEquals(RemoteError.Http(500), failureOf(source(httpErrorCall(500)).getPlaylists()))
-        assertEquals(RemoteError.UnsupportedOperation, failureOf(source(httpErrorCall(501)).getGenres()))
+        assertEquals(RemoteError.Http(501), failureOf(source(httpErrorCall(501)).getGenres()))
         assertEquals(RemoteError.Network, failureOf(source(FakeCall(failure = IOException("offline"))).getPlaylists()))
     }
 

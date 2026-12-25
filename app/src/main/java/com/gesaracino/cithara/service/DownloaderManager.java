@@ -33,10 +33,12 @@ import com.gesaracino.cithara.library.server.ServerIdentity;
 import com.gesaracino.cithara.model.Server;
 import com.gesaracino.cithara.repository.DownloadRepository;
 import com.gesaracino.cithara.repository.ServerRepository;
+import com.gesaracino.cithara.subsonic.SubsonicApiException;
 import com.gesaracino.cithara.subsonic.media.MediaAnswerCheck;
 import com.gesaracino.cithara.subsonic.media.MediaAnswerException;
 import com.gesaracino.cithara.subsonic.media.MediaUrlFactory;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
+import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
 import com.gesaracino.cithara.util.DownloadArtwork;
 import com.gesaracino.cithara.util.DownloadIds;
 import com.gesaracino.cithara.util.DownloadRetryWork;
@@ -452,13 +454,14 @@ public class DownloaderManager {
      * and Media3's failed download, so the song waits in the Downloads screen and is sent again at
      * the next reconnect or by "Retry failed downloads" (OTH-09). The row of a download the server
      * refused with an error in place of the audio, which asking again will not change (a missing
-     * song, a refusal; see {@link MediaAnswerCheck#isFinal}), is deleted as before.
+     * song, a refusal; see {@link MediaAnswerCheck#isFinal}), is deleted as before. An HTTP 403 that
+     * gives no reason keeps the row too, but asks for no sign-in and schedules no retry of its own.
      */
     public static void failRequestDownload(Download download, @Nullable Throwable cause) {
         if (download == null) return;
         DownloadIds.Parsed parsed = DownloadIds.parse(download.request.id);
         if (parsed != null && isAuthRefusal(cause)) {
-            // The credentials were refused (an HTTP 401 or 403, or a Subsonic error 40 to 44 in place of the audio): not
+            // The credentials were refused (an HTTP 401, or a Subsonic error 40, 41, 42 or 44): not
             // final, the song waits. The sign-in state learns of it, as it does from a read, so "Sign in needed" shows and
             // the gate holds the downloads; the sign-in sends them again with the credentials then (P3-D-03). No retry
             // of its own: asking again with the same credentials cannot work.
@@ -471,7 +474,11 @@ public class DownloaderManager {
             // Kept in the map with its failed state: isDownloaded says no, and the request is what is sent again.
             downloads.put(download.request.id, download);
             // Nothing else may notice the outage and its end: a retry of its own, bounded (see DownloadRetryWork).
-            if (parsed.getServerId().equals(ActiveServer.current())) DownloadRetryWork.schedule(App.getContext(), parsed.getServerId());
+            // Not for a 403: the server was reached and refused, so asking again on a timer cannot help. A counted
+            // reconnect and "Retry failed downloads" still send it.
+            if (!isForbidden(answerOf(cause)) && parsed.getServerId().equals(ActiveServer.current())) {
+                DownloadRetryWork.schedule(App.getContext(), parsed.getServerId());
+            }
         } else {
             // An id in the old format has no row to keep.
             downloads.remove(download.request.id);
@@ -481,26 +488,44 @@ public class DownloaderManager {
     }
 
     /**
-     * True when the failure is the server refusing the credentials in place of the audio: an HTTP 401
-     * or 403, or the media-response guard's wrong-credentials answers (Subsonic error 40 to 44). Not
-     * a refusal of this song (error 50, missing song): that is {@link #isRefusedAnswer}.
+     * What the server's answer behind a failed download means: the media-response guard's, or that of an HTTP
+     * error status; null when there was no answer (a transport failure). Media3 hands over the body of an HTTP
+     * error: it is read for a 403, where a Subsonic code says why, and for no other status.
+     */
+    @Nullable
+    private static ApiOutcome answerOf(@Nullable Throwable cause) {
+        for (Throwable current = cause; current != null; current = current.getCause()) {
+            if (current instanceof HttpDataSource.InvalidResponseCodeException) {
+                HttpDataSource.InvalidResponseCodeException error = (HttpDataSource.InvalidResponseCodeException) current;
+                return error.responseCode == 403
+                        ? ApiOutcomeClassifier.Companion.getDEFAULT().classifyMedia(403, null, error.responseBody)
+                        : new ApiOutcome.Http(error.responseCode);
+            }
+            if (current instanceof MediaAnswerException) return ((MediaAnswerException) current).getOutcome();
+            if (current.getCause() == current) break;
+        }
+        return null;
+    }
+
+    /** An HTTP 403 whose body gives no reason. */
+    private static boolean isForbidden(@Nullable ApiOutcome answer) {
+        return answer instanceof ApiOutcome.Http && ((ApiOutcome.Http) answer).getStatus() == 403;
+    }
+
+    /**
+     * True when the failure is the server refusing the credentials in place of the audio: an HTTP 401,
+     * or Subsonic error 40, 41, 42 or 44, in an error body of the media-response guard or of a 403. Not
+     * a refusal of this song (error 50, missing song) or of the request (error 43): that is
+     * {@link #isRefusedAnswer}.
      */
     @VisibleForTesting
     static boolean isAuthRefusal(@Nullable Throwable cause) {
-        for (Throwable current = cause; current != null; current = current.getCause()) {
-            if (current instanceof HttpDataSource.InvalidResponseCodeException) {
-                int code = ((HttpDataSource.InvalidResponseCodeException) current).responseCode;
-                if (code == 401 || code == 403) return true;
-            }
-            if (current instanceof MediaAnswerException) {
-                ApiOutcome outcome = ((MediaAnswerException) current).getOutcome();
-                return outcome instanceof ApiOutcome.WrongCredentials
-                        || outcome instanceof ApiOutcome.MethodRefused
-                        || outcome instanceof ApiOutcome.AuthConflict;
-            }
-            if (current.getCause() == current) break;
+        ApiOutcome answer = answerOf(cause);
+        if (answer instanceof ApiOutcome.AuthConflict) {
+            return ((ApiOutcome.AuthConflict) answer).getCode() != SubsonicApiException.MULTIPLE_METHODS;
         }
-        return false;
+        return answer instanceof ApiOutcome.WrongCredentials || answer instanceof ApiOutcome.MethodRefused
+                || answer instanceof ApiOutcome.Http && ((ApiOutcome.Http) answer).getStatus() == 401;
     }
 
     /**
@@ -545,13 +570,8 @@ public class DownloaderManager {
 
     /** True when the failure carries a refusal that will not change by asking again: the media-response guard's final answers. */
     static boolean isRefusedAnswer(@Nullable Throwable cause) {
-        for (Throwable current = cause; current != null; current = current.getCause()) {
-            if (current instanceof MediaAnswerException) {
-                return MediaAnswerCheck.isFinal(((MediaAnswerException) current).getOutcome());
-            }
-            if (current.getCause() == current) break;
-        }
-        return false;
+        ApiOutcome answer = answerOf(cause);
+        return answer != null && MediaAnswerCheck.isFinal(answer);
     }
 
     /** Whether this song's download of this server failed and is kept for a retry. */

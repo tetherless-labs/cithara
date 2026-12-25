@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.repository
 
+import com.gesaracino.cithara.library.LibraryGraph
 import android.os.Looper
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.test.core.app.ApplicationProvider
@@ -542,6 +543,34 @@ class RadioReportingLoadTest {
         assertEquals(listOf(true), calls.outcomes)
         assertEquals(listOf("subsonic:a1"), rows(SERVER_A))
         assertEquals(emptyList<String>(), rows(SERVER_B))
+    }
+
+    @Test
+    fun theRecordOfAHeldAnswerGoesToTheServerThatWasAsked() {
+        active = SERVER_A
+        enqueueStations(station("a1", "A one"))
+
+        load { active = SERVER_B }
+
+        assertEquals(setOf("getInternetRadioStations"), store.get(SERVER_A).supportedOperations.keys)
+        assertTrue("nothing is learnt about the server switched to", store.get(SERVER_B).supportedOperations.isEmpty())
+    }
+
+    @Test
+    fun aHeldAnswerReleasedAfterTheServerEntryWasEditedRecordsNothing() {
+        active = SERVER_A
+        enqueueStations(station("a1", "A one"))
+
+        // An edit of the address or the user keeps the entry's id and purges its library.
+        load {
+            runBlocking {
+                LibraryGraph.serverChangeCounter.beginPurge(SERVER_A)
+                LibraryGraph.serverChangeCounter.endPurge(SERVER_A)
+            }
+        }
+
+        assertTrue(store.get(SERVER_A).supportedOperations.isEmpty())
+        assertEquals("the old library's stations are not written either", emptyList<String>(), rows(SERVER_A))
     }
 
     // ==== the saved read =================================================================================

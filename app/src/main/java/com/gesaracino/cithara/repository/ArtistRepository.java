@@ -11,6 +11,7 @@ import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.interfaces.MediaCallback;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.artist.ArtistSongFilter;
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource;
 import com.gesaracino.cithara.library.starred.StarredRepository;
 import com.gesaracino.cithara.subsonic.api.browsing.BrowsingClient;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
@@ -20,6 +21,8 @@ import com.gesaracino.cithara.subsonic.models.ArtistInfo2;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.IndexID3;
 import com.gesaracino.cithara.subsonic.models.ResponseStatus;
+import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
+import com.gesaracino.cithara.subsonic.models.TopSongs;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
 import com.gesaracino.cithara.util.Constants.SeedType;
@@ -355,14 +358,14 @@ public class ArtistRepository {
     }
 
     /**
-     * Reporting mode: like {@link #getArtistFullInfo(String)}, except that a valid answer always
-     * posts (an empty {@link ArtistInfo2} when the server sent none, or does not have the
-     * operation: that is an answer with nothing), a failed call posts nothing, and the outcome is
-     * reported.
+     * Reporting mode: like {@link #getArtistFullInfo(String)}, except that only an answer that may
+     * replace the saved copy is posted ({@link LoadOutcome#savable}), a failed call posts nothing,
+     * and the outcome is reported.
      *
      * @param onOutcome called once, on the main thread, after the info was posted: true if the call
-     *                  failed (transport, non-2xx other than "not supported", no body, no envelope,
-     *                  status other than ok), false if the server answered. May be null.
+     *                  failed (transport, non-2xx, "not supported" included, no body, no envelope,
+     *                  status other than ok, an answer from the HTTP cache, no {@code artistInfo2},
+     *                  or its similar artists sent as null), false if the server answered. May be null.
      */
     public MutableLiveData<ArtistInfo2> getArtistFullInfo(String id, @Nullable Consumer<Boolean> onOutcome) {
         return loadArtistFullInfo(id, onOutcome, true);
@@ -377,18 +380,16 @@ public class ArtistRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        boolean failure = reporting && LoadOutcome.isFailureUnlessNotSupported(response, null);
-                        ArtistInfo2 info = response.isSuccessful() && response.body() != null
-                                && response.body().getSubsonicResponse() != null
-                                ? response.body().getSubsonicResponse().getArtistInfo2() : null;
-                        if (!failure) {
-                            if (info != null) {
-                                artistFullInfo.setValue(info);
-                            } else if (reporting) {
-                                artistFullInfo.setValue(new ArtistInfo2()); // answered, with nothing
-                            }
+                        ArtistInfo2 info;
+                        if (reporting) {
+                            info = LoadOutcome.savable(response, SubsonicResponse::getArtistInfo2, "similarArtist");
+                        } else {
+                            info = response.isSuccessful() && response.body() != null
+                                    && response.body().getSubsonicResponse() != null
+                                    ? response.body().getSubsonicResponse().getArtistInfo2() : null;
                         }
-                        LoadOutcome.report(onOutcome, failure);
+                        if (info != null) artistFullInfo.setValue(info);
+                        LoadOutcome.report(onOutcome, info == null);
                     }
 
                     @Override
@@ -609,11 +610,14 @@ public class ArtistRepository {
     /**
      * Reporting mode: like {@link #getTopSongs(String, String, int)}, except that the LiveData has
      * no value until the call ends, a failed call posts nothing (so a caller keeps the list it
-     * has) and a valid answer always posts, an empty list when the artist has no top songs.
+     * has) and an answer that may replace the saved list ({@link LoadOutcome#savable}) posts, an
+     * empty list when the artist has no top songs.
      *
      * @param onOutcome called once, on the main thread, after the list was posted: true if the
-     *                  call failed (transport, non-2xx, no body, no envelope, status other than
-     *                  ok), false if the server answered (also with no songs). May be null.
+     *                  call failed (transport, non-2xx, "not supported" included, no body, no
+     *                  envelope, status other than ok, an answer from the HTTP cache, no
+     *                  {@code topSongs}, or its songs sent as null), false if the server answered
+     *                  (also with no songs). May be null.
      */
     public MutableLiveData<List<Child>> getTopSongs(@Nullable String artistId, String artistName, int count, @Nullable Consumer<Boolean> onOutcome) {
         return loadTopSongs(artistId, artistName, count, onOutcome, true);
@@ -628,22 +632,25 @@ public class ArtistRepository {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call,
                                            @NonNull Response<ApiResponse> response) {
-                        // A server without top songs ("not supported") answered with none: an empty list, not a failure.
-                        boolean failure = reporting && LoadOutcome.isFailureUnlessNotSupported(response, null);
-                        if (!failure) {
-                            List<Child> fetched = null;
-                            if (response.isSuccessful()
+                        TopSongs answered;
+                        if (reporting) {
+                            answered = LoadOutcome.savable(response, SubsonicResponse::getTopSongs, "song");
+                            // Songs of which none has an id would replace the saved ones with entries that name nothing.
+                            if (answered != null && LibraryRemoteDataSource.noneHasAnId(answered.getSongs(), Child::getId)) {
+                                answered = null;
+                            }
+                        } else {
+                            answered = response.isSuccessful()
                                     && response.body() != null
                                     && response.body().getSubsonicResponse() != null
-                                    && response.body().getSubsonicResponse().getTopSongs() != null) {
-                                fetched = response.body()
-                                        .getSubsonicResponse()
-                                        .getTopSongs()
-                                        .getSongs();
-                            }
+                                    ? response.body().getSubsonicResponse().getTopSongs() : null;
+                        }
+                        // The plain call posts an empty list for whatever is not an answer with songs.
+                        if (!reporting || answered != null) {
+                            List<Child> fetched = answered == null ? null : answered.getSongs();
                             topSongs.setValue(fetched != null ? fetched : new ArrayList<>());
                         }
-                        LoadOutcome.report(onOutcome, reporting ? failure : LoadOutcome.isFailure(response, null));
+                        LoadOutcome.report(onOutcome, answered == null);
                     }
 
                     @Override

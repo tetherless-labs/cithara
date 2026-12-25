@@ -180,7 +180,7 @@ class AlbumCatalogueSynchronizerTest {
         h.serve(2)
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
     }
 
     @Test
@@ -192,7 +192,7 @@ class AlbumCatalogueSynchronizerTest {
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
 
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
         assertEquals("T2", h.state()!!.changeToken)
         assertEquals(2, h.api.scanCalls) // before and after (scan guard)
     }
@@ -206,7 +206,7 @@ class AlbumCatalogueSynchronizerTest {
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
 
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
         assertEquals(1, h.api.scanCalls)
         assertNull(h.state()!!.changeToken)
     }
@@ -219,7 +219,7 @@ class AlbumCatalogueSynchronizerTest {
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
 
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
         assertEquals("no token, so no scan guard", 1, h.api.scanCalls)
         assertEquals(1, h.albumDao.sweeps.size)
     }
@@ -232,7 +232,7 @@ class AlbumCatalogueSynchronizerTest {
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
 
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
         assertEquals("no token, so no scan guard", 1, h.api.scanCalls)
         assertEquals(1, h.albumDao.sweeps.size)
         assertNull(h.state()!!.lastError)
@@ -248,25 +248,25 @@ class AlbumCatalogueSynchronizerTest {
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
 
-        assertEquals("the pass runs although the stored token is recent", listOf(0), h.api.albumListOffsets)
+        assertEquals("the pass runs although the stored token is recent", listOf(0, 2), h.api.albumListOffsets)
         assertNull(h.state()!!.changeToken)
     }
 
     @Test
-    fun anOkAnswerWithoutTheAlbumList2WrapperIsAnEmptyCatalogue() = runTest {
+    fun anOkAnswerWithoutTheAlbumList2WrapperIsAFailureThatSweepsNothing() = runTest {
         val h = Harness(this)
         h.api.albumListHandler = { successCall(okApiResponse()) }
 
-        assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
+        assertEquals(SyncOutcome.Failed(RemoteError.Malformed), h.synchronizer.sync(serverId, force = false))
 
         assertEquals(listOf(0), h.api.albumListOffsets)
-        assertEquals(1, h.albumDao.sweeps.size)
-        assertNull(h.state()!!.lastError)
-        assertNotNull(h.state()!!.lastSuccessAt)
+        assertEquals(0, h.albumDao.sweeps.size)
+        assertEquals("MALFORMED", h.state()!!.lastError)
+        assertNull(h.state()!!.lastSuccessAt)
     }
 
     @Test
-    fun aMissingWrapperDeletesExactlyWhatAnExplicitEmptyListDeletes() = runTest {
+    fun aMissingWrapperDeletesNothingWhereAnExplicitEmptyListSweeps() = runTest {
         val explicit = Harness(this)
         explicit.serve(0) // "albumList2":{}
         val missing = Harness(this)
@@ -275,9 +275,11 @@ class AlbumCatalogueSynchronizerTest {
         explicit.synchronizer.sync(serverId, force = false)
         missing.synchronizer.sync(serverId, force = false)
 
-        assertEquals(explicit.albumDao.sweeps, missing.albumDao.sweeps)
-        assertEquals(explicit.albumDao.pages, missing.albumDao.pages)
-        assertEquals(explicit.state()!!.lastFullPassAt, missing.state()!!.lastFullPassAt)
+        assertEquals(1, explicit.albumDao.sweeps.size)
+        assertNotNull(explicit.state()!!.lastFullPassAt)
+        assertEquals(0, missing.albumDao.sweeps.size)
+        assertEquals("not even an empty page is written", 0, missing.albumDao.pages.size)
+        assertNull(missing.state()!!.lastFullPassAt)
     }
 
     @Test
@@ -289,7 +291,7 @@ class AlbumCatalogueSynchronizerTest {
 
         h.synchronizer.sync(serverId, force = false)
 
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
     }
 
     @Test
@@ -319,8 +321,8 @@ class AlbumCatalogueSynchronizerTest {
         val outcome = h.synchronizer.sync(serverId, force = false)
 
         assertEquals(SyncOutcome.Success, outcome)
-        assertEquals(listOf(0, 500, 1000), h.api.albumListOffsets)
-        assertEquals(listOf(500, 500, 500), h.api.albumListSizes)
+        assertEquals(listOf(0, 500, 1000, 1201), h.api.albumListOffsets)
+        assertEquals(listOf(500, 500, 500, 500), h.api.albumListSizes)
         assertEquals(listOf(500, 500, 201), h.albumDao.pages.map { it.size })
         assertEquals(listOf(FakeLibraryAlbumDao.Sweep(serverId, listKey, 1L)), h.albumDao.sweeps)
         assertEquals(listOf(serverId), h.albumDao.orphanSweeps)
@@ -506,7 +508,7 @@ class AlbumCatalogueSynchronizerTest {
                 albumPageCall(emptyList())
             }
         }
-        // Page 1 is short (10 < 500), so the loop ends after it. Remove the server during the scan guard.
+        // The page past the ten albums is empty, so the loop ends there. Remove the server during the scan guard.
         h.api.scanHandler = {
             if (h.api.scanCalls == 2) h.serverDao.remove(serverId)
             scanCall(scanning = false, lastScan = "T1")
@@ -531,7 +533,7 @@ class AlbumCatalogueSynchronizerTest {
         assertEquals(SyncOutcome.Success, first.await())
         assertEquals(SyncOutcome.Success, second.await())
         assertEquals(1, h.api.scanCalls)
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 10), h.api.albumListOffsets)
         assertEquals(1, h.provider.forServerCalls)
         assertEquals(1, h.albumDao.sweeps.size)
     }

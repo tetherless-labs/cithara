@@ -24,6 +24,7 @@ import com.gesaracino.cithara.library.artist.toEntity as toArtistEntity
 import com.gesaracino.cithara.library.starred.StarredSynchronizer
 import com.gesaracino.cithara.library.sync.LibrarySyncRunner
 import com.gesaracino.cithara.library.sync.RoomTransactionRunner
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -151,6 +152,7 @@ class LibrarySyncPerfTest {
             coordinator = SyncCoordinator(scope),
             remoteFactory = FakeRemoteProvider(mapOf(server to api)),
             tx = RoomTransactionRunner(db),
+            changes = ServerChangeCounter(),
             folderIdFor = { null },
         )
 
@@ -256,6 +258,7 @@ class LibrarySyncPerfTest {
             coordinator = coordinator,
             remoteFactory = provider,
             tx = tx,
+            changes = ServerChangeCounter(),
             folderIdFor = { null },
             clock = clock,
         )

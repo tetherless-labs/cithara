@@ -82,12 +82,23 @@ class ArtistTopSongsOverloadTest {
     @Test
     fun anAnswerWithoutSongsPostsAnEmptyListAndIsNotFailed() {
         val seen = mutableListOf<Boolean>()
-        val live = withTopSongsAnswer(answer()) {
+        val live = withTopSongsAnswer(answer { topSongs = TopSongs() }) {
             ArtistRepository().getTopSongs("r1", "Artist", 20, Consumer { seen += it })
         }
 
         assertEquals(emptyList<String>(), ids(live.value))
         assertEquals(listOf(false), seen)
+    }
+
+    @Test
+    fun anAnswerWithoutTheTopSongsContainerPostsNothingAndIsFailed() {
+        val seen = mutableListOf<Boolean>()
+        val live = withTopSongsAnswer(answer()) {
+            ArtistRepository().getTopSongs("r1", "Artist", 20, Consumer { seen += it })
+        }
+
+        assertNull("no value: a caller keeps the list it has", live.value)
+        assertEquals(listOf(true), seen)
     }
 
     @Test
@@ -103,7 +114,7 @@ class ArtistTopSongsOverloadTest {
         }
     }
 
-    // ---- a server without the operation answered: with no songs, not a failure
+    // ---- a server without the operation gave no list: a failure when reporting, an empty list on the plain call
 
     private fun notSupported(): List<Call<ApiResponse>> = listOf(
         FakeCall(Response.error(501, "Not Implemented".toResponseBody("text/plain".toMediaType()))),
@@ -111,15 +122,17 @@ class ArtistTopSongsOverloadTest {
     )
 
     @Test
-    fun aServerWithoutTopSongsAnsweredWithNoneAndIsNotFailed() {
-        notSupported().forEach { call ->
+    fun aServerWithoutTopSongsIsAFailureAndPostsNothing() {
+        val gone = FakeCall(Response.error<ApiResponse>(410, "".toResponseBody("text/plain".toMediaType())))
+        val worded = answer(ResponseStatus.FAILED) { error = com.gesaracino.cithara.subsonic.models.Error().apply { code = 0; message = "Not implemented" } }
+        (notSupported() + gone + worded).forEach { call ->
             val seen = mutableListOf<Boolean>()
             val live = withTopSongsAnswer(call) {
                 ArtistRepository().getTopSongs("r1", "Artist", 20, Consumer { seen += it })
             }
 
-            assertEquals("an empty list: the section says No content", emptyList<String>(), ids(live.value))
-            assertEquals(listOf(false), seen)
+            assertNull("no value: a caller keeps the list it has", live.value)
+            assertEquals(listOf(true), seen)
         }
     }
 

@@ -42,14 +42,19 @@ import kotlinx.coroutines.withContext
  * - Scan status is an optimisation: a failing `getScanStatus` never blocks a sync (D-9), except
  *   for an AUTH failure (error 40 to 44), which ends the sync. Any other failure, error 50
  *   included, means "no change token".
- * - An empty page ends the pass, whether the server sent `"albumList2":{}` or no `albumList2` at
- *   all (the data source reads both as an empty list). An empty first page of a complete pass
- *   therefore sweeps the whole catalogue, as it does for a truly empty library.
+ * - A scan seen around the pass prevents the sweep: with a change token, one that runs after the
+ *   pages or moved the token; without one, one that was running at the start.
+ * - Only an empty page ends the pass, and the next page starts after the entries received (see
+ *   [AlbumPages]). An empty first page of a complete pass therefore sweeps the whole catalogue, as
+ *   it does for a truly empty library. An answer without a usable list is not an empty page: the
+ *   data source reports it as a failure, and nothing is swept.
+ * - A page with nothing new fails the pass. Pages that overlap are written, but nothing is swept
+ *   and no success is recorded.
  *
  * Runs single-flight per (server, [SyncResource.ALBUM_CATALOGUE], folder scope) through
  * [coordinator]. Logs contain codes, counts and durations only.
  *
- * @param pageSize albums requested per page; a page shorter than this (or empty) ends the pass
+ * @param pageSize albums asked for per page; a server may return fewer
  */
 class AlbumCatalogueSynchronizer(
     private val albumDao: LibraryAlbumDao,
@@ -122,13 +127,17 @@ class AlbumCatalogueSynchronizer(
 
         // Step 6: page loop. Rows are only added and updated here.
         val generation = stateStore.beginAttempt(key)
-        var offset = 0
-        var total = 0
+        val pages = AlbumPages()
+        var requests = 0
         while (true) {
+            val offset = pages.offset
             val page = when (val result = remote.getAlbumListPage(ORDER, pageSize, offset, folderId)) {
                 is RemoteResult.Failure -> return fail(key, result.error)
                 is RemoteResult.Success -> result.value
             }
+            requests++
+            if (page.isEmpty()) break
+            pages.accept(page) ?: return fail(key, RemoteError.Malformed) // no progress
             val now = clock()
             val albums = ArrayList<LibraryAlbumEntity>(page.size)
             val entries = ArrayList<LibraryAlbumListEntryEntity>(page.size)
@@ -146,10 +155,7 @@ class AlbumCatalogueSynchronizer(
                 // ratingVersion precedes every request of the pass, so a rating confirmed meanwhile is kept.
                 userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
             }
-            total += page.size
-            if (page.size < pageSize) break
             currentCoroutineContext().ensureActive()
-            offset += pageSize
         }
 
         // Step 7: scan guard. A scan that started or finished during the pass may have shown us
@@ -160,7 +166,11 @@ class AlbumCatalogueSynchronizer(
                 is RemoteResult.Success ->
                     if (after.value.isScanning || after.value.lastScan != token) return skipped("scan-in-progress")
             }
+        } else if (scanning) {
+            return skipped("scan-in-progress") // a first scan: no token yet, and the list may still be filling
         }
+        // A list that changed while it was read may have left an album out: keep what is saved.
+        if (pages.overlapped) return skipped("changed-while-reading")
 
         // Step 8: sweep and bookkeeping together.
         if (!serverExists(serverId)) return skipped("server-gone")
@@ -169,7 +179,7 @@ class AlbumCatalogueSynchronizer(
             albumDao.deleteOrphanAlbums(serverId)
             stateStore.markSuccess(key, fullPass = true, changeToken = token)
         }
-        Log.d(TAG, "catalogue synced: pages=${(offset / pageSize) + 1} albums=$total ms=${clock() - startedAt}")
+        Log.d(TAG, "catalogue synced: pages=$requests albums=${pages.offset} ms=${clock() - startedAt}")
         return SyncOutcome.Success
     }
 

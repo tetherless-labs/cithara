@@ -29,9 +29,9 @@ sealed interface MixStart {
  * - **Best of, offline:** the first [SAVED_COUNT] top songs the artist page saved for that artist,
  *   with no request; none saved says the offline sentence.
  * - **Best of, online:** the server's top songs (the reporting call, so a failure is known). When it
- *   fails, answers with none or has no such operation, the saved top songs play instead; with none
- *   saved the screen says why: a failure sentence (the offline one if the failure made the app
- *   offline), or "no top songs" for an answer with none.
+ *   fails (a server without the operation included) or answers with none, the saved top songs play
+ *   instead; with none saved the screen says why: a failure sentence (the offline one if the
+ *   failure made the app offline), or "no top songs" for an answer with none.
  * - **Discovery and Made for you:** offline, the offline sentence and no request. Online, the
  *   instant mix of the song (the reporting call): songs play, an answer with none says "no songs",
  *   a failure says the failure sentence (the offline one if it made the app offline).

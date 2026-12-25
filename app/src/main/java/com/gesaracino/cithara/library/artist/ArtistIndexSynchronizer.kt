@@ -7,10 +7,12 @@ import com.gesaracino.cithara.database.dao.ServerDao
 import com.gesaracino.cithara.database.library.dao.LibraryArtistDao
 import com.gesaracino.cithara.database.library.entity.LibraryArtistEntity
 import com.gesaracino.cithara.database.library.entity.LibraryArtistListEntryEntity
+import com.gesaracino.cithara.library.remote.ArtistIndex
 import com.gesaracino.cithara.library.remote.LibraryRemoteProvider
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.library.sync.Freshness
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -33,6 +35,11 @@ import kotlinx.coroutines.withContext
  * calls such as `ServerDao.getById` inside a suspending transaction). A server deleted after the
  * check is harmless: the purge cancels and joins this job before it deletes.
  *
+ * An index the app only inferred to be empty ([com.gesaracino.cithara.library.remote.ArtistIndex.emptinessInferred])
+ * clears the saved artists of the folder only if the server entry has not been edited or removed
+ * since the pass began: that transaction runs inside the server's change fence ([changes]), and
+ * outside it nothing is written.
+ *
  * The server's `lastModified` is the change token. When it equals the stored token and a recent
  * full pass exists, the artist tables are not touched at all.
  *
@@ -50,6 +57,7 @@ class ArtistIndexSynchronizer(
     private val coordinator: SyncCoordinator,
     private val remoteFactory: LibraryRemoteProvider,
     private val tx: TransactionRunner,
+    private val changes: ServerChangeCounter,
     private val folderIdFor: (serverId: String) -> String? = { Preferences.getActiveMusicFolderId(it) },
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -73,7 +81,6 @@ class ArtistIndexSynchronizer(
 
     private suspend fun runPass(key: SyncKey, folderId: String?, force: Boolean): SyncOutcome {
         val serverId = key.serverId
-        val listKey = listKey(key.scope)
         val state = stateStore.get(key)
         val startedAt = clock()
 
@@ -82,6 +89,7 @@ class ArtistIndexSynchronizer(
             if (policy.freshness(state, startedAt) == Freshness.FRESH) return skipped("fresh")
         }
 
+        val epoch = changes.current(serverId) // before the client exists: see commitIfCurrentSuspending below
         val remote = remoteFactory.forServer(serverId) ?: return skipped("no-server")
 
         val index = when (val result = remote.getArtistIndex(folderId)) {
@@ -102,6 +110,19 @@ class ArtistIndexSynchronizer(
             return SyncOutcome.Skipped("change-token")
         }
 
+        if (!index.emptinessInferred) return writeFullPass(key, index, token, startedAt)
+
+        var outcome: SyncOutcome = SyncOutcome.Skipped("server-changed")
+        if (!changes.commitIfCurrentSuspending(serverId, epoch) { outcome = writeFullPass(key, index, token, startedAt) }) {
+            return skipped("server-changed")
+        }
+        return outcome
+    }
+
+    /** Writes a full pass: the answer's artists, the sweep of the others and the success, in one transaction. */
+    private suspend fun writeFullPass(key: SyncKey, index: ArtistIndex, token: String?, startedAt: Long): SyncOutcome {
+        val serverId = key.serverId
+        val listKey = listKey(key.scope)
         val generation = stateStore.beginAttempt(key)
         val now = clock()
         val seen = HashSet<String>(index.artists.size * 2)

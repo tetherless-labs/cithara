@@ -11,6 +11,7 @@ import com.gesaracino.cithara.library.album.AlbumCatalogueSynchronizer
 import com.gesaracino.cithara.library.artist.ArtistIndexSynchronizer
 import com.gesaracino.cithara.library.starred.StarredSynchronizer
 import com.gesaracino.cithara.library.sync.RoomTransactionRunner
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -177,6 +178,7 @@ class LibraryRemoteContractTest(private val folder: String) {
         coordinator = SyncCoordinator(scope),
         remoteFactory = provider,
         tx = RoomTransactionRunner(db),
+        changes = ServerChangeCounter(),
         folderIdFor = { null },
         clock = { clock },
     )
@@ -220,7 +222,21 @@ class LibraryRemoteContractTest(private val folder: String) {
     private fun serve(fixture: Fixture): Fixture {
         register(fixture)
         fixtures.select(fixture.metadata.operation, fixture.metadata.scenario)
+        if (fixture.metadata.operation == Op.ALBUMS.operation) pageAlbums(fixture)
         return fixture
+    }
+
+    /**
+     * A list with albums is a catalogue of one page: itself at offset 0 and an empty list past its
+     * end. Any other answer is the same at every offset.
+     */
+    private fun pageAlbums(list: Fixture) {
+        pager.scenarioByOffset.clear()
+        val albums = runCatching { albumsOf(list) }.getOrDefault(emptyList())
+        if (albums.isEmpty()) return
+        val end = emptyAlbumListFor(list).also(::register)
+        pager.scenarioByOffset[0] = list.metadata.scenario
+        pager.scenarioByOffset[albums.size] = end.metadata.scenario
     }
 
     private fun register(fixture: Fixture) {
@@ -272,6 +288,18 @@ class LibraryRemoteContractTest(private val folder: String) {
     private fun noWrapperAnswer(base: Fixture, scenario: String = "no-wrapper") =
         derive(base, scenario, "An ok answer that lacks the payload wrapper.") { keepEnvelope() }
 
+    /** An answer of `getAlbumList2` built from [base] of any operation, so that a folder without one has it too. */
+    private fun albumListFor(base: Fixture, scenario: String, expected: String, edit: JsonObject.() -> Unit): Fixture {
+        val derived = derive(base, scenario, expected, edit = edit)
+        return derived.copy(metadata = derived.metadata.copy(operation = Op.ALBUMS.operation))
+    }
+
+    private fun emptyAlbumListFor(base: Fixture) =
+        albumListFor(base, "no-album", "albumList2 is an empty object.") { keepEnvelope(); add("albumList2", JsonObject()) }
+
+    private fun albumListError70For(base: Fixture) =
+        albumListFor(base, "album-list-70", "A failed album list with error code 70.") { failed(70) }
+
     private fun scanAnswer(base: Fixture, scenario: String, scanning: Boolean, lastScan: String?) =
         derive(base, scenario, "An idle or running scan with lastScan=$lastScan.") {
             val status = getAsJsonObject("scanStatus")
@@ -303,7 +331,7 @@ class LibraryRemoteContractTest(private val folder: String) {
     }
 
     /**
-     * Prepares one answer per page of [items] (cut at [pageSize], the last page shorter or empty),
+     * Prepares one answer per page of [items] (cut at [pageSize]) and the empty page past them,
      * named `<prefix>-<offset>`, and routes each `offset` to its page. Returns the offsets the pass
      * is expected to ask for.
      */
@@ -317,8 +345,8 @@ class LibraryRemoteContractTest(private val folder: String) {
             register(fixture)
             pager.scenarioByOffset[offset] = fixture.metadata.scenario
             offsets += offset
-            if (page.size < pageSize) break
-            offset += pageSize
+            if (page.isEmpty()) break
+            offset += page.size
         }
         return offsets
     }
@@ -414,11 +442,16 @@ class LibraryRemoteContractTest(private val folder: String) {
         val scanBase = baselineName(Op.SCAN.operation)?.let { serve(need(Op.SCAN)) }
         val token = scanBase?.let { payload(it).getAsJsonObject("scanStatus").text("lastScan") }
         val expected = albumsOf(list)
-        val pageSize = expected.size + 1 // one answer is the short page that ends the pass
+        val pageSize = expected.size + 1 // the server answers fewer than asked
+        val offsets = if (expected.isEmpty()) listOf("0") else listOf("0", "${expected.size}")
+        // A scan that runs and names no token (the specification's example): the pass sweeps nothing
+        // and is no success.
+        val scanRuns = token == null &&
+            scanBase?.let { payload(it).getAsJsonObject("scanStatus").get("scanning").asBoolean } == true
 
         val outcome = albumSync(pageSize).sync(SERVER_ID, force = false)
 
-        assertSuccess(SyncOutcome.Success, outcome, "the pass")
+        assertSuccess(if (scanRuns) SyncOutcome.Skipped("scan-in-progress") else SyncOutcome.Success, outcome, "the pass")
         assertEquals(expected.map { it.text("id") }, catalogueIds())
         val dao = db.libraryAlbumDao()
         for (json in expected) {
@@ -436,16 +469,19 @@ class LibraryRemoteContractTest(private val folder: String) {
         }
         assertEquals(expected.size, db.libraryAlbumDao().countEntries(SERVER_ID, AlbumCatalogueSynchronizer.listKey("all")))
         val state = store.get(albumKey)!!
-        assertEquals(clock, state.lastSuccessAt)
-        assertEquals(clock, state.lastFullPassAt)
+        val success = if (scanRuns) null else clock
+        assertEquals(success, state.lastSuccessAt)
+        assertEquals(success, state.lastFullPassAt)
         assertEquals(1L, state.generation)
         assertNull(state.lastError)
         assertEquals(token, state.changeToken)
 
         val requests = newRequests()
-        val expectedOperations = listOf(Op.SCAN.operation, Op.ALBUMS.operation) + if (token != null) listOf(Op.SCAN.operation) else emptyList()
+        val expectedOperations = listOf(Op.SCAN.operation) + offsets.map { Op.ALBUMS.operation } +
+            if (token != null) listOf(Op.SCAN.operation) else emptyList()
         assertEquals(expectedOperations, requests.operations())
-        val listRequest = requests.of(Op.ALBUMS).single()
+        assertEquals(offsets, requests.of(Op.ALBUMS).map { it.requestUrl!!.queryParameter("offset") })
+        val listRequest = requests.of(Op.ALBUMS).first()
         RequestAssertions.of(listRequest)
             .operation(Op.ALBUMS.operation)
             .onlyParameters("u", "v", "c", "f", "t", "s", "type", "size", "offset")
@@ -458,7 +494,7 @@ class LibraryRemoteContractTest(private val folder: String) {
 
     @Test
     @SpecRequirement("SUB-LIST-001", "SUB-RESP-003")
-    fun pagingReadsSeveralPagesAndTheShorterLastPageEndsThePass() = runBlocking<Unit> {
+    fun pagingReadsSeveralPagesUpToTheEmptyPageAfterAShorterOne() = runBlocking<Unit> {
         val base = need(Op.ALBUMS)
         val catalogue = catalogueOf(base, 5)
         val expectedOffsets = serveCatalogue(base, catalogue, pageSize = 2, prefix = "pass")
@@ -466,7 +502,7 @@ class LibraryRemoteContractTest(private val folder: String) {
         val outcome = albumSync(pageSize = 2).sync(SERVER_ID, force = false)
 
         assertSuccess(SyncOutcome.Success, outcome, "the pass")
-        assertEquals(listOf(0, 2, 4), expectedOffsets)
+        assertEquals(listOf(0, 2, 4, 5), expectedOffsets)
         val pages = newRequests().of(Op.ALBUMS)
         assertEquals(expectedOffsets, pages.map { it.requestUrl!!.queryParameter("offset")!!.toInt() })
         pages.forEach { RequestAssertions.of(it).parameter("size", "2").parameter("type", "alphabeticalByName") }
@@ -496,20 +532,21 @@ class LibraryRemoteContractTest(private val folder: String) {
 
     @Test
     @SpecRequirement("SUB-RESP-003")
-    fun anOkAnswerWithoutTheListEndsThePassAndEmptiesTheCatalogue() = runBlocking<Unit> {
+    fun anOkAnswerWithoutTheListFailsThePassAndKeepsTheCatalogue() = runBlocking<Unit> {
         val base = need(Op.ALBUMS)
         serve(base)
         albumSync(pageSize = albumsOf(base).size + 1).sync(SERVER_ID, force = true)
         assertEquals(albumsOf(base).map { it.text("id") }, catalogueIds())
+        val firstPassAt = clock
         advanceBeyondTheTtl()
         serve(noWrapperAnswer(base))
 
         val outcome = albumSync().sync(SERVER_ID, force = false)
 
-        assertSuccess(SyncOutcome.Success, outcome, "the pass over an answer without albumList2")
-        assertEquals(emptyList<String>(), catalogueIds())
-        assertNull(store.get(albumKey)!!.lastError)
-        assertEquals(clock, store.get(albumKey)!!.lastSuccessAt)
+        assertSuccess(SyncOutcome.Failed(RemoteError.Malformed), outcome, "the pass over an answer without albumList2")
+        assertEquals(albumsOf(base).map { it.text("id") }, catalogueIds())
+        assertEquals("MALFORMED", store.get(albumKey)!!.lastError)
+        assertEquals(firstPassAt, store.get(albumKey)!!.lastSuccessAt)
     }
 
     @Test
@@ -524,7 +561,7 @@ class LibraryRemoteContractTest(private val folder: String) {
         val firstPassAt = clock
         val stored = catalogueIds()
         assertEquals(TOKEN_1, store.get(albumKey)!!.changeToken)
-        assertEquals(listOf(Op.SCAN.operation, Op.ALBUMS.operation, Op.SCAN.operation), newRequests().operations())
+        assertEquals(listOf(Op.SCAN.operation, Op.ALBUMS.operation, Op.ALBUMS.operation, Op.SCAN.operation), newRequests().operations())
 
         // The list now answers something else, but the server says nothing changed: it is not asked.
         serve(albumListAnswer(list, "other-albums", albumsOf(list).take(1)))
@@ -558,7 +595,7 @@ class LibraryRemoteContractTest(private val folder: String) {
         val outcome = albumSync(size).sync(SERVER_ID, force = false)
 
         assertSuccess(SyncOutcome.Success, outcome, "the pass with a new token")
-        assertEquals(listOf(Op.SCAN.operation, Op.ALBUMS.operation, Op.SCAN.operation), newRequests().operations())
+        assertEquals(listOf(Op.SCAN.operation, Op.ALBUMS.operation, Op.ALBUMS.operation, Op.SCAN.operation), newRequests().operations())
         assertEquals(listOf(albumsOf(list).first().text("id")), catalogueIds())
         val state = store.get(albumKey)!!
         assertEquals(TOKEN_2, state.changeToken)
@@ -580,7 +617,7 @@ class LibraryRemoteContractTest(private val folder: String) {
             assertSuccess(SyncOutcome.Success, outcome, "the pass over scan answer ${answer.metadata.scenario}")
             assertEquals(albumsOf(list).map { it.text("id") }, catalogueIds())
             assertNull(store.get(albumKey)!!.changeToken)
-            assertEquals(listOf(Op.SCAN.operation, Op.ALBUMS.operation), newRequests().operations())
+            assertEquals(listOf(Op.SCAN.operation, Op.ALBUMS.operation, Op.ALBUMS.operation), newRequests().operations())
             advanceBeyondTheTtl()
         }
     }
@@ -794,7 +831,7 @@ class LibraryRemoteContractTest(private val folder: String) {
 
     @Test
     @SpecRequirement("SUB-ERR-001", "SUB-RESP-003")
-    fun error70OnGetArtistsIsAnEmptyIndexThatSweepsTheCache() = runBlocking<Unit> {
+    fun error70OnGetArtistsWithAnEmptyAlbumListSweepsTheCache() = runBlocking<Unit> {
         val base = need(Op.ARTISTS)
         assumeTrue("folder $folder: the baseline index has no artist", artistsOf(base).isNotEmpty())
         serve(base)
@@ -802,6 +839,7 @@ class LibraryRemoteContractTest(private val folder: String) {
         assertEquals(artistsOf(base).map { it.text("id") }, indexIds())
 
         serve(failedAnswer(base, 70))
+        serve(emptyAlbumListFor(base))
         advanceBeyondTheTtl()
         val outcome = artistSync().sync(SERVER_ID, force = false)
 
@@ -975,31 +1013,28 @@ class LibraryRemoteContractTest(private val folder: String) {
 
     @Test
     @SpecRequirement("SUB-ERR-001", "SUB-RESP-003")
-    fun error70IsAnEmptyIndexOnGetArtistsAndAFailureEverywhereElse() = forEachOperation { op, base ->
+    fun error70IsAFailureEverywhereAndAnEmptyIndexOnGetArtistsOnlyWithAnEmptyAlbumList() = forEachOperation { op, base ->
         serve(failedAnswer(base, 70))
+        if (op == Op.ARTISTS) serve(albumListError70For(base))
 
         val result = call(op)
 
+        assertEquals("${op.operation} in folder $folder", RemoteError.Subsonic(70), failureOf(result))
+        assertEquals("SUBSONIC_70", (failureOf(result)).code)
         if (op == Op.ARTISTS) {
-            assertEquals(RemoteResult.Success(ArtistIndex(emptyList(), null)), result)
-        } else {
-            assertEquals("${op.operation} in folder $folder", RemoteError.Subsonic(70), failureOf(result))
-            assertEquals("SUBSONIC_70", (failureOf(result)).code)
+            serve(emptyAlbumListFor(base))
+            assertEquals(RemoteResult.Success(ArtistIndex(emptyList(), null, emptinessInferred = true)), call(op))
         }
     }
 
     @Test
     @SpecRequirement("SUB-RESP-003", "SUB-RESP-002", "SUB-RESP-001")
-    fun anOkAnswerWithoutItsWrapperIsAnEmptyPageOrMalformedAsEachOperationDefines() = forEachOperation { op, base ->
+    fun anOkAnswerWithoutItsWrapperIsMalformedOnEveryOperation() = forEachOperation { op, base ->
         serve(noWrapperAnswer(base))
 
         val result = call(op)
 
-        when (op) {
-            Op.ALBUMS -> assertEquals("albumList2 missing", RemoteResult.Success(emptyList<Any>()), result)
-            Op.ARTISTS, Op.SCAN, Op.STARRED ->
-                assertEquals("${op.operation} wrapper missing in folder $folder", RemoteError.Malformed, failureOf(result))
-        }
+        assertEquals("${op.operation} wrapper missing in folder $folder", RemoteError.Malformed, failureOf(result))
     }
 
     @Test

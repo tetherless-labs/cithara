@@ -17,6 +17,7 @@ import com.gesaracino.cithara.library.album.fakeAlbum
 import com.gesaracino.cithara.library.album.toEntity
 import com.gesaracino.cithara.library.album.toSongEntity
 import com.gesaracino.cithara.library.sync.RoomTransactionRunner
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncPolicy
 import com.gesaracino.cithara.library.sync.SyncResource
@@ -97,6 +98,7 @@ class ArtistCachedSongsTest {
                 coordinator = coordinator,
                 remoteFactory = provider,
                 tx = RoomTransactionRunner(db),
+                changes = ServerChangeCounter(),
                 folderIdFor = { null },
                 clock = { 1_000_000L },
             ),

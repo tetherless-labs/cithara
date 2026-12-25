@@ -17,8 +17,8 @@ import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.model.InternetRadioStationCache;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation;
+import com.gesaracino.cithara.subsonic.models.InternetRadioStations;
 import com.gesaracino.cithara.subsonic.models.ResponseStatus;
-import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
 import com.gesaracino.cithara.library.radio.RadioCapabilities;
 import com.gesaracino.cithara.library.radio.RadioOutbox;
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidence;
@@ -35,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -50,8 +51,9 @@ import retrofit2.Response;
  * is skipped, and a change refused at save time, only when the server's reported API version predates the
  * operation or its documentation says it lacks it. An answer that is not a success (an error of any code, 404, 410,
  * 501, an authentication or permission refusal, a 5xx, no answer) is a failure of that one request: it is never
- * remembered as "not supported", so the next request is sent again. Only a success is remembered, for the one
- * operation. The list then falls back to the stations on the device, as any failed load does.
+ * remembered as "not supported", so the next request is sent again. Only a success (for the list, a usable
+ * one) is remembered, for the one operation. The list then falls back to the stations on the device, as any
+ * failed load does.
  *
  * <p>The automatic loads (opening the tab, a reconnect, a server change) skip the request while the list is known
  * not to be supported. A manual refresh ({@link #refreshInternetRadioStations}) always sends it; when it succeeds
@@ -61,8 +63,10 @@ import retrofit2.Response;
  * queued radio change only after a fresh read of the station list, so such a change could never be delivered. The
  * stations stored on the device ({@code source = 'local'}) need no server and are never affected.
  *
- * <p>SYNC-002: an ok answer without stations is the server's own empty list and empties its cache (see
- * {@link #getInternetRadioStations()}); the cache belongs to the server that was active; and where Ampache's
+ * <p>SYNC-002: an ok answer with an empty list ({@code {}} or {@code []} inside its container) is the server's
+ * own empty list and empties its cache; an ok answer that says nothing about the stations is a failed
+ * request (see {@link #getInternetRadioStations()}). The server is asked for the list, and a copy the HTTP cache
+ * answers by itself is not taken; the saved stations belong to the server that was active; and where Ampache's
  * rule ({@link ServerPolicies#AMPACHE_RADIO_STATION_NEEDS_HOMEPAGE_URL}) is active a create or an update
  * without a home page sends a single space, which that server stores as an empty one.
  */
@@ -208,24 +212,40 @@ public class RadioRepository {
         return c == null ? CapabilityState.UNKNOWN : c.state(operation);
     }
 
-    /** Hands the server's answer to the capabilities (only a success is stored) and returns what the answer proves. */
-    private AnswerEvidence record(String operation, Response<ApiResponse> response) {
+    /**
+     * The stations of a list answer that may replace the saved ones, or null when it says nothing
+     * about them: not a live ok answer, no container, the list sent as {@code null}, or a station
+     * without an id. An empty list is the server's own. Only a usable list is remembered as
+     * supported.
+     */
+    @Nullable
+    private List<InternetRadioStation> usableStations(Response<ApiResponse> response) {
         AnswerEvidence evidence = AnswerEvidenceClassifier.INSTANCE.classify(response);
+        if (!(evidence instanceof AnswerEvidence.Ok)) return null;
+        InternetRadioStations container = response.body().getSubsonicResponse().getInternetRadioStations();
+        if (container == null || container.sentAsNull("internetRadioStation")) return null;
+        List<InternetRadioStation> stations = new ArrayList<>();
+        if (container.getInternetRadioStations() != null) stations.addAll(container.getInternetRadioStations());
+        for (InternetRadioStation station : stations) {
+            if (station == null || station.getId() == null || station.getId().trim().isEmpty()) return null;
+        }
         OperationCapabilities c = capabilities();
-        if (c != null) c.record(operation, evidence);
-        return evidence;
+        if (c != null) c.record(OP_GET_INTERNET_RADIO_STATIONS, evidence);
+        return stations;
     }
 
     /**
      * The stations of the active server, then the ones stored on the device, by name.
      *
-     * What each answer does to the cache of this server (SYNC-002, F-24; the stations stored on the device are
-     * never touched):
+     * While the device has a network the server is always asked. Without one nothing is sent, and a list the HTTP
+     * cache answers is a failed request like any other. What each answer does to the cache of this server
+     * (SYNC-002, F-24; the stations stored on the device are never touched):
      * - an ok answer with stations: the server's cached stations are replaced by them;
-     * - an ok answer without any (the list absent, its array absent or empty: Navidrome, Gonic and Ampache omit
-     *   them when the server has none): the server has none, the cached ones are removed and the tab is empty;
-     * - anything else (no network, an HTTP error, an answer that is not ok, a list known not to be supported): the
-     *   cache is kept and shown as it is, so the tab works offline.
+     * - an ok answer whose container holds none ({@code {}} or an empty list): the server has none, the cached
+     *   ones are removed and the tab is empty;
+     * - anything else (no network, an HTTP error, an answer that is not ok, an ok answer without the container,
+     *   with the list sent as {@code null} or with a station without an id, a list known not to be supported):
+     *   the cache is kept and shown as it is, so the tab works offline.
      *
      * The cache is kept per server: only the partition of the server that was active when the request was made is
      * read and replaced. Rows cached before schema 30 ({@code server_id = ''}, source subsonic) belong to no known
@@ -252,20 +272,15 @@ public class RadioRepository {
 
         App.getSubsonicClientInstance(false)
                 .getInternetRadioClient()
-                .getInternetRadioStations()
+                .getInternetRadioStationsForDisplay()
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (changes.current(serverId) != count) return;
-                        final AnswerEvidence[] evidence = new AnswerEvidence[1];
-                        if (!changes.deliverIfCurrent(serverId, count, () -> evidence[0] = record(OP_GET_INTERNET_RADIO_STATIONS, response))) return;
-                        if (evidence[0] instanceof AnswerEvidence.Ok) {
-                            SubsonicResponse answer = response.body().getSubsonicResponse();
-                            // An ok answer is the server's whole list: no list means no station.
-                            List<InternetRadioStation> stations = new ArrayList<>();
-                            if (answer.getInternetRadioStations() != null && answer.getInternetRadioStations().getInternetRadioStations() != null) {
-                                stations.addAll(answer.getInternetRadioStations().getInternetRadioStations());
-                            }
+                        final AtomicReference<List<InternetRadioStation>> usable = new AtomicReference<>();
+                        if (!changes.deliverIfCurrent(serverId, count, () -> usable.set(usableStations(response)))) return;
+                        List<InternetRadioStation> stations = usable.get();
+                        if (stations != null) {
                             dropBlankHomePages(stations);
                             cacheAndMerge(radioStation, serverId, stations, count, rev, retried ? null : () -> loadInto(radioStation, true));
                         } else {
@@ -286,8 +301,8 @@ public class RadioRepository {
      * exactly as the old signature treats it (SYNC-002). Nothing is returned through a {@code LiveData}: the
      * answer and the outcome come back on the main thread, one outcome per call, after the call returned.
      * <ul>
-     *   <li>A failed call (no network, an HTTP error, a status other than ok) changes nothing, delivers nothing
-     *       and reports {@code true}.</li>
+     *   <li>A failed call (no network, an HTTP error, a status other than ok, or an ok answer that says nothing
+     *       about the stations, as above) changes nothing, delivers nothing and reports {@code true}.</li>
      *   <li>An ok answer replaces the cached stations of the server, delivers them with the stations of the
      *       device by name (an empty list when there are none) and reports {@code false}.</li>
      *   <li>A list that is known not to be supported (the API version or the documentation of the server) is
@@ -307,7 +322,7 @@ public class RadioRepository {
 
     /**
      * The manual refresh (pull, long press): as {@link #getInternetRadioStations(Consumer, Consumer)}, but the
-     * request is always sent, even for a list that is known not to be supported. An ok answer is remembered as
+     * request is always sent, even for a list that is known not to be supported. A usable list is remembered as
      * supported and makes the waiting radio changes of the server that were backed off due at once; any failure
      * changes no capability.
      */
@@ -332,7 +347,7 @@ public class RadioRepository {
 
         App.getSubsonicClientInstance(false)
                 .getInternetRadioClient()
-                .getInternetRadioStations()
+                .getInternetRadioStationsForDisplay()
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
@@ -340,23 +355,18 @@ public class RadioRepository {
                             postToMain(() -> onOutcome.accept(true));
                             return;
                         }
-                        final AnswerEvidence[] evidence = new AnswerEvidence[1];
+                        final AtomicReference<List<InternetRadioStation>> usable = new AtomicReference<>();
                         if (!changes.deliverIfCurrent(serverId, count, () -> {
-                            evidence[0] = record(OP_GET_INTERNET_RADIO_STATIONS, response);
-                            if (manual && evidence[0] instanceof AnswerEvidence.Ok) releaseRadioRetries(serverId);
+                            usable.set(usableStations(response));
+                            if (manual && usable.get() != null) releaseRadioRetries(serverId);
                         })) {
                             postToMain(() -> onOutcome.accept(true));
                             return;
                         }
-                        if (!(evidence[0] instanceof AnswerEvidence.Ok)) {
+                        List<InternetRadioStation> stations = usable.get();
+                        if (stations == null) {
                             postToMain(() -> onOutcome.accept(true));
                         } else {
-                            SubsonicResponse answer = response.body().getSubsonicResponse();
-                            // An ok answer is the server's whole list: no list means no station.
-                            List<InternetRadioStation> stations = new ArrayList<>();
-                            if (answer.getInternetRadioStations() != null && answer.getInternetRadioStations().getInternetRadioStations() != null) {
-                                stations.addAll(answer.getInternetRadioStations().getInternetRadioStations());
-                            }
                             dropBlankHomePages(stations);
                             cacheAndMerge(serverId, stations, count, rev, retried ? null : () -> load(manual, onAnswered, onOutcome, true),
                                     merged -> deliver(serverId, merged, count, onAnswered, onOutcome), () -> postToMain(() -> onOutcome.accept(true)));

@@ -40,6 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 
 /**
  * S12 at graph level: the foreground (`AlbumLibraryRepository.refreshCatalogue`) and the
@@ -121,6 +122,7 @@ class ForegroundAndBackgroundSyncTest {
             coordinator = coordinator,
             remoteFactory = provider,
             tx = tx,
+            changes = ServerChangeCounter(),
             folderIdFor = { null },
             clock = { clock },
         )
@@ -198,7 +200,7 @@ class ForegroundAndBackgroundSyncTest {
     @Test
     fun aForegroundRefreshAndABackgroundRunAtTheSameTimeMakeOneRemotePass() = runBlocking {
         val gate = Gate()
-        val (fake, gated) = gatedServer(listOf("a1", "a2", "a3"), "A", gate) // pages: [a1 a2] [a3]
+        val (fake, gated) = gatedServer(listOf("a1", "a2", "a3"), "A", gate) // pages: [a1 a2] [a3] []
         val provider = FakeRemoteProvider(mapOf(serverA to gated))
         val s = synchronizers(provider)
         val repo = repository(provider, s, serverA)
@@ -220,7 +222,7 @@ class ForegroundAndBackgroundSyncTest {
 
         assertEquals(SyncOutcome.Success, foreground.await())
         assertEquals(LibrarySyncRunner.RunResult.SUCCESS, background.await())
-        assertEquals("one remote pass: pages 0 and 2 only", listOf(0, 2), fake.offsets.toList())
+        assertEquals("one remote pass: pages 0 and 2 and the empty one past them", listOf(0, 2, 3), fake.offsets.toList())
         assertEquals("one attempt began", 1L, store.get(catalogueKey(serverA))!!.generation)
         assertEquals(listOf("A album a1", "A album a2", "A album a3"), albumNames(serverA))
         assertEquals(3, db.countRows("library_album", serverA))
@@ -252,8 +254,8 @@ class ForegroundAndBackgroundSyncTest {
 
         assertEquals(SyncOutcome.Success, syncA.await())
         assertEquals(SyncOutcome.Success, syncB.await())
-        assertEquals(listOf(0, 2), fakeA.offsets.toList())
-        assertEquals(listOf(0, 2, 4), fakeB.offsets.toList())
+        assertEquals(listOf(0, 2, 3), fakeA.offsets.toList())
+        assertEquals(listOf(0, 2, 4, 5), fakeB.offsets.toList())
         assertEquals(listOf("A album a1", "A album a2", "A album a3"), albumNames(serverA))
         assertEquals(listOf("B album a1", "B album a2", "B album a3", "B album a4", "B album a5"), albumNames(serverB))
         assertEquals(3, db.countRows("library_album", serverA))

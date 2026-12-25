@@ -17,6 +17,14 @@ public interface InternetRadioService {
     @GET("getInternetRadioStations")
     Call<ApiResponse> getInternetRadioStationsFresh(@QueryMap Map<String, String> params);
 
+    /**
+     * The Radio tab's list: online it always asks the server. Without a network the offline interceptor turns it
+     * into only-if-cached, so nothing is sent, and what the HTTP cache answers is CacheOnly, a failure for the tab.
+     */
+    @retrofit2.http.Headers("Cache-Control: no-cache")
+    @GET("getInternetRadioStations")
+    Call<ApiResponse> getInternetRadioStationsForDisplay(@QueryMap Map<String, String> params);
+
     @GET("createInternetRadioStation")
     Call<ApiResponse> createInternetRadioStation(@QueryMap Map<String, String> params, @Query("streamUrl") String streamUrl, @Query("name") String name, @Query("homepageUrl") String homepageUrl);
 

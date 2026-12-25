@@ -8,6 +8,7 @@ import com.gesaracino.cithara.library.artist.*
 import com.gesaracino.cithara.library.fakes.*
 import com.gesaracino.cithara.library.starred.StarredRepository
 import com.gesaracino.cithara.library.starred.StarredSynchronizer
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Favorite
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.testutil.MainDispatcherRule
@@ -75,7 +76,7 @@ class ServerReplacementRepositoriesTest {
                 folderIdFor = { null }, dispatchers = dispatchers, clock = clock)
             val listSync = AlbumListSynchronizer(albums, serverDao, stateStore, policy, coordinator, provider, tx,
                 folderIdFor = { null }, dispatchers = dispatchers, clock = clock)
-            val indexSync = ArtistIndexSynchronizer(artists, serverDao, stateStore, policy, coordinator, provider, tx,
+            val indexSync = ArtistIndexSynchronizer(artists, serverDao, stateStore, policy, coordinator, provider, tx, ServerChangeCounter(),
                 folderIdFor = { null }, dispatchers = dispatchers, clock = clock)
             val starredSync = StarredSynchronizer(albums, artists, songs, EmptyFavorites(), serverDao, stateStore, policy,
                 coordinator, provider, tx, dispatchers = dispatchers, clock = clock)

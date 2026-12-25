@@ -404,7 +404,7 @@ public class ArtistPageViewModel extends AndroidViewModel {
     /**
      * About: what the section shows, by {@link SectionAvailability}. Its data is one item (the
      * biography) or none, from the {@link #getArtistInfo} of the shown artist; the outcome is that
-     * call's. A server that has no such operation answered with nothing ("No content").
+     * call's. A server that has no such operation gave no answer: a failure, and a saved copy stays.
      */
     public LiveData<SectionState> getBiographyState() {
         getArtistInfo(artist.getId());
@@ -430,8 +430,8 @@ public class ArtistPageViewModel extends AndroidViewModel {
 
     /**
      * The top songs. No value until the saved copy (if there is one) or the server's answer: a
-     * failed call posts nothing, and an artist with no top songs (or a server without the
-     * operation) gets an empty list, so "not answered" and "answered with nothing" differ, see
+     * failed call (a server without the operation included) posts nothing, and an artist with no
+     * top songs gets an empty list, so "not answered" and "answered with nothing" differ, see
      * {@link #getTopSongsState()}. The answer replaces the saved copy and is saved; a copy that
      * arrives after the answer, or after the page moved on, is dropped. Asks the server on each call.
      */

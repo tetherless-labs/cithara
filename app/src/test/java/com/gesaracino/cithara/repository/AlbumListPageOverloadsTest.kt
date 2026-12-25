@@ -29,8 +29,9 @@ import java.util.function.Consumer
 
 /**
  * The call behind the album list page's lists (AOS-10): `getAlbums` of Home's three lists, asked
- * for 500 albums, in reporting mode. A failed call posts nothing and reports true, an answer posts
- * its list (empty if none) and reports false, and a server without the operation answered with no
+ * for 500 albums, in reporting mode. A failed call (an ok answer without its list container
+ * included) posts nothing and reports true, an answer posts its list (empty if none) and reports
+ * false, and a server without the operation answered with no
  * albums. The old signature keeps its behaviour. The retrofit client is mocked behind `App` (static
  * mock) and [FakeCall] answers synchronously.
  */
@@ -99,12 +100,19 @@ class AlbumListPageOverloadsTest {
     }
 
     @Test
-    fun anOkAnswerWithNoListAtAllIsAnAnswerWithNoAlbums() {
+    fun anOkAnswerWithNoListContainerIsAFailureAndAnEmptyContainerHasNoAlbums() {
         val seen = outcomes()
-        val live = withList("frequent", answer()) { AlbumRepository().getAlbums("frequent", 500, null, null, seen.sink()) }
+        val missing = withList("frequent", answer()) { AlbumRepository().getAlbums("frequent", 500, null, null, seen.sink()) }
 
+        assertEquals(listOf(true), seen)
+        assertNull(missing.value)
+
+        seen.clear()
+        val empty = withList("frequent", answer { albumList2 = AlbumList2() }) {
+            AlbumRepository().getAlbums("frequent", 500, null, null, seen.sink())
+        }
         assertEquals(listOf(false), seen)
-        assertEquals(emptyList<AlbumID3>(), live.value)
+        assertEquals(emptyList<AlbumID3>(), empty.value)
     }
 
     @Test

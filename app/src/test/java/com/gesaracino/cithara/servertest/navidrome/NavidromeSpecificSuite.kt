@@ -4,6 +4,7 @@ package com.gesaracino.cithara.servertest.navidrome
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
+import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.servers.AccountRole
@@ -37,7 +38,6 @@ import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -530,22 +530,33 @@ class NavidromeSpecificSuite {
     }
 
     /**
-     * F-21, SUB-RESP-003, LIB-007: the library sync reads error 70 on `getArtists` as an empty library, not as a failed
-     * refresh: `LibraryRemoteDataSource.getArtistIndex` answers an empty index with no change token. Error 70 stays an error
-     * on every other request (`getArtist` of an unknown id).
+     * F-21, SUB-RESP-003, LIB-007: error 70 on `getArtists` alone does not empty the saved index, because Navidrome
+     * answers it for a library that does not exist as well as for one with no artists. `LibraryRemoteDataSource.getArtistIndex`
+     * asks the scan status and then the album list of the same library, and only an explicitly empty list makes it an
+     * empty index; for a library the server does not have, the answer stays error 70. Error 70 also stays an error on
+     * every other request (`getArtist` of an unknown id).
      */
     @Test
     @SpecRequirement("SUB-RESP-003")
-    fun theLibrarySyncReadsError70OnGetArtistsAsAnEmptyLibrary() {
+    fun theLibrarySyncKeepsItsArtistsForAnUnknownLibrary() {
         val client = live.client(account())
         val source = LibraryRemoteDataSource(SubsonicLibraryApi(client))
 
-        scenario("getArtists", "empty-library-sync", "getArtists of a view with no artists: error 70, read as an empty index")
-        val index = remote(source) { it.getArtistIndex(missingLibrary) }
-        measure("library sync of a view with no artists: ${index.artists.size} artists, lastModified ${index.lastModified}")
-        assertTrue("the index of an empty view is not empty", index.artists.isEmpty())
-        assertNull("an empty view has a change token", index.lastModified)
-        RequestAssertions.of(live.takeRequests().single()).operation("getArtists").parameter("musicFolderId", missingLibrary)
+        scenario("getArtists", "unknown-library-sync", "getArtists of a library the server does not have: error 70, not read as an empty index")
+        val index = runBlocking { source.getArtistIndex(missingLibrary) }
+        measure("library sync of a library the server does not have: $index")
+        assertEquals("the index of an unknown library", RemoteResult.Failure(RemoteError.Subsonic(70)), index)
+        val requests = live.takeRequests()
+        assertEquals("the requests of the sync: ${requests.size}", 3, requests.size)
+        val (artists, status, albums) = requests
+        RequestAssertions.of(artists).operation("getArtists").parameter("musicFolderId", missingLibrary)
+        RequestAssertions.of(status).operation("getScanStatus")
+        RequestAssertions.of(albums).operation("getAlbumList2")
+            .parameter("type", "alphabeticalByName")
+            .parameter("size", "1")
+            .parameter("offset", "0")
+            .parameter("musicFolderId", missingLibrary)
+            .lacksParameters("fromYear", "toYear", "genre")
 
         scenario("getArtist", "unknown-artist", "error 70 for an artist that does not exist stays an error")
         val unknown = runBlocking { source.getArtist("it-i031-no-artist") }

@@ -76,6 +76,13 @@ class RadioSnapshotReaderTest {
         assertEquals(setOf(RadioCapabilities.LIST), profile().supportedOperations.keys)
     }
 
+    /** The read before a write takes a live answer only: nothing from the HTTP cache, and nothing kept in it. */
+    @Test fun theListIsAskedWithNoCacheAndNoStore() = runBlocking {
+        remote.enqueue(json(ok))
+        reader().read(serverId)
+        assertEquals("no-cache, no-store", remote.takeRequest().headers["Cache-Control"])
+    }
+
     @Test fun ampachesErrorZeroIsAServerProblemAndNothingIsStored() =
         assertRead(RadioRead.ServerProblem, json(ampacheError))
 

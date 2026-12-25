@@ -10,6 +10,7 @@ import com.gesaracino.cithara.subsonic.models.Bookmarks
 import com.gesaracino.cithara.subsonic.models.BookmarksDeserializer
 import com.gesaracino.cithara.subsonic.utils.CacheUtil
 import com.gesaracino.cithara.subsonic.utils.EmptyDateTypeAdapter
+import com.gesaracino.cithara.subsonic.utils.JsonMembersAdapterFactory
 import com.gesaracino.cithara.util.ClientCertManager
 import com.gesaracino.cithara.util.ServerHeaders
 import com.google.gson.GsonBuilder
@@ -29,6 +30,7 @@ class RetrofitClient(private val subsonic: Subsonic) {
         val gson = GsonBuilder()
             .registerTypeAdapter(Date::class.java, EmptyDateTypeAdapter())
             .registerTypeAdapter(Bookmarks::class.java, BookmarksDeserializer())
+            .registerTypeAdapterFactory(JsonMembersAdapterFactory())
             .setLenient()
             .create()
 

@@ -29,7 +29,8 @@ sealed interface RadioRead {
 /**
  * A cached list cannot prove that a new station was created. A failed answer is never read as "not supported":
  * only the documented API version or a documented server limit gives [RadioRead.Unsupported], and only a
- * successful answer is remembered.
+ * usable list ([RadioRead.Fresh]) is remembered. An ok answer without the list's container, or with the list
+ * sent as `null`, proves nothing about the stations ([RadioRead.ServerProblem]); `{}` is an empty list.
  */
 class RadioSnapshotReader(
     private val factory: LibraryRemoteDataSourceFactory,
@@ -44,14 +45,17 @@ class RadioSnapshotReader(
                 ?: return RadioRead.Unavailable
             val response = OutboxDelivery.started(server) { call.awaitResponse() } ?: return RadioRead.Unavailable
             val evidence = AnswerEvidenceClassifier.classify(response)
-            OutboxDelivery.recordIfCurrent(server) { operations.record(RadioCapabilities.LIST, evidence) }
-            when (evidence) {
+            val result = when (evidence) {
                 AnswerEvidence.Ok -> fresh(response)
                 is AnswerEvidence.Authentication -> RadioRead.Authentication
                 is AnswerEvidence.Authorization -> RadioRead.NotAuthorized
                 AnswerEvidence.CacheOnly, AnswerEvidence.Network -> RadioRead.Unavailable
                 else -> RadioRead.ServerProblem
             }
+            if (result is RadioRead.Fresh) {
+                OutboxDelivery.recordIfCurrent(server) { operations.record(RadioCapabilities.LIST, evidence) }
+            }
+            result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -66,8 +70,9 @@ class RadioSnapshotReader(
     // cannot be used is a problem of the server's answer.
     private fun fresh(response: retrofit2.Response<com.gesaracino.cithara.subsonic.base.ApiResponse>): RadioRead {
         if (response.raw().networkResponse == null || response.raw().cacheResponse != null) return RadioRead.Unavailable
-        val list = response.body()?.subsonicResponse?.internetRadioStations?.internetRadioStations.orEmpty()
-        val stations = list.map { item ->
+        val wrapper = response.body()?.subsonicResponse?.internetRadioStations
+        if (wrapper == null || wrapper.sentAsNull("internetRadioStation")) return RadioRead.ServerProblem
+        val stations = wrapper.internetRadioStations.orEmpty().map { item ->
             val id = item.id?.takeIf { it.isNotBlank() } ?: return RadioRead.ServerProblem
             val name = item.name?.takeIf { it.isNotBlank() } ?: return RadioRead.ServerProblem
             val stream = item.streamUrl?.takeIf { it.isNotBlank() } ?: return RadioRead.ServerProblem

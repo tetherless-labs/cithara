@@ -85,7 +85,7 @@ class StarPreservationTest {
     private fun catalogueSync(provider: FakeRemoteProvider) = AlbumCatalogueSynchronizer(db.libraryAlbumDao(), db.serverDao(), store, SyncPolicy(),
         coordinator(), provider, RoomTransactionRunner(db), folderIdFor = { null }, clock = { clock })
     private fun indexSync(provider: FakeRemoteProvider) = ArtistIndexSynchronizer(db.libraryArtistDao(), db.serverDao(), store, SyncPolicy(),
-        coordinator(), provider, RoomTransactionRunner(db), folderIdFor = { null }, clock = { clock })
+        coordinator(), provider, RoomTransactionRunner(db), ServerChangeCounter(), folderIdFor = { null }, clock = { clock })
 
     /** Holds the read of a list until released (a read that started before an acknowledgement). */
     private class Gated(val inner: LibraryApi) : LibraryApi by inner {

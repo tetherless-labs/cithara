@@ -53,6 +53,9 @@ class FakeLibrarySongDao : LibrarySongDao {
 
     override fun observePendingFavorites(serverId: String): Flow<List<PendingSongFavorite>> = version.map { emptyList() }
 
+    override suspend fun getAlbumTrackIds(serverId: String, albumId: String): List<String> =
+        songs.values.filter { it.serverId == serverId && it.albumId == albumId }.map { it.id }
+
     override suspend fun upsertSongs(songs: List<LibrarySongEntity>) {
         songs.forEach { this.songs[it.serverId to it.id] = it }
         written()

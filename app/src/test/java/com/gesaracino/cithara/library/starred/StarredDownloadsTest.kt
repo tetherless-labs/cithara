@@ -28,6 +28,7 @@ import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.okApiResponse
 import com.gesaracino.cithara.library.remote.successCall
 import com.gesaracino.cithara.library.starred.StarredDownloads.Mode
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncPolicy
 import com.gesaracino.cithara.library.sync.SyncResource
@@ -242,6 +243,7 @@ class StarredDownloadsTest {
                 coordinator = coordinator,
                 remoteFactory = provider,
                 tx = tx,
+                changes = ServerChangeCounter(),
                 folderIdFor = { null },
                 dispatchers = dispatchers,
                 clock = clock,

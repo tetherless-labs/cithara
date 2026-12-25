@@ -2,7 +2,10 @@ package com.gesaracino.cithara.subsonic.models
 
 import android.os.Parcelable
 import androidx.annotation.Keep
+import com.gesaracino.cithara.subsonic.utils.JsonMembers
+import com.gesaracino.cithara.subsonic.utils.JsonMembersAware
 import com.google.gson.annotations.SerializedName
+import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
 @Keep
@@ -12,4 +15,8 @@ class ArtistWithAlbumsID3(
     var albums: List<AlbumID3>? = null,
     @SerializedName("appearsOn")
     var appearsOn: List<AlbumID3>? = null,
-) : ArtistID3(), Parcelable
+) : ArtistID3(), Parcelable, JsonMembersAware {
+    @IgnoredOnParcel
+    @Transient
+    override var jsonMembers: JsonMembers? = null
+}

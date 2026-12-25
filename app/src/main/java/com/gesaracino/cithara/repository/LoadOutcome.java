@@ -7,8 +7,10 @@ import com.gesaracino.cithara.subsonic.models.ResponseStatus;
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier;
+import com.gesaracino.cithara.subsonic.utils.JsonMembersAware;
 
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import retrofit2.Response;
 
@@ -49,8 +51,8 @@ final class LoadOutcome {
 
     /**
      * Like {@link #isFailure}, except that a server that does not have the operation
-     * ({@link #isNotSupported}) answered with nothing: it is not a failure. For the artist page's
-     * Top songs and biography, which several servers do not provide.
+     * ({@link #isNotSupported}) answered with nothing: it is not a failure. Not for an answer that
+     * replaces a saved copy: see {@link #savable}.
      */
     static boolean isFailureUnlessNotSupported(@Nullable Response<ApiResponse> response, @Nullable Throwable failure) {
         return isFailure(response, failure) && !isNotSupported(response, failure);
@@ -76,6 +78,26 @@ final class LoadOutcome {
         return response != null
                 && response.raw().networkResponse() == null
                 && response.raw().cacheResponse() != null;
+    }
+
+    /**
+     * The container of an answer that may replace a saved copy (artist information, top songs, album
+     * notes), or null when it may not: only a live ok answer ({@link #isFailure} false and not
+     * {@link #isFromHttpCache}; a revalidated one is live) that holds the container says anything.
+     * An empty container is an answer with nothing. A missing route or "not supported" is not one,
+     * and neither is {@code listMember} sent as {@code null}.
+     *
+     * @param listMember the name of the list in the container, or null when it holds none
+     */
+    @Nullable
+    static <T> T savable(@Nullable Response<ApiResponse> response, Function<SubsonicResponse, T> container,
+                         @Nullable String listMember) {
+        if (isFailure(response, null) || isFromHttpCache(response)) return null;
+        T found = container.apply(response.body().getSubsonicResponse());
+        if (listMember != null && found instanceof JsonMembersAware && ((JsonMembersAware) found).sentAsNull(listMember)) {
+            return null;
+        }
+        return found;
     }
 
     /** Reports {@code failed} to {@code listener}, if there is one. */

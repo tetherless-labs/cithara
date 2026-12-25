@@ -156,7 +156,7 @@ class AlbumCatalogueSyncIntegrationTest {
         assertEquals(SyncOutcome.Success, outcome)
         assertEquals(1201, db.libraryAlbumDao().countEntries(serverA, listKey))
         assertEquals(1201, count("library_album", serverA))
-        assertEquals(listOf(0, 500, 1000), server.offsets)
+        assertEquals(listOf(0, 500, 1000, 1201), server.offsets)
         val state = storeA.get(key(serverA))!!
         assertEquals(clock, state.lastSuccessAt)
         assertEquals(clock, state.lastFullPassAt)

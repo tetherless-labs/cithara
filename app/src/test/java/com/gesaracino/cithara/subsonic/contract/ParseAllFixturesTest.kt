@@ -43,6 +43,7 @@ import com.gesaracino.cithara.subsonic.models.TopSongs
 import com.gesaracino.cithara.subsonic.models.VideoInfo
 import com.gesaracino.cithara.subsonic.models.Videos
 import com.gesaracino.cithara.subsonic.utils.EmptyDateTypeAdapter
+import com.gesaracino.cithara.subsonic.utils.JsonMembersAdapterFactory
 import com.gesaracino.cithara.testutil.subsonic.Fixture
 import com.gesaracino.cithara.testutil.subsonic.FixtureLoader
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
@@ -165,6 +166,7 @@ class ParseAllFixturesTest(private val path: String) {
         private val GSON: Gson = GsonBuilder()
             .registerTypeAdapter(Date::class.java, EmptyDateTypeAdapter())
             .registerTypeAdapter(Bookmarks::class.java, BookmarksDeserializer())
+            .registerTypeAdapterFactory(JsonMembersAdapterFactory())
             .setLenient()
             .create()
 

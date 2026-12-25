@@ -238,19 +238,21 @@ class AlbumLibraryRepository(
             lastErrorCode = errorCode,
         )
 
-    /** Pages the whole catalogue into memory, with the same termination rule as the synchronizer. Persists nothing. */
+    /**
+     * Pages the whole catalogue into memory, with the page rule of the synchronizer ([AlbumPages]);
+     * pages that overlap are not a failure here, each album is listed once. Persists nothing.
+     */
     private suspend fun fetchAllAlbums(folderId: String?): RemoteResult<List<AlbumID3>> {
         val remote = openSession() ?: return RemoteResult.Failure(RemoteError.Malformed)
         val albums = ArrayList<AlbumID3>()
-        var offset = 0
+        val pages = AlbumPages()
         while (true) {
-            val page = when (val result = remote.getAlbumListPage(ORDER, PAGE_SIZE, offset, folderId)) {
+            val page = when (val result = remote.getAlbumListPage(ORDER, PAGE_SIZE, pages.offset, folderId)) {
                 is RemoteResult.Failure -> return result
                 is RemoteResult.Success -> result.value
             }
-            page.filterTo(albums) { it.id != null }
-            if (page.size < PAGE_SIZE) break
-            offset += PAGE_SIZE
+            if (page.isEmpty()) break
+            albums += pages.accept(page) ?: return RemoteResult.Failure(RemoteError.Malformed)
         }
         Log.d(TAG, "catalogue: network-only albums=${albums.size}")
         return RemoteResult.Success(albums)
@@ -433,6 +435,8 @@ class AlbumLibraryRepository(
      *
      * - success: album, tracks and success state are written atomically
      * - Subsonic error 70: the album is deleted from the cache and flagged as removed (D-10)
+     * - fewer tracks than the answer's `songCount`, while a complete list is saved and one of its
+     *   tracks is missing: a failure, nothing is written
      * - any other failure: the failure is recorded, cached rows are kept
      */
     suspend fun refreshAlbum(albumId: String, force: Boolean): SyncOutcome {
@@ -467,6 +471,17 @@ class AlbumLibraryRepository(
                 // calls (ServerDao is a Java DAO) there. A server deleted after this check is
                 // harmless: the purge cancels and joins this job before it deletes.
                 if (!serverExists(serverId)) return albumSkipped("server-gone")
+                // Fewer tracks than the album's own count says the list is not whole: it proves no
+                // deletion, so a saved complete list that would lose a track stays as it is.
+                // Tracks are counted by id: a track listed twice is one track.
+                val trackIds = songEntities.mapTo(HashSet()) { it.id }
+                if (state?.lastSuccessAt != null && trackIds.size < (album.songCount ?: 0) &&
+                    !trackIds.containsAll(songDao.getAlbumTrackIds(serverId, albumId))
+                ) {
+                    stateStore.markFailure(key, RemoteError.Malformed)
+                    Log.d(TAG, "album sync failed: incomplete track list")
+                    return SyncOutcome.Failed(RemoteError.Malformed)
+                }
                 val committed = tx.run {
                     if (FavoriteMutationVersion.current(serverId) != favoriteVersion) return@run false
                     albumDao.upsertAlbums(listOf(albumEntity))

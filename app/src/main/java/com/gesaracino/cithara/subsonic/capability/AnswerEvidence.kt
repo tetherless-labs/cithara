@@ -21,7 +21,7 @@ sealed interface AnswerEvidence {
     /** A successful Subsonic answer: the operation ran. The only evidence that proves support. */
     data object Ok : AnswerEvidence
 
-    /** OkHttp's own answer to a request that could only be served from the cache. It says nothing about the server. */
+    /** An answer of the HTTP cache alone, or OkHttp's own to a request only the cache could serve. It says nothing about the server. */
     data object CacheOnly : AnswerEvidence
 
     /** HTTP 404, 410 or 501 with no Subsonic answer: a route is missing, which a proxy or a disabled feature can also mean. */
@@ -60,7 +60,8 @@ sealed interface AnswerEvidence {
  * "not supported" shapes and never reads an error message: the same status or code can mean
  * several things, and this class only reports which one it saw.
  *
- * - A Retrofit answer: OkHttp's synthetic only-if-cached miss is [AnswerEvidence.CacheOnly]. A
+ * - A Retrofit answer: one the HTTP cache served without the network, whatever its status, and
+ *   OkHttp's synthetic only-if-cached miss are [AnswerEvidence.CacheOnly]. A
  *   status that is not 2xx is read through at most [MAX_HEAD] bytes of its error body (not
  *   consumed): for 401 and 403 a body with error 50 is [AnswerEvidence.Authorization] and anything
  *   else (error 40 to 44, another code, error 0, no code, no body) is [AnswerEvidence.Authentication]:
@@ -81,7 +82,10 @@ object AnswerEvidenceClassifier {
 
     /** The evidence in a Retrofit answer. Reads at most [MAX_HEAD] bytes of the error body, without consuming it. */
     fun classify(response: Response<ApiResponse>): AnswerEvidence {
-        if (ApiOutcomeClassifier.isOfflineCacheMiss(response.raw())) return AnswerEvidence.CacheOnly
+        val raw = response.raw()
+        if (ApiOutcomeClassifier.isOfflineCacheMiss(raw) || (raw.cacheResponse != null && raw.networkResponse == null)) {
+            return AnswerEvidence.CacheOnly
+        }
 
         if (!response.isSuccessful) {
             val head = peekHead(response.errorBody())

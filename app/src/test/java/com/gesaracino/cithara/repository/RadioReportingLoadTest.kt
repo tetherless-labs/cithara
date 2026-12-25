@@ -337,7 +337,6 @@ class RadioReportingLoadTest {
     @Test
     fun anOkAnswerWithoutStationsEmptiesTheServersCacheAndDeliversTheDeviceStationsOnly() {
         for (answer in listOf<() -> Unit>(
-            { enqueueOk() },
             { enqueueOk(""","internetRadioStations":{}""") },
             { enqueueOk(""","internetRadioStations":{"internetRadioStation":[]}""") },
         )) {
@@ -358,7 +357,7 @@ class RadioReportingLoadTest {
     @Test
     fun anOkAnswerWithoutStationsAndWithoutDeviceStationsDeliversAnEmptyList() {
         cache(SERVER_A, "a1", "A one")
-        enqueueOk()
+        enqueueOk(""","internetRadioStations":{}""")
 
         val calls = load()
 
@@ -376,6 +375,7 @@ class RadioReportingLoadTest {
             "a failed status" to { enqueueFailed(40, "Wrong username or password") },
             "a status that is neither ok nor failed" to { enqueueJson("""{"subsonic-response":{"status":"unknown","version":"1.16.1"}}""") },
             "an answer without an envelope" to { enqueueJson("{}") },
+            "an ok answer without the list node" to { enqueueOk() },
             "no connection" to { offline = true },
         )
         for ((what, enqueue) in failures) {

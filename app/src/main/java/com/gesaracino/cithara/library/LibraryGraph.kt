@@ -322,6 +322,7 @@ object LibraryGraph {
             coordinator = syncCoordinator,
             remoteFactory = remoteFactory,
             tx = transactionRunner,
+            changes = serverChangeCounter,
         )
     }
     val starredSynchronizer: StarredSynchronizer by lazy {

@@ -39,8 +39,8 @@ import java.util.function.Consumer
 
 /**
  * The Radio tab's list requests, with nothing remembered about failures (AC-029.1, AC-029.5): every automatic load and
- * every pull asks the server once, however many requests failed before; offline nothing is sent and the stored list
- * shows with the stations of the device.
+ * every pull asks the server once, however many requests failed before; offline nothing is sent, the load fails
+ * and the saved stations show with the stations of the device.
  */
 @OptIn(ExperimentalOkHttpApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -172,25 +172,36 @@ class RadioListRequestsTest {
         assertEquals(listOf(listOf("Nr2")), calls.answers)
     }
 
-    /** Offline, a stored list and the stations of the device are shown and nothing is sent. */
+    /**
+     * Without a network nothing is sent, although the server here would answer. The saved stations and the
+     * stations of the device are shown from the saved rows; the list the HTTP cache still holds is not taken,
+     * and the load is a failed one.
+     */
     @Test
-    fun offlineAFreshStoredListAndTheLocalStationsAreStillShownAndNothingIsSent() {
+    fun offlineTheSavedStationsAndTheLocalOnesAreStillShownAndNothingIsSent() {
         connectivity(true)
         enqueueFresh(stationsJson("r1"), "\"v1\"")
         assertEquals(listOf(false), load().outcomes)
-        database.internetRadioStationDao().insert(InternetRadioStationCache(id = "l1", name = "Mine", streamUrl = "http://stream/l1", source = InternetRadioStationCache.SOURCE_LOCAL))
+        val dao = database.internetRadioStationDao()
+        dao.insert(InternetRadioStationCache(id = "l1", name = "Mine", streamUrl = "http://stream/l1", source = InternetRadioStationCache.SOURCE_LOCAL))
+        dao.insertFor(SERVER, InternetRadioStationCache(id = "r1", name = "Newer", streamUrl = "http://stream/r1"))
         connectivity(false)
+        repeat(3) { enqueueJson(stationsJson("leaked")) } // what a request that got through would be answered with
 
         val automatic = load()
         val pulled = load(manual = true)
+        val saved = CopyOnWriteArrayList<List<String>>()
+        radio.readSavedStations(Consumer { list -> saved += list.map { it.name.orEmpty() } })
+        waitFor("the saved stations") { saved.isNotEmpty() }
         val shown = radio.getInternetRadioStations()
         waitFor("the stations") { shown.value?.isNotEmpty() == true }
 
         assertEquals("offline: nothing sent", 1, mock.requestCount)
-        assertEquals(listOf(false), automatic.outcomes)
-        assertEquals(listOf(false), pulled.outcomes)
-        for (names in listOf(automatic.answers.single(), pulled.answers.single(), shown.value!!.map { it.name.orEmpty() })) {
-            assertTrue("the stored list and the local station: $names", names.containsAll(listOf("Nr1", "Mine")))
+        assertEquals(listOf(true), automatic.outcomes)
+        assertEquals(listOf(true), pulled.outcomes)
+        assertEquals("no stored answer is delivered", emptyList<List<String>>(), automatic.answers + pulled.answers)
+        for (names in listOf(saved.single(), shown.value!!.map { it.name.orEmpty() })) {
+            assertEquals("the saved list and the local station", listOf("Mine", "Newer"), names)
         }
     }
 

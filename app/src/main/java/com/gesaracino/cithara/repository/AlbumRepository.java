@@ -18,7 +18,9 @@ import com.gesaracino.cithara.library.starred.StarredState;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
 import com.gesaracino.cithara.subsonic.models.AlbumInfo;
+import com.gesaracino.cithara.subsonic.models.AlbumList2;
 import com.gesaracino.cithara.subsonic.models.Child;
+import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome;
 import com.gesaracino.cithara.util.Constants.SeedType;
 
@@ -82,7 +84,8 @@ public class AlbumRepository {
      *
      * @param onOutcome called once, on the main thread, when the call ends: true if it failed,
      *                  false if the server answered (also with no albums, and also a server
-     *                  that does not have the operation, which has no albums to give). May be null.
+     *                  that does not have the operation, which has no albums to give). An ok answer
+     *                  without a usable list is a failure. May be null.
      */
     public MutableLiveData<List<AlbumID3>> getAlbums(String type, int size, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome) {
         return loadAlbums(type, size, fromYear, toYear, onOutcome, true);
@@ -99,12 +102,11 @@ public class AlbumRepository {
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         // Reporting: a server without the operation answered with no albums.
                         boolean failed = reporting ? LoadOutcome.isFailureUnlessNotSupported(response, null) : LoadOutcome.isFailure(response, null);
-                        if (response.isSuccessful()
-                            && response.body() != null
-                            && response.body().getSubsonicResponse().getAlbumList2() != null
-                            && response.body().getSubsonicResponse().getAlbumList2().getAlbums() != null) {
-
-                            listLiveAlbums.setValue(response.body().getSubsonicResponse().getAlbumList2().getAlbums());
+                        List<AlbumID3> albums = usableAlbums(response);
+                        // An ok answer without a usable list says nothing about the albums.
+                        if (albums == null && !LoadOutcome.isFailure(response, null)) failed = true;
+                        if (albums != null) {
+                            listLiveAlbums.setValue(albums);
                         } else {
                             Log.e("AlbumRepository", "API Error on getAlbums. HTTP Code: " + response.code());
                             if (!reporting || !failed) {
@@ -123,6 +125,17 @@ public class AlbumRepository {
                 });
 
         return listLiveAlbums;
+    }
+
+    /**
+     * The albums of a getAlbumList2 answer, or null when it holds no usable list (see
+     * {@code AlbumList2.usableAlbums}). An answer of an empty list is an empty list, not null.
+     */
+    @Nullable
+    private static List<AlbumID3> usableAlbums(@NonNull Response<ApiResponse> response) {
+        if (!response.isSuccessful() || response.body() == null || response.body().getSubsonicResponse() == null) return null;
+        AlbumList2 list = response.body().getSubsonicResponse().getAlbumList2();
+        return list == null ? null : list.usableAlbums();
     }
 
     /**
@@ -399,13 +412,14 @@ public class AlbumRepository {
     }
 
     /**
-     * Reporting mode: like {@link #getAlbumInfo(String)}, except that a valid answer always posts
-     * (an empty {@link AlbumInfo} when the server sent none, or does not have the operation: that
-     * is an answer with nothing), a failed call posts nothing, and the outcome is reported.
+     * Reporting mode: like {@link #getAlbumInfo(String)}, except that only an answer that may
+     * replace the saved notes is posted ({@link LoadOutcome#savable}; an empty info is an answer
+     * with nothing), a failed call posts nothing, and the outcome is reported.
      *
      * @param onOutcome called once, on the main thread, after the info was posted: true if the call
-     *                  failed (transport, non-2xx other than "not supported", no body, no envelope,
-     *                  status other than ok), false if the server answered. May be null.
+     *                  failed (transport, non-2xx, "not supported" included, no body, no envelope,
+     *                  status other than ok, no info in the answer, or an answer of the HTTP cache
+     *                  alone), false if the server answered. May be null.
      */
     public MutableLiveData<AlbumInfo> getAlbumInfo(String id, @Nullable Consumer<Boolean> onOutcome) {
         return loadAlbumInfo(id, onOutcome, true);
@@ -420,18 +434,16 @@ public class AlbumRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        boolean failure = reporting && LoadOutcome.isFailureUnlessNotSupported(response, null);
-                        AlbumInfo info = response.isSuccessful() && response.body() != null
-                                && response.body().getSubsonicResponse() != null
-                                ? response.body().getSubsonicResponse().getAlbumInfo() : null;
-                        if (!failure) {
-                            if (info != null) {
-                                albumInfo.setValue(info);
-                            } else if (reporting) {
-                                albumInfo.setValue(new AlbumInfo()); // answered, with nothing
-                            }
+                        AlbumInfo info;
+                        if (reporting) {
+                            info = LoadOutcome.savable(response, SubsonicResponse::getAlbumInfo, null);
+                        } else {
+                            info = response.isSuccessful() && response.body() != null
+                                    && response.body().getSubsonicResponse() != null
+                                    ? response.body().getSubsonicResponse().getAlbumInfo() : null;
                         }
-                        LoadOutcome.report(onOutcome, failure);
+                        if (info != null) albumInfo.setValue(info);
+                        LoadOutcome.report(onOutcome, reporting && info == null);
                     }
 
                     @Override
@@ -480,8 +492,8 @@ public class AlbumRepository {
      *   catalogue arrives and replaces it.</li>
      * </ul>
      * The fallback is failed when either call failed (transport failure, non-2xx, status other than
-     * ok); it is not failed when the server answered both, even with no albums at all (then no
-     * decades are posted, as before). The outcome is reported once, when the load has ended; a
+     * ok, no usable album list); it is not failed when the server answered both, even with no albums
+     * at all (then no decades are posted, as before). The outcome is reported once, when the load has ended; a
      * catalogue that arrives after a failed fallback reports "not failed" once more.
      *
      * @param onOutcome called on the main thread, as described above. May be null.
@@ -558,10 +570,11 @@ public class AlbumRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse().getAlbumList2() != null && response.body().getSubsonicResponse().getAlbumList2().getAlbums() != null && !response.body().getSubsonicResponse().getAlbumList2().getAlbums().isEmpty()) {
-                            callback.onLoadYear(response.body().getSubsonicResponse().getAlbumList2().getAlbums().get(0).getYear());
+                        List<AlbumID3> albums = usableAlbums(response);
+                        if (albums != null && !albums.isEmpty()) {
+                            callback.onLoadYear(albums.get(0).getYear());
                         } else {
-                            finish.accept(LoadOutcome.isFailure(response, null));
+                            finish.accept(albums == null || LoadOutcome.isFailure(response, null));
                         }
                     }
 
@@ -580,14 +593,11 @@ public class AlbumRepository {
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse().getAlbumList2() != null && response.body().getSubsonicResponse().getAlbumList2().getAlbums() != null) {
-                            if (!response.body().getSubsonicResponse().getAlbumList2().getAlbums().isEmpty() && !response.body().getSubsonicResponse().getAlbumList2().getAlbums().isEmpty()) {
-                                callback.onLoadYear(response.body().getSubsonicResponse().getAlbumList2().getAlbums().get(0).getYear());
-                            } else {
-                                callback.onLoadYear(-1);
-                            }
+                        List<AlbumID3> albums = usableAlbums(response);
+                        if (albums != null) {
+                            callback.onLoadYear(albums.isEmpty() ? -1 : albums.get(0).getYear());
                         } else {
-                            finish.accept(LoadOutcome.isFailure(response, null));
+                            finish.accept(true);
                         }
                     }
 

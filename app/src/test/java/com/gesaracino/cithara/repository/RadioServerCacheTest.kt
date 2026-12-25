@@ -252,9 +252,8 @@ class RadioServerCacheTest {
 
     // ==== an empty ok answer is empty ====================================================================
 
-    /** Every way a server says "no station": the whole list node absent, the node without an array, an empty array. */
+    /** Every way a server says "no station": the list node without an array, an empty array. */
     private val emptyAnswers: Map<String, () -> Unit> = mapOf(
-        "the list node absent" to { enqueueOk() },
         "the node without an array" to { enqueueOk(""","internetRadioStations":{}""") },
         "an empty array" to { enqueueOk(""","internetRadioStations":{"internetRadioStation":[]}""") },
         "the recorded Navidrome answer" to { enqueueFixture("navidrome", "0.64.2", "getInternetRadioStations", "after-delete") },
@@ -310,6 +309,7 @@ class RadioServerCacheTest {
         "an operation the server does not have" to { enqueueFailed(0, "Not implemented") },
         "a status that is neither ok nor failed" to { enqueueJson("""{"subsonic-response":{"status":"unknown","version":"1.16.1"}}""") },
         "an answer without an envelope" to { enqueueJson("{}") },
+        "an ok answer without the list node" to { enqueueOk() },
         "no connection" to { disconnect() },
     )
 
@@ -444,7 +444,7 @@ class RadioServerCacheTest {
     @Test
     fun anEmptyAnswerAlsoDeletesTheRowsCachedBeforeSchema30() {
         cache("", "old1", "Old one")
-        enqueueOk()
+        enqueueOk(""","internetRadioStations":{}""")
 
         assertEquals(emptyList<String>(), load())
 

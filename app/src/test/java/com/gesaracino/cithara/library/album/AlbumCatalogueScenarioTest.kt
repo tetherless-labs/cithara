@@ -250,7 +250,7 @@ class AlbumCatalogueScenarioTest {
         assertFalse(done.isRefreshing)
         assertEquals(Freshness.FRESH, done.freshness)
         assertNotNull(done.lastSuccessAt)
-        assertEquals("one pass: pages 0 and 2", listOf(0, 2), h.api.albumListOffsets)
+        assertEquals("one pass: pages 0 and 2 and the empty one past them", listOf(0, 2, 3), h.api.albumListOffsets)
     }
 
     // ----------------------------------------------------------------------------------- S9
@@ -403,8 +403,8 @@ class AlbumCatalogueScenarioTest {
         assertEquals(Freshness.FRESH, states.last().freshness)
 
         // One sync, for the new scope, with the folder id.
-        assertEquals(listOf(0), h.api.albumListOffsets)
-        assertEquals(listOf<String?>("F1"), h.api.albumListFolders)
+        assertEquals(listOf(0, 3), h.api.albumListOffsets)
+        assertEquals(listOf<String?>("F1", "F1"), h.api.albumListFolders)
         val folderKey = SyncKey("A", SyncResource.ALBUM_CATALOGUE, SyncScopes.folder("F1"))
         assertNotNull(h.store.get(folderKey)!!.lastSuccessAt)
 

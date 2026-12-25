@@ -87,10 +87,10 @@ class LibraryRemoteDataSourceTest {
     }
 
     @Test
-    fun byYearWithoutTheWrapperIsAnEmptyListAndAFailureIsClassified() = runTest {
+    fun byYearWithoutTheWrapperIsMalformedAndAFailureIsClassified() = runTest {
         assertEquals(
-            RemoteResult.Success(emptyList<AlbumID3>()),
-            LibraryRemoteDataSource(FakeLibraryApi(successCall(okApiResponse { }))).getAlbumListByYear(2026, 2026, 500, null),
+            RemoteError.Malformed,
+            failureOf(LibraryRemoteDataSource(FakeLibraryApi(successCall(okApiResponse { }))).getAlbumListByYear(2026, 2026, 500, null)),
         )
         assertEquals(
             RemoteError.Network,
@@ -106,15 +106,17 @@ class LibraryRemoteDataSourceTest {
     }
 
     @Test
-    fun missingAlbumList2IsAnEmptyPage() = runTest {
-        assertEquals(RemoteResult.Success(emptyList<AlbumID3>()), page(successCall(okApiResponse())))
+    fun missingAlbumList2IsMalformed() = runTest {
+        assertEquals(RemoteError.Malformed, failureOf(page(successCall(okApiResponse()))))
     }
 
     @Test
-    fun error70OnGetArtistsIsAnEmptyIndexWithoutToken() = runTest {
+    fun error70OnGetArtistsAloneStaysAFailure() = runTest {
+        // The same failed answer for the scan status and the album list: nothing shows that the folder is empty.
+        // The cases with a second answer are in LibraryEmptyIndexEvidenceTest.
         val result = index(successCall(failedApiResponse(70)))
 
-        assertEquals(RemoteResult.Success(ArtistIndex(emptyList(), null)), result)
+        assertEquals(RemoteError.Subsonic(70), failureOf(result))
     }
 
     @Test

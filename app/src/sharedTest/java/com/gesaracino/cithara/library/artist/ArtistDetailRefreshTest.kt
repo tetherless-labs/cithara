@@ -24,6 +24,7 @@ import com.gesaracino.cithara.library.album.httpErrorCall
 import com.gesaracino.cithara.library.album.subsonicErrorCall
 import com.gesaracino.cithara.library.album.timeoutCall
 import com.gesaracino.cithara.library.sync.RoomTransactionRunner
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -105,6 +106,7 @@ class ArtistDetailRefreshTest {
         coordinator = coordinator,
         remoteFactory = provider,
         tx = tx,
+        changes = ServerChangeCounter(),
         folderIdFor = { null },
         clock = { clock },
     )

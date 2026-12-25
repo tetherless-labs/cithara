@@ -29,6 +29,7 @@ import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.okApiResponse
 import com.gesaracino.cithara.library.remote.successCall
 import com.gesaracino.cithara.library.sync.Freshness
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -172,6 +173,7 @@ class ArtistLibraryRepositoryTest {
             coordinator = coordinator,
             remoteFactory = provider,
             tx = tx,
+            changes = ServerChangeCounter(),
             folderIdFor = { null },
             dispatchers = dispatchers,
             clock = clock,

@@ -173,7 +173,7 @@ class CatalogueRestartDuringSyncTest {
             // Process 2 (a minute later, past the failure cool-down): the sync starts over.
             assertEquals(SyncOutcome.Success, survivor.synchronizer.sync(server, force = false))
 
-            assertEquals("the second pass starts at offset 0", listOf(0, 2, 4), survivor.api.offsets.toList())
+            assertEquals("the second pass starts at offset 0", listOf(0, 2, 4, 5), survivor.api.offsets.toList())
             assertEquals(
                 "every album once, in server order, all of the new generation",
                 (1..5).map { Entry("a$it", it - 1, 2L) },

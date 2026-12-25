@@ -26,6 +26,10 @@ interface LibrarySongDao {
         "WHERE s.server_id = :serverId AND s.album_id = :albumId ORDER BY s.disc_number, s.track, s.title")
     fun observeAlbumTracks(serverId: String, albumId: String): Flow<List<LibrarySongWithRating>>
 
+    /** The ids of the saved songs of one album, complete list or not. */
+    @Query("SELECT id FROM library_song WHERE server_id = :serverId AND album_id = :albumId")
+    suspend fun getAlbumTrackIds(serverId: String, albumId: String): List<String>
+
     @Query("SELECT * FROM library_song WHERE server_id = :serverId AND id = :id")
     fun observeSong(serverId: String, id: String): Flow<LibrarySongEntity?>
 

@@ -28,6 +28,10 @@ public class InternetRadioClient {
         return internetRadioService.getInternetRadioStationsFresh(subsonic.getParams());
     }
 
+    public Call<ApiResponse> getInternetRadioStationsForDisplay() {
+        return internetRadioService.getInternetRadioStationsForDisplay(subsonic.getParams());
+    }
+
     public Call<ApiResponse> createInternetRadioStation(String streamUrl, String name, String homepageUrl) {
         Log.d(TAG, "createInternetRadioStation()");
         return internetRadioService.createInternetRadioStation(subsonic.getParams(), streamUrl, name, homepageUrl);

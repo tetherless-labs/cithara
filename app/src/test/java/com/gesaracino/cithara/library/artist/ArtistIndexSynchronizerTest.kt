@@ -16,6 +16,7 @@ import com.gesaracino.cithara.library.remote.httpErrorCall
 import com.gesaracino.cithara.library.remote.okApiResponse
 import com.gesaracino.cithara.library.remote.rawResponse
 import com.gesaracino.cithara.library.remote.successCall
+import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -117,6 +118,7 @@ class ArtistIndexSynchronizerTest {
             coordinator = SyncCoordinator(coordinatorScope),
             remoteFactory = provider,
             tx = tx,
+            changes = ServerChangeCounter(),
             folderIdFor = { folderId },
             dispatchers = object : DispatcherProvider {
                 override val main = dispatcher
@@ -535,6 +537,9 @@ class ArtistIndexSynchronizerTest {
 
         assertEquals(SyncOutcome.Success, h.synchronizer.sync(serverId, force = false))
 
+        assertEquals("the second answer is asked for", 1, h.api.scanCalls)
+        assertEquals(listOf("alphabeticalByName"), h.api.albumListTypes)
+        assertEquals(listOf(1), h.api.albumListSizes)
         assertEquals(1, h.tx.runs)
         assertEquals(1, h.artistDao.sweeps.size)
         assertEquals(0, h.artistDao.entries.size)

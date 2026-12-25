@@ -324,8 +324,8 @@ class AlbumLibraryRepositoryTest {
         val states = h.collect(h.repo.observeCatalogue(h.reload))
         advanceUntilIdle()
 
-        assertEquals("one scan status call, one page", 1, h.api.scanCalls)
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals("one scan status call, one pass", 1, h.api.scanCalls)
+        assertEquals(listOf(0, 2), h.api.albumListOffsets)
         assertEquals(CatalogueMode.CACHED, states.last().mode)
         assertEquals(listOf("a1", "a2"), states.last().albums.map { it.id })
         assertEquals(Freshness.FRESH, states.last().freshness)
@@ -361,7 +361,7 @@ class AlbumLibraryRepositoryTest {
         advanceUntilIdle()
 
         // AC-4: one refresh, and the list updates by itself.
-        assertEquals(listOf(0), h.api.albumListOffsets)
+        assertEquals(listOf(0, 3), h.api.albumListOffsets)
         assertEquals(listOf("a1", "a2", "a3"), states.last().albums.map { it.id })
         assertEquals(Freshness.FRESH, states.last().freshness)
     }
@@ -433,7 +433,7 @@ class AlbumLibraryRepositoryTest {
         h.active.value = "B"
         advanceUntilIdle()
 
-        assertEquals("B had never synced: exactly one sync", listOf(0), h.api.albumListOffsets)
+        assertEquals("B had never synced: exactly one sync", listOf(0, 1), h.api.albumListOffsets)
     }
 
     // -------------------------------------------------------------------------------- de-duplication
@@ -974,7 +974,7 @@ class AlbumLibraryRepositoryTest {
         val states = h.collect(h.repo.observeCatalogue(h.reload))
         advanceUntilIdle()
 
-        assertEquals(listOf(0, 500, 1_000), h.sessionApi.albumListOffsets)
+        assertEquals(listOf(0, 500, 1_000, 1_201), h.sessionApi.albumListOffsets)
         assertEquals(1_201, states.last().albums.size)
         assertFalse(states.last().isRefreshing)
         assertEquals(Freshness.FRESH, states.last().freshness)
@@ -2254,7 +2254,7 @@ class AlbumLibraryRepositoryTest {
 
         h.comeBack()
 
-        assertEquals("one forced request", 1, h.api.albumListOffsets.size)
+        assertEquals("one forced pass: its page and the empty one past it", listOf(0, 2), h.api.albumListOffsets)
         assertNotNull(h.store.get(h.catalogueKey("A"))!!.lastSuccessAt)
     }
 

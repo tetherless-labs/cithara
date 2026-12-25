@@ -498,6 +498,7 @@ class StarredSyncIntegrationTest {
         coordinator = coordinator,
         remoteFactory = provider,
         tx = tx,
+        changes = ServerChangeCounter(),
         folderIdFor = { null },
         clock = { clock },
     )

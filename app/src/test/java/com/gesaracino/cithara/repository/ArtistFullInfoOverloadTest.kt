@@ -27,9 +27,9 @@ import java.util.function.Consumer
 /**
  * The biography and similar artists of an artist page (getArtistInfo2): the plain call (a failed
  * call posts nothing, as it always did) and the reporting overload behind the page's sections (a
- * failed call posts nothing and says so, an answer posts and says so, and a server without the
- * operation answered with nothing). The retrofit client is mocked behind `App` (static mock), and
- * [FakeCall] answers synchronously.
+ * failed call posts nothing and says so, an answer posts and says so; an answer without the
+ * information's container and a server without the operation are failures). The retrofit client is
+ * mocked behind `App` (static mock), and [FakeCall] answers synchronously.
  */
 class ArtistFullInfoOverloadTest {
     @get:Rule
@@ -71,12 +71,23 @@ class ArtistFullInfoOverloadTest {
     }
 
     @Test
-    fun anOkAnswerWithoutInfoPostsAnEmptyInfoAndIsNotFailed() {
+    fun anEmptyInfoIsAnAnswerWithNothingInIt() {
+        val seen = mutableListOf<Boolean>()
+        val live = withInfoAnswer(answer { artistInfo2 = ArtistInfo2() }) {
+            ArtistRepository().getArtistFullInfo("r1", Consumer { seen += it })
+        }
+
+        assertEquals("answered, with nothing in it", emptyList<Any>(), live.value!!.similarArtists.orEmpty())
+        assertEquals(listOf(false), seen)
+    }
+
+    @Test
+    fun anOkAnswerWithoutTheInfoPostsNothingAndIsFailed() {
         val seen = mutableListOf<Boolean>()
         val live = withInfoAnswer(answer()) { ArtistRepository().getArtistFullInfo("r1", Consumer { seen += it }) }
 
-        assertEquals("answered, with nothing in it", emptyList<Any>(), live.value!!.similarArtists)
-        assertEquals(listOf(false), seen)
+        assertNull("no value: a caller keeps what it has", live.value)
+        assertEquals(listOf(true), seen)
     }
 
     @Test
@@ -91,13 +102,13 @@ class ArtistFullInfoOverloadTest {
     }
 
     @Test
-    fun aServerWithoutTheOperationAnsweredWithNothingAndIsNotFailed() {
-        listOf(httpError(501), httpError(404)).forEach { call ->
+    fun aServerWithoutTheOperationIsAFailureAndPostsNothing() {
+        listOf(httpError(501), httpError(404), httpError(410), answer(ResponseStatus.FAILED) { error = com.gesaracino.cithara.subsonic.models.Error().apply { code = 0; message = "Not implemented" } }).forEach { call ->
             val seen = mutableListOf<Boolean>()
             val live = withInfoAnswer(call) { ArtistRepository().getArtistFullInfo("r1", Consumer { seen += it }) }
 
-            assertEquals("an empty info: Top songs and About say No content", emptyList<Any>(), live.value!!.similarArtists)
-            assertEquals(listOf(false), seen)
+            assertNull("no value: a caller keeps what it has", live.value)
+            assertEquals(listOf(true), seen)
         }
     }
 

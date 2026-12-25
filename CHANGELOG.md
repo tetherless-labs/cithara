@@ -45,7 +45,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - Resume positions are saved at once, without waiting for the server's bookmarks.
 - A playlist visibility change that the server refuses is no longer shown as the playlist's visibility, and a later rename does not send it again. It stays in the waiting changes as "Not accepted".
 - Retry and Discard on a playlist change that is being sent answer at once, instead of waiting for the server.
-- A change the server answers with "forbidden" (403), without naming a sign-in problem, is listed as "Not accepted" instead of asking you to sign in again, and so is a like or unlike. A new radio station answered this way shows as "Not confirmed".
+- When the server returns HTTP 403 without a specific Subsonic error code, a like or unlike shows as "Not accepted". The same response to a request to create a radio station shows as "Not confirmed".
 - A bookmark deletion that the server refuses shows the bookmark again.
 - A change that the server answers with error 60 (trial over) shows as "Not accepted", for likes and radio changes too.
 - A podcast change that the server refuses says "The server refused the change".
@@ -60,7 +60,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - More changes whose result is unknown now show as "Not confirmed" instead of "Not accepted". A change to the queue or to a radio station can still show as "Not accepted" when the server refuses the app's next check.
 - A "not found" answer alone no longer counts as proof that a share, podcast channel or episode was removed. The app then also looks at the server's current list.
 - Before the app repeats a share edit whose result is unknown, it compares the edit with the share on the server and leaves the decision to you if they don't fit. A first attempt is not compared, and a change made on another device just after the check can still be overwritten.
-- When the server refuses a request with HTTP 403 and gives no reason, the app treats it as a refusal instead of asking you to sign in again; a new radio station then shows as "Not confirmed". A download refused this way stays in the list as failed. A 403 that names a sign-in problem still asks you to sign in.
+- An individual song download that receives HTTP 403 without a specific Subsonic error code stays in the list as failed, and the app no longer asks you to sign in again.
 - What the app knows about your server now survives a failed connection. If the app could not ask the server since it started, it asks again when the server is back.
 - A waiting download now always uses the sign-in of its own server and account.
 - A play now waits while the server is down behind a gateway, and is not counted twice after a gateway error.

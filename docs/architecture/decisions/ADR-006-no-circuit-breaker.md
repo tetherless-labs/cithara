@@ -6,7 +6,7 @@
 | **Decided** | 2026-12-17 (circuit breaker withdrawn), 2026-12-23 (limits of the reachability check) |
 | **Replaces** | The stored circuit breaker for radio, approved and withdrawn on 2026-12-17 |
 | **Related** | [ADR-001](ADR-001-offline-first.md), [ADR-005](ADR-005-refresh.md), [ADR-007](ADR-007-servers-and-capabilities.md) |
-| **Compliance** | **Known deviation:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-006) |
+| **Compliance** | **Known deviation from 006-2:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-006) |
 
 ## Context
 
@@ -40,7 +40,7 @@ A new mechanism of this kind needs the maintainer's explicit approval and a new 
 | Alternative | Reason |
 | --- | --- |
 | Stored circuit breaker for each operation (approved and withdrawn on 2026-12-17) | More stored state and a second retry policy, for a case that saved data and the outbox already cover |
-| Stop using a feature for some days after a failed answer | A single unclear answer is no proof ([ADR-007](ADR-007-servers-and-capabilities.md)). Parts of the app still do this: the known deviation above |
+| Stop using a feature for some days after a failed answer | A single unclear answer is no proof ([ADR-007](ADR-007-servers-and-capabilities.md)) |
 
 ## Where it applies
 

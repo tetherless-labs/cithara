@@ -70,7 +70,7 @@ flowchart TB
 | `S/capability/` | `AnswerEvidenceClassifier`, `OperationCapabilities` | What a raw answer proves, and whether an operation is supported (internet radio) |
 | `S/media/` | `MediaUrlFactory`, `MediaResponseGuard`, `MediaAnswerCheck`, `TranscodeFormats` | Media URLs, and refusing an error sent in place of media |
 | `S/lyrics/` | `LyricsChoice` | Chooses the lyrics variant to show |
-| `S/utils/` | `CacheUtil`, `EmptyDateTypeAdapter`, `StringUtil` | HTTP cache rules, lenient dates, MD5 |
+| `S/utils/` | `CacheUtil`, `EmptyDateTypeAdapter`, `JsonMembers`, `StringUtil` | HTTP cache rules, lenient dates, which members an answer held, MD5 |
 
 Libraries (`gradle/libs.versions.toml`): Retrofit 2.11.0 with the Gson converter, OkHttp's logging interceptor 5.0.0-alpha.14, Media3 1.11.1. The build declares no OkHttp version of its own; the client uses an OkHttp 5 API (`cacheUrlOverride`), so OkHttp 5.0.0-alpha.14 arrives with the logging interceptor (inference from the version catalog).
 
@@ -214,7 +214,7 @@ The client certificate, when one is set, is applied to the same client (`ClientC
 
 ### The answer
 
-- **Parsing.** Gson, lenient, with two adapters: `EmptyDateTypeAdapter` (an empty or unreadable date is null; ISO-8601 with any number of fraction digits) and `BookmarksDeserializer`.
+- **Parsing.** Gson, lenient, with three adapters: `EmptyDateTypeAdapter` (an empty or unreadable date is null; ISO-8601 with any number of fraction digits), `BookmarksDeserializer` and `JsonMembersAdapterFactory`. Gson reads `null` like a member left out, so the last one records on list containers, albums and artists which members were sent and which as `null`. Only code that replaces saved data reads it ([when an answer replaces saved data](OFFLINE_FIRST.md#when-an-answer-replaces-saved-data)).
 - **Envelope.** `ApiResponse.subsonicResponse` starts as a `failed` response, so an answer without the wrapper reads as failed, not as a crash.
 - **Thread.** `enqueue` callbacks arrive on the main thread (library behaviour: Retrofit on Android). The sync and the profile refresher use `awaitResponse()` from coroutines instead.
 - **Meaning.** Retrofit only separates "a response arrived" from "no response". What the response means is decided by the caller, with the helpers of section 7.
@@ -292,7 +292,8 @@ Because a GET can be answered from the cache, the callers that must not trust an
 - the library sync (`RemoteError.NotNetworkFresh`);
 - the profile refresher, which also sends `Cache-Control: no-cache`;
 - ratings and plays (`RatingAnswer`: a cached `ok` is "not sent", not "stored");
-- the classifier itself, for the synthetic 504 (`ApiOutcome.CacheOnly`).
+- the classifier itself, for the synthetic 504 (`ApiOutcome.CacheOnly`);
+- `AnswerEvidenceClassifier` (radio), and the saved artist info, top songs and album notes (`LoadOutcome.savable`).
 
 ### Reads sent by a user's pull to refresh
 
@@ -302,7 +303,8 @@ Because a GET can be answered from the cache, the callers that must not trust an
 |---|---|---|
 | Genres and playlists (library passes), the playlist page | `Cache-Control: no-cache` (`getGenresForSync`, `getPlaylistsForSync`, `getPlaylistForRefresh`) | Revalidated; the cache cannot answer |
 | Podcasts, Home shares, the bookmark read | `no-store` (`*Fresh`); the bookmark read sends `no-cache, no-store` and also rejects a cached answer | Not served from the cache |
-| Radio stations | Plain GET (`getInternetRadioStations`) | Served from the cache and accepted as the answer |
+| Radio tab | `no-cache` (`getInternetRadioStationsForDisplay`) | Revalidated; the cache cannot answer. Without a device network the answer is cache only, a failure |
+| Radio outbox | `no-cache, no-store` (`getInternetRadioStationsFresh`) | Not served from the cache |
 | Album catalogue, artist index, album lists, starred lists, album and artist pages | Plain GET (`getAlbumList2`, `getArtists`, `getArtist`, `getAlbum`, `getStarred2`) | Served from the cache; `LibraryRemoteDataSource` rejects it (`NotNetworkFresh`), so the pull fails without revalidating |
 | Song lists | Not verified one by one | Not verified |
 
@@ -359,7 +361,7 @@ A plain error 0 never matches: a passing fault must not switch a feature off.
 
 | Helper | Where | Question it answers |
 |---|---|---|
-| `LoadOutcome` | `M/repository/` | Did this list load fail? (`isFailure`, `isNotSupported`, `isFailureUnlessNotSupported`) |
+| `LoadOutcome` | `M/repository/` | Did this list load fail? (`isFailure`, `isNotSupported`, `isFailureUnlessNotSupported`) May the answer replace a saved copy? (`savable`) |
 | `AssetLookup` | `M/repository/` | Is this album, artist, song or playlist found, gone, or unreachable? |
 | `AlbumCacheFallback`, `ArtistCacheFallback`, `PlaylistCacheFallback` | `M/repository/` | Should this read fall back to the saved library? |
 | `RatingAnswer` | `M/repository/` | Did the server really store this rating or play? |
@@ -423,10 +425,10 @@ flowchart TB
 | State | Established only by | Never by |
 |---|---|---|
 | `NOT_SUPPORTED` | The API version gate (`OperationVersions`), or a server's documentation, declared as `ServerPolicyRule.documentedUnsupportedOperations` and read by `ServerPolicies.documentsUnsupported`. A declaration must cite the server's official documentation and covers only that server type and the documented server versions (`documentedFromVersion` to `documentedUntilVersion`; an unknown server version is not covered). None is defined today: radio has none because no server's documentation says it lacks internet radio | A status, an error code or a message; one operation's answer for another |
-| `SUPPORTED` | An `ok` answer to that operation, stored in `ServerProfile.supportedOperations` under the server id and version (an additive field: an old profile loads with none; a record of another server version is dropped) | The API version |
+| `SUPPORTED` | A live `ok` answer to that operation (for the radio list, the tab and the outbox require a usable list; the car's read does not), stored in `ServerProfile.supportedOperations` under the server id and version (an additive field: an old profile loads with none; a record of another server version is dropped) | The API version |
 | `UNKNOWN` | Everything else | |
 
-Old `unsupportedOperations` records of the radio operations are ignored and removed. Evidence categories: `Ok`, `CacheOnly`, `NoRoute` (404, 410 or 501 without a Subsonic body), `HttpError` (any other failed status without one), `Authentication` (a 401 or 403 unless its Subsonic body carries error 50; error 40 to 44), `Authorization` (error 50, under any status), `MissingParameter` (10), `VersionMismatch` (20, 30), `NotFound` (70), `ServerError` (any other code, 0 included), `Malformed`, `Network`. A body code decides otherwise, under any status; 401 and 403 come first. How radio uses them: [`OFFLINE_FIRST.md` S10](OFFLINE_FIRST.md#s10-a-radio-change-and-an-unclear-server-answer).
+Old `unsupportedOperations` records of the radio operations are ignored and removed. Evidence categories: `Ok`, `CacheOnly` (an answer of the HTTP cache alone, or the synthetic 504), `NoRoute` (404, 410 or 501 without a Subsonic body), `HttpError` (any other failed status without one), `Authentication` (a 401 or 403 unless its Subsonic body carries error 50; error 40 to 44), `Authorization` (error 50, under any status), `MissingParameter` (10), `VersionMismatch` (20, 30), `NotFound` (70), `ServerError` (any other code, 0 included), `Malformed`, `Network`. A body code decides otherwise, under any status; 401 and 403 come first. How radio uses them: [`OFFLINE_FIRST.md` S10](OFFLINE_FIRST.md#s10-a-radio-change-and-an-unclear-server-answer).
 
 **Boundary.** Radio is the only feature on the evidence-based decision; podcasts, shares and library scan keep the 7-day record, whose rule can still read a failure as "not supported". This is partial adoption, not a decision that they need the old rule: a separate planned activity will move them. The rule behind it: [ADR-007](decisions/ADR-007-servers-and-capabilities.md) (007-3).
 

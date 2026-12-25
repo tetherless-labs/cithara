@@ -64,7 +64,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
 | **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen |
-| **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest` | CI | Partial | Not met | RC-08 |
+| **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest`, `CatalogueAnswerFormTest`, `CataloguePageRuleTest`, `SavedAlbumListAnswerFormTest`, `LibraryEmptyIndexEvidenceTest`, `LibraryEmptyIndexOrderTest`, `IncompleteTrackListTest`, `IncompleteArtistAlbumListTest`, `NullListMemberTest`, `SavedExtrasAnswerFormTest`, `RadioListAnswerFormTest`, `RadioOutboxListAnswerTest` | CI | Partial | Not met | RC-18 |
 | **001-3** Offline only on evidence, one definition | Connectivity, reachability | `ConnectivityAgreementTest`, `ServerReachabilityOkHttpTest`; `E2E020` | CI; weekly, device | Main cases | Limited | RC-09. Some parts ask Android directly, and background work needs a validated network (G-05, G-06 in [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)) |
 | **001-4** No polling; retries have a limit | Reachability, outbox | `OutboxRetryDueTest`; `E2E021` | CI; weekly, device | Partial | No known deviation | RC-11. "No polling" is checked by review |
 | **001-5** An update keeps the data | Database | `AllVersionsMigrationTest`, `AppDatabaseMigration…Test` | CI; local | Partial | No known deviation | RC-09, RC-15 |
@@ -194,7 +194,6 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-05** | The offline suite has two cases that fail for reasons in the test or its environment. One of them, a download cut in the middle, tests nothing at the moment | All entries that run `Weekly, device` |
 | **RC-06** | Pull to refresh does not follow ADR-005 everywhere yet. Some tests describe today's behaviour and will change with it | 005-1, 005-2, 006-2 |
 | **RC-07** | Outside radio, one unclear answer can still mark an operation as not supported for a limited time | 006-1, 007-3 |
-| **RC-08** | A successful answer without its list still empties the saved album catalogue, and a test expects that. Planned: tell a genuinely empty list from an incomplete or unclear answer | 001-2 |
 | **RC-09** | No test notices a second connectivity listener, or an edited schema file of a released version | 001-3, 001-5 |
 | **RC-10** | "Shown at once while a send hangs" is not tested for shares, bookmarks, the play queue, plays and new podcasts | 002-1 |
 | **RC-11** | A playlist change has no attempt limit of its own. Only the background job that sends it stops, after three repeats, and waits for the next event. No test covers this. "Exactly one owner" is checked by review | 001-4, 002-5 |
@@ -204,6 +203,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-15** | Migrations run in CI on a desktop database. Android 7 and the newest Android only by hand. An update with waiting changes is tested for one version step only | 001-5 |
 | **RC-16** | Refusals, late answers and account changes have no device case | 003-2, 003-4, 004-1 |
 | **RC-17** | The queue screen's own wiring to the queue edits has no UI test; the calls it makes are tested | 002-1, 010-3 |
+| **RC-18** | Two successful answers can still empty saved data: a playlist answer without tracks and without its track count is read as an empty playlist (no test); a bookmark list in which no entry has an id is read as no bookmarks (a test expects it) | 001-2 |
 
 ## Run by hand
 

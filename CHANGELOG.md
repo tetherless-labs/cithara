@@ -79,6 +79,10 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - Switching between Cast and a UPnP renderer keeps the queue, and leaving the old one no longer moves playback to the phone.
 - A rating changed on the phone is no longer overwritten by an older answer from the server.
 - A podcast channel is not added twice after a gateway timeout.
+- Saved albums, artists, radio stations and artist notes no longer disappear after an incomplete answer from the server.
+- Large libraries are now complete when the server, or a proxy in front of it, returns fewer albums per page than asked.
+- Offline, the Radio tab keeps the newest saved stations instead of an older copy.
+- A waiting radio change is no longer marked done or in conflict because of an incomplete station list.
 
 ### Removed
 

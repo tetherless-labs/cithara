@@ -258,7 +258,10 @@ object PreferencesOpenSubsonicFlags : LegacyOpenSubsonicFlags {
     override fun clear() = write(false, emptyList())
 }
 
-/** The two requests of a refresh. Their own interface because `SystemService` has no way to set a request header. */
+/**
+ * The two requests of a refresh, both sent `no-cache`: their answers are kept, and the reader refuses a stored one. Their
+ * own interface because `SystemService` declares them with other headers.
+ */
 interface ProfileService {
     @Headers("Cache-Control: no-cache")
     @GET("ping")

@@ -7,7 +7,6 @@ import mockwebserver3.MockWebServer
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -15,7 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.net.InetAddress
-import java.util.concurrent.TimeUnit
 
 /** Proves sync reads reach the network even when a fresh HTTP cache entry is available. */
 @OptIn(ExperimentalOkHttpApi::class)
@@ -55,15 +53,14 @@ class LibraryCatalogueRemoteRequestTest {
             assertTrue(remote.getPlaylists() is RemoteResult.Success)
         }
 
-        val requests = List(4) {
-            mock.takeRequest(5, TimeUnit.SECONDS).also { assertNotNull("expected on-wire request", it) }!!
-        }
+        // Every read has returned, so the server has counted every request there is: none has to be waited for.
+        assertEquals("one request per read", 4, mock.requestCount)
+        val requests = List(4) { mock.takeRequest() }
         assertEquals(2, requests.count { it.requestUrl!!.encodedPath.endsWith("getGenres") })
         assertEquals(2, requests.count { it.requestUrl!!.encodedPath.endsWith("getPlaylists") })
         requests.forEach { request ->
             assertEquals(null, request.requestUrl!!.queryParameter("musicFolderId"))
             assertTrue(request.headers["Cache-Control"].orEmpty().contains("no-cache"))
         }
-        assertEquals(0, mock.takeRequest(100, TimeUnit.MILLISECONDS)?.let { 1 } ?: 0)
     }
 }

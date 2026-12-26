@@ -40,7 +40,7 @@ class SongListPageViewModelTest {
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
     /** A call of a reporting overload: the way to end it as the repository does. */
-    private class Call(val args: List<Any?>, val live: MutableLiveData<List<Child>>, val onOutcome: Consumer<Boolean>) {
+    private class Call(val args: List<Any?>, val fromServer: Boolean?, val live: MutableLiveData<List<Child>>, val onOutcome: Consumer<Boolean>) {
         fun answer(songs: List<Child>) {
             live.value = songs
             onOutcome.accept(false)
@@ -60,20 +60,22 @@ class SongListPageViewModelTest {
     private val starredPulls = mutableListOf<Consumer<SyncOutcome>>()
     private var starredReloads = 0
 
-    private fun call(arguments: Array<Any?>, list: MutableList<Call>, outcomeAt: Int): MutableLiveData<List<Child>> =
+    /** [argumentCount] arguments, then "from the server" where the overload has it, then the outcome. */
+    private fun call(arguments: Array<Any?>, list: MutableList<Call>, argumentCount: Int): MutableLiveData<List<Child>> =
         MutableLiveData<List<Child>>().also {
             @Suppress("UNCHECKED_CAST")
-            list += Call(arguments.take(outcomeAt), it, arguments[outcomeAt] as Consumer<Boolean>)
+            list += Call(arguments.take(argumentCount), arguments.drop(argumentCount).dropLast(1).singleOrNull() as Boolean?, it,
+                arguments.last() as Consumer<Boolean>)
         }
 
     private val songRepository = mock(SongRepository::class.java).also { repo ->
-        whenever(repo.getGenreSample(any<Int>(), any<Int>(), any<String>(), any<Consumer<Boolean>>()))
+        whenever(repo.getGenreSample(any<Int>(), any<Int>(), any<String>(), any<Boolean>(), any<Consumer<Boolean>>()))
             .thenAnswer { call(it.arguments, genreCalls, 3) }
         whenever(repo.getSongsByGenre(any<String>(), any<Int>(), any<Consumer<Boolean>>()))
             .thenAnswer { call(it.arguments, pageCalls, 2) }
-        whenever(repo.getSongsByGenres(any<ArrayList<String>>(), any<Consumer<Boolean>>()))
+        whenever(repo.getSongsByGenres(any<ArrayList<String>>(), any<Boolean>(), any<Consumer<Boolean>>()))
             .thenAnswer { call(it.arguments, genresCalls, 1) }
-        whenever(repo.getRandomSample(any<Int>(), any<Int>(), any<Int>(), any<Consumer<Boolean>>()))
+        whenever(repo.getRandomSample(any<Int>(), any<Int>(), any<Int>(), any<Boolean>(), any<Consumer<Boolean>>()))
             .thenAnswer { call(it.arguments, yearCalls, 3) }
         whenever(repo.starredSongsState).thenReturn(starred)
         doAnswer {
@@ -297,6 +299,7 @@ class SongListPageViewModelTest {
         assertEquals(listOf("c"), shown)
         assertEquals(SectionState.DATA, state)
         assertEquals("no message for an answer", 0, failed)
+        assertEquals("only the pull must be the server's answer", listOf(false, true), genreCalls.map { it.fromServer })
     }
 
     @Test
@@ -408,6 +411,7 @@ class SongListPageViewModelTest {
 
         prepare.backOnline.single().run()
         assertEquals(2, genreCalls.size)
+        assertEquals("the quiet repeat is the pull: only the server's answer counts", true, genreCalls[1].fromServer)
         genreCalls[1].answer(songs("b"))
 
         assertEquals(listOf<Boolean?>(false), spinner)
@@ -890,6 +894,7 @@ class SongListPageViewModelTest {
         viewModel.refresh(null)
         yearCalls[2].answer(emptyList())
         assertEquals(SectionState.EMPTY, state)
+        assertEquals(listOf(false, true, true), yearCalls.map { it.fromServer })
     }
 
     @Test
@@ -928,6 +933,7 @@ class SongListPageViewModelTest {
         genresCalls[2].fail()
         assertEquals("the list stays", SectionState.DATA_WITH_NOTICE, state)
         assertEquals(listOf("a", "b"), shown)
+        assertEquals(listOf(false, true, true), genresCalls.map { it.fromServer })
     }
 
     @Test

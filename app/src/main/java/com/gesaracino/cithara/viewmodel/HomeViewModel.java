@@ -236,7 +236,8 @@ public class HomeViewModel extends AndroidViewModel {
 
         // The store is resolved when first used, so building the view model touches no database.
         discovery = new DiscoverySection(
-                onOutcome -> songRepository.getRandomSample(10, null, null, onOutcome),
+                // The answer is saved as a new pick: it has to be the server's, also when no pull asked.
+                onOutcome -> songRepository.getRandomSample(10, null, null, true, onOutcome),
                 LibraryGraph::getSavedSongListStore,
                 () -> SyncScopes.INSTANCE.folder(Preferences.getActiveMusicFolderId()),
                 isOffline);
@@ -647,8 +648,9 @@ public class HomeViewModel extends AndroidViewModel {
         yearLoad.load(owner, albumRepository::getDecades);
     }
 
+    /** The pull's load: the server is asked. */
     private void refreshYearList(LifecycleOwner owner, Consumer<Boolean> onEnded) {
-        yearLoad.load(owner, albumRepository::getDecades, null, onEnded);
+        yearLoad.load(owner, onOutcome -> albumRepository.getDecades(true, onOutcome), null, onEnded);
     }
 
     private java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> confirmedShareEdits = java.util.Collections.emptyList();
@@ -668,13 +670,13 @@ public class HomeViewModel extends AndroidViewModel {
     }
 
     /**
-     * The user's Retry of the shares: one network-only read, none while a share request is on its way. It only
+     * The user's Retry of the shares: one read from the server, none while a share request is on its way. It only
      * reads: waiting and confirmed share changes are left as they are.
      */
     public void retryShares(LifecycleOwner owner) {
         if (sharesLoad.isBusy()) return;
         sharesFailed.setValue(null);
-        sharesLoad.loadList(owner, sharingRepository::getSharesFresh, sharesWithoutList, null, null);
+        sharesLoad.loadList(owner, sharingRepository::getSharesForRefresh, sharesWithoutList, null, null);
     }
 
     /** True when the server answered the last share request, but without a usable list. */
@@ -682,18 +684,14 @@ public class HomeViewModel extends AndroidViewModel {
         return sharesWithoutList;
     }
 
+    /** A read that must come from the server: after a share was created, edited or removed. */
     public void refreshSharesAfterWrite(LifecycleOwner owner) {
         refreshSharesAfterWrite(owner, null);
     }
 
-    private void refreshShares(LifecycleOwner owner, @Nullable Consumer<ListAnswer> onEnded) {
-        if (confirmedShareEdits.isEmpty()) sharesLoad.loadList(owner, sharingRepository::getShares, sharesWithoutList, null, onEnded);
-        else refreshSharesAfterWrite(owner, onEnded);
-    }
-
     private void refreshSharesAfterWrite(LifecycleOwner owner, @Nullable Consumer<ListAnswer> onEnded) {
         java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> snapshot = new java.util.ArrayList<>(confirmedShareEdits);
-        sharesLoad.loadList(owner, sharingRepository::getSharesFresh, sharesWithoutList, freshShares ->
+        sharesLoad.loadList(owner, sharingRepository::getSharesForRefresh, sharesWithoutList, freshShares ->
                 confirmShares.accept(snapshot, freshShares), onEnded);
     }
 
@@ -844,7 +842,8 @@ public class HomeViewModel extends AndroidViewModel {
                 parts.put("flashback", done -> refreshYearList(owner, failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE)));
             }
             if (isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED) && Preferences.isSharingEnabled()) {
-                parts.put("shares", done -> refreshShares(owner, answer -> done.accept(RefreshResult.of(answer))));
+                // As the read after a write: a pull asks the server, and accounts for a confirmed edit.
+                parts.put("shares", done -> refreshSharesAfterWrite(owner, answer -> done.accept(RefreshResult.of(answer))));
             }
             if (starred) {
                 // One forced revalidation serves every section built on the starred data.

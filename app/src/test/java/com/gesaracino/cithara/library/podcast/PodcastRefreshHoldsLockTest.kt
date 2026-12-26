@@ -1,5 +1,8 @@
 package com.gesaracino.cithara.library.podcast
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
@@ -27,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -58,7 +62,16 @@ class PodcastRefreshHoldsLockTest {
         override val main = Dispatchers.IO; override val default = Dispatchers.IO; override val io = Dispatchers.IO
     }
 
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var networkBefore: NetworkCapabilities? = null
+
     @Before fun start() {
+        // The list reads ask the server and may store its answer: without a device network they stay in the HTTP cache.
+        networkBefore = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        val online = ShadowNetworkCapabilities.newInstance()
+        shadowOf(online).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        shadowOf(online).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+        shadowOf(connectivity).setNetworkCapabilities(connectivity.activeNetwork, online)
         ServerProfileStore().remove(id)
         web.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -73,6 +86,7 @@ class PodcastRefreshHoldsLockTest {
     }
     @After fun stop() {
         release.complete(Unit); scope.cancelAndJoinBlocking(); web.close(); db.close(); ServerProfileStore().remove(id)
+        shadowOf(connectivity).setNetworkCapabilities(connectivity.activeNetwork, networkBefore)
     }
 
     private fun refresher(): PodcastRefresher {

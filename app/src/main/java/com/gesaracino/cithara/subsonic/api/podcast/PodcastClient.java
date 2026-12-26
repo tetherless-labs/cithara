@@ -24,6 +24,10 @@ public class PodcastClient {
         return podcastService.getPodcasts(subsonic.getParams(), includeEpisodes, channelId);
     }
 
+    public Call<ApiResponse> getPodcastsForRefresh(boolean includeEpisodes, String channelId) {
+        return podcastService.getPodcastsForRefresh(subsonic.getParams(), includeEpisodes, channelId);
+    }
+
     public Call<ApiResponse> getPodcastsFresh(boolean includeEpisodes, String channelId) {
         return podcastService.getPodcastsFresh(subsonic.getParams(), includeEpisodes, channelId);
     }
@@ -33,8 +37,8 @@ public class PodcastClient {
         return podcastService.getNewestPodcasts(subsonic.getParams(), count);
     }
 
-    public Call<ApiResponse> getNewestPodcastsFresh(int count) {
-        return podcastService.getNewestPodcastsFresh(subsonic.getParams(), count);
+    public Call<ApiResponse> getNewestPodcastsForRefresh(int count) {
+        return podcastService.getNewestPodcastsForRefresh(subsonic.getParams(), count);
     }
 
     public Call<ApiResponse> refreshPodcasts() {

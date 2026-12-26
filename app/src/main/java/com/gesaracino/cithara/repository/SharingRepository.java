@@ -92,11 +92,15 @@ public class SharingRepository {
         return loadShares(onOutcome, true, false);
     }
 
-    public MutableLiveData<List<Share>> getSharesFresh(@Nullable Consumer<Boolean> onOutcome) {
+    /**
+     * As {@link #getShares(Consumer)}, for a read that must come from the server (a pull, a Retry, a read after a
+     * change): an answer of the HTTP cache is no answer, and the cache keeps the server's for offline reads.
+     */
+    public MutableLiveData<List<Share>> getSharesForRefresh(@Nullable Consumer<Boolean> onOutcome) {
         return loadShares(onOutcome, true, true);
     }
 
-    private MutableLiveData<List<Share>> loadShares(@Nullable Consumer<Boolean> onOutcome, boolean reporting, boolean fresh) {
+    private MutableLiveData<List<Share>> loadShares(@Nullable Consumer<Boolean> onOutcome, boolean reporting, boolean fromServer) {
         MutableLiveData<List<Share>> shares = reporting ? new MutableLiveData<>() : new MutableLiveData<>(new ArrayList<>());
 
         if (!allows(OP_GET_SHARES)) {
@@ -113,11 +117,11 @@ public class SharingRepository {
         }
 
         com.gesaracino.cithara.subsonic.api.sharing.SharingClient client = App.getSubsonicClientInstance(false).getSharingClient();
-        (fresh ? client.getSharesFresh() : client.getShares())
+        (fromServer ? client.getSharesForRefresh() : client.getShares())
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        List<Share> list = usableShares(response, fresh);
+                        List<Share> list = usableShares(response, fromServer);
                         if (list == null) {
                             ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
                             return;
@@ -140,11 +144,11 @@ public class SharingRepository {
         return shares;
     }
 
-    /** The share list of an ok answer (a live one for a fresh read), or null when it holds none. */
+    /** The share list of an ok answer (a live one for a read from the server), or null when it holds none. */
     @Nullable
-    private static List<Share> usableShares(@NonNull Response<ApiResponse> response, boolean fresh) {
+    private static List<Share> usableShares(@NonNull Response<ApiResponse> response, boolean fromServer) {
         if (LoadOutcome.isFailure(response, null)) return null;
-        if (fresh && (response.raw().networkResponse() == null || response.raw().cacheResponse() != null)) return null;
+        if (fromServer && (response.raw().networkResponse() == null || response.raw().cacheResponse() != null)) return null;
         Shares container = response.body().getSubsonicResponse().getShares();
         if (container == null || container.sentAsNull("share")) return null;
         return container.getShares() == null ? new ArrayList<>() : container.getShares();

@@ -2,6 +2,9 @@
 
 package com.gesaracino.cithara.library.artist
 
+import android.content.Context
+import android.net.ConnectivityManager
+import androidx.test.core.app.ApplicationProvider
 import com.gesaracino.cithara.library.errorAnswer
 import com.gesaracino.cithara.library.okAnswer
 import com.gesaracino.cithara.library.remote.RemoteError
@@ -19,6 +22,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -47,7 +52,9 @@ class LibraryEmptyIndexOrderTest : SavedArtistIndexTest() {
         assertTrue("$primed", primed is RemoteResult.Success)
         server.forget()
         server.on("getArtists") { errorAnswer(70) }
-        server.on("getScanStatus") { scanStatusAnswer(false) }
+        // The pass asks the server for the album list, so only a phone without a network is answered by the cache: the
+        // network goes away before the album list is asked.
+        server.on("getScanStatus") { deviceHasNoNetwork(); scanStatusAnswer(false) }
         val rows = artistRows()
 
         val outcome = sync("f1")
@@ -55,6 +62,9 @@ class LibraryEmptyIndexOrderTest : SavedArtistIndexTest() {
         assertEquals("the album list came from the cache", listOf("getArtists", "getScanStatus"), server.operations)
         assertEquals(SyncOutcome.Failed(RemoteError.Subsonic(70)), outcome)
         assertEquals(rows, artistRows())
+        val stored = subsonic.client(subsonic.server()).albumSongListClient
+            .getAlbumList2("alphabeticalByName", 1, 0, null, null, "f1").execute()
+        assertTrue("control: the cache holds an album list for that request", stored.isSuccessful && stored.raw().cacheResponse != null)
     }
 
     @Test
@@ -109,6 +119,12 @@ class LibraryEmptyIndexOrderTest : SavedArtistIndexTest() {
         assertEquals(SyncOutcome.Skipped("server-changed"), outcome)
         assertEquals("no row changed", rows, artistRows())
         assertEquals("no success", success, indexState("f1").lastSuccessAt)
+    }
+
+    private fun deviceHasNoNetwork() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, ShadowNetworkCapabilities.newInstance())
     }
 
     private fun holdTheAlbumList() {

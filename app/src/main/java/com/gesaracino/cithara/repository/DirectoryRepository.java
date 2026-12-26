@@ -22,7 +22,7 @@ public class DirectoryRepository {
     private static final String TAG = "DirectoryRepository";
 
     public MutableLiveData<List<MusicFolder>> getMusicFolders() {
-        return loadMusicFolders(null, false);
+        return loadMusicFolders(false, null, false);
     }
 
     /**
@@ -35,18 +35,30 @@ public class DirectoryRepository {
      *                  the server answered (also with an empty list). May be null.
      */
     public MutableLiveData<List<MusicFolder>> getMusicFolders(@Nullable Consumer<Boolean> onOutcome) {
-        return loadMusicFolders(onOutcome, true);
+        return getMusicFolders(false, onOutcome);
     }
 
-    private MutableLiveData<List<MusicFolder>> loadMusicFolders(@Nullable Consumer<Boolean> onOutcome, boolean reporting) {
+    /**
+     * As {@link #getMusicFolders(Consumer)}; with {@code fromServer} (a pull) only an answer of the server counts,
+     * one of the HTTP cache is a failure.
+     */
+    public MutableLiveData<List<MusicFolder>> getMusicFolders(boolean fromServer, @Nullable Consumer<Boolean> onOutcome) {
+        return loadMusicFolders(fromServer, onOutcome, true);
+    }
+
+    private MutableLiveData<List<MusicFolder>> loadMusicFolders(boolean fromServer, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<List<MusicFolder>> liveMusicFolders = new MutableLiveData<>();
 
-        App.getSubsonicClientInstance(false)
-                .getBrowsingClient()
-                .getMusicFolders()
+        com.gesaracino.cithara.subsonic.api.browsing.BrowsingClient client = App.getSubsonicClientInstance(false).getBrowsingClient();
+        (fromServer ? client.getMusicFoldersForRefresh() : client.getMusicFolders())
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                        if (LoadOutcome.missedServer(response, fromServer)) {
+                            // nothing is posted: the caller keeps what it has
+                            LoadOutcome.report(onOutcome, true);
+                            return;
+                        }
                         if (reporting && LoadOutcome.isFailure(response, null)) {
                             // nothing is posted: the caller keeps what it has
                         } else if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse().getMusicFolders() != null) {

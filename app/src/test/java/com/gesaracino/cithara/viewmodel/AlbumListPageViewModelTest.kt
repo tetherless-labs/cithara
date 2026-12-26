@@ -46,7 +46,7 @@ class AlbumListPageViewModelTest {
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
     /** A request of the reporting `getAlbums`: the way to end it as the repository does. */
-    private class Call(val type: String, val size: Int, val from: Int?, val to: Int?, val live: MutableLiveData<List<AlbumID3>>, val onOutcome: Consumer<Boolean>) {
+    private class Call(val type: String, val size: Int, val from: Int?, val to: Int?, val fromServer: Boolean, val live: MutableLiveData<List<AlbumID3>>, val onOutcome: Consumer<Boolean>) {
         fun answer(albums: List<AlbumID3>) {
             live.value = albums
             onOutcome.accept(false)
@@ -67,10 +67,11 @@ class AlbumListPageViewModelTest {
     private fun snapshot(type: String) = snapshots.getOrPut(type) { MutableLiveData() }
 
     private val albumRepository = mock(AlbumRepository::class.java).also { repo ->
-        whenever(repo.getAlbums(any<String>(), any<Int>(), anyOrNull<Int>(), anyOrNull<Int>(), any<Consumer<Boolean>>())).thenAnswer {
+        whenever(repo.getAlbums(any<String>(), any<Int>(), anyOrNull<Int>(), anyOrNull<Int>(), any<Boolean>(), any<Consumer<Boolean>>())).thenAnswer {
             val live = MutableLiveData<List<AlbumID3>>()
             @Suppress("UNCHECKED_CAST")
-            calls += Call(it.arguments[0] as String, it.arguments[1] as Int, it.arguments[2] as Int?, it.arguments[3] as Int?, live, it.arguments[4] as Consumer<Boolean>)
+            calls += Call(it.arguments[0] as String, it.arguments[1] as Int, it.arguments[2] as Int?, it.arguments[3] as Int?,
+                it.arguments[4] as Boolean, live, it.arguments[5] as Consumer<Boolean>)
             live
         }
         whenever(repo.getSavedAlbumList(any<String>())).thenAnswer {

@@ -14,6 +14,12 @@ public interface SharingService {
     @GET("getShares")
     Call<ApiResponse> getShares(@QueryMap Map<String, String> params);
 
+    /** The read of a screen that asks the server (a pull, a Retry, a read after a change): the cache keeps the answer. */
+    @Headers("Cache-Control: no-cache")
+    @GET("getShares")
+    Call<ApiResponse> getSharesForRefresh(@QueryMap Map<String, String> params);
+
+    /** Evidence for a waiting change: the cache neither answers nor keeps it. */
     @Headers("Cache-Control: no-store")
     @GET("getShares")
     Call<ApiResponse> getSharesFresh(@QueryMap Map<String, String> params);

@@ -45,7 +45,7 @@ class PodcastRefresher(
         channelId: String? = null,
         onOutcome: Consumer<Boolean>? = null,
     ): LiveData<List<PodcastChannel>> = load(ServerOperations.GET_PODCASTS, onOutcome, { client ->
-        client.podcastClient.getPodcastsFresh(includeEpisodes, channelId)
+        client.podcastClient.getPodcastsForRefresh(includeEpisodes, channelId)
     }) { response ->
         val container = response.podcasts?.takeUnless { it.sentAsNull("channel") }
         val channels = container?.let { it.channels.orEmpty() }
@@ -57,7 +57,7 @@ class PodcastRefresher(
      * main thread, whether there was no list ([ListOutcome]).
      */
     fun refreshNewest(onOutcome: Consumer<Boolean>? = null): LiveData<List<PodcastEpisode>> =
-        load(ServerOperations.GET_NEWEST_PODCASTS, onOutcome, { client -> client.podcastClient.getNewestPodcastsFresh(20) }) { response ->
+        load(ServerOperations.GET_NEWEST_PODCASTS, onOutcome, { client -> client.podcastClient.getNewestPodcastsForRefresh(20) }) { response ->
             response.newestPodcasts?.takeUnless { it.sentAsNull("episode") }?.let { it.episodes.orEmpty() }
         }
 

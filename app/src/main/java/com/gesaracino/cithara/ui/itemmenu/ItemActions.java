@@ -130,7 +130,7 @@ public final class ItemActions {
             if (sharedAlbum != null) {
                 ClipboardManager clipboardManager = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                 clipboardManager.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.app_name), sharedAlbum.getUrl()));
-                homeViewModel.refreshShares(activity);
+                homeViewModel.refreshSharesAfterWrite(activity);
             } else {
                 ActionFeedback.show(activity, LegacyActionMessages.shareText(outcome.get()));
             }

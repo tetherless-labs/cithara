@@ -96,7 +96,9 @@ public class Subsonic {
         return mediaAnnotationClient;
     }
 
-    public PodcastClient getPodcastClient() {
+    // Locked: a pull asks for both podcast lists from two threads at once. Two clients would be two caches on one
+    // directory, and one that opens it while the other writes a list can remove that list.
+    public synchronized PodcastClient getPodcastClient() {
         if (podcastClient == null) {
             podcastClient = new PodcastClient(this);
         }

@@ -645,7 +645,7 @@ class INTEG026Suite {
             }
             if (lacksShares) {
                 scenario("getShares", "unsupported", "the server's own way of saying it has no shares")
-                askTwice("getShares", capabilities) { done -> SharingRepository(capabilities).getSharesFresh { done() } }
+                askTwice("getShares", capabilities) { done -> SharingRepository(capabilities).getSharesForRefresh { done() } }
             }
             if (lacksPodcasts) {
                 scenario("getPodcasts", "unsupported", "the server's own way of saying it has no podcasts")

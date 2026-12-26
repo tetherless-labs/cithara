@@ -124,10 +124,17 @@ class PodcastRequestTest {
     }
 
     @Test
-    fun freshNewestReadBypassesCachedResponses() {
-        val response = tokenClient().podcastClient.getNewestPodcastsFresh(20).execute()
+    fun refreshingNewestReadAsksTheServerAndKeepsTheAnswer() {
+        val response = tokenClient().podcastClient.getNewestPodcastsForRefresh(20).execute()
         assertTrue(response.isSuccessful)
-        assertTrue(takeRequest().headers["Cache-Control"].orEmpty().contains("no-store"))
+        assertEquals("no-cache", takeRequest().headers["Cache-Control"])
+    }
+
+    @Test
+    fun refreshingPodcastReadAsksTheServerAndKeepsTheAnswer() {
+        val response = tokenClient().podcastClient.getPodcastsForRefresh(true, null).execute()
+        assertTrue(response.isSuccessful)
+        assertEquals("no-cache", takeRequest().headers["Cache-Control"])
     }
 
     @Test

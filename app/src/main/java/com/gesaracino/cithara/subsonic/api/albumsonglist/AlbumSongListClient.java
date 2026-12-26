@@ -38,6 +38,16 @@ public class AlbumSongListClient {
         return albumSongListService.getAlbumList2(subsonic.getParams(), type, size, offset, fromYear, toYear, musicFolderId);
     }
 
+    /** {@link #getAlbumList2} for a read that must come from the server (the cache keeps the answer). */
+    public Call<ApiResponse> getAlbumList2ForSync(String type, int size, int offset, Integer fromYear, Integer toYear) {
+        return getAlbumList2ForSync(type, size, offset, fromYear, toYear, Preferences.getActiveMusicFolderId());
+    }
+
+    public Call<ApiResponse> getAlbumList2ForSync(String type, int size, int offset, Integer fromYear, Integer toYear, String musicFolderId) {
+        Log.d(TAG, "getAlbumList2ForSync()");
+        return albumSongListService.getAlbumList2ForSync(subsonic.getParams(), type, size, offset, fromYear, toYear, musicFolderId);
+    }
+
     public Call<ApiResponse> getRandomSongs(int size, Integer fromYear, Integer toYear) {
         Log.d(TAG, "getRandomSongs()");
         return albumSongListService.getRandomSongs(subsonic.getParams(), size, fromYear, toYear, Preferences.getActiveMusicFolderId());
@@ -46,6 +56,21 @@ public class AlbumSongListClient {
     public Call<ApiResponse> getRandomSongs(int size, Integer fromYear, Integer toYear, String genre) {
         Log.d(TAG, "getRandomSongs()");
         return albumSongListService.getRandomSongs(subsonic.getParams(), size, fromYear, toYear, genre, Preferences.getActiveMusicFolderId());
+    }
+
+    public Call<ApiResponse> getRandomSongsForRefresh(int size, Integer fromYear, Integer toYear) {
+        Log.d(TAG, "getRandomSongsForRefresh()");
+        return albumSongListService.getRandomSongsForRefresh(subsonic.getParams(), size, fromYear, toYear, Preferences.getActiveMusicFolderId());
+    }
+
+    public Call<ApiResponse> getRandomSongsForRefresh(int size, Integer fromYear, Integer toYear, String genre) {
+        Log.d(TAG, "getRandomSongsForRefresh()");
+        return albumSongListService.getRandomSongsForRefresh(subsonic.getParams(), size, fromYear, toYear, genre, Preferences.getActiveMusicFolderId());
+    }
+
+    public Call<ApiResponse> getSongsByGenreForRefresh(String genre, int count, int offset) {
+        Log.d(TAG, "getSongsByGenreForRefresh()");
+        return albumSongListService.getSongsByGenreForRefresh(subsonic.getParams(), genre, count, offset, Preferences.getActiveMusicFolderId());
     }
 
     public Call<ApiResponse> getSongsByGenre(String genre, int count, int offset) {
@@ -66,5 +91,10 @@ public class AlbumSongListClient {
     public Call<ApiResponse> getStarred2() {
         Log.d(TAG, "getStarred2()");
         return albumSongListService.getStarred2(subsonic.getParams());
+    }
+
+    public Call<ApiResponse> getStarred2ForSync() {
+        Log.d(TAG, "getStarred2ForSync()");
+        return albumSongListService.getStarred2ForSync(subsonic.getParams());
     }
 }

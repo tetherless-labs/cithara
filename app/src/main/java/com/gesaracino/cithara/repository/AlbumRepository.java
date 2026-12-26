@@ -73,7 +73,7 @@ public class AlbumRepository {
     }
 
     public MutableLiveData<List<AlbumID3>> getAlbums(String type, int size, Integer fromYear, Integer toYear) {
-        return loadAlbums(type, size, fromYear, toYear, null, false);
+        return loadAlbums(type, size, fromYear, toYear, false, null, false);
     }
 
     /**
@@ -87,19 +87,27 @@ public class AlbumRepository {
      *                  without a usable list is a failure. May be null.
      */
     public MutableLiveData<List<AlbumID3>> getAlbums(String type, int size, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome) {
-        return loadAlbums(type, size, fromYear, toYear, onOutcome, true);
+        return getAlbums(type, size, fromYear, toYear, false, onOutcome);
     }
 
-    private MutableLiveData<List<AlbumID3>> loadAlbums(String type, int size, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
+    /**
+     * As {@link #getAlbums(String, int, Integer, Integer, Consumer)}; with {@code fromServer} (a pull) only an
+     * answer of the server counts, one of the HTTP cache is a failure.
+     */
+    public MutableLiveData<List<AlbumID3>> getAlbums(String type, int size, Integer fromYear, Integer toYear, boolean fromServer,
+                                                    @Nullable Consumer<Boolean> onOutcome) {
+        return loadAlbums(type, size, fromYear, toYear, fromServer, onOutcome, true);
+    }
+
+    private MutableLiveData<List<AlbumID3>> loadAlbums(String type, int size, Integer fromYear, Integer toYear, boolean fromServer,
+                                                       @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<List<AlbumID3>> listLiveAlbums = reporting ? new MutableLiveData<>() : new MutableLiveData<>(new ArrayList<>());
 
-        App.getSubsonicClientInstance(false)
-                .getAlbumSongListClient()
-                .getAlbumList2(type, size, 0, fromYear, toYear)
+        albumListCall(type, size, fromYear, toYear, fromServer)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        List<AlbumID3> albums = usableAlbums(response);
+                        List<AlbumID3> albums = LoadOutcome.missedServer(response, fromServer) ? null : usableAlbums(response);
                         // An ok answer without a usable list says nothing about the albums.
                         boolean failed = albums == null || LoadOutcome.isFailure(response, null);
                         if (albums != null) {
@@ -122,6 +130,14 @@ public class AlbumRepository {
                 });
 
         return listLiveAlbums;
+    }
+
+    /** The getAlbumList2 request of the active server and music folder; {@code fromServer} takes the variant the cache never answers. */
+    private static Call<ApiResponse> albumListCall(String type, int size, Integer fromYear, Integer toYear, boolean fromServer) {
+        com.gesaracino.cithara.subsonic.api.albumsonglist.AlbumSongListClient client = App.getSubsonicClientInstance(false).getAlbumSongListClient();
+        return fromServer
+                ? client.getAlbumList2ForSync(type, size, 0, fromYear, toYear)
+                : client.getAlbumList2(type, size, 0, fromYear, toYear);
     }
 
     /**
@@ -425,9 +441,9 @@ public class AlbumRepository {
     private MutableLiveData<AlbumInfo> loadAlbumInfo(String id, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<AlbumInfo> albumInfo = new MutableLiveData<>();
 
-        App.getSubsonicClientInstance(false)
-                .getBrowsingClient()
-                .getAlbumInfo2(id)
+        com.gesaracino.cithara.subsonic.api.browsing.BrowsingClient client = App.getSubsonicClientInstance(false).getBrowsingClient();
+        // The reporting mode may replace the saved notes: it asks the server, whatever the cache holds.
+        (reporting ? client.getAlbumInfo2ForRefresh(id) : client.getAlbumInfo2(id))
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
@@ -496,6 +512,14 @@ public class AlbumRepository {
      * @param onOutcome called on the main thread, as described above. May be null.
      */
     public MutableLiveData<List<Integer>> getDecades(@Nullable Consumer<Boolean> onOutcome) {
+        return getDecades(false, onOutcome);
+    }
+
+    /**
+     * As {@link #getDecades(Consumer)}; with {@code fromServer} (a pull) the two getAlbumList2 calls of the
+     * fallback, when it is needed, count only with an answer of the server.
+     */
+    public MutableLiveData<List<Integer>> getDecades(boolean fromServer, @Nullable Consumer<Boolean> onOutcome) {
         MediatorLiveData<List<Integer>> decades = new MediatorLiveData<>();
         // The outcome reported so far (null: none yet), and whether the decades come from the catalogue.
         Boolean[] reported = {null};
@@ -520,7 +544,7 @@ public class AlbumRepository {
             } else if (!fallbackStarted[0]) {
                 fallbackStarted[0] = true;
                 requestCatalogueSync.run();
-                loadDecadesFromServer(decades, fromCatalogue, finish);
+                loadDecadesFromServer(decades, fromCatalogue, fromServer, finish);
             }
         });
 
@@ -539,11 +563,11 @@ public class AlbumRepository {
         return decadeList;
     }
 
-    private void loadDecadesFromServer(MutableLiveData<List<Integer>> decades, boolean[] fromCatalogue, Consumer<Boolean> finish) {
-        getFirstAlbum(finish, new DecadesCallback() {
+    private void loadDecadesFromServer(MutableLiveData<List<Integer>> decades, boolean[] fromCatalogue, boolean fromServer, Consumer<Boolean> finish) {
+        getFirstAlbum(fromServer, finish, new DecadesCallback() {
             @Override
             public void onLoadYear(int first) {
-                getLastAlbum(finish, new DecadesCallback() {
+                getLastAlbum(fromServer, finish, new DecadesCallback() {
                     @Override
                     public void onLoadYear(int last) {
                         // The catalogue may have answered while the requests were on their way: it wins.
@@ -560,14 +584,12 @@ public class AlbumRepository {
     }
 
     /** {@code finish} gets the outcome when the load stops here: the call failed, or there is no album. */
-    private void getFirstAlbum(Consumer<Boolean> finish, DecadesCallback callback) {
-        App.getSubsonicClientInstance(false)
-                .getAlbumSongListClient()
-                .getAlbumList2("byYear", 1, 0, 1900, Calendar.getInstance().get(Calendar.YEAR))
+    private void getFirstAlbum(boolean fromServer, Consumer<Boolean> finish, DecadesCallback callback) {
+        albumListCall("byYear", 1, 1900, Calendar.getInstance().get(Calendar.YEAR), fromServer)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        List<AlbumID3> albums = usableAlbums(response);
+                        List<AlbumID3> albums = LoadOutcome.missedServer(response, fromServer) ? null : usableAlbums(response);
                         if (albums != null && !albums.isEmpty()) {
                             callback.onLoadYear(albums.get(0).getYear());
                         } else {
@@ -583,14 +605,12 @@ public class AlbumRepository {
                 });
     }
 
-    private void getLastAlbum(Consumer<Boolean> finish, DecadesCallback callback) {
-        App.getSubsonicClientInstance(false)
-                .getAlbumSongListClient()
-                .getAlbumList2("byYear", 1, 0, Calendar.getInstance().get(Calendar.YEAR), 1900)
+    private void getLastAlbum(boolean fromServer, Consumer<Boolean> finish, DecadesCallback callback) {
+        albumListCall("byYear", 1, Calendar.getInstance().get(Calendar.YEAR), 1900, fromServer)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        List<AlbumID3> albums = usableAlbums(response);
+                        List<AlbumID3> albums = LoadOutcome.missedServer(response, fromServer) ? null : usableAlbums(response);
                         if (albums != null) {
                             callback.onLoadYear(albums.isEmpty() ? -1 : albums.get(0).getYear());
                         } else {

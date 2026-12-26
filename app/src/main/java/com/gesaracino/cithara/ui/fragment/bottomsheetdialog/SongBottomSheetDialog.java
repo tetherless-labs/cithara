@@ -381,7 +381,7 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
     }
 
     private void refreshShares() {
-        homeViewModel.refreshShares(requireActivity());
+        homeViewModel.refreshSharesAfterWrite(requireActivity());
     }
 
 }

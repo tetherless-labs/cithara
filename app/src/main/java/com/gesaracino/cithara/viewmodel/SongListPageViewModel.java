@@ -312,7 +312,7 @@ public class SongListPageViewModel extends AndroidViewModel {
             firstLoadFailed = true;
             loadSaved();
         } else {
-            loadFirstPage(false, null);
+            loadFirstPage(false, false, null);
         }
         folderChangedBeforeOpen = false;
     }
@@ -346,9 +346,10 @@ public class SongListPageViewModel extends AndroidViewModel {
     /**
      * Starts a load of the first page of the list on screen with the repository's reporting overload
      * for its mode: the outcome comes with it. A genre keeps loading more pages as the user scrolls
-     * ({@link #getSongsByPage()}), the other lists have one.
+     * ({@link #getSongsByPage()}), the other lists have one. {@code fromServer} is true for a pull and for its
+     * quiet repeat: only an answer of the server counts. {@code pull} is true for the pull with a spinner.
      */
-    private void loadFirstPage(boolean pull, @Nullable Runnable onFailed) {
+    private void loadFirstPage(boolean fromServer, boolean pull, @Nullable Runnable onFailed) {
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token = serverChangeQueue.started();
         int startedOn = page;
         int sequence = ++firstSequence;
@@ -356,7 +357,7 @@ public class SongListPageViewModel extends AndroidViewModel {
         moreSequence++;
         loadingMore = false;
 
-        Function<Consumer<Boolean>, LiveData<List<Child>>> start = firstPageCall();
+        Function<Consumer<Boolean>, LiveData<List<Child>>> start = firstPageCall(fromServer);
         // Set after the call returns: the repository answers later, from a callback.
         LiveData<List<Child>>[] live = newHolder();
         Boolean[] early = {null};
@@ -372,22 +373,22 @@ public class SongListPageViewModel extends AndroidViewModel {
         return (LiveData<List<Child>>[]) new LiveData<?>[1];
     }
 
-    private Function<Consumer<Boolean>, LiveData<List<Child>>> firstPageCall() {
+    private Function<Consumer<Boolean>, LiveData<List<Child>>> firstPageCall(boolean fromServer) {
         String t = title == null ? "" : title;
         switch (t) {
             case Constants.MEDIA_BY_GENRE:
                 String name = genre.getGenre();
-                return onOutcome -> songRepository.getGenreSample(maxNumberByGenre, 3000, name, onOutcome);
+                return onOutcome -> songRepository.getGenreSample(maxNumberByGenre, 3000, name, fromServer, onOutcome);
             case Constants.MEDIA_BY_ARTIST:
                 String artistId = artist.getId();
                 String artistName = artist.getName();
                 return onOutcome -> artistRepository.getTopSongs(artistId, artistName, 50, onOutcome);
             case Constants.MEDIA_BY_GENRES:
                 ArrayList<String> asked = new ArrayList<>(filters);
-                return onOutcome -> songRepository.getSongsByGenres(asked, onOutcome);
+                return onOutcome -> songRepository.getSongsByGenres(asked, fromServer, onOutcome);
             case Constants.MEDIA_BY_YEAR:
                 int from = year;
-                return onOutcome -> songRepository.getRandomSample(maxNumberByYear, from, from + 10, onOutcome);
+                return onOutcome -> songRepository.getRandomSample(maxNumberByYear, from, from + 10, fromServer, onOutcome);
             default:
                 // A list this page does not load (it is never opened): no songs, and nothing failed.
                 return onOutcome -> {
@@ -556,7 +557,7 @@ public class SongListPageViewModel extends AndroidViewModel {
             });
             return;
         }
-        loadFirstPage(loud, loud ? onFailed : null);
+        loadFirstPage(true, loud, loud ? onFailed : null);
     }
 
     @Override
@@ -582,7 +583,7 @@ public class SongListPageViewModel extends AndroidViewModel {
         }
         if (Boolean.TRUE.equals(firstLoadFailed)) {
             if (!hasSongs()) loadFailed.setValue(null);
-            loadFirstPage(false, null);
+            loadFirstPage(false, false, null);
         } else if (laterPageFailed) {
             laterPageFailed = false;
             getSongsByPage();
@@ -608,7 +609,7 @@ public class SongListPageViewModel extends AndroidViewModel {
         musicFolder = folder;
         if (openKey == null || !folderDependent()) return;
         invalidateFolderPage();
-        if (!Boolean.TRUE.equals(offline.getValue())) loadFirstPage(false, null);
+        if (!Boolean.TRUE.equals(offline.getValue())) loadFirstPage(false, false, null);
     }
 
     private void invalidateFolderPage() {
@@ -644,7 +645,7 @@ public class SongListPageViewModel extends AndroidViewModel {
 
     private void reloadAfterServerChange() {
         if (openKey == null) return;
-        if (!Constants.MEDIA_STARRED.equals(title)) loadFirstPage(false, null);
+        if (!Constants.MEDIA_STARRED.equals(title)) loadFirstPage(false, false, null);
     }
 
     public String getFiltersTitle() {

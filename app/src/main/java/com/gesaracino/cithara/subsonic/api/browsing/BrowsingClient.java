@@ -25,14 +25,29 @@ public class BrowsingClient {
         return browsingService.getMusicFolders(subsonic.getParams());
     }
 
+    public Call<ApiResponse> getMusicFoldersForRefresh() {
+        Log.d(TAG, "getMusicFoldersForRefresh()");
+        return browsingService.getMusicFoldersForRefresh(subsonic.getParams());
+    }
+
     public Call<ApiResponse> getIndexes(String musicFolderId, Long ifModifiedSince) {
         Log.d(TAG, "getIndexes()");
         return browsingService.getIndexes(subsonic.getParams(), musicFolderId, ifModifiedSince);
     }
 
+    public Call<ApiResponse> getIndexesForRefresh(String musicFolderId, Long ifModifiedSince) {
+        Log.d(TAG, "getIndexesForRefresh()");
+        return browsingService.getIndexesForRefresh(subsonic.getParams(), musicFolderId, ifModifiedSince);
+    }
+
     public Call<ApiResponse> getMusicDirectory(String id) {
         Log.d(TAG, "getMusicDirectory()");
         return browsingService.getMusicDirectory(subsonic.getParams(), id);
+    }
+
+    public Call<ApiResponse> getMusicDirectoryForRefresh(String id) {
+        Log.d(TAG, "getMusicDirectoryForRefresh()");
+        return browsingService.getMusicDirectoryForRefresh(subsonic.getParams(), id);
     }
 
     public Call<ApiResponse> getGenres() {
@@ -54,14 +69,29 @@ public class BrowsingClient {
         return browsingService.getArtists(subsonic.getParams(), musicFolderId);
     }
 
+    public Call<ApiResponse> getArtistsForSync(String musicFolderId) {
+        Log.d(TAG, "getArtistsForSync()");
+        return browsingService.getArtistsForSync(subsonic.getParams(), musicFolderId);
+    }
+
     public Call<ApiResponse> getArtist(String id) {
         Log.d(TAG, "getArtist()");
         return browsingService.getArtist(subsonic.getParams(), id);
     }
 
+    public Call<ApiResponse> getArtistForSync(String id) {
+        Log.d(TAG, "getArtistForSync()");
+        return browsingService.getArtistForSync(subsonic.getParams(), id);
+    }
+
     public Call<ApiResponse> getAlbum(String id) {
         Log.d(TAG, "getAlbum()");
         return browsingService.getAlbum(subsonic.getParams(), id);
+    }
+
+    public Call<ApiResponse> getAlbumForSync(String id) {
+        Log.d(TAG, "getAlbumForSync()");
+        return browsingService.getAlbumForSync(subsonic.getParams(), id);
     }
 
     public Call<ApiResponse> getSongForPlayback(String id) {
@@ -93,6 +123,11 @@ public class BrowsingClient {
         return browsingService.getArtistInfo2(subsonic.getParams(), id);
     }
 
+    public Call<ApiResponse> getArtistInfo2ForRefresh(String id) {
+        Log.d(TAG, "getArtistInfo2ForRefresh()");
+        return browsingService.getArtistInfo2ForRefresh(subsonic.getParams(), id);
+    }
+
     public Call<ApiResponse> getAlbumInfo(String id) {
         Log.d(TAG, "getAlbumInfo()");
         return browsingService.getAlbumInfo(subsonic.getParams(), id);
@@ -101,6 +136,11 @@ public class BrowsingClient {
     public Call<ApiResponse> getAlbumInfo2(String id) {
         Log.d(TAG, "getAlbumInfo2()");
         return browsingService.getAlbumInfo2(subsonic.getParams(), id);
+    }
+
+    public Call<ApiResponse> getAlbumInfo2ForRefresh(String id) {
+        Log.d(TAG, "getAlbumInfo2ForRefresh()");
+        return browsingService.getAlbumInfo2ForRefresh(subsonic.getParams(), id);
     }
 
     public Call<ApiResponse> getSimilarSongs(String id, int count) {
@@ -118,9 +158,20 @@ public class BrowsingClient {
         return browsingService.getTopSongs(subsonic.getParams(), artist, count);
     }
 
+    public Call<ApiResponse> getTopSongsForRefresh(String artist, int count) {
+        Log.d(TAG, "getTopSongsForRefresh()");
+        return browsingService.getTopSongsForRefresh(subsonic.getParams(), artist, count);
+    }
+
     /** Only for a server that declares the topSongsByArtistId extension (v1). */
     public Call<ApiResponse> getTopSongsByArtistId(String artistId, int count) {
         Log.d(TAG, "getTopSongsByArtistId()");
         return browsingService.getTopSongsByArtistId(subsonic.getParams(), artistId, count);
+    }
+
+    /** As {@link #getTopSongsByArtistId}, for a read that must come from the server. */
+    public Call<ApiResponse> getTopSongsByArtistIdForRefresh(String artistId, int count) {
+        Log.d(TAG, "getTopSongsByArtistIdForRefresh()");
+        return browsingService.getTopSongsByArtistIdForRefresh(subsonic.getParams(), artistId, count);
     }
 }

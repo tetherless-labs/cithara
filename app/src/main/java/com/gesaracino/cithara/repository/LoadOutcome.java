@@ -68,6 +68,14 @@ final class LoadOutcome {
     }
 
     /**
+     * True when a read that had to ask the server ({@code fromServer}) got no answer from it: only the HTTP cache
+     * answered, or could not (a device without a network). Such a read failed, whatever its status says.
+     */
+    static boolean missedServer(@NonNull Response<ApiResponse> response, boolean fromServer) {
+        return fromServer && response.raw().networkResponse() == null;
+    }
+
+    /**
      * The container of an answer that may replace a saved copy (artist information, top songs, album
      * notes), or null when it may not: only a live ok answer ({@link #isFailure} false and not
      * {@link #isFromHttpCache}; a revalidated one is live) that holds the container says anything.

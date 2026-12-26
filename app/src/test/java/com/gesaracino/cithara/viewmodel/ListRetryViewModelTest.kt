@@ -154,7 +154,7 @@ class ListRetryViewModelTest {
         held = null
         await("the retry ends") { state() != SectionState.LOADING }
         assertEquals("one request per retry", before + 1, count(operation))
-        assertEquals("a network-only read", "no-store", requests.last { it.first == operation }.second)
+        assertEquals("the server is asked, and its answer stays for offline use", "no-cache", requests.last { it.first == operation }.second)
     }
 
     @Test

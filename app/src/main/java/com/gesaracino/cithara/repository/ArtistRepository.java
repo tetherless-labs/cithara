@@ -374,9 +374,9 @@ public class ArtistRepository {
     private MutableLiveData<ArtistInfo2> loadArtistFullInfo(String id, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<ArtistInfo2> artistFullInfo = new MutableLiveData<>(null);
 
-        App.getSubsonicClientInstance(false)
-                .getBrowsingClient()
-                .getArtistInfo2(id)
+        com.gesaracino.cithara.subsonic.api.browsing.BrowsingClient client = App.getSubsonicClientInstance(false).getBrowsingClient();
+        // The reporting mode may replace the saved copy: it asks the server, whatever the cache holds.
+        (reporting ? client.getArtistInfo2ForRefresh(id) : client.getArtistInfo2(id))
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
@@ -626,8 +626,9 @@ public class ArtistRepository {
     private MutableLiveData<List<Child>> loadTopSongs(@Nullable String artistId, String artistName, int count, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<List<Child>> topSongs = reporting ? new MutableLiveData<>() : new MutableLiveData<>(new ArrayList<>());
 
+        // The reporting mode may replace the saved list: it asks the server, whatever the cache holds.
         topSongsCall(App.getSubsonicClientInstance(false).getBrowsingClient(), artistId, artistName, count,
-                OpenSubsonicExtensionsUtil.supports(TOP_SONGS_BY_ARTIST_ID, 1))
+                OpenSubsonicExtensionsUtil.supports(TOP_SONGS_BY_ARTIST_ID, 1), reporting)
                 .enqueue(new Callback<ApiResponse>() {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call,
@@ -672,10 +673,16 @@ public class ArtistRepository {
     @VisibleForTesting
     public static Call<ApiResponse> topSongsCall(BrowsingClient client, @Nullable String artistId, String artistName,
                                                  int count, boolean serverDeclaresTopSongsByArtistId) {
+        return topSongsCall(client, artistId, artistName, count, serverDeclaresTopSongsByArtistId, false);
+    }
+
+    /** {@code fromServer} takes the variant the HTTP cache never answers. */
+    private static Call<ApiResponse> topSongsCall(BrowsingClient client, @Nullable String artistId, String artistName,
+                                                  int count, boolean serverDeclaresTopSongsByArtistId, boolean fromServer) {
         if (serverDeclaresTopSongsByArtistId && artistId != null && !artistId.trim().isEmpty()) {
-            return client.getTopSongsByArtistId(artistId, count);
+            return fromServer ? client.getTopSongsByArtistIdForRefresh(artistId, count) : client.getTopSongsByArtistId(artistId, count);
         }
-        return client.getTopSongs(artistName, count);
+        return fromServer ? client.getTopSongsForRefresh(artistName, count) : client.getTopSongs(artistName, count);
     }
 
     private void addToMutableLiveData(MutableLiveData<List<ArtistID3>> liveData, ArtistID3 artist) {

@@ -85,6 +85,9 @@ class SubsonicClientRuleTest {
 
     private fun ping(client: Subsonic) = client.systemClient.ping().execute()
 
+    /** A read the HTTP cache may keep and answer; a ping is a live check and is never stored. */
+    private fun storedRead(client: Subsonic) = client.browsingClient.getMusicFolders().execute()
+
     private fun assertIsLegacyQuery(request: RecordedRequest) {
         val query = request.requestUrl!!
         assertEquals(setOf("u", "v", "c", "f", "p"), query.queryParameterNames)
@@ -295,9 +298,9 @@ class SubsonicClientRuleTest {
         assertNull("a static client of an earlier test", staticClient()?.takeIf { it.url.contains("127.0.0.1") })
 
         enqueueJson(cacheable = true)
-        ping(subsonic.client(lowSecurity = true))
+        storedRead(subsonic.client(lowSecurity = true))
         takeRequest()
-        assertFalse("the ping left nothing in the cache", context.cacheDir.listFiles().isNullOrEmpty())
+        assertFalse("the read left nothing in the cache", context.cacheDir.listFiles().isNullOrEmpty())
     }
 
     @Test
@@ -307,16 +310,16 @@ class SubsonicClientRuleTest {
         first.runIn {
             enqueueJson(cacheable = true)
             val client = first.client()
-            ping(client)
-            ping(client)
-            assertEquals("the second ping was not served from the cache (the check proves nothing)", 1, mock.requestCount)
+            storedRead(client)
+            storedRead(client)
+            assertEquals("the second read was not served from the cache (the check proves nothing)", 1, mock.requestCount)
         }
         assertTrue("the cache holds files after tear-down", context.cacheDir.listFiles().isNullOrEmpty())
 
         val second = SubsonicClientRule.forMockServer(mock, lowSecurity = true)
         second.runIn {
             enqueueJson(cacheable = true)
-            ping(second.client())
+            storedRead(second.client())
             assertEquals("the second run was served from the cache of the first", 2, mock.requestCount)
         }
     }

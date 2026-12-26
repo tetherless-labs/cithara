@@ -123,6 +123,7 @@ class RetrofitClient(private val subsonic: Subsonic) {
             // The pairs come from this client's own preferences, never from "the active server".
             .addInterceptor(CacheUtil.apiCacheKeyInterceptor { subsonic.newTokenPair() })
             .addNetworkInterceptor(ServerHeaders.createInterceptor())
+            .addNetworkInterceptor(CacheUtil.failedRefreshInterceptor)
             // .addNetworkInterceptor(cacheUtil.onlineInterceptor)
             .cache(getCache())
             .setupSsl()

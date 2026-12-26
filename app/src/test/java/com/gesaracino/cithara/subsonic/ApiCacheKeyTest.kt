@@ -548,11 +548,17 @@ class ApiCacheKeyTest {
         val requests = mock.requestCount
 
         goOffline()
-        // Same pair: the full URL is the key, so it is a hit.
-        assertServedFromCache(client.systemClient.ping().execute(), "first", requests)
-        // Another stored pair: a miss.
+        // A live check (no-cache, no-store): no stored entry answers it, of this pair or of another. The mock server
+        // still answers without a device network, so each answer is shown to come from it.
         val other = App.getSubsonicClientInstance(server().copy(password = "another-password"))
-        assertNotServed(other.systemClient.ping().execute(), requests)
+        for ((type, asking) in listOf("same-pair" to client, "another-pair" to other)) {
+            enqueue(type)
+            val answer = asking.systemClient.ping().execute()
+            assertNull("$type: answered from the cache", answer.raw().cacheResponse)
+            assertEquals(type, typeOf(answer))
+            takeRequest()
+        }
+        assertEquals("one request each", requests + 2, mock.requestCount)
     }
 
     // ---- D5: one-time eviction -----------------------------------------------------------------
@@ -688,8 +694,10 @@ class ApiCacheKeyTest {
         val network = mapOf<String, () -> Response<*>>(
             "ping (a probe)" to { client.systemClient.ping(com.gesaracino.cithara.core.network.ProbeProfile.BACKGROUND).execute() },
             "deleteShare (a write)" to { client.sharingClient.deleteShare("s1").execute() },
-            "getSharesFresh (a pull)" to { client.sharingClient.getSharesFresh().execute() },
-            "getPodcastsFresh (a pull)" to { client.podcastClient.getPodcastsFresh(false, null).execute() },
+            "getSharesFresh (an outbox check)" to { client.sharingClient.getSharesFresh().execute() },
+            "getPodcastsFresh (an outbox check)" to { client.podcastClient.getPodcastsFresh(false, null).execute() },
+            "getSharesForRefresh (a pull)" to { client.sharingClient.getSharesForRefresh().execute() },
+            "getPodcastsForRefresh (a pull)" to { client.podcastClient.getPodcastsForRefresh(false, null).execute() },
             "getAlbumList2 (not a network-only read)" to { albumList(client) },
         )
         for ((name, call) in network) {

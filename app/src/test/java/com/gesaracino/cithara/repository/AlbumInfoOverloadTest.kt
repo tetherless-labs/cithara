@@ -46,6 +46,7 @@ class AlbumInfoOverloadTest {
     private fun <T> withInfoAnswer(call: Call<ApiResponse>, block: () -> T): T {
         val browsing = mock(BrowsingClient::class.java)
         whenever(browsing.getAlbumInfo2(any())).thenReturn(call)
+        whenever(browsing.getAlbumInfo2ForRefresh(any())).thenReturn(call)
         val subsonic = mock(Subsonic::class.java)
         whenever(subsonic.browsingClient).thenReturn(browsing)
 

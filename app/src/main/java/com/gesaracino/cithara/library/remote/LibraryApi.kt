@@ -34,7 +34,10 @@ interface LibraryApi {
     fun playlistsForSync(): Call<ApiResponse> = throw UnsupportedOperationException()
 }
 
-/** [LibraryApi] backed by the clients of one [Subsonic] instance. */
+/**
+ * [LibraryApi] backed by the clients of one [Subsonic] instance. The library keeps its own copy, with its own
+ * freshness times, so every content read asks the server: the HTTP cache may keep the answer, never give it.
+ */
 class SubsonicLibraryApi(private val subsonic: Subsonic) : LibraryApi {
     override fun albumList2(
         type: String,
@@ -42,26 +45,26 @@ class SubsonicLibraryApi(private val subsonic: Subsonic) : LibraryApi {
         offset: Int,
         musicFolderId: String?,
     ): Call<ApiResponse> =
-        subsonic.albumSongListClient.getAlbumList2(type, size, offset, null, null, musicFolderId)
+        subsonic.albumSongListClient.getAlbumList2ForSync(type, size, offset, null, null, musicFolderId)
 
     override fun albumList2ByYear(fromYear: Int, toYear: Int, size: Int, musicFolderId: String?): Call<ApiResponse> =
-        subsonic.albumSongListClient.getAlbumList2("byYear", size, 0, fromYear, toYear, musicFolderId)
+        subsonic.albumSongListClient.getAlbumList2ForSync("byYear", size, 0, fromYear, toYear, musicFolderId)
 
-    override fun album(id: String): Call<ApiResponse> = subsonic.browsingClient.getAlbum(id)
+    override fun album(id: String): Call<ApiResponse> = subsonic.browsingClient.getAlbumForSync(id)
 
     override fun scanStatus(): Call<ApiResponse> =
         subsonic.mediaLibraryScanningClient.getScanStatus()
 
     override fun artists(musicFolderId: String?): Call<ApiResponse> =
-        subsonic.browsingClient.getArtists(musicFolderId)
+        subsonic.browsingClient.getArtistsForSync(musicFolderId)
 
-    override fun artist(id: String): Call<ApiResponse> = subsonic.browsingClient.getArtist(id)
+    override fun artist(id: String): Call<ApiResponse> = subsonic.browsingClient.getArtistForSync(id)
 
     override fun bookmarks(): Call<ApiResponse> = subsonic.bookmarksClient.getBookmarks()
     override fun createBookmark(id: String, position: Long): Call<ApiResponse> = subsonic.bookmarksClient.createBookmark(id, position)
     override fun deleteBookmark(id: String): Call<ApiResponse> = subsonic.bookmarksClient.deleteBookmark(id)
 
-    override fun starred2(): Call<ApiResponse> = subsonic.albumSongListClient.getStarred2()
+    override fun starred2(): Call<ApiResponse> = subsonic.albumSongListClient.getStarred2ForSync()
 
     override fun genresForSync(): Call<ApiResponse> = subsonic.browsingClient.getGenresForSync()
 

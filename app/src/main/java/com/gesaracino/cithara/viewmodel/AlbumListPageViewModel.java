@@ -393,16 +393,19 @@ public class AlbumListPageViewModel extends AndroidViewModel {
      * comes with it, after the albums were delivered.
      */
     private void loadList() {
-        loadList(null);
+        loadList(false, null);
     }
 
-    /** {@code onEnded}, when not null, gets whether this load failed, once, even if a newer load superseded it. */
-    private void loadList(@Nullable Consumer<Boolean> onEnded) {
+    /**
+     * {@code fromServer} is true for a pull: only an answer of the server counts. {@code onEnded}, when not null,
+     * gets whether this load failed, once, even if a newer load superseded it.
+     */
+    private void loadList(boolean fromServer, @Nullable Consumer<Boolean> onEnded) {
         int startedOn = page;
         int mine = ++sequence;
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token = serverChangeQueue.started();
 
-        Function<Consumer<Boolean>, LiveData<List<AlbumID3>>> start = listCall();
+        Function<Consumer<Boolean>, LiveData<List<AlbumID3>>> start = listCall(fromServer);
         // Set after the call returns: the repository answers later, from a callback.
         LiveData<List<AlbumID3>>[] live = newHolder();
         Boolean[] early = {null};
@@ -425,14 +428,14 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         return (LiveData<List<AlbumID3>>[]) new LiveData<?>[1];
     }
 
-    private Function<Consumer<Boolean>, LiveData<List<AlbumID3>>> listCall() {
+    private Function<Consumer<Boolean>, LiveData<List<AlbumID3>>> listCall(boolean fromServer) {
         String type = serverType();
         int size = maxNumber;
-        if (type != null) return onOutcome -> albumRepository.getAlbums(type, size, null, null, onOutcome);
+        if (type != null) return onOutcome -> albumRepository.getAlbums(type, size, null, null, fromServer, onOutcome);
 
         // New releases: this year's albums.
         int year = Calendar.getInstance().get(Calendar.YEAR);
-        return onOutcome -> albumRepository.getAlbums("byYear", size, year, year, onOutcome);
+        return onOutcome -> albumRepository.getAlbums("byYear", size, year, year, fromServer, onOutcome);
     }
 
     /**
@@ -503,7 +506,7 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         if (openKey == null || albums != null) {
             done.accept(RefreshResult.DONE);
         } else if (isServerList()) {
-            loadList(failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE));
+            loadList(true, failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE));
         } else if (Constants.ALBUM_STARRED.equals(title)) {
             albumRepository.reloadStarredAlbums(outcome -> done.accept(RefreshResult.of(outcome)));
         } else if (Constants.ALBUM_FROM_ARTIST.equals(title) && artist != null) {

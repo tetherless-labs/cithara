@@ -144,6 +144,7 @@ class LibraryViewModelPullRefreshTest {
         val genres = mutableListOf<java.util.function.Consumer<SyncOutcome>>()
         val playlists = mutableListOf<java.util.function.Consumer<SyncOutcome>>()
         val folders = mutableListOf<java.util.function.Consumer<Boolean>>()
+        val foldersFromServer = mutableListOf<Boolean>()
     }
 
     /** Runs [body] with a model whose five parts of a pull wait for the test to end them. */
@@ -156,8 +157,9 @@ class LibraryViewModelPullRefreshTest {
         org.mockito.Mockito.doAnswer { pull.artists += it.arguments[1] as java.util.function.Consumer<SyncOutcome>; null }
             .`when`(artistRepository).refreshArtistIndexAsync(org.mockito.kotlin.eq(true), org.mockito.kotlin.any())
         val directory = mock(DirectoryRepository::class.java)
-        whenever(directory.getMusicFolders(org.mockito.kotlin.any())).thenAnswer {
-            pull.folders += it.arguments[0] as java.util.function.Consumer<Boolean>
+        whenever(directory.getMusicFolders(org.mockito.kotlin.any(), org.mockito.kotlin.any())).thenAnswer {
+            pull.foldersFromServer += it.arguments[0] as Boolean
+            pull.folders += it.arguments[1] as java.util.function.Consumer<Boolean>
             MutableLiveData<List<com.gesaracino.cithara.subsonic.models.MusicFolder>>()
         }
         val model = mockStatic(Preferences::class.java).use { prefs ->
@@ -333,5 +335,6 @@ class LibraryViewModelPullRefreshTest {
         foldersVisible = true
         model.onReconnects(owner, 2L)
         org.junit.Assert.assertEquals(2, pull.folders.size)
+        org.junit.Assert.assertEquals("the pull asks the server, the reload does not", listOf(true, false), pull.foldersFromServer)
     }
 }

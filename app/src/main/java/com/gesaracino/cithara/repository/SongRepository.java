@@ -498,7 +498,7 @@ public class SongRepository {
     }
 
     public MutableLiveData<List<Child>> getRandomSample(int number, Integer fromYear, Integer toYear) {
-        return loadRandomSample(number, fromYear, toYear, null, false);
+        return loadRandomSample(number, fromYear, toYear, false, null, false);
     }
 
     /**
@@ -510,14 +510,28 @@ public class SongRepository {
      *                  failed, false if the server answered (also with no songs). May be null.
      */
     public MutableLiveData<List<Child>> getRandomSample(int number, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome) {
-        return loadRandomSample(number, fromYear, toYear, onOutcome, true);
+        return getRandomSample(number, fromYear, toYear, false, onOutcome);
     }
 
-    private MutableLiveData<List<Child>> loadRandomSample(int number, Integer fromYear, Integer toYear, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
+    /**
+     * As {@link #getRandomSample(int, Integer, Integer, Consumer)}; with {@code fromServer} (a pull, or an answer
+     * that is saved as a new pick) only an answer of the server counts, one of the HTTP cache is a failure.
+     */
+    public MutableLiveData<List<Child>> getRandomSample(int number, Integer fromYear, Integer toYear, boolean fromServer,
+                                                        @Nullable Consumer<Boolean> onOutcome) {
+        return loadRandomSample(number, fromYear, toYear, fromServer, onOutcome, true);
+    }
+
+    private MutableLiveData<List<Child>> loadRandomSample(int number, Integer fromYear, Integer toYear, boolean fromServer,
+                                                          @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<List<Child>> randomSongsSample = new MutableLiveData<>();
-        App.getSubsonicClientInstance(false).getAlbumSongListClient().getRandomSongs(number, fromYear, toYear).enqueue(new Callback<ApiResponse>() {
+        com.gesaracino.cithara.subsonic.api.albumsonglist.AlbumSongListClient client = App.getSubsonicClientInstance(false).getAlbumSongListClient();
+        Call<ApiResponse> request = fromServer
+                ? client.getRandomSongsForRefresh(number, fromYear, toYear)
+                : client.getRandomSongs(number, fromYear, toYear);
+        request.enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                if (reporting && LoadOutcome.isFailure(response, null)) {
+                if (reporting && (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer))) {
                     LoadOutcome.report(onOutcome, true);
                     return;
                 }
@@ -556,15 +570,20 @@ public class SongRepository {
     }
 
     public MutableLiveData<List<Child>> getRandomSampleWithGenre(int number, Integer fromYear, Integer toYear, String genre) {
-        return loadRandomSampleWithGenre(number, fromYear, toYear, genre, null, false);
+        return loadRandomSampleWithGenre(number, fromYear, toYear, genre, false, null, false);
     }
 
-    private MutableLiveData<List<Child>> loadRandomSampleWithGenre(int number, Integer fromYear, Integer toYear, String genre, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
+    private MutableLiveData<List<Child>> loadRandomSampleWithGenre(int number, Integer fromYear, Integer toYear, String genre, boolean fromServer,
+                                                                   @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<List<Child>> randomSongsSample = new MutableLiveData<>();
 
-        App.getSubsonicClientInstance(false).getAlbumSongListClient().getRandomSongs(number, fromYear, toYear, genre).enqueue(new Callback<ApiResponse>() {
+        com.gesaracino.cithara.subsonic.api.albumsonglist.AlbumSongListClient client = App.getSubsonicClientInstance(false).getAlbumSongListClient();
+        Call<ApiResponse> request = fromServer
+                ? client.getRandomSongsForRefresh(number, fromYear, toYear, genre)
+                : client.getRandomSongs(number, fromYear, toYear, genre);
+        request.enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                if (reporting && LoadOutcome.isFailure(response, null)) {
+                if (reporting && (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer))) {
                     LoadOutcome.report(onOutcome, true);
                     return;
                 }
@@ -595,7 +614,7 @@ public class SongRepository {
      * Every other server is asked as before (getRandomSongs with the genre and 0 to {@code toYear}).
      */
     public MutableLiveData<List<Child>> getGenreSample(int number, int toYear, String genre) {
-        return loadGenreSample(number, toYear, genre, null, false);
+        return loadGenreSample(number, toYear, genre, false, null, false);
     }
 
     /**
@@ -607,14 +626,24 @@ public class SongRepository {
      *                  failed, false if the server answered (also with no songs). May be null.
      */
     public MutableLiveData<List<Child>> getGenreSample(int number, int toYear, String genre, @Nullable Consumer<Boolean> onOutcome) {
-        return loadGenreSample(number, toYear, genre, onOutcome, true);
+        return getGenreSample(number, toYear, genre, false, onOutcome);
     }
 
-    private MutableLiveData<List<Child>> loadGenreSample(int number, int toYear, String genre, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
+    /**
+     * As {@link #getGenreSample(int, int, String, Consumer)}; with {@code fromServer} (a pull) only an answer of
+     * the server counts, one of the HTTP cache is a failure.
+     */
+    public MutableLiveData<List<Child>> getGenreSample(int number, int toYear, String genre, boolean fromServer,
+                                                       @Nullable Consumer<Boolean> onOutcome) {
+        return loadGenreSample(number, toYear, genre, fromServer, onOutcome, true);
+    }
+
+    private MutableLiveData<List<Child>> loadGenreSample(int number, int toYear, String genre, boolean fromServer,
+                                                         @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         if (genreSampleNeedsSongsByGenre.getAsBoolean()) {
-            return getShuffledSongsOfGenre(number, genre, onOutcome, reporting);
+            return getShuffledSongsOfGenre(number, genre, fromServer, onOutcome, reporting);
         }
-        return loadRandomSampleWithGenre(number, 0, toYear, genre, onOutcome, reporting);
+        return loadRandomSampleWithGenre(number, 0, toYear, genre, fromServer, onOutcome, reporting);
     }
 
     /** True when the active server (a ServerPolicies rule) ignores the genre of getRandomSongs. */
@@ -627,12 +656,13 @@ public class SongRepository {
         return ServerPolicies.INSTANCE.isActive(ServerPolicies.LMS_RANDOM_SONGS_IGNORES_GENRE_YEARS, profile, false);
     }
 
-    private MutableLiveData<List<Child>> getShuffledSongsOfGenre(int number, String genre, @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
+    private MutableLiveData<List<Child>> getShuffledSongsOfGenre(int number, String genre, boolean fromServer,
+                                                                 @Nullable Consumer<Boolean> onOutcome, boolean reporting) {
         MutableLiveData<List<Child>> songsOfGenre = new MutableLiveData<>();
 
-        App.getSubsonicClientInstance(false).getAlbumSongListClient().getSongsByGenre(genre, number, 0).enqueue(new Callback<ApiResponse>() {
+        songsByGenreCall(genre, number, fromServer).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                if (reporting && LoadOutcome.isFailure(response, null)) {
+                if (reporting && (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer))) {
                     LoadOutcome.report(onOutcome, true);
                     return;
                 }
@@ -652,6 +682,12 @@ public class SongRepository {
             }
         });
         return songsOfGenre;
+    }
+
+    /** The first page of a genre; {@code fromServer} takes the variant the HTTP cache never answers. */
+    private static Call<ApiResponse> songsByGenreCall(String genre, int count, boolean fromServer) {
+        com.gesaracino.cithara.subsonic.api.albumsonglist.AlbumSongListClient client = App.getSubsonicClientInstance(false).getAlbumSongListClient();
+        return fromServer ? client.getSongsByGenreForRefresh(genre, count, 0) : client.getSongsByGenre(genre, count, 0);
     }
 
     /** A live now-playing report is never queued and never carries a play timestamp. */
@@ -734,6 +770,15 @@ public class SongRepository {
      *                  failed, false if the server answered (also with no songs). May be null.
      */
     public MutableLiveData<List<Child>> getSongsByGenres(ArrayList<String> genresId, @Nullable Consumer<Boolean> onOutcome) {
+        return getSongsByGenres(genresId, false, onOutcome);
+    }
+
+    /**
+     * As {@link #getSongsByGenres(ArrayList, Consumer)}; with {@code fromServer} (a pull) a genre counts only with
+     * an answer of the server.
+     */
+    public MutableLiveData<List<Child>> getSongsByGenres(ArrayList<String> genresId, boolean fromServer,
+                                                         @Nullable Consumer<Boolean> onOutcome) {
         MutableLiveData<List<Child>> songsByGenre = new MutableLiveData<>();
         int count = genresId.size();
         if (count == 0) {
@@ -747,9 +792,9 @@ public class SongRepository {
         int[] pending = {count};
         for (int i = 0; i < count; i++) {
             int index = i;
-            App.getSubsonicClientInstance(false).getAlbumSongListClient().getSongsByGenre(genresId.get(i), 500, 0).enqueue(new Callback<ApiResponse>() {
+            songsByGenreCall(genresId.get(i), 500, fromServer).enqueue(new Callback<ApiResponse>() {
                 @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                    if (LoadOutcome.isFailure(response, null)) {
+                    if (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer)) {
                         failed[0] = true;
                     } else {
                         List<Child> songs = new ArrayList<>();

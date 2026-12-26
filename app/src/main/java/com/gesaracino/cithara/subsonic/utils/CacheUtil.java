@@ -6,12 +6,18 @@ import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.core.network.Reachability;
 import com.gesaracino.cithara.subsonic.SubsonicPreferences;
+import com.gesaracino.cithara.subsonic.models.ResponseStatus;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -19,6 +25,9 @@ import okhttp3.Cache;
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
 import okhttp3.Request;
+import okio.BufferedSource;
+import okio.GzipSource;
+import okio.Okio;
 
 public class CacheUtil {
     private static final String TAG = "CacheUtil";
@@ -182,9 +191,90 @@ public class CacheUtil {
     // answer (no-cache or no-store: the "Fresh" reads); the pulls of screens built from these reads ask the server first through ManualRefresh. getArtistInfo, getArtistInfo2 and
     // getTopSongs are not in it: they have Room copies (library_artist_extras, the saved top songs), so
     // they go to the network and the saved copies cover them when the server is away.
-    private static final Set<String> STORED_READ_OPERATIONS = new HashSet<>(Arrays.asList(
-            "getMusicFolders", "getIndexes", "getMusicDirectory", "getShares",
-            "getPodcasts", "getNewestPodcasts", "getSimilarSongs", "getSimilarSongs2"));
+    private static final Map<String, StoredList> STORED_READ_OPERATIONS = new HashMap<>();
+
+    static {
+        STORED_READ_OPERATIONS.put("getMusicFolders", new StoredList("musicFolders", null));
+        STORED_READ_OPERATIONS.put("getIndexes", new StoredList("indexes", null));
+        STORED_READ_OPERATIONS.put("getMusicDirectory", new StoredList("directory", null));
+        STORED_READ_OPERATIONS.put("getShares", new StoredList("shares", "share"));
+        STORED_READ_OPERATIONS.put("getPodcasts", new StoredList("podcasts", "channel"));
+        STORED_READ_OPERATIONS.put("getNewestPodcasts", new StoredList("newestPodcasts", "episode"));
+        STORED_READ_OPERATIONS.put("getSimilarSongs", new StoredList("similarSongs", null));
+        STORED_READ_OPERATIONS.put("getSimilarSongs2", new StoredList("similarSongs2", null));
+    }
+
+    /** Where an answer holds its list: the container and, where the readers refuse it sent as null, the list in it. */
+    private static final class StoredList {
+        final String container;
+        final String list;
+
+        StoredList(String container, String list) {
+            this.container = container;
+            this.list = list;
+        }
+    }
+
+    /**
+     * A network interceptor: a refresh that fails does not replace the stored copy. It concerns only a GET of a
+     * {@link #STORED_READ_OPERATIONS} read that asks for a fresh answer and lets it be kept ({@code no-cache} without
+     * {@code no-store}). An answer without a usable list, a redirect included, is marked {@code no-store}, so the
+     * cache does not keep it; its status, its other headers and its body reach the caller as they came, and a redirect
+     * is followed as before. Every other request and answer passes untouched and is not read here. A plain read is not
+     * concerned: its failed answer can still replace the copy.
+     *
+     * The operation and its parameters are read from the address the answer would be kept under ({@code
+     * cacheUrlOverride}), which the request of a followed redirect keeps: a redirect to another page is judged as the
+     * read it answers.
+     */
+    public static final Interceptor failedRefreshInterceptor = chain -> {
+        Request request = chain.request();
+        okhttp3.Response response = chain.proceed(request);
+        if (!"GET".equals(request.method()) || !request.cacheControl().noCache() || request.cacheControl().noStore()) {
+            return response;
+        }
+        HttpUrl keptUnder = request.cacheUrlOverride() != null ? request.cacheUrlOverride() : request.url();
+        List<String> segments = keptUnder.pathSegments();
+        StoredList stored = STORED_READ_OPERATIONS.get(operationOf(segments.get(segments.size() - 1)));
+        if (stored == null || holdsList(response, keptUnder, stored)) {
+            return response;
+        }
+        return response.newBuilder().header("Cache-Control", "no-store").build();
+    };
+
+    // Looks at a copy of the body (compressed, as it came off the network); the caller's body is not consumed.
+    private static boolean holdsList(okhttp3.Response response, HttpUrl url, StoredList stored) {
+        if (response.code() != 200) {
+            return false;
+        }
+        try (BufferedSource body = response.peekBody(Long.MAX_VALUE).source();
+             BufferedSource text = "gzip".equalsIgnoreCase(response.header("Content-Encoding"))
+                     ? Okio.buffer(new GzipSource(body)) : body) {
+            JsonObject envelope = JsonParser.parseString(text.readUtf8()).getAsJsonObject().getAsJsonObject("subsonic-response");
+            JsonObject container = envelope.getAsJsonObject(stored.container);
+            if (!ResponseStatus.OK.equals(envelope.get("status").getAsString()) || container == null
+                    || isSentAsNull(container, stored.list)) {
+                return false;
+            }
+            // A podcast read with episodes is refused for a channel whose episode list is null.
+            if ("true".equals(url.queryParameter("includeEpisodes")) && container.has(stored.list)) {
+                for (JsonElement channel : container.getAsJsonArray(stored.list)) {
+                    if (isSentAsNull(channel.getAsJsonObject(), "episode")) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            // Cut off, not compressed as announced, not JSON or not of this shape: the caller fails on it itself.
+            return false;
+        }
+    }
+
+    private static boolean isSentAsNull(JsonObject object, String member) {
+        JsonElement value = member == null ? null : object.get(member);
+        return value != null && value.isJsonNull();
+    }
 
     /**
      * True for a plain GET of a {@link #STORED_READ_OPERATIONS} operation while the active server is
@@ -205,7 +295,7 @@ public class CacheUtil {
             return false;
         }
         List<String> segments = request.url().pathSegments();
-        if (!STORED_READ_OPERATIONS.contains(operationOf(segments.get(segments.size() - 1)))) {
+        if (!STORED_READ_OPERATIONS.containsKey(operationOf(segments.get(segments.size() - 1)))) {
             return false;
         }
         try {

@@ -267,12 +267,15 @@ public class LibraryViewModel extends AndroidViewModel {
     }
 
     private void loadMusicFolders(LifecycleOwner owner) {
-        loadMusicFolders(owner, null);
+        loadMusicFolders(owner, false, null);
     }
 
-    /** Reporting load: the list on screen is kept on a failure; {@code onEnded} gets whether it failed. */
-    private void loadMusicFolders(LifecycleOwner owner, @Nullable Consumer<Boolean> onEnded) {
-        directoryRepository.getMusicFolders(failed -> {
+    /**
+     * Reporting load: the list on screen is kept on a failure; {@code onEnded} gets whether it failed.
+     * {@code fromServer} is true for a pull: the HTTP cache's answer is then a failure.
+     */
+    private void loadMusicFolders(LifecycleOwner owner, boolean fromServer, @Nullable Consumer<Boolean> onEnded) {
+        directoryRepository.getMusicFolders(fromServer, failed -> {
             musicFoldersFailed.setValue(failed);
             if (onEnded != null) onEnded.accept(failed);
         }).observe(owner, musicFolders::postValue);
@@ -386,7 +389,7 @@ public class LibraryViewModel extends AndroidViewModel {
         genreRefresh.accept(outcome -> genres.accept(RefreshResult.of(outcome)));
         playlistRefresh.accept(outcome -> playlists.accept(RefreshResult.of(outcome)));
         if (withFolders) {
-            loadMusicFolders(owner, failed -> folders.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE));
+            loadMusicFolders(owner, true, failed -> folders.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE));
         }
     }
 

@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gesaracino.cithara.subsonic.RetrofitClient
 import com.gesaracino.cithara.subsonic.capability.CapabilityState
 import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
@@ -668,8 +669,10 @@ class ServerProfileRefresherTest {
         assertEquals(2, mock.requestCount)
 
         goOffline()
-        // The premise: the ordinary client is now answered from the cache, with no network response.
-        val cached = subsonic.client(server).systemClient.ping().execute()
+        // The premise: the profile's own ping is now answered from the cache, with no network response. The app's
+        // other ping is a live check and is never stored.
+        val client = subsonic.client(server)
+        val cached = RetrofitClient(client).retrofit.create(ProfileService::class.java).ping(client.params).execute()
         assertTrue(cached.isSuccessful)
         assertNull("the HTTP cache answered", cached.raw().networkResponse)
 

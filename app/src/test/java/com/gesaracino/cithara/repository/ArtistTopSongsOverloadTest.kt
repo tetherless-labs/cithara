@@ -47,6 +47,7 @@ class ArtistTopSongsOverloadTest {
     private fun <T> withTopSongsAnswer(call: Call<ApiResponse>, block: () -> T): T {
         val browsing = mock(BrowsingClient::class.java)
         whenever(browsing.getTopSongs(any(), any())).thenReturn(call)
+        whenever(browsing.getTopSongsForRefresh(any(), any())).thenReturn(call)
         val subsonic = mock(Subsonic::class.java)
         whenever(subsonic.browsingClient).thenReturn(browsing)
 

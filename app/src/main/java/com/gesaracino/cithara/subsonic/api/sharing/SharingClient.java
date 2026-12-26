@@ -24,6 +24,10 @@ public class SharingClient {
         return sharingService.getShares(subsonic.getParams());
     }
 
+    public Call<ApiResponse> getSharesForRefresh() {
+        return sharingService.getSharesForRefresh(subsonic.getParams());
+    }
+
     public Call<ApiResponse> getSharesFresh() {
         return sharingService.getSharesFresh(subsonic.getParams());
     }

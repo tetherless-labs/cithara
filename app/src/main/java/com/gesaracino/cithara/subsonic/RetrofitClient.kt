@@ -20,6 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.io.File
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
@@ -64,7 +65,7 @@ class RetrofitClient(private val subsonic: Subsonic) {
         }
     }
 
-    /** Constants for [RetrofitClient]. */
+    /** Constants for [RetrofitClient], and the HTTP caches of the process. */
     companion object {
         /** Syntactically valid but unreachable; used only when no usable server URL is configured. */
         private const val PLACEHOLDER_BASE_URL = "https://localhost/rest/"
@@ -83,6 +84,26 @@ class RetrofitClient(private val subsonic: Subsonic) {
 
         /** The write timeout of the API client, in seconds. */
         const val WRITE_TIMEOUT_SECONDS = 20L
+
+        /**
+         * The open HTTP caches, by canonical directory; in the app this is one entry. OkHttp requires that one `Cache`
+         * object alone uses a directory, and allows any number of clients to share it. The process owns them: nothing
+         * closes them, so no client can close the cache of another. Guarded by the monitor of this companion;
+         * `internal` so a test can end the owner as the end of the process does.
+         */
+        internal val openCaches = HashMap<File, Cache>()
+
+        /**
+         * The one cache of [directory]. A new one gets the one-time eviction before any client can use it.
+         */
+        @Synchronized
+        internal fun cacheOf(directory: File, maxSize: Long): Cache {
+            val canonical = directory.canonicalFile
+            return openCaches[canonical] ?: Cache(canonical, maxSize).also {
+                CacheUtil.evictCredentialedEntriesOnce(it)
+                openCaches[canonical] = it
+            }
+        }
 
         /** The logging interceptor of the client, at [level]; `internal` so a test can build it at any level. */
         internal fun createLoggingInterceptor(level: HttpLoggingInterceptor.Level): HttpLoggingInterceptor =
@@ -137,11 +158,7 @@ class RetrofitClient(private val subsonic: Subsonic) {
 
     private fun getCache(): Cache {
         val cacheSize = 10 * 1024 * 1024
-        val cache = Cache(App.getContext().cacheDir, cacheSize.toLong())
-        // Once per process, before any client uses the cache: the entries of the version before
-        // AUTH-010 hold the credentials in their URL.
-        CacheUtil.evictCredentialedEntriesOnce(cache)
-        return cache
+        return cacheOf(App.getContext().cacheDir, cacheSize.toLong())
     }
 
     private fun OkHttpClient.Builder.setupSsl(): OkHttpClient.Builder {

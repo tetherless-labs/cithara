@@ -28,6 +28,7 @@ import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode
 import com.gesaracino.cithara.subsonic.models.Share
 import com.gesaracino.cithara.testutil.network.OfflineModeState
+import com.gesaracino.cithara.testutil.subsonic.HttpCacheOwner
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.Constants
 import com.gesaracino.cithara.util.Preferences
@@ -200,8 +201,9 @@ class FailedRefreshKeepsStoredListTest {
 
     private fun <T> LiveData<T>.watched(): LiveData<T> = apply { observe(owner) { } }
 
-    /** New clients, as a new process builds them: each reads the cache directory again. */
+    /** A new process: the cache object ends and the clients are new, so the directory is read again. */
     private fun restart() {
+        HttpCacheOwner.endProcess()
         subsonic.signIn()
     }
 

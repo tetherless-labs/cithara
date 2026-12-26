@@ -37,6 +37,7 @@ import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode
 import com.gesaracino.cithara.subsonic.models.Share
 import com.gesaracino.cithara.testutil.network.OfflineModeState
+import com.gesaracino.cithara.testutil.subsonic.HttpCacheOwner
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.ui.section.SectionState
 import com.gesaracino.cithara.util.Constants
@@ -67,8 +68,8 @@ import java.util.concurrent.TimeUnit
  * are opened (list A), refreshed (list B), and read again by new clients without a device network (B, with no
  * request). A server that answers `no-store` is obeyed: nothing of it is kept.
  *
- * Also recorded here, as they are: what an offline read of the session's client shows in the process that refreshed
- * through another client, and what a change confirmed with no screen open leaves in the stored answers.
+ * In the process that refreshed through another client, the session's client reads the refreshed list at once. Also
+ * recorded here, as it is: what a change confirmed with no screen open leaves in the stored answers.
  */
 @OptIn(ExperimentalOkHttpApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -161,8 +162,9 @@ class RefreshedListsOfflineTest {
 
     private fun <T> LiveData<T>.watched(): LiveData<T> = apply { observe(owner) { } }
 
-    /** New clients, as a new process builds them: each reads the cache directory again. */
+    /** A new process: the cache object ends and the clients are new, so the directory is read again. */
     private fun restart() {
+        HttpCacheOwner.endProcess()
         subsonic.signIn()
     }
 
@@ -355,11 +357,11 @@ class RefreshedListsOfflineTest {
     }
 
     /**
-     * As it is: each API client has its own `Cache` object. One that has already opened the directory (here for another
-     * podcast read) does not see an entry that another client added since; a new process does.
+     * All API clients share one cache object: one that has already read from it (here another podcast read) sees an
+     * entry that another client added since.
      */
     @Test
-    fun inTheSameProcessAnOpenSessionClientWithNoCopyDoesNotReadTheRefreshedListOffline() {
+    fun inTheSameProcessAnOpenSessionClientWithNoCopyReadsTheRefreshedListOffline() {
         var ended = false
         PodcastRepository().getNewestPodcastEpisodes(20) { ended = true }.watched()
         await("another read of the session's podcast client") { ended }
@@ -367,13 +369,10 @@ class RefreshedListsOfflineTest {
         refreshedByTheServersClient()
 
         goOffline()
-        assertNull(sessionChannels())
-
-        restart()
-        assertEquals("a new process reads it", listOf("b"), sessionChannels())
+        assertEquals(listOf("b"), sessionChannels())
     }
 
-    /** A session client that has not opened the cache yet reads the entry. */
+    /** So does a session client that has not read anything yet. */
     @Test
     fun inTheSameProcessAnUnusedSessionClientReadsTheRefreshedListOffline() {
         version = "b"

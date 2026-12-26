@@ -129,17 +129,17 @@ public class CacheUtil {
     // so not in a settings backup, and not restored to another phone.
     private static final String EVICTION_MARKER = "okhttp-api-cache-credential-free";
 
-    // Process-wide: every Retrofit client opens its own Cache on the same directory, so the eviction
-    // must run for the first one only, and never again in this process whatever happens below
-    // (a marker that cannot be written must not clear the cache at every client). Guarded by the
-    // class monitor.
+    // Process-wide: the eviction runs for the first cache of the process only, and never again in
+    // this process whatever happens below (a marker that cannot be written must not clear the cache
+    // again). Guarded by the class monitor.
     private static boolean legacyEvictionDone;
 
     /**
      * Empties the API cache once after the update that took the credentials out of its keys (A20
      * point 5): the entries of the earlier version hold {@code t}, {@code s} or {@code p} in their
-     * URL, on disk. The first client built by the new version calls this with its own cache, before
-     * it is used; a marker file records that it ran, so a restart does not empty the cache again.
+     * URL, on disk. {@code RetrofitClient} calls this with the cache of the process when it creates
+     * it, before any client has it; a marker file records that it ran, so a restart does not empty
+     * the cache again.
      * Offline mode is cold once after the update and normal after that.
      *
      * Never {@code Cache.delete()}: the cache directory is the root of {@code cacheDir}, shared

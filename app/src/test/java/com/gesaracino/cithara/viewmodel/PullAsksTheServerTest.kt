@@ -427,8 +427,7 @@ class PullAsksTheServerTest {
 
     @Test
     fun thePullOfFlashbackAsksTheServer() {
-        // The pass an empty catalogue starts has run already, so the section does not start it beside its questions:
-        // an API client that opens the shared cache directory while another writes to it can fail that request.
+        // The pass an empty catalogue starts has run already, so the section does not start it beside its questions.
         var pass: SyncOutcome? = null
         LibraryGraph.albumRepository.refreshCatalogueAsync(false) { pass = it }
         await("the catalogue pass") { pass != null }

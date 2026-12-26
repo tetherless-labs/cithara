@@ -35,6 +35,7 @@ import com.gesaracino.cithara.subsonic.profile.NetworkProfileFetcher
 import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileRefresher
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
+import com.gesaracino.cithara.testutil.subsonic.HttpCacheOwner
 import com.gesaracino.cithara.testutil.subsonic.RequestAssertions
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
@@ -160,7 +161,7 @@ class RadioOutboxHarness private constructor(
     /** The signal-in requests `OutboxProcessor` raised (`onAuthenticationRequired`): server ids only. */
     val authenticationSignals: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
-    private val factory = LibraryRemoteDataSourceFactory(db.serverDao())
+    private var factory = LibraryRemoteDataSourceFactory(db.serverDao())
     private var radioOutbox = RadioOutbox(db, changes, RadioSnapshotReader(factory), OutboxWriteClient(factory))
     private var store = OutboxStore(db, changes)
 
@@ -467,11 +468,13 @@ class RadioOutboxHarness private constructor(
     /**
      * A new process over the same database: new [RadioOutbox], [OutboxStore], [OutboxProcessor] and [ServerChangeCounter]
      * (and a repository over them), as the app builds them at its start. Nothing in memory survives (a create's
-     * confirmed station, a station's epoch); the database, the route and the profile do. Call it between passes, never
-     * while one runs.
+     * confirmed station, a station's epoch, the object of the HTTP cache); the database, the route, the profile and the
+     * files of the HTTP cache do. Call it between passes, never while one runs.
      */
     fun restart() {
         deliveryJob?.let { job -> await(Stage.ANSWERED, null, "the running pass to end before the restart") { job.isCompleted } }
+        HttpCacheOwner.endProcess()
+        factory = LibraryRemoteDataSourceFactory(db.serverDao()) // It keeps the clients, which hold the ended cache.
         changes = ServerChangeCounter()
         radioOutbox = RadioOutbox(db, changes, RadioSnapshotReader(factory), OutboxWriteClient(factory))
         store = OutboxStore(db, changes)

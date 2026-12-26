@@ -203,6 +203,8 @@ class SubsonicClientRule(
 
     private fun context(): Context = App.getContext()
 
+    // The process keeps one cache object for this folder. Tear-down leaves it open: a request that a test left running
+    // on another thread may still use it, and a call on a closed cache crashes. `DropEarlierHttpCaches` drops it.
     private fun emptyCache() {
         context().cacheDir.listFiles()?.forEach { deleteTree(it) }
     }

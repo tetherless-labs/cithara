@@ -17,6 +17,7 @@ import com.gesaracino.cithara.subsonic.api.playlist.PlaylistClient
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.protocol.WriteTransport
 import com.gesaracino.cithara.subsonic.utils.CacheUtil
+import com.gesaracino.cithara.testutil.subsonic.HttpCacheOwner
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.MusicUtil
@@ -195,6 +196,7 @@ class ApiCacheKeyTest {
 
     /** What an app of an earlier version left in the cache: an entry whose URL holds the pair. */
     private fun writeOldVersionEntry() {
+        HttpCacheOwner.endProcess() // It opens a cache of its own on the app's directory.
         mock.enqueue(
             MockResponse.Builder()
                 .addHeader("Content-Type", "application/json")
@@ -219,6 +221,7 @@ class ApiCacheKeyTest {
     }
 
     private fun oldVersionEntryIsCached(): Boolean {
+        HttpCacheOwner.endProcess() // It opens a cache of its own on the app's directory.
         val cache = Cache(App.getContext().cacheDir, 10L * 1024 * 1024)
         try {
             val urls = cache.urls()
@@ -427,8 +430,13 @@ class ApiCacheKeyTest {
         takeRequest()
         val requests = mock.requestCount
 
+        // The same instance, offline before the restart, hits.
+        goOffline()
+        assertServedFromCache(albumList(before), "first", requests)
+
         // A restart builds the client again from the stored preferences, with a pair already stored.
         assertNotNull("no pair was stored by the first client", Preferences.getToken())
+        HttpCacheOwner.endProcess()
         App.refreshSubsonicClient()
         val after = App.getSubsonicClientInstance(false)
         assertNotSame(before, after)
@@ -436,11 +444,8 @@ class ApiCacheKeyTest {
         val pinned = App.getSubsonicClientInstance("http://127.0.0.1:${mock.port}")
         assertNotSame(after, pinned)
 
-        goOffline()
         assertServedFromCache(albumList(after), "first", requests)
         assertServedFromCache(albumList(pinned), "first", requests)
-        // The same instance as before the restart still hits.
-        assertServedFromCache(albumList(before), "first", requests)
     }
 
     @SpecRequirement("APP-CACHE-001")
@@ -451,6 +456,7 @@ class ApiCacheKeyTest {
         takeRequest()
         val requests = mock.requestCount
 
+        HttpCacheOwner.endProcess()
         goOffline()
         assertServedFromCache(albumList(App.getSubsonicClientInstance(server())), "first", requests)
     }

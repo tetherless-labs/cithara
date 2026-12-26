@@ -11,9 +11,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * A pull of the podcast lists asks for the client of one server from two threads at once. Both must get the same one:
- * each client opens its own HTTP cache on the same directory, and one that opens it while the other writes a list can
- * remove that list.
+ * A pull of the podcast lists asks for the client of one server from two threads at once. Both must get the same one, so
+ * that one server has one podcast client and one connection pool.
  */
 @RunWith(AndroidJUnit4::class)
 class PodcastClientCreationTest {

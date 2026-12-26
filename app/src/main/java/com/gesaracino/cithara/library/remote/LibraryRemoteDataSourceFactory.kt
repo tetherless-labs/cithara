@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
  * session client (`App.getSubsonicClientInstance(false)`). Login writes the server id before it
  * rebuilds the session client, so the session client could belong to another server than the id
  * a job captured. One [Subsonic] is cached per server id, keyed by its connection settings, so
- * repeated jobs do not create new OkHttp clients and caches. The key changing rebuilds it.
+ * repeated jobs do not create new OkHttp clients. The key changing rebuilds it.
  *
  * Known limitations, all caused by OkHttp settings that are process-wide or taken from the
  * session rather than from the row:

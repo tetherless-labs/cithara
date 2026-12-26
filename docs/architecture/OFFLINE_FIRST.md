@@ -1042,7 +1042,7 @@ These are observed in code. None is backed by a recorded decision.
 - **A failed answer can replace a network-only list** when it answers a plain read (an opening or a reconnect). A refresh that fails is not stored, also behind a redirect ([API client §6](API_CLIENT_ARCHITECTURE.md#6-the-http-cache)). A music folder answer that is `ok` without the list keeps the copy, but the pull shows no folders.
 - **HTTP cache size.** 10 MiB, least recently used: cached network-only lists can be evicted.
 - **A change delivered with no screen open** reads no list again. After a confirmed episode removal, the stored podcast list still shows the episode offline until the next refresh. A revoked share stays in the stored list too, but its saved marker corrects what Home shows.
-- **One cache directory, several API clients.** A screen can miss, until a new process, a list that another client stored in this one. A refresh can also succeed and leave no list at all to read offline, when another client opens the directory meanwhile ([API client §16](API_CLIENT_ARCHITECTURE.md#16-limits-to-know)).
+- **HTTP cache entries follow the address and user name,** not the saved server: editing or deleting a server removes none. While one answer for an address is still being read, another for it is not stored, so the stored list can be the older. For both, and for a cache folder emptied while the app runs, see [API client §16](API_CLIENT_ARCHITECTURE.md#16-limits-to-know).
 - **Later pages of a genre** are plain reads, so a server or proxy that declares a copy fresh can answer them from the cache, also after a pull.
 
 ### 10.7 Not verified

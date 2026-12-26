@@ -90,7 +90,8 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - Large libraries are now complete when the server, or a proxy in front of it, returns fewer albums per page than asked.
 - Offline, the Radio tab keeps the newest saved stations instead of an older copy.
 - A waiting radio change is no longer marked done or in conflict because of an incomplete station list.
-- The podcast and share lists you load with pull to refresh or Retry are now the ones the app shows offline afterwards (in some cases only after a restart), if your server allows answers to be stored and the app's small cache still holds them.
+- The podcast and share lists you load with pull to refresh or Retry are now the ones the app shows offline afterwards, if your server allows answers to be stored and the app's small cache still holds them.
+- Podcast, share and folder lists could be missing offline although they had loaded before, because parts of the app could remove each other's stored answers. The app no longer does that. A list can still be missing, for example if your server does not allow storing it, or if the app's small cache or the system has removed it.
 - A pull to refresh, and a new Discovery pick, no longer take an older answer stored on the phone for the server's; a library update no longer fails because of one.
 - A failed pull to refresh of the shares on Home, or of the music folders in Library, no longer replaces the saved list with the error.
 - A request to download a podcast episode on the server is no longer reported as sent from an answer stored on the phone.

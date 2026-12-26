@@ -118,7 +118,7 @@ classDiagram
 Three facts follow from this shape:
 
 - **A `Subsonic` is one connection.** It holds the address and the credentials of one server and creates each endpoint client the first time it is asked for.
-- **Each endpoint client builds its own `RetrofitClient`**, so its own `OkHttpClient` and its own `Cache` object over the same directory (`BrowsingClient.java:20` and the twelve others). One `Subsonic` in full use therefore owns up to 13 OkHttp clients.
+- **Each endpoint client builds its own `RetrofitClient`**, so its own `OkHttpClient` (`BrowsingClient.java:20` and the twelve others). One `Subsonic` in full use therefore owns up to 13 OkHttp clients. All of them share one `Cache` object (section 6).
 - **Every operation returns `Call<ApiResponse>`.** There is one envelope type for all answers; the caller picks the part it wants from `SubsonicResponse` (`artist`, `album`, `playlists`, …).
 
 ## 3. Who builds a client
@@ -281,14 +281,15 @@ The API client has an OkHttp disk cache of 10 MB in the app's cache directory.
 
 | Rule | Detail |
 |---|---|
+| **One `Cache` object** | `RetrofitClient`'s companion creates one for each cache directory (in the app, one) and keeps it for the life of the process. Every API client shares it, and none closes it. OkHttp requires that one object alone uses a directory, and allows any number of clients to share that object ([`Cache` in OkHttp](https://github.com/square/okhttp/blob/parent-5.0.0-alpha.14/okhttp/src/main/kotlin/okhttp3/Cache.kt)). So what one client stores, the others can read at once |
 | **When it answers** | Only when the phone has no network at all (`CacheUtil.isConnected()`, the connectivity snapshot, is false), or, for a plain GET of `STORED_READ_OPERATIONS` without `no-cache` or `no-store`, while the active server is marked UNREACHABLE (SCR-17). The request then becomes "cache only, up to 30 days old". If nothing is stored, OkHttp answers a synthetic 504. Online, OkHttp also answers by itself from a copy the server called fresh (see Online freshness). An answer from the app's own cache never counts as the server answering |
 | **Only for network-only reads** | With a working network and an unreachable server every other read fails; the saved copies of the offline-first architecture cover it. Reachability that is still UNKNOWN sends the read to the network |
-| **Cache key** | The URL without `t`, `s`, `p` and `apiKey`. Stored answers hold no credential and survive a new sign-in or a new salt |
+| **Cache key** | The URL without `t`, `s`, `p` and `apiKey`. Answers stored under this key hold no credential and survive a new sign-in or a new salt |
 | **Left alone** | `ping` and the media operations (`stream`, `download`, `getCoverArt`, `getAvatar`, `hls`, `getCaptions`) keep their whole URL and the stored pair |
 | **POST** | Never stored, never served from the cache |
 | **A failed refresh is not stored** | For the refreshes of `STORED_READ_OPERATIONS` (interceptor 8). Usable is: HTTP 200, a Subsonic `ok`, and the operation's container present and not `null`; for shares, podcasts and newest episodes the list in it is not sent as `null`, nor is a channel's episode list when episodes were asked for. An empty list is usable. The whole body is read, unpacked, to decide. Redirects are not stored, so after one the copy is replaced only by a usable answer, kept under the address first asked (observed in OkHttp; the operation is read from that address, so a redirect to another page is judged too). Not covered: a plain read, whose failed answer can still replace the copy; values of an unexpected type inside the list |
-| **One-time clear** | The first client built after the update that removed credentials from the keys empties the cache once; a marker file in the no-backup directory records it |
-| **Online freshness** | `CacheUtil.onlineInterceptor` would mark answers fresh for 60 s, but it is not installed (`RetrofitClient.kt:127` is commented out). Online, freshness is whatever the server's own cache headers say |
+| **One-time clear** | After the update that removed credentials from the keys, the app empties the cache once, when it creates the `Cache` object and before any client has it; a marker file in the no-backup directory records it |
+| **Online freshness** | `CacheUtil.onlineInterceptor` would mark answers fresh for 60 s, but it is not installed (`RetrofitClient.kt:148` is commented out). Online, freshness is whatever the server's own cache headers say |
 
 Because a GET can be answered from the cache, the callers that must not trust an old answer check `raw().networkResponse`:
 
@@ -559,7 +560,7 @@ These are not part of the Subsonic client and share nothing with it:
 | Who owns the session client | `M/App.java` (`getSubsonicClientInstance`, `refreshSubsonicClient`) |
 | An operation's parameters | `S/api/<group>/XxxService.java` and `XxxClient.java` |
 | Sign-in and the password fallback | `S/auth/SignInNegotiator.kt`, `M/repository/SystemRepository.java` |
-| The HTTP cache and the per-call salt | `S/utils/CacheUtil.java` |
+| The HTTP cache and the per-call salt | `S/utils/CacheUtil.java`; the one `Cache` object: `S/RetrofitClient.kt` |
 | What an answer means | `S/protocol/ApiOutcome.kt`, `ApiOutcomeClassifier.kt` |
 | Extensions and operation support | `S/profile/`, `S/capability/`, `M/util/OpenSubsonicExtensionsUtil.java` |
 | A server-specific workaround | `S/profile/ServerPolicies.kt` |
@@ -574,7 +575,7 @@ These are not part of the Subsonic client and share nothing with it:
 
 These are facts about the current code, not proposals.
 
-1. **Many OkHttp clients.** Each endpoint client builds its own `RetrofitClient`, so one `Subsonic` owns up to 13 OkHttp clients, each with its own connection pool and its own `Cache` object on the same directory (`CacheUtil.java:132` notes it). The session client is rebuilt on every sign-in. Observed in tests, two consequences: a client that has already opened the directory does not see an entry that another client added since, until a new process; and a client that opens the directory while another writes an entry can make that request fail (`FileNotFoundException`). A refresh can also succeed while another client opens the directory, and then neither its list nor the older one can be read offline (observed). The podcast client is created under a lock, because a pull asks for it from two threads at once; the other getters of `Subsonic` are not locked.
+1. **Many OkHttp clients.** Each endpoint client builds its own `RetrofitClient`, so one `Subsonic` owns up to 13 OkHttp clients, each with its own connection pool. The session client is rebuilt on every sign-in. The getters of `Subsonic` are not locked, so two threads can each build a client, and one is then a spare. The podcast getter is locked: a pull asks for both podcast lists from two threads at once, and without the lock each would usually build a client of its own.
 2. **The cache directory is the root of the app's cache folder**, shared with other caches; this is why the one-time clear uses `evictAll()` and never deletes the directory.
 3. **A static session client.** It is a static field of `App`, built from the preferences. For a moment during sign-in it can belong to another server than the active server id; the sync avoids it for that reason.
 4. **Headers and certificate belong to the session.** Custom headers are only sent to the signed-in server's own addresses, and the client certificate is one process-wide setting. A client built for another saved server does not get that server's own.
@@ -587,3 +588,7 @@ These are facts about the current code, not proposals.
 11. **Two styles of call.** Java callbacks on the main thread in the repositories, coroutines in the library layer. Only the second cancels its HTTP call.
 12. **Declared, not called.** `getVideos`, `getVideoInfo`, `getLicense`, `getNowPlaying`, and the Retrofit `stream` and `download`.
 13. **Legacy flags are still written.** The refresher keeps writing the old global `open_subsonic` preferences for one release; `OpenSubsonicExtensionsUtil` no longer reads them.
+14. **What the HTTP cache does not promise.**
+    - While one answer for an address is still being read, another for the same address is not stored. The stored one can be the older (observed in a test).
+    - An entry is kept under the address and user name, not under the saved server. Editing or deleting a server removes nothing: the entry stays until it is evicted or replaced, and the same address and user name read it again (observed in a test).
+    - If the system or the user empties the cache folder while the app runs, requests still succeed (observed in a test). The open cache then works without its journal until the process ends or OkHttp writes the journal anew. What it stores in that time is found after the next start only if the journal is written anew before the process ends (the loss observed in a test, the rewrite read in the OkHttp source).

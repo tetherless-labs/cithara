@@ -3,7 +3,7 @@
 This file links every invariant of the [architecture decision records](../architecture/decisions/README.md) to the tests that protect it, says when those tests run, and lists what is not protected.
 
 - **It is the only list of tests for decisions.** ADRs link here and name no tests.
-- It names test classes, not methods. Checked against the code on 2026-12-23; the rows on answers, support, lists, the server profile and the HTTP cache on 2026-12-25.
+- It names test classes, not methods. Checked against the code on 2026-12-23; the rows on answers, support, lists and the server profile on 2026-12-25; those on the HTTP cache on 2026-12-26.
 - **Search it** by invariant (`002-3`), gap (`RC-01`), test class or feature.
 
 ## When tests run
@@ -63,7 +63,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`, `ListRetryTest`, `ListRetryViewModelTest`, `ShareAndPodcastListAnswerTest`, `RefreshedListsOfflineTest`, `FailedRefreshKeepsStoredListTest`, `PodcastClientCreationTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen |
+| **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`, `ListRetryTest`, `ListRetryViewModelTest`, `ShareAndPodcastListAnswerTest`, `RefreshedListsOfflineTest`, `FailedRefreshKeepsStoredListTest`, `PodcastClientCreationTest`, `HttpCacheOwnershipTest`, `HttpCacheOverlapTest`, `HttpCachePersistenceTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen. RC-19. Lists stored after the cache folder is emptied under a running app can be gone after the next start (`HttpCacheIsolationTest`) |
 | **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest`, `CatalogueAnswerFormTest`, `CataloguePageRuleTest`, `SavedAlbumListAnswerFormTest`, `LibraryEmptyIndexEvidenceTest`, `LibraryEmptyIndexOrderTest`, `IncompleteTrackListTest`, `IncompleteArtistAlbumListTest`, `NullListMemberTest`, `SavedExtrasAnswerFormTest`, `RadioListAnswerFormTest`, `RadioOutboxListAnswerTest`, `BookmarkListAnswerTest`, `FailedRefreshKeepsStoredListTest` (the network-only lists) | CI | Partial | Not met | RC-18 |
 | **001-3** Offline only on evidence, one definition | Connectivity, reachability | `ConnectivityAgreementTest`, `ServerReachabilityOkHttpTest`; `E2E020` | CI; weekly, device | Main cases | Limited | RC-09. Some parts ask Android directly, and background work needs a validated network (G-05, G-06 in [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)) |
 | **001-4** No polling; retries have a limit | Reachability, outbox | `OutboxRetryDueTest`; `E2E021` | CI; weekly, device | Partial | No known deviation | RC-11. "No polling" is checked by review |
@@ -104,8 +104,8 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | --- | --- | --- | --- | --- | --- | --- |
 | **004-1** Sent and recorded only for its own account | Outbox, playback, server editor, car lists | `OutboxDeliveryIsolationTest`, `OutboxQueueDeliveryIsolationTest`, `ServerEditFlowTest`, `ServerEditQuestionTest`, `ServerIdentityTest`, `CarListsOfTheServerInUseTest`, `QueueEditDurabilityTest` (remote control), `EditedServerPlaybackTest`; Cast: see 010-3 | CI | Main cases; Cast: simulated; car: callback level, no real car | Limited | RC-04, RC-16. An edit of the server in use that changes account or library ends the session ([OFFLINE_FIRST §4.2](../architecture/OFFLINE_FIRST.md#42-server-ownership)); its test simulates the Cast receiver and does not run the main screen. A song id that both servers listed in the car means the song of the server in use |
 | **004-2** Answers for a removed library change nothing | Outbox, synchronizers | `PurgeGapPassFenceTest`, `ServerAnswerTest`, `OutboxClaimCommitTest`, `LoginFragmentTest` (sign-in answers of an ended session), `ServerProfileSurvivalTest`, `LibraryGraphArtistIndexFenceTest` | CI | Main cases | No known deviation | |
-| **004-3** Saved data stays with its server and account | Database, server editor, car lists | `ServerPurgeIsolationTest`, `LibraryMaintenanceDaoTest`, `ServerEditFlowTest`, `CarListsOfTheServerInUseTest`, `EditedServerPlaybackTest` | CI | Partial | Not met | RC-14. Files in a chosen folder are matched by name, across servers (see 011-3) |
-| **004-4** No secrets in logs, cache keys, evidence | Logging, caches | `RetrofitClientLoggingTest`, `MediaAddressLogAuditTest`, `ServerLogAuditTest`, `ApiCacheKeyTest` | CI | Partial | Not verified | The named cases only |
+| **004-3** Saved data stays with its server and account | Database, server editor, car lists | `ServerPurgeIsolationTest`, `LibraryMaintenanceDaoTest`, `ServerEditFlowTest`, `CarListsOfTheServerInUseTest`, `EditedServerPlaybackTest`, `HttpCacheIsolationTest` (the HTTP cache, by address and user name) | CI | Partial | Not met | RC-14, RC-19. Files in a chosen folder are matched by name, across servers (see 011-3). HTTP cache entries of an edited or deleted server stay ([API client §16](../architecture/API_CLIENT_ARCHITECTURE.md#16-limits-to-know)) |
+| **004-4** No secrets in logs, cache keys, evidence | Logging, caches | `RetrofitClientLoggingTest`, `MediaAddressLogAuditTest`, `ServerLogAuditTest`, `ApiCacheKeyTest`, `HttpCacheOwnershipTest` (the one-time clear runs before any client has the cache; that it removes entries with credentials is in `ApiCacheKeyTest`) | CI | Partial | Not verified | The named cases only |
 | **004-5** Credentials and headers go only to their server | HTTP clients, downloads | `ServerHeadersTest`, `DownloadCredentialDestinationTest`, `MediaRedirectTest`, `MediaRedirectsTest` | CI | Partial | Not met | Verified in part. The remaining work is planned |
 
 ### ADR-005
@@ -203,6 +203,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-16** | Refusals, late answers and account changes have no device case | 003-2, 003-4, 004-1 |
 | **RC-17** | The queue screen's own wiring to the queue edits has no UI test; the calls it makes are tested | 002-1, 010-3 |
 | **RC-18** | A successful answer can still empty saved data: a playlist answer without tracks and without its track count is read as an empty playlist (no test) | 001-2 |
+| **RC-19** | The HTTP cache after a real end of the process, on a device or with a real server. The tests close the cache to stand for the end of the process and use a stand-in server. A real end of the process is checked only by hand | 001-1, 004-3 |
 
 ## Run by hand
 

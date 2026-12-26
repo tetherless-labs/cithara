@@ -188,7 +188,8 @@ flowchart LR
     D --> E["6. apiCacheKeyInterceptor<br/>cache key without credentials,<br/>new salt per call"]
     E --> F[("OkHttp cache<br/>10 MB")]
     F --> G["7. ServerHeaders<br/>network interceptor:<br/>custom headers"]
-    G --> N(("Server"))
+    G --> H["8. failedRefreshInterceptor<br/>network interceptor: a failed<br/>refresh is not stored"]
+    H --> N(("Server"))
 ```
 
 | # | Interceptor | File | What it does |
@@ -200,6 +201,7 @@ flowchart LR
 | 5 | `CacheUtil.offlineInterceptor` | `S/utils/` | When the phone has no network, or the active server is marked UNREACHABLE and the request is a plain GET of a `CacheUtil.STORED_READ_OPERATIONS` read (`getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getShares`, `getPodcasts`, `getNewestPodcasts`, `getSimilarSongs(2)`) without `no-cache` (SCR-17): adds `only-if-cached, max-stale=30 days`. Never for a POST or a `no-store` request |
 | 6 | `CacheUtil.apiCacheKeyInterceptor` | `S/utils/` | Section 5 (new salt) and section 6 (cache key) |
 | 7 | `ServerHeaders.createInterceptor()` | `M/util/` | Network interceptor: adds the user's custom headers and those of registered sources (for example basic auth), only for the signed-in server's own origin, checked again on every redirect |
+| 8 | `CacheUtil.failedRefreshInterceptor` | `S/utils/` | Network interceptor, for a GET of a `STORED_READ_OPERATIONS` read with `no-cache` and without `no-store` only. An answer that holds no usable list, a redirect included, gets `Cache-Control: no-store` on the response, so the copy stays; status and body are unchanged and a redirect is followed as before (section 6) |
 
 The client certificate, when one is set, is applied to the same client (`ClientCertManager`).
 
@@ -284,30 +286,42 @@ The API client has an OkHttp disk cache of 10 MB in the app's cache directory.
 | **Cache key** | The URL without `t`, `s`, `p` and `apiKey`. Stored answers hold no credential and survive a new sign-in or a new salt |
 | **Left alone** | `ping` and the media operations (`stream`, `download`, `getCoverArt`, `getAvatar`, `hls`, `getCaptions`) keep their whole URL and the stored pair |
 | **POST** | Never stored, never served from the cache |
+| **A failed refresh is not stored** | For the refreshes of `STORED_READ_OPERATIONS` (interceptor 8). Usable is: HTTP 200, a Subsonic `ok`, and the operation's container present and not `null`; for shares, podcasts and newest episodes the list in it is not sent as `null`, nor is a channel's episode list when episodes were asked for. An empty list is usable. The whole body is read, unpacked, to decide. Redirects are not stored, so after one the copy is replaced only by a usable answer, kept under the address first asked (observed in OkHttp; the operation is read from that address, so a redirect to another page is judged too). Not covered: a plain read, whose failed answer can still replace the copy; values of an unexpected type inside the list |
 | **One-time clear** | The first client built after the update that removed credentials from the keys empties the cache once; a marker file in the no-backup directory records it |
-| **Online freshness** | `CacheUtil.onlineInterceptor` would mark answers fresh for 60 s, but it is not installed (`RetrofitClient.kt:113` is commented out). Online, freshness is whatever the server's own cache headers say |
+| **Online freshness** | `CacheUtil.onlineInterceptor` would mark answers fresh for 60 s, but it is not installed (`RetrofitClient.kt:127` is commented out). Online, freshness is whatever the server's own cache headers say |
 
 Because a GET can be answered from the cache, the callers that must not trust an old answer check `raw().networkResponse`:
 
 - the library sync (`RemoteError.NotNetworkFresh`);
-- the profile refresher, which also sends `Cache-Control: no-cache`;
+- the profile refresher, which sends `Cache-Control: no-cache`, so its answers are stored and it refuses a stored one;
 - ratings and plays (`RatingAnswer`: a cached `ok` is "not sent", not "stored");
 - the classifier itself, for the synthetic 504 (`ApiOutcome.CacheOnly`);
-- the podcast and share loads (an empty list from the cache is no answer);
+- the podcast and share loads: a refresh accepts only a network answer, and a plain load takes no empty list from the cache as an answer;
+- the loads of pulls and of Discovery (`LoadOutcome.missedServer`);
 - `AnswerEvidenceClassifier` (radio), and the saved artist info, top songs and album notes (`LoadOutcome.savable`).
 
 ### Reads sent by a user's pull to refresh
 
 **Requirement.** An explicit pull must attempt to retrieve updated content from the server, so its request must bypass HTTP cache freshness when necessary. A conditional request answered by a valid 304 is acceptable; a locally cached answer accepted without asking the server is not. A probe alone does not satisfy it: when the server is reachable, the content request follows. The 3-second spinner limit of a pull is a UI rule and does not change the HTTP timeouts. Automatic reads keep the rules above. The current code meets the requirement only in part (`OFFLINE_FIRST.md`, §6.3 and G-21).
 
-| Reads | Request today | A copy the server declared fresh |
+`no-cache` and `no-store` differ. With a network, the cache answers neither. A `no-cache` request keeps the new answer for offline use; a `no-store` request keeps nothing. `no-cache` sends an unconditional request, so this HTTP client gets no 304 there; a 304 occurs on a plain read of a stale copy that has a validator. Without a device network a plain or `no-cache` GET is answered from the cache alone, and a read that needs the server fails.
+
+| Reads | Request | With a network |
 |---|---|---|
-| Genres and playlists (library passes), the playlist page | `Cache-Control: no-cache` (`getGenresForSync`, `getPlaylistsForSync`, `getPlaylistForRefresh`) | Revalidated; the cache cannot answer |
-| Podcasts, Home shares, the bookmark read | `no-store` (`*Fresh`); the bookmark read sends `no-cache, no-store` and also rejects a cached answer | Not served from the cache |
-| Radio tab | `no-cache` (`getInternetRadioStationsForDisplay`) | Revalidated; the cache cannot answer. Without a device network the answer is cache only, a failure |
-| Radio outbox | `no-cache, no-store` (`getInternetRadioStationsFresh`) | Not served from the cache |
-| Album catalogue, artist index, album lists, starred lists, album and artist pages | Plain GET (`getAlbumList2`, `getArtists`, `getArtist`, `getAlbum`, `getStarred2`) | Served from the cache; `LibraryRemoteDataSource` rejects it (`NotNetworkFresh`), so the pull fails without revalidating |
-| Song lists | Not verified one by one | Not verified |
+| Library passes, forced or not: genres, playlists, album catalogue, artist index, album lists, starred lists, album and artist pages | `no-cache` (`…ForSync`) | Asks the server. `LibraryRemoteDataSource` rejects a cache-only answer (`NotNetworkFresh`) |
+| Playlist page | `no-cache` (`getPlaylistForRefresh`) | Asks the server |
+| Artist info, album notes, top songs, when the answer can replace the saved copy (every trigger) | `no-cache` (`…ForRefresh`) | Asks the server. Other readers, the car among them, send a plain GET |
+| Pulls of music folders, server album lists, song lists by genre, filter or decade, and Flashback's year requests | `no-cache` (`getAlbumList2ForSync`, `…ForRefresh`) | Asks the server. Opening and reconnect send a plain GET, as do later pages of a genre |
+| Discovery's pick, every trigger (its title shuffle sends a plain GET) | `no-cache` (`getRandomSongsForRefresh`) | Asks the server |
+| Podcast lists and Home shares: pull, Retry, read after a change | `no-cache` (`getPodcastsForRefresh`, `getNewestPodcastsForRefresh`, `getSharesForRefresh`) | Asks the server and keeps the answer. Opening and reconnect send a plain GET; so does opening Home shares with no confirmed edit to account for |
+| Folder index and directories | `getIndexesForRefresh`, `getMusicDirectoryForRefresh` | Declared, with no caller: these screens have no pull |
+| Checks for a queued change: shares, podcasts, playlists | `no-store` (`*Fresh`) | Neither answers nor keeps |
+| Checks for a queued change: radio | `no-cache, no-store` (`getInternetRadioStationsFresh`) | Neither answers nor keeps |
+| Play queue read, library scan and its status, the song read for playback (`getSongForPlayback`) | `no-cache, no-store` | Neither answers nor keeps |
+| Share writes: `createShare`, `updateShare`, `deleteShare` | `no-store` | Neither answers nor keeps |
+| Profile refresh: its own `ping` and `getOpenSubsonicExtensions` | `no-cache` | Asks the server and keeps the answer; the reader refuses a stored one |
+| Bookmark read, `ping`, `downloadPodcastEpisode` | `no-cache, no-store` | Neither answers nor keeps |
+| Radio tab | `no-cache` (`getInternetRadioStationsForDisplay`) | Asks the server |
 
 ## 7. What an answer means
 
@@ -501,7 +515,7 @@ Servers answer a missing song with HTTP 200 and an XML or JSON error, sometimes 
 
 A text search finds no caller for `getVideos`, `getVideoInfo`, `getLicense`, `getNowPlaying`, and the Retrofit `stream` and `download`.
 
-`ProfileService` (inside `ServerProfileRefresher.kt`) declares `ping` and `getOpenSubsonicExtensions` a second time, because it needs the `Cache-Control: no-cache` request header that `SystemService` cannot set.
+`ProfileService` (inside `ServerProfileRefresher.kt`) declares `ping` and `getOpenSubsonicExtensions` a second time, with other headers: both send `no-cache`. `SystemService.ping` sends `no-cache, no-store`, and its `getOpenSubsonicExtensions` sends no header. So the profile's own `ping` is still stored, and the refresher refuses a stored answer.
 
 ## 12. How the app uses the client
 
@@ -560,14 +574,14 @@ These are not part of the Subsonic client and share nothing with it:
 
 These are facts about the current code, not proposals.
 
-1. **Many OkHttp clients.** Each endpoint client builds its own `RetrofitClient`, so one `Subsonic` owns up to 13 OkHttp clients, each with its own connection pool and its own `Cache` object on the same directory (`CacheUtil.java:131` notes it). The session client is rebuilt on every sign-in.
+1. **Many OkHttp clients.** Each endpoint client builds its own `RetrofitClient`, so one `Subsonic` owns up to 13 OkHttp clients, each with its own connection pool and its own `Cache` object on the same directory (`CacheUtil.java:132` notes it). The session client is rebuilt on every sign-in. Observed in tests, two consequences: a client that has already opened the directory does not see an entry that another client added since, until a new process; and a client that opens the directory while another writes an entry can make that request fail (`FileNotFoundException`). A refresh can also succeed while another client opens the directory, and then neither its list nor the older one can be read offline (observed). The podcast client is created under a lock, because a pull asks for it from two threads at once; the other getters of `Subsonic` are not locked.
 2. **The cache directory is the root of the app's cache folder**, shared with other caches; this is why the one-time clear uses `evictAll()` and never deletes the directory.
 3. **A static session client.** It is a static field of `App`, built from the preferences. For a moment during sign-in it can belong to another server than the active server id; the sync avoids it for that reason.
 4. **Headers and certificate belong to the session.** Custom headers are only sent to the signed-in server's own addresses, and the client certificate is one process-wide setting. A client built for another saved server does not get that server's own.
 5. **The API version is fixed.** Every request sends `v=1.16.1`; the server's own version is used only to skip operations it is too old for.
 6. **Credentials travel in the URL** of every GET, media URLs included. Only the three form POSTs keep them out of it.
 7. **The 60-second online cache rule is not installed.** The offline rule is; see section 6.
-8. **The HTTP cache answers without a network, and for the network-only reads of `STORED_READ_OPERATIONS` while the server is marked unreachable.** Online it also answers a read from a copy the server called fresh. It is separate from the saved copies in Room; every other read fails when the server alone is down.
+8. **The HTTP cache answers without a network, and for the network-only reads of `STORED_READ_OPERATIONS` while the server is marked unreachable.** Online it also answers a plain read from a copy the server called fresh. It is separate from the saved copies in Room; every other read fails when the server alone is down.
 9. **Several readers of an answer.** `ApiOutcome` is the single classifier, but `LoadOutcome`, `AssetLookup`, the cache-fallback helpers, `RemoteError` and direct `response.isSuccessful()` checks coexist with it. Many repository loads still stay silent on a failure.
 10. **An operation a server lacks is not learnt** unless its API version or documentation says so: it is asked again each time.
 11. **Two styles of call.** Java callbacks on the main thread in the repositories, coroutines in the library layer. Only the second cancels its HTTP call.

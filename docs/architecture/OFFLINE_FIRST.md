@@ -256,6 +256,8 @@ A plain library read answered with error 40 does not set the sign-in flag. The f
 
 A **ping** is the Subsonic `ping` request: the cheapest call that shows whether the server answers. Nothing sends one on a timer. A ping to the active server passes through the reachability interceptor like any request. While the app is in use, ordinary traffic therefore keeps reachability current, and pings cover the moments with no traffic.
 
+The HTTP cache neither answers nor keeps the app's `ping` (`no-cache, no-store`), so without a device network it fails as a network failure. The profile ping is apart: it sends `no-cache` only, its answer is stored, and the profile refresher refuses a stored answer.
+
 Most pings are **probes**:
 - they carry the `ReachabilityProbe` tag and probe timeouts;
 - a probe that fails in any way marks the server `UNREACHABLE`, even mid-exchange;
@@ -339,7 +341,19 @@ Each end raises the reconnect count once.
 | **E. Computed on the phone** | Your top songs, Flashback decades, Made for you and Best of rows, Downloads, local radio stations, pending changes | Same | Same |
 | **F. Network only** | Load queue, share creation, library scan, server-side podcast download, instant mix, continuous play, radio directory | Server | Refused or fails, with an offline text ([§10](#10-applicability-boundaries-and-gaps)) |
 
-Strategy C serves operations with no Room copy. The answer is the same in airplane mode and when only the server is away (`CacheUtil.STORED_READ_OPERATIONS`). Probes, media, covers and `no-cache`/`no-store` "fresh" reads are not answered from the cache while the device has a network. Without one, only `no-store` reads and POSTs still go to the network; a `no-cache` read is answered from the cache alone. Library synchronizers reject HTTP-cache answers (`NotNetworkFresh`), so the HTTP cache never feeds Room and never makes a list "known empty". The Radio tab rejects them too.
+Strategy C serves operations with no Room copy. The answer is the same in airplane mode and when only the server is away (`CacheUtil.STORED_READ_OPERATIONS`).
+
+| Request | Used by | Does the HTTP cache answer? | Does it keep the answer? |
+| --- | --- | --- | --- |
+| Plain GET | Opening and reconnect of strategy C screens; most other reads | Offline as above, and online for a copy the server declared fresh | Yes |
+| `no-cache` | Pull, Retry and read after a change of the podcast and share lists; pull of the music folders, song lists and album lists; Discovery's pick; every library pass; the Radio tab | Only without a device network, and the reading code then counts a failure | Yes |
+| `no-store` | Checks for a queued change, share writes, `ping`, the podcast download command, the bookmark and play queue reads, the library scan, the song read for playback | Never | No |
+
+So a refreshed strategy C list is the one shown offline, and a refresh that fails is not stored over it; a failed **plain** opening can still replace the copy. Both within the limits of [§10.6](#106-limitations-by-design) and the cache size. The list per operation: [API client §6](API_CLIENT_ARCHITECTURE.md#6-the-http-cache). Probes, media and covers are not answered from the cache while the device has a network. Without one, `no-store` reads and POSTs still go to the network.
+
+A server can forbid storing. Nextcloud Music 3.3.1 does so for `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getPodcasts`, `getNewestPodcasts`, `getShares`, `getSimilarSongs(2)`, `getRandomSongs`, `getSongsByGenre`, `getAlbumList2` and `search3` (recorded answers in `app/src/test/resources/subsonic/`). The HTTP cache holds nothing for them: the strategy C screens show the offline text. What the app saves itself, such as the album lists on Home, is still there.
+
+Library synchronizers reject HTTP-cache answers (`NotNetworkFresh`), so the HTTP cache never feeds Room and never makes a list "known empty". The Radio tab rejects them too.
 
 ### 6.2 A revalidation pass
 
@@ -378,7 +392,7 @@ sequenceDiagram
 | --- | --- |
 | Due | Never synced, or the window has expired ([§4.3](#43-freshness-windows)). |
 | Cooldown | 30 s after a failed attempt, an ordinary pass skips. |
-| Forced pass | A pull skips the freshness and cooldown checks, but not the offline gate. It does not by itself make the request bypass the HTTP cache ([§6.3](#63-refresh-triggers), G-21). A forced call that joins an ordinary pass which then skips runs once more. |
+| Forced pass | A pull skips the freshness and cooldown checks, but not the offline gate. Every pass request, forced or not, asks the server (`no-cache`). A forced call that joins an ordinary pass which then skips runs once more. |
 | Scan token | Album catalogue and artist index passes record success without a full fetch when the server's scan token is unchanged and the last full pass is under 7 days old. A server that is scanning, and forced passes, never skip. |
 | Commit fence | A write commits only under the epoch captured before the request ([§4.2](#42-server-ownership)). |
 | Failure | Stored as a classified code in `library_sync_state.last_error`. A retryable failure queues a catch-up job (`CatchUpRouter`). |
@@ -418,6 +432,7 @@ These lists exist only on the server and in the HTTP cache. A load ends in one o
 | No answer | No connection, only the cache | Offline text, or "Couldn't update" with **Retry** | `OFFLINE` or `FAILED` |
 
 - Content already on screen stays.
+- Opening and reconnect can take the list from the HTTP cache. Pull, Retry and the read after a change accept only an answer of the server.
 - **Android Auto**, Podcast node: the downloaded episodes; with none downloaded, `NO_LIST` shows the phone's sentence in a message row.
 - **Instant mix** is apart: a live answer without songs still plays the seed, and with nothing to play says "No similar songs received."
 
@@ -453,11 +468,11 @@ flowchart TD
 | Requirement | Current implementation |
 | --- | --- |
 | Bypass freshness windows, TTLs and cooldowns | Met: every pull is a forced pass. |
-| Bypass HTTP cache freshness when necessary; a conditional request and a valid 304 are acceptable, an unchecked cached answer is not | Partly met. The genre and playlist passes, the playlist page, podcasts, shares and the Radio tab send `no-cache` or `no-store`. Albums, artists, album lists, starred lists and album and artist pages send a plain GET. A Room-backed pass rejects an answer that OkHttp serves from its cache as `NotNetworkFresh`, so the pull fails without revalidating. |
+| Bypass HTTP cache freshness when necessary; a conditional request and a valid 304 are acceptable, an unchecked cached answer is not | Met for the content requests that a pull sends: they use `no-cache` and refuse a cache-only answer. The request is unconditional, so no 304 occurs. Flashback with a saved catalogue sends none. |
 | A reachability probe alone is not enough: when the server answers, the content request follows | Not met. A pull while the app is offline, or the server is marked unreachable, sends one probe and no content request. On the Music tab the content request waits for the probe. |
 | Definitely offline: no pointless request, immediate feedback | Partly met. The offline gate skips the passes, but the feedback comes when the pull ends, after the probe. |
 | Spinner stops within 3 s or earlier; success updates silently; a confirmed failure or a request still pending after 3 s keeps the cached content and shows a dialog (unreachable, or taking longer than expected); a late valid answer is applied; a slow server is not classed as offline; no cached content shows an empty state with retry | Partly met. The Music tab caps the spinner at 3 s, then reports offline while a slow probe runs. The other screens wait for the result, bounded by the client timeouts. No screen shows a dialog or a pending-request notice; only the podcast and share lists and the playback message offer Retry. |
-| Keep valid cached content | Met: a failed pull changes no saved data. |
+| Keep valid cached content | Met: a failed pull changes no saved data; a failed answer to the refresh of a network-only list is not stored over its copy. Exceptions: [§10.6](#106-limitations-by-design). |
 | One request and one dialog per refresh | Not assessed: no dialog exists. |
 | Preserve pending mutations and the outbox | Met: saved reads re-apply pending rows, and an answered pull delivers waiting changes. |
 
@@ -940,9 +955,9 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | Continue listening | Full | Local resume points shown. The bookmark read follows the offline rule and the 5-minute window; offline nothing is sent. | `BookmarkSynchronizer` |
 | Home "Show all" album lists | Partial (by design) | The saved preview of 20, with no total | The preview stands in by decision OUX-2.04 (`AlbumListPageViewModel`). Why the longer list is not saved: not recorded. |
 | Song lists by genre, filter, decade; artist "Show all songs" | Partial (by design) | Downloaded matches, or saved top songs | Stand-ins by decision OUX-2.04 (`SavedSongsSource`). Why these lists are not saved: not recorded. |
-| Music folders, folder index, directories | Partial (by design) | HTTP cache answer, at most 30 days old | SCR-17 (`CacheUtil`). Gaps: no pull (G-11); folder Play and Download are refused offline (G-09). |
-| Home Shares | Partial (by design) | HTTP cache answer plus pending edits | SCR-17 (`CacheUtil`) |
-| Podcast catalogue and channel page | Partial (by design) | HTTP cache answer. A cached empty answer shows the offline text. | SCR-17 (`CacheUtil`). Gap: no pull (G-11). |
+| Music folders, folder index, directories | Partial (by design) | HTTP cache answer, at most 30 days old; nothing where the server forbids storing | SCR-17 (`CacheUtil`). The Library pull asks the server for the folder list. Gaps: no pull (G-11); folder Play and Download are refused offline (G-09). |
+| Home Shares | Partial (by design) | HTTP cache answer (the last one read, by a pull too; a failed pull or Retry does not replace it, a failed plain read can) plus pending edits and revokes; nothing where the server forbids storing | SCR-17 (`CacheUtil`). Limits: [§10.6](#106-limitations-by-design) |
+| Podcast catalogue and channel page | Partial (by design) | HTTP cache answer (the last one read, by a refresh too; a failed refresh does not replace it, a failed plain read can); nothing where the server forbids storing. A cached empty answer shows the offline text. | SCR-17 (`CacheUtil`). Gap: no pull (G-11). Limits: [§10.6](#106-limitations-by-design) |
 | Podcast episodes | Partial (by design) | Downloaded episodes play and are listed in Downloads. Episodes not on the phone are dimmed, with Play disabled. | Audio must be on the phone, as for Phone playback (`OfflinePlayability`) |
 | Search | Partial (by design) | Offline: saved albums, artists, playlists and downloaded songs from Room, no request; the last query re-runs on reconnect | Offline answer by decision OUX-3.01 (`SavedSearch`). Why songs are limited to downloads: not recorded. Gap: own state handling (G-10). |
 | Lyrics | Partial (by design) | Shown only if saved, by "auto download lyrics" or by the user | Saved on demand; offline, nothing is sent (OUX-2.07, `PlayerLyricsRequests`) |
@@ -982,7 +997,7 @@ A gap id in the note of a **Full** or **Partial (by design)** row is a separate 
 | --- | --- | --- | --- |
 | Sign-in and server list | Partial (by design) | "Open offline" with a stored password and a saved library; checks wait for a network | Any other failure concerns the credentials or the address, "which an offline entry would hide" (`OfflineEntryRule`) |
 | Sign out, server edit and delete | N/A | Local, with confirmations ([§4.2](#42-server-ownership)) | — |
-| Music folder setting | Partial (by design) | HTTP cache answer; reloads on reconnect if never loaded | SCR-17 (`CacheUtil`) |
+| Music folder setting | Partial (by design) | HTTP cache answer, where the server allows storing; reloads on reconnect if never loaded | SCR-17 (`CacheUtil`) |
 | Server capability profile | Full | The stored profile is kept; the server is asked again when it is back | — |
 | Backup and restore, crash reporter, diagnostics, account card | N/A | Phone only | — |
 | Play trial and purchase (Play flavour) | N/A | Access works offline; buying needs Google Play | "So a paying user is not locked while offline" (`PlayUnlock`) |
@@ -1003,7 +1018,7 @@ These are observed in code. None is backed by a recorded decision.
 | G-07 | The playlist outbox has its own loop with a copied backoff. Its rows neither arm nor postpone the wake-up, and are not capped at 8 attempts. | Playlist retries depend on other passes and triggers. | `M/library/playlist/PlaylistMetadataOutbox.kt`, `OutboxProcessor.postponeUnanswered` |
 | G-09 | Direct actions are sent before checking offline mode, although `ActionFeedback.blockedOffline` exists. Folder Play and Download are refused offline although the folder is shown from the cache. | A wait, then the offline text; or a refusal that is not needed. | `LegacyActionMessages.kt`, `DirectoryFragment.java` |
 | G-10 | Search builds its own loading, offline and failed views. | Different look and rules from other screens; against the shared screen states ([§6.4](#64-screen-states)). | `SearchFragment.java` |
-| G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. They are screens of refreshable server-backed content, so the manual-refresh requirement ([§6.3](#63-refresh-triggers)) applies to them. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
+| G-11 | Folder screens, the podcast catalogue and the channel page have no pull to refresh. The folder index and directory requests have variants that ask the server, with no caller. They are screens of refreshable server-backed content, so the manual-refresh requirement ([§6.3](#63-refresh-triggers)) applies to them. | No manual refresh there. | `IndexFragment.java`, `PodcastChannelPageViewModel.java` |
 | G-12 | Shares, podcasts and radio always show the pending text, even online. | "Waiting to sync" when the change is about to be sent. | `OfflineNotice.queuedMessage` callers |
 | G-14 | Cast, UPnP and the LAN receiver get none of the offline playback rules. The LAN receiver has no saved fallback. | Playback on these devices stops on the first failure. | `BaseMediaService.kt`, `M/lan/LanReceiverService.kt` |
 | G-15 | Folder downloads:<ul><li>no "Waiting" row;</li><li>a 4xx is final;</li><li>no "Sign in needed";</li><li>not retried by `download-retry` or a reconnect;</li><li>files are matched across servers by artist, title and album.</li></ul> | Less recovery than app-storage downloads. A file can play for another server's matching song. | `M/util/FolderDownloadWorker.kt`, `M/util/MappingUtil.java` |
@@ -1011,7 +1026,7 @@ These are observed in code. None is backed by a recorded decision.
 | G-18 | A share-edit conflict is kept as a `refused` row with a reason, not in the `conflict` state, and there is no "keep the server's" button beside Discard. | The list names the conflict; **Retry** writes the phone's value over the server's, after a read. | `M/library/shares/ShareMetadataOutbox.kt` |
 | G-19 | Likes have no "sending" guard. | A like can be discarded while it is being sent. | `FavoriteIntentWriter.kt` |
 | G-20 | Dead code:<ul><li>direct `setRating` methods;</li><li>`SharingRepository.updateShare`/`deleteShare`;</li><li>podcast create and delete in `PodcastRepository`;</li><li>`FavoriteOutboxWorker`, never enqueued;</li><li>`WriteOperation.START_SCAN` and `DOWNLOAD_PODCAST_EPISODE`;</li><li>`PlaylistMetadataOutbox.withTrackLock`, which would hold the playlist's lock across a request and has no production caller;</li><li>the `review` and `blocked` states, never written.</li></ul> | None. It risks misleading readers. | `M/repository/`, `M/library/` |
-| G-21 | The manual-refresh requirement ([§6.3](#63-refresh-triggers)) is partly met:<ul><li>some pulls send a plain GET that the HTTP cache can answer (Room-backed passes reject such an answer and the pull fails);</li><li>no pull shows an explanatory dialog when the server is unreachable or the device offline, or when a request is still pending after 3 s; a message bar speaks, and no pull offers a retry action;</li><li>a pull while offline, or against a server marked unreachable, sends a probe and no content request;</li><li>on the Music tab a probe that outlasts 3 s ends the spinner with the offline message before the content request is sent, so a slow server is reported as offline.</li></ul> | <ul><li>When a server or proxy declares a copy fresh, a pull can leave a stored list unrefreshed, or fail while the server is reachable. None of the five supported servers is known to do so.</li><li>A failed pull gives a short message, not the required dialog.</li></ul> | `M/subsonic/api/*/*Service.java` (`Cache-Control` headers), `M/library/remote/LibraryRemoteDataSource.kt`, `M/ui/feedback/RefreshFeedback.kt`, `M/ui/fragment/MusicPullRefresh.kt` |
+| G-21 | The manual-refresh requirement ([§6.3](#63-refresh-triggers)) is partly met:<ul><li>no pull shows an explanatory dialog when the server is unreachable or the device offline, or when a request is still pending after 3 s; a message bar speaks, and no pull offers a retry action;</li><li>a pull while offline, or against a server marked unreachable, sends a probe and no content request;</li><li>on the Music tab a probe that outlasts 3 s ends the spinner with the offline message before the content request is sent, so a slow server is reported as offline.</li></ul> | A failed pull gives a short message, not the required dialog. A slow server can be reported as offline. | `M/core/network/ManualRefresh.kt`, `M/ui/feedback/RefreshFeedback.kt`, `M/ui/fragment/MusicPullRefresh.kt` |
 
 ### 10.6 Limitations by design
 
@@ -1024,7 +1039,11 @@ These are observed in code. None is backed by a recorded decision.
 - **Favourites from another client.** The album-list, album-catalogue and artist-index passes keep the favourite value already stored for a row, so a like or unlike made on this phone cannot flip back. A favourite changed on another client shows with the next favourites pass or the next album or artist page refresh, not with a Home list or catalogue pass. New rows take the server's value, or a queued like.
 - **A lacking operation is asked again.** Support is never learnt from an answer. A removal the server cannot confirm is read and sent once per trigger and shows as "Not confirmed", with Retry and Discard.
 - **A channel sent without its episode list** cannot prove that an episode is gone, so its removal stays unconfirmed.
+- **A failed answer can replace a network-only list** when it answers a plain read (an opening or a reconnect). A refresh that fails is not stored, also behind a redirect ([API client §6](API_CLIENT_ARCHITECTURE.md#6-the-http-cache)). A music folder answer that is `ok` without the list keeps the copy, but the pull shows no folders.
 - **HTTP cache size.** 10 MiB, least recently used: cached network-only lists can be evicted.
+- **A change delivered with no screen open** reads no list again. After a confirmed episode removal, the stored podcast list still shows the episode offline until the next refresh. A revoked share stays in the stored list too, but its saved marker corrects what Home shows.
+- **One cache directory, several API clients.** A screen can miss, until a new process, a list that another client stored in this one. A refresh can also succeed and leave no list at all to read offline, when another client opens the directory meanwhile ([API client §16](API_CLIENT_ARCHITECTURE.md#16-limits-to-know)).
+- **Later pages of a genre** are plain reads, so a server or proxy that declares a copy fresh can answer them from the cache, also after a pull.
 
 ### 10.7 Not verified
 
@@ -1453,7 +1472,7 @@ These comments disagree with the code. The code is right.
 | Effective rating | The rating shown: the pending one while queued and not refused, else the confirmed one. |
 | Epoch | Per-server counter, advanced by purges. Work captures it and commits only if it is unchanged. |
 | Fence | The check, under the server's lock, that the epoch is current before a commit or delivery. |
-| Forced pass | A pass started by a pull. It ignores freshness and cooldown, but not offline mode, and does not by itself bypass the HTTP cache (G-21). |
+| Forced pass | A pass started by a pull. It ignores freshness and cooldown, but not offline mode. |
 | Gateway error | See [§5.3](#53-server-conditions-and-sign-in). The server is not offline. |
 | HTTP cache | OkHttp's response cache. It serves network-only lists while offline. |
 | Known empty | A list whose last server answer was empty, so offline it says "No content". |

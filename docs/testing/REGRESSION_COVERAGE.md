@@ -3,7 +3,7 @@
 This file links every invariant of the [architecture decision records](../architecture/decisions/README.md) to the tests that protect it, says when those tests run, and lists what is not protected.
 
 - **It is the only list of tests for decisions.** ADRs link here and name no tests.
-- It names test classes, not methods. Checked against the code on 2026-12-23; the rows on answers, support, lists and the server profile on 2026-12-25.
+- It names test classes, not methods. Checked against the code on 2026-12-23; the rows on answers, support, lists, the server profile and the HTTP cache on 2026-12-25.
 - **Search it** by invariant (`002-3`), gap (`RC-01`), test class or feature.
 
 ## When tests run
@@ -63,8 +63,8 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`, `ListRetryTest`, `ListRetryViewModelTest`, `ShareAndPodcastListAnswerTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen |
-| **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest`, `CatalogueAnswerFormTest`, `CataloguePageRuleTest`, `SavedAlbumListAnswerFormTest`, `LibraryEmptyIndexEvidenceTest`, `LibraryEmptyIndexOrderTest`, `IncompleteTrackListTest`, `IncompleteArtistAlbumListTest`, `NullListMemberTest`, `SavedExtrasAnswerFormTest`, `RadioListAnswerFormTest`, `RadioOutboxListAnswerTest`, `BookmarkListAnswerTest` | CI | Partial | Not met | RC-18 |
+| **001-1** Saved content at once; stays when a refresh fails | Library screens | `SectionStateLiveDataTest`, `SectionAvailabilityTest`, `PlaylistPageRefreshTest`, `ListRetryTest`, `ListRetryViewModelTest`, `ShareAndPodcastListAnswerTest`, `RefreshedListsOfflineTest`, `FailedRefreshKeepsStoredListTest`, `PodcastClientCreationTest`; `E2E020` | CI; weekly, device | Partial | No known deviation | The JVM tests check the decision, not every screen |
+| **001-2** A failed or incomplete answer deletes nothing | List synchronizers | `AlbumCatalogueSynchronizerTest`, `AlbumListSynchronizerTest`, `ArtistIndexSynchronizerTest`, `PlaylistCatalogueSynchronizerTest`, `BookmarkSynchronizerTest`, `GenreIndexSynchronizerTest`, `StarredSynchronizerTest`, `CatalogueAnswerFormTest`, `CataloguePageRuleTest`, `SavedAlbumListAnswerFormTest`, `LibraryEmptyIndexEvidenceTest`, `LibraryEmptyIndexOrderTest`, `IncompleteTrackListTest`, `IncompleteArtistAlbumListTest`, `NullListMemberTest`, `SavedExtrasAnswerFormTest`, `RadioListAnswerFormTest`, `RadioOutboxListAnswerTest`, `BookmarkListAnswerTest`, `FailedRefreshKeepsStoredListTest` (the network-only lists) | CI | Partial | Not met | RC-18 |
 | **001-3** Offline only on evidence, one definition | Connectivity, reachability | `ConnectivityAgreementTest`, `ServerReachabilityOkHttpTest`; `E2E020` | CI; weekly, device | Main cases | Limited | RC-09. Some parts ask Android directly, and background work needs a validated network (G-05, G-06 in [OFFLINE_FIRST §10.5](../architecture/OFFLINE_FIRST.md#105-implementation-gaps)) |
 | **001-4** No polling; retries have a limit | Reachability, outbox | `OutboxRetryDueTest`; `E2E021` | CI; weekly, device | Partial | No known deviation | RC-11. "No polling" is checked by review |
 | **001-5** An update keeps the data | Database | `AllVersionsMigrationTest`, `AppDatabaseMigration…Test` | CI; local | Partial | No known deviation | RC-09, RC-15 |
@@ -82,7 +82,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **002-5** One owner sends and retries, with a limit | Outbox, likes, playlists | `OutboxWorkerOfflineTest`, `FavoriteOutboxProcessorTest`, `OutboxRetryDueTest`, `HeldRetryWakeUpTest` | CI | Partial | No known deviation | RC-11 |
 | **002-6** Changes survive restart, process end, lost connection | Outbox | `OutboxReplacementTest`, `PlayOutboxRestartTest`, `ResumePositionRecoveryAtStartTest`; `INTEG027Suite`; `E2E014`, `E2E015`; `E2E023`, `E2E024` | CI; weekly, servers and device; local | Simulated | No known deviation | A real end of the process only by hand: RC-03 |
 | **002-7** Same item in order | Outbox, playlists | `OutboxProcessorTest`, `PlaylistMetadataOutboxTest`, `PlaylistTracksOutboxTest` | CI | Partial | No known deviation | Not found: likes; a rename followed by a track change |
-| **002-8** A direct operation handles its own failure | Share links, library scan, episode download on the server, now playing | `ShareCreateOutcomeTest`, `ScanRepositoryTest`, `LegacyActionMessagesTest`, `PodcastCapabilityTest`, `PlayContractTest` | CI | Partial | Not verified | RC-12 |
+| **002-8** A direct operation handles its own failure | Share links, library scan, episode download on the server, now playing | `ShareCreateOutcomeTest`, `ScanRepositoryTest`, `LegacyActionMessagesTest`, `PodcastCapabilityTest`, `PlayContractTest`, `NoStoreOfflineTest` (a stored answer does not report an episode download) | CI | Partial | Not verified | RC-12 |
 
 ### ADR-003
 
@@ -90,7 +90,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **003-1** Unknown outcome is never repeated blindly | Outbox: podcasts, radio, playlists, plays | `PodcastDeliveryOutcomeTest`, `PlayReportOutboxTest`, `PlayReportOutboxWireTest`, `PlayOutboxRestartTest`, `PlayDeliveryEvidenceTest`, `PlaylistMetadataOutboxTest`, `ShareEditUnknownOutcomeTest`, `UnconfirmedChangeRefusedReadTest`, `RadioRefusalTest`; `INTEG027Suite`, `INTEG029Suite` | CI; weekly, servers | Partial | Not verified | Adding a podcast channel after a 503 or 303: RC-01. A play or a new playlist left waiting by an older version can be sent once more |
+| **003-1** Unknown outcome is never repeated blindly | Outbox: podcasts, radio, playlists, plays | `PodcastDeliveryOutcomeTest`, `PlayReportOutboxTest`, `PlayReportOutboxWireTest`, `PlayOutboxRestartTest`, `PlayDeliveryEvidenceTest`, `PlaylistMetadataOutboxTest`, `ShareEditUnknownOutcomeTest`, `UnconfirmedChangeRefusedReadTest`, `RadioRefusalTest`, `RefreshedListsOfflineTest` (the checks of a queued share or podcast change are not stored); `INTEG027Suite`, `INTEG029Suite` | CI; weekly, servers | Partial | Not verified | Adding a podcast channel after a 503 or 303: RC-01. A play or a new playlist left waiting by an older version can be sent once more |
 | **003-2** A refusal is stored; Retry and Discard | Outbox, notices | `FavoriteRefusalTest`, `OutboxDiscardTest`, `PlaylistRefusedRenameTest`, `BookmarkDeletionRefusedTest` | CI | Main cases | No known deviation | RC-16 |
 | **003-3** Temporary and sign-in failures are not refusals | Answer classification | `OutboxWriteClientClassificationTest`, `OutboxWriteClientTest`, `WriteOutcomeTableTest`, `RadioClassificationAgreementTest`, `QueueReadRefusalTest`, `LibrarySyncSignInTest`, `DownloadAnswerTest`; `E2E020` | CI; weekly, device | Main cases | Limited | The notification heart still reports an unlisted Subsonic code as a final no. A 421 on a shared HTTP/2 connection is only simulated. Share edits, likes and downloads have their own rules |
 | **003-4** A late answer undoes nothing newer | Likes, ratings, radio, podcasts | `StarPreservationTest`, `RatingReadGuardTest`, `RadioStaleListReadTest`, `PodcastPendingOverlayTest` | CI | Main cases | No known deviation | RC-16 |
@@ -114,7 +114,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 
 | Invariant and scenario | Component | Tests | Runs in | Coverage | Met today | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **005-1** One pull, the content requests, once | All refreshable screens | `ManualRefreshTest`, `MusicPullRefreshTest`, `LibraryViewModelPullRefreshTest` | CI | Partial | Not met | RC-06 |
+| **005-1** One pull, the content requests, once | All refreshable screens | `ManualRefreshTest`, `MusicPullRefreshTest`, `LibraryViewModelPullRefreshTest`, `PullAsksTheServerTest` (the content reads ask the server), `SongListPageViewModelTest`, `AlbumListPageViewModelTest` | CI | Partial | Not met | RC-06 |
 | **005-2** Spinner at most 3 s; content stays; dialog | All refreshable screens | `RefreshFeedbackTest`, `PlaylistPageRefreshTest` | CI | Partial | Not met | RC-06 |
 | **005-3** Automatic refresh is quiet | All refreshable screens | `OfflineNoticeAuditTest` | CI | Partial | No known deviation | RC-13 |
 
@@ -192,7 +192,7 @@ Unless noted, classes are JVM tests and run in CI. `E2E…` are device cases and
 | **RC-03** | A real end of the app's process during a send (`E2E023`), or between the two steps that save a resume position (`E2E024`), is tested only by hand | 002-1, 002-6 |
 | **RC-04** | Cast with a real receiver. A receiver that reports only a part of the queue is tested with a simulated one; nothing has run on hardware | 004-1, 010-1, 010-3 |
 | **RC-05** | The offline suite has two cases that fail for reasons in the test or its environment. One of them, a download cut in the middle, tests nothing at the moment | All entries that run `Weekly, device` |
-| **RC-06** | Pull to refresh does not follow ADR-005 everywhere yet. Some tests describe today's behaviour and will change with it | 005-1, 005-2, 006-2 |
+| **RC-06** | Pull to refresh does not follow ADR-005 everywhere yet. Some tests describe today's behaviour and will change with it. That a pull asks the server, and that a refreshed podcast or share list is shown offline, is tested against a stand-in server only, not on a device or a real server | 005-1, 005-2, 006-2 |
 | **RC-09** | No test notices a second connectivity listener, or an edited schema file of a released version | 001-3, 001-5 |
 | **RC-10** | "Shown at once while a send hangs" is not tested for shares, bookmarks, the play queue, plays and new podcasts | 002-1 |
 | **RC-11** | A playlist change has no attempt limit of its own. Only the background job that sends it stops, after three repeats, and waits for the next event. No test covers this. "Exactly one owner" is checked by review | 001-4, 002-5 |

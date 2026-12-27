@@ -301,6 +301,8 @@
     <string name="podcast_episode_download_request_snackbar">Din begäran har skickats till servern</string>
     <string name="podcast_info_empty_button">Dölj fliken</string>
     <string name="podcast_info_empty_title">Inga poddar ännu</string>
+    <string name="podcast_list_missing">Servern skickade ingen lista över poddar.</string>
+    <string name="podcast_episode_list_missing">Servern skickade ingen lista över avsnitt.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="podcast_release_no_date">Inget datum</string>
     <string name="podcast_release_unknown_duration">Okänd speltid</string>
@@ -461,6 +463,7 @@
     <string name="share_bottom_sheet_update">Uppdatera delning</string>
     <string name="share_subtitle_item">Slutdatum: %1$s</string>
     <string name="share_no_expiration">Aldrig</string>
+    <string name="share_list_missing">Servern skickade ingen lista över delningar.</string>
     <string name="share_unsupported_error">Delning stöds inte eller är inte aktiverad</string>
     <string name="toolbar_navigation_drawer_open">Navigeringsmenyn är öppen</string>
     <string name="toolbar_navigation_drawer_closed">Navigeringsmenyn är stängd</string>
@@ -704,7 +707,7 @@
     <string name="artist_page_show_all_songs">Visa alla låtar</string>
     <string name="home_mix_offline">Du är offline. Det här kräver din server: försök igen när du är online igen.</string>
     <string name="home_mix_failed">Det gick inte att starta mixen. Försök igen.</string>
-    <string name="home_mix_no_songs">Inga låtar hittades för den här mixen.</string>
+    <string name="home_mix_no_songs">Inga liknande låtar togs emot.</string>
     <string name="action_needs_server_offline">Du är offline. Det här kräver din server: försök igen när du är online igen.</string>
     <string name="song_unavailable_offline">Inte tillgänglig offline</string>
     <string name="action_load_songs_failed">Det gick inte att läsa in låtarna. Försök igen.</string>
@@ -990,7 +993,7 @@
         <item quantity="other">%d album</item>
     </plurals>
     <string name="share_offline">Du är offline. Delningslänkar kan skapas när servern går att nå.</string>
-    <string name="share_failed">Det gick inte att skapa delningen.</string>
+    <string name="share_failed">Det gick inte att skapa delningen. Servern bekräftade den inte.</string>
     <string name="playlist_edit_needs_online_once">Öppna den här spellistan en gång online för att kunna redigera den offline.</string>
     <string name="scan_offline">Du är offline. En genomsökning kan startas när servern går att nå.</string>
     <string name="podcast_download_offline">Du är offline. Servern kan be om att ett avsnitt hämtas när den går att nå.</string>
@@ -1156,6 +1159,8 @@
     <string name="pending_change_state_refused">Godtogs inte av servern</string>
     <string name="pending_change_state_uncertain">Inte bekräftad</string>
     <string name="pending_change_state_conflict">Konflikt</string>
+    <string name="pending_change_state_share_conflict">Ändrad på servern. ”Försök igen” skriver över den med din version.</string>
+    <string name="pending_change_state_share_unresolved">Inte bekräftad, och servern visar något annat. ”Försök igen” skriver över den med din version.</string>
     <string name="pending_change_retry">Försök igen</string>
     <string name="pending_change_discard">Förkasta</string>
     <string name="pending_change_retry_description">Försök igen: %1$s</string>
@@ -1494,6 +1499,8 @@
     <string name="share_update_pending">Delningsuppdateringen är sparad på den här enheten och väntar på synkronisering när servern går att nå</string>
     <string name="share_update_success">Delningen har uppdaterats</string>
     <string name="share_update_failure">Det gick inte att uppdatera delningen</string>
+    <string name="share_update_conflict">Ändrad på servern</string>
+    <string name="share_update_unresolved">Uppdateringen är inte bekräftad</string>
     <string name="share_revoke_success">Delningen har återkallats</string>
     <string name="share_revoke_failure">Det gick inte att återkalla delningen</string>
     <string name="share_revoke_pending">Återkallelsen är sparad på den här enheten och väntar på synkronisering när servern går att nå</string>
@@ -1520,6 +1527,7 @@
     <string name="radio_conflict_message">Den sparade ändringen behålls på den här enheten. Granska den innan du försöker göra ändringen igen.</string>
     <string name="radio_refused_title">Det gick inte att spara stationen</string>
     <string name="radio_refused_message">Servern godtog inte den här ändringen. Förkasta den för att se serverns version.</string>
+    <string name="radio_refused_before_message">Servern vägrade att lista sina radiostationer. Inget skickades.</string>
     <string name="radio_pending_not_supported">Stöds inte av den här servern</string>
     <string name="radio_pending_not_allowed">Inte tillåtet för ditt konto</string>
     <string name="radio_pending_server_problem">Servern svarar inte, försöker igen</string>

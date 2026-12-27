@@ -289,6 +289,8 @@
     <string name="podcast_episode_download_request_snackbar">Sorğunuz serverə göndərildi</string>
     <string name="podcast_info_empty_button">Bölməni gizlət</string>
     <string name="podcast_info_empty_title">Podkast tapılmadı!</string>
+    <string name="podcast_list_missing">Server podkast siyahısını göndərmədi.</string>
+    <string name="podcast_episode_list_missing">Server epizod siyahısını göndərmədi.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="podcast_release_no_date">Tarix yoxdur</string>
     <string name="podcast_release_unknown_duration">Naməlum müddət</string>
@@ -450,6 +452,7 @@
     <string name="share_bottom_sheet_update">Paylaşımı yenilə</string>
     <string name="share_subtitle_item">Bitmə tarixi: %1$s</string>
     <string name="share_no_expiration">Heç vaxt</string>
+    <string name="share_list_missing">Server paylaşım siyahısını göndərmədi.</string>
     <string name="share_unsupported_error">Paylaşım dəstəklənmir və ya aktiv deyil</string>
     <string name="toolbar_navigation_drawer_open">Naviqasiya menyusu açıqdır</string>
     <string name="toolbar_navigation_drawer_closed">Naviqasiya menyusu bağlıdır</string>
@@ -736,7 +739,7 @@
     <string name="artist_page_show_all_songs">Bütün mahnıları göstər</string>
     <string name="home_mix_offline">Oflayn rejimdəsiniz. Bunun üçün server lazımdır: yenidən onlayn olduqda cəhd edin.</string>
     <string name="home_mix_failed">Qarışığı başlatmaq mümkün olmadı. Yenidən cəhd edin.</string>
-    <string name="home_mix_no_songs">Bu qarışıq üçün mahnı tapılmadı.</string>
+    <string name="home_mix_no_songs">Oxşar mahnı alınmadı.</string>
     <string name="action_needs_server_offline">Oflayn rejimdəsiniz. Bunun üçün server lazımdır: yenidən onlayn olduqda cəhd edin.</string>
     <string name="song_unavailable_offline">Oflayn rejimdə əlçatan deyil</string>
     <string name="action_load_songs_failed">Mahnıları yükləmək mümkün olmadı. Yenidən cəhd edin.</string>
@@ -1022,7 +1025,7 @@
         <item quantity="other">%d albom</item>
     </plurals>
     <string name="share_offline">Oflayn rejimdəsiniz. Paylaşım keçidləri server əlçatan olduqda yaradıla bilər.</string>
-    <string name="share_failed">Paylaşımı yaratmaq mümkün olmadı.</string>
+    <string name="share_failed">Paylaşımı yaratmaq mümkün olmadı. Server onu təsdiqləmədi.</string>
     <string name="playlist_edit_needs_online_once">Bu pleylisti oflayn redaktə etmək üçün onu bir dəfə onlayn açın.</string>
     <string name="scan_offline">Oflayn rejimdəsiniz. Skan server əlçatan olduqda başladıla bilər.</string>
     <string name="podcast_download_offline">Oflayn rejimdəsiniz. Server əlçatan olduqda ondan epizodu yükləməsini xahiş etmək olar.</string>
@@ -1188,6 +1191,8 @@
     <string name="pending_change_state_refused">Server qəbul etmədi</string>
     <string name="pending_change_state_uncertain">Təsdiqlənməyib</string>
     <string name="pending_change_state_conflict">Ziddiyyət</string>
+    <string name="pending_change_state_share_conflict">Serverdə dəyişdirilib. “Yenidən cəhd et” sizin versiyanızı onun üzərinə yazır.</string>
+    <string name="pending_change_state_share_unresolved">Təsdiqlənməyib və serverdə başqa bir şey görünür. “Yenidən cəhd et” sizin versiyanızı onun üzərinə yazır.</string>
     <string name="pending_change_retry">Yenidən cəhd et</string>
     <string name="pending_change_discard">Ləğv et</string>
     <string name="pending_change_retry_description">Yenidən cəhd et: %1$s</string>
@@ -1526,6 +1531,8 @@
     <string name="share_update_pending">Paylaşım yeniləməsi bu cihazda saxlanıldı və server əlçatan olduqda sinxronlaşdırılmağı gözləyir</string>
     <string name="share_update_success">Paylaşım yeniləndi</string>
     <string name="share_update_failure">Paylaşımı yeniləmək mümkün olmadı</string>
+    <string name="share_update_conflict">Serverdə dəyişdirilib</string>
+    <string name="share_update_unresolved">Yeniləmə təsdiqlənməyib</string>
     <string name="share_revoke_success">Paylaşım ləğv edildi</string>
     <string name="share_revoke_failure">Paylaşımı ləğv etmək mümkün olmadı</string>
     <string name="share_revoke_pending">Ləğv etmə bu cihazda saxlanıldı və server əlçatan olduqda sinxronlaşdırılmağı gözləyir</string>
@@ -1552,6 +1559,7 @@
     <string name="radio_conflict_message">Saxlanılmış redaktə bu cihazda qalır. Dəyişikliyi yenidən cəhd etməzdən əvvəl onu nəzərdən keçirin.</string>
     <string name="radio_refused_title">Stansiyanı saxlamaq mümkün olmadı</string>
     <string name="radio_refused_message">Server bu dəyişikliyi qəbul etmədi. Serverin versiyasını görmək üçün onu ləğv edin.</string>
+    <string name="radio_refused_before_message">Server radio stansiyalarının siyahısını verməkdən imtina etdi. Heç nə göndərilmədi.</string>
     <string name="radio_pending_not_supported">Bu server dəstəkləmir</string>
     <string name="radio_pending_not_allowed">Hesabınız üçün icazə verilmir</string>
     <string name="radio_pending_server_problem">Server cavab vermir, yenidən cəhd olunacaq</string>

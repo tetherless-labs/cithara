@@ -346,6 +346,8 @@
     <string name="podcast_episode_download_request_snackbar">Twoje zapytanie zostało wysłane do serwera</string>
     <string name="podcast_info_empty_button">Ukryj zakładkę</string>
     <string name="podcast_info_empty_title">Nie znaleziono podcastów!</string>
+    <string name="podcast_list_missing">Serwer nie przesłał listy podcastów.</string>
+    <string name="podcast_episode_list_missing">Serwer nie przesłał listy odcinków.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
 	<string name="podcast_release_no_date">Brak daty</string>
     <string name="podcast_release_unknown_duration">Nieznana długość</string>
@@ -512,6 +514,7 @@
     <string name="share_bottom_sheet_update">Zaktualizuj udostępnianie</string>
     <string name="share_subtitle_item">Data wygaśnięcia: %1$s</string>
     <string name="share_no_expiration">Nigdy</string>
+    <string name="share_list_missing">Serwer nie przesłał listy udostępnień.</string>
     <string name="share_unsupported_error">Udostępnianie nie jest wspierane lub włączone</string>
 	<string name="toolbar_navigation_drawer_open">Szuflada nawigacji otwarta</string>
     <string name="toolbar_navigation_drawer_closed">Szuflada nawigacji zamknięta</string>
@@ -801,7 +804,7 @@
     <string name="artist_page_show_all_songs">Pokaż wszystkie piosenki</string>
     <string name="home_mix_offline">Jesteś offline. Ta czynność wymaga serwera: spróbuj ponownie, gdy wrócisz online.</string>
     <string name="home_mix_failed">Nie udało się uruchomić mixu. Spróbuj ponownie.</string>
-    <string name="home_mix_no_songs">Nie znaleziono piosenek dla tego mixu.</string>
+    <string name="home_mix_no_songs">Nie otrzymano podobnych piosenek.</string>
     <string name="action_needs_server_offline">Jesteś offline. Ta czynność wymaga serwera: spróbuj ponownie, gdy wrócisz online.</string>
     <string name="song_unavailable_offline">Niedostępne offline</string>
     <string name="action_load_songs_failed">Nie udało się wczytać piosenek. Spróbuj ponownie.</string>
@@ -1093,7 +1096,7 @@
         <item quantity="other">%d albumu</item>
     </plurals>
     <string name="share_offline">Jesteś offline. Linki do udostępniania można tworzyć, gdy serwer jest osiągalny.</string>
-    <string name="share_failed">Nie udało się utworzyć udostępnienia.</string>
+    <string name="share_failed">Nie udało się utworzyć udostępnienia. Serwer go nie potwierdził.</string>
     <string name="playlist_edit_needs_online_once">Otwórz tę playlistę raz online, aby edytować ją offline.</string>
     <string name="scan_offline">Jesteś offline. Skanowanie można rozpocząć, gdy serwer jest osiągalny.</string>
     <string name="podcast_download_offline">Jesteś offline. Serwer można poprosić o pobranie odcinka, gdy będzie osiągalny.</string>
@@ -1276,6 +1279,8 @@
     <string name="pending_change_state_refused">Nie zaakceptowano przez serwer</string>
     <string name="pending_change_state_uncertain">Niepotwierdzone</string>
     <string name="pending_change_state_conflict">Konflikt</string>
+    <string name="pending_change_state_share_conflict">Zmienione na serwerze. „Ponów” nadpisze to Twoją wersją.</string>
+    <string name="pending_change_state_share_unresolved">Niepotwierdzone, a serwer pokazuje coś innego. „Ponów” nadpisze to Twoją wersją.</string>
     <string name="pending_change_retry">Ponów</string>
     <string name="pending_change_discard">Odrzuć</string>
     <string name="pending_change_retry_description">Ponów: %1$s</string>
@@ -1628,6 +1633,8 @@
     <string name="share_update_pending">Aktualizacja udostępnienia zapisana na tym urządzeniu i oczekuje na synchronizację, gdy serwer będzie osiągalny</string>
     <string name="share_update_success">Udostępnienie zaktualizowane</string>
     <string name="share_update_failure">Nie udało się zaktualizować udostępnienia</string>
+    <string name="share_update_conflict">Zmieniono na serwerze</string>
+    <string name="share_update_unresolved">Niepotwierdzona aktualizacja</string>
     <string name="share_revoke_success">Udostępnienie cofnięte</string>
     <string name="share_revoke_failure">Nie udało się cofnąć udostępnienia</string>
     <string name="share_revoke_pending">Cofnięcie zapisane na tym urządzeniu i oczekuje na synchronizację, gdy serwer będzie osiągalny</string>
@@ -1654,6 +1661,7 @@
     <string name="radio_conflict_message">Zapisana edycja jest przechowywana na tym urządzeniu. Przejrzyj ją, zanim ponowisz zmianę.</string>
     <string name="radio_refused_title">Nie udało się zapisać stacji</string>
     <string name="radio_refused_message">Serwer nie zaakceptował tej zmiany. Odrzuć ją, aby zobaczyć wersję z serwera.</string>
+    <string name="radio_refused_before_message">Serwer odmówił wyświetlenia listy swoich stacji radiowych. Nic nie wysłano.</string>
     <string name="radio_pending_not_supported">Nieobsługiwane przez ten serwer</string>
     <string name="radio_pending_not_allowed">Niedozwolone dla Twojego konta</string>
     <string name="radio_pending_server_problem">Serwer nie odpowiada, spróbujemy ponownie</string>

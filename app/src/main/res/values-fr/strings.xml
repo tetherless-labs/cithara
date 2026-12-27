@@ -249,6 +249,8 @@
     <string name="podcast_episode_download_request_snackbar">Votre requête a été envoyée au serveur</string>
     <string name="podcast_info_empty_button">Masquer l’onglet</string>
     <string name="podcast_info_empty_title">Aucun podcast trouvé !</string>
+    <string name="podcast_list_missing">Le serveur n’a pas envoyé de liste de podcasts.</string>
+    <string name="podcast_episode_list_missing">Le serveur n’a pas envoyé de liste d’épisodes.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="radio_editor_dialog_hint_homepage_url">URL de la page d\'accueil de la radio</string>
     <string name="radio_editor_dialog_hint_name">Nom de la radio</string>
@@ -398,6 +400,7 @@
     <string name="share_bottom_sheet_update">Mettre à jour le partage</string>
     <string name="share_subtitle_item">Date d\'expiration : %1$s</string>
     <string name="share_no_expiration">Jamais</string>
+    <string name="share_list_missing">Le serveur n’a pas envoyé de liste des partages.</string>
     <string name="share_unsupported_error">Le partage n\'est pas supporté ou pas activé</string>
     <string name="toolbar_navigation_drawer_open">Menu de navigation ouvert</string>
     <string name="toolbar_navigation_drawer_closed">Menu de navigation fermé</string>
@@ -656,7 +659,7 @@
     <string name="artist_page_show_all_songs">Afficher tous les titres</string>
     <string name="home_mix_offline">Vous êtes hors ligne. Cette action nécessite votre serveur : réessayez quand vous serez de nouveau en ligne.</string>
     <string name="home_mix_failed">Impossible de lancer le mix. Réessayez.</string>
-    <string name="home_mix_no_songs">Aucun titre trouvé pour ce mix.</string>
+    <string name="home_mix_no_songs">Aucun titre similaire reçu.</string>
     <string name="action_needs_server_offline">Vous êtes hors ligne. Cette action nécessite votre serveur : réessayez quand vous serez de nouveau en ligne.</string>
     <string name="song_unavailable_offline">Indisponible hors ligne</string>
     <string name="action_load_songs_failed">Impossible de charger les titres. Réessayez.</string>
@@ -1015,7 +1018,7 @@
         <item quantity="other">%d albums</item>
     </plurals>
     <string name="share_offline">Vous êtes hors ligne. Les liens de partage peuvent être créés quand le serveur est joignable.</string>
-    <string name="share_failed">Impossible de créer le partage.</string>
+    <string name="share_failed">Impossible de créer le partage. Le serveur ne l’a pas confirmé.</string>
     <string name="playlist_edit_needs_online_once">Ouvrez cette playlist une fois en ligne pour pouvoir la modifier hors ligne.</string>
     <string name="scan_offline">Vous êtes hors ligne. Une analyse peut être lancée quand le serveur est joignable.</string>
     <string name="podcast_download_offline">Vous êtes hors ligne. Le téléchargement d’un épisode pourra être demandé au serveur quand il sera joignable.</string>
@@ -1203,6 +1206,8 @@
     <string name="pending_change_state_refused">Refusée par le serveur</string>
     <string name="pending_change_state_uncertain">Non confirmée</string>
     <string name="pending_change_state_conflict">Conflit</string>
+    <string name="pending_change_state_share_conflict">Modifié sur le serveur. « Réessayer » le remplace par votre version.</string>
+    <string name="pending_change_state_share_unresolved">Non confirmée, et le serveur affiche autre chose. « Réessayer » le remplace par votre version.</string>
     <string name="pending_change_retry">Réessayer</string>
     <string name="pending_change_discard">Abandonner</string>
     <string name="pending_change_retry_description">Réessayer : %1$s</string>
@@ -1563,6 +1568,8 @@
     <string name="share_update_pending">Mise à jour du partage enregistrée sur cet appareil, en attente de synchronisation quand le serveur sera joignable</string>
     <string name="share_update_success">Partage mis à jour</string>
     <string name="share_update_failure">Impossible de mettre à jour le partage</string>
+    <string name="share_update_conflict">Modifié sur le serveur</string>
+    <string name="share_update_unresolved">Mise à jour non confirmée</string>
     <string name="share_revoke_success">Partage révoqué</string>
     <string name="share_revoke_failure">Impossible de révoquer le partage</string>
     <string name="share_revoke_pending">Révocation enregistrée sur cet appareil, en attente de synchronisation quand le serveur sera joignable</string>
@@ -1589,6 +1596,7 @@
     <string name="radio_conflict_message">La modification enregistrée est conservée sur cet appareil. Examinez-la avant de réessayer la modification.</string>
     <string name="radio_refused_title">Impossible d’enregistrer la station</string>
     <string name="radio_refused_message">Le serveur n’a pas accepté cette modification. Abandonnez-la pour voir la version du serveur.</string>
+    <string name="radio_refused_before_message">Le serveur a refusé de lister ses stations de radio. Rien n’a été envoyé.</string>
     <string name="radio_pending_not_supported">Non pris en charge par ce serveur</string>
     <string name="radio_pending_not_allowed">Non autorisé pour votre compte</string>
     <string name="radio_pending_server_problem">Le serveur ne répond pas, nouvel essai à venir</string>

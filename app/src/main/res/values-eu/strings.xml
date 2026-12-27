@@ -257,6 +257,8 @@
     <string name="podcast_episode_download_request_snackbar">Zure eskaera zerbitzariari bidali zaio</string>
     <string name="podcast_info_empty_button">Ezkutatu fitxa</string>
     <string name="podcast_info_empty_title">Ez da podcastik aurkitu!</string>
+    <string name="podcast_list_missing">Zerbitzariak ez du podcast-zerrendarik bidali.</string>
+    <string name="podcast_episode_list_missing">Zerbitzariak ez du atalen zerrendarik bidali.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="radio_editor_dialog_hint_homepage_url">Irratiaren webgunearen URLa</string>
     <string name="radio_editor_dialog_hint_name">Irratiaren izena</string>
@@ -415,6 +417,7 @@
     <string name="share_bottom_sheet_update">Partekatzea eguneratu</string>
     <string name="share_subtitle_item">Iraungitze-data: %1$s</string>
     <string name="share_no_expiration">Inoiz ez</string>
+    <string name="share_list_missing">Zerbitzariak ez du partekatzeen zerrendarik bidali.</string>
     <string name="share_unsupported_error">Partekatzea ez da onartzen edo ez dago gaituta</string>
     <string name="toolbar_navigation_drawer_open">Nabigazio-tiradera irekita</string>
     <string name="toolbar_navigation_drawer_closed">Nabigazio-tiradera itxita</string>
@@ -771,7 +774,7 @@
     <string name="artist_page_show_all_songs">Erakutsi abesti guztiak</string>
     <string name="home_mix_offline">Lineaz kanpo zaude. Honek zure zerbitzaria behar du: saiatu berriro berriz konektatzen zarenean.</string>
     <string name="home_mix_failed">Ezin izan da nahasketa hasi. Saiatu berriro.</string>
-    <string name="home_mix_no_songs">Ez da abestirik aurkitu nahasketa honentzat.</string>
+    <string name="home_mix_no_songs">Ez da antzeko abestirik jaso.</string>
     <string name="action_needs_server_offline">Lineaz kanpo zaude. Honek zure zerbitzaria behar du: saiatu berriro berriz konektatzen zarenean.</string>
     <string name="song_unavailable_offline">Ez dago eskuragarri lineaz kanpo</string>
     <string name="action_load_songs_failed">Ezin izan dira abestiak kargatu. Saiatu berriro.</string>
@@ -1023,7 +1026,7 @@
         <item quantity="other">%d disko</item>
     </plurals>
     <string name="share_offline">Lineaz kanpo zaude. Partekatze-estekak zerbitzaria eskuragarri dagoenean sor daitezke.</string>
-    <string name="share_failed">Ezin izan da partekatzea sortu.</string>
+    <string name="share_failed">Ezin izan da partekatzea sortu. Zerbitzariak ez du berretsi.</string>
     <string name="playlist_edit_needs_online_once">Ireki zerrenda hau behin lineaz, lineaz kanpo editatu ahal izateko.</string>
     <string name="scan_offline">Lineaz kanpo zaude. Eskaneatzea zerbitzaria eskuragarri dagoenean has daiteke.</string>
     <string name="podcast_download_offline">Lineaz kanpo zaude. Zerbitzariari atal bat deskargatzeko eska dakioke eskuragarri dagoenean.</string>
@@ -1180,6 +1183,8 @@
     <string name="pending_change_state_refused">Zerbitzariak ez du onartu</string>
     <string name="pending_change_state_uncertain">Berretsi gabe</string>
     <string name="pending_change_state_conflict">Gatazka</string>
+    <string name="pending_change_state_share_conflict">Zerbitzarian aldatu da. «Saiatu berriro» sakatzean, zure bertsioa gainean idazten da.</string>
+    <string name="pending_change_state_share_unresolved">Berretsi gabe, eta zerbitzariak beste zerbait erakusten du. «Saiatu berriro» sakatzean, zure bertsioa gainean idazten da.</string>
     <string name="pending_change_retry">Saiatu berriro</string>
     <string name="pending_change_discard">Baztertu</string>
     <string name="pending_change_retry_description">Saiatu berriro: %1$s</string>
@@ -1518,6 +1523,8 @@
     <string name="share_update_pending">Partekatzearen eguneratzea gailu honetan gorde da eta zerbitzaria eskuragarri dagoenean sinkronizatzeko zain dago</string>
     <string name="share_update_success">Partekatzea eguneratu da</string>
     <string name="share_update_failure">Ezin izan da partekatzea eguneratu</string>
+    <string name="share_update_conflict">Zerbitzarian aldatu da</string>
+    <string name="share_update_unresolved">Eguneratzea berretsi gabe</string>
     <string name="share_revoke_success">Partekatzea baliogabetu da</string>
     <string name="share_revoke_failure">Ezin izan da partekatzea baliogabetu</string>
     <string name="share_revoke_pending">Baliogabetzea gailu honetan gorde da eta zerbitzaria eskuragarri dagoenean sinkronizatzeko zain dago</string>
@@ -1544,6 +1551,7 @@
     <string name="radio_conflict_message">Gordetako edizioa gailu honetan mantentzen da. Berrikusi aldaketa berriro saiatu aurretik.</string>
     <string name="radio_refused_title">Ezin izan da estazioa gorde</string>
     <string name="radio_refused_message">Zerbitzariak ez du aldaketa hau onartu. Baztertu zerbitzariaren bertsioa ikusteko.</string>
+    <string name="radio_refused_before_message">Zerbitzariak uko egin dio bere irrati-uhinak zerrendatzeari. Ez da ezer bidali.</string>
     <string name="radio_pending_not_supported">Zerbitzari honek ez du onartzen</string>
     <string name="radio_pending_not_allowed">Zure kontuarentzat ez da baimenduta</string>
     <string name="radio_pending_server_problem">Zerbitzariak ez du erantzuten, berriro saiatuko da</string>

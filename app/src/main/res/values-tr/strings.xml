@@ -181,6 +181,8 @@
     <string name="podcast_episode_download_request_snackbar">İsteğiniz sunucuya gönderildi</string>
     <string name="podcast_info_empty_button">Sekmeyi gizle</string>
     <string name="podcast_info_empty_title">Podcast bulunamadı!</string>
+    <string name="podcast_list_missing">Sunucu podcast listesi göndermedi.</string>
+    <string name="podcast_episode_list_missing">Sunucu bölüm listesi göndermedi.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="radio_editor_dialog_hint_homepage_url">Radyo Anasayfa URL’si</string>
     <string name="radio_editor_dialog_hint_name">Radyo Adı</string>
@@ -460,7 +462,7 @@
     <string name="bottom_sheet_generating_instant_mix">Anında karışım oluşturuluyor...</string>
     <string name="home_mix_offline">Çevrimdışısınız. Bunun için sunucunuz gerekir: tekrar çevrimiçi olduğunuzda deneyin.</string>
     <string name="home_mix_failed">Karışım başlatılamadı. Tekrar deneyin.</string>
-    <string name="home_mix_no_songs">Bu karışım için şarkı bulunamadı.</string>
+    <string name="home_mix_no_songs">Benzer şarkı alınmadı.</string>
     <string name="action_needs_server_offline">Çevrimdışısınız. Bunun için sunucunuz gerekir: tekrar çevrimiçi olduğunuzda deneyin.</string>
     <string name="song_unavailable_offline">Çevrimdışı kullanılamıyor</string>
     <string name="action_load_songs_failed">Şarkılar yüklenemedi. Tekrar deneyin.</string>
@@ -892,8 +894,9 @@
         <item quantity="other">%d albüm</item>
     </plurals>
     <string name="share_no_expiration">Asla</string>
+    <string name="share_list_missing">Sunucu paylaşım listesi göndermedi.</string>
     <string name="share_offline">Çevrimdışısınız. Paylaşım bağlantıları, sunucuya ulaşılabildiğinde oluşturulabilir.</string>
-    <string name="share_failed">Paylaşım oluşturulamadı.</string>
+    <string name="share_failed">Paylaşım oluşturulamadı. Sunucu onaylamadı.</string>
     <string name="playlist_edit_needs_online_once">Bu çalma listesini çevrimdışı düzenleyebilmek için bir kez çevrimiçiyken açın.</string>
     <string name="scan_offline">Çevrimdışısınız. Sunucuya ulaşılabildiğinde tarama başlatılabilir.</string>
     <string name="podcast_download_offline">Çevrimdışısınız. Sunucuya ulaşılabildiğinde ondan bir bölümü indirmesi istenebilir.</string>
@@ -1154,6 +1157,8 @@
     <string name="pending_change_state_refused">Sunucu tarafından kabul edilmedi</string>
     <string name="pending_change_state_uncertain">Onaylanmadı</string>
     <string name="pending_change_state_conflict">Çakışma</string>
+    <string name="pending_change_state_share_conflict">Sunucuda değiştirildi. “Yeniden dene”, sizin sürümünüzü bunun üzerine yazar.</string>
+    <string name="pending_change_state_share_unresolved">Onaylanmadı ve sunucu farklı bir şey gösteriyor. “Yeniden dene”, sizin sürümünüzü bunun üzerine yazar.</string>
     <string name="pending_change_retry">Yeniden dene</string>
     <string name="pending_change_discard">Sil</string>
     <string name="pending_change_retry_description">Yeniden dene: %1$s</string>
@@ -1507,6 +1512,8 @@
     <string name="share_update_pending">Paylaşım güncellemesi bu cihazda kaydedildi ve sunucuya ulaşılabildiğinde eşitlenmeyi bekliyor</string>
     <string name="share_update_success">Paylaşım güncellendi</string>
     <string name="share_update_failure">Paylaşım güncellenemedi</string>
+    <string name="share_update_conflict">Sunucuda değiştirildi</string>
+    <string name="share_update_unresolved">Güncelleme onaylanmadı</string>
     <string name="share_revoke_success">Paylaşım iptal edildi</string>
     <string name="share_revoke_failure">Paylaşım iptal edilemedi</string>
     <string name="share_revoke_pending">İptal bu cihazda kaydedildi ve sunucuya ulaşılabildiğinde eşitlenmeyi bekliyor</string>
@@ -1533,6 +1540,7 @@
     <string name="radio_conflict_message">Kayıtlı düzenleme bu cihazda tutuluyor. Değişikliği yeniden denemeden önce inceleyin.</string>
     <string name="radio_refused_title">İstasyon kaydedilemedi</string>
     <string name="radio_refused_message">Sunucu bu değişikliği kabul etmedi. Sunucudaki sürümü görmek için değişikliği silin.</string>
+    <string name="radio_refused_before_message">Sunucu radyo istasyonlarını listelemeyi reddetti. Hiçbir şey gönderilmedi.</string>
     <string name="radio_pending_not_supported">Bu sunucu desteklemiyor</string>
     <string name="radio_pending_not_allowed">Hesabınıza izin verilmiyor</string>
     <string name="radio_pending_server_problem">Sunucu yanıt vermiyor, yeniden denenecek</string>

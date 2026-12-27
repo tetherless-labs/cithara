@@ -204,6 +204,8 @@
     <string name="podcast_episode_download_request_snackbar">Solicitarea dvs. a fost trimisă la server</string>
     <string name="podcast_info_empty_button">Ascundeți fila</string>
     <string name="podcast_info_empty_title">Niciun podcast încă</string>
+    <string name="podcast_list_missing">Serverul nu a trimis o listă de podcasturi.</string>
+    <string name="podcast_episode_list_missing">Serverul nu a trimis o listă de episoade.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="radio_editor_dialog_hint_homepage_url">URL Pagină de Start Radio</string>
     <string name="radio_editor_dialog_hint_name">Nume Radio</string>
@@ -304,6 +306,7 @@
     <string name="share_bottom_sheet_update">Actualizaţi partajare</string>
     <string name="share_subtitle_item">Data expirării: %1$s</string>
     <string name="share_no_expiration">Niciodată</string>
+    <string name="share_list_missing">Serverul nu a trimis o listă de partajări.</string>
     <string name="share_unsupported_error">Partajarea nu este acceptată sau nu este activată</string>
     <string name="asset_link_clipboard_label">Link activ Cithara</string>
     <string name="asset_link_error_unsupported">Link activ neacceptat</string>
@@ -527,7 +530,7 @@
     <string name="artist_page_show_all_songs">Arătați toate cântecele</string>
     <string name="home_mix_offline">Sunteți offline. Aveți nevoie de server: încercați din nou când sunteți conectat.</string>
     <string name="home_mix_failed">Mixul nu a putut porni. Încercați din nou.</string>
-    <string name="home_mix_no_songs">Nu s-au găsit cântece pentru acest mix.</string>
+    <string name="home_mix_no_songs">Nu s-au primit cântece similare.</string>
     <string name="action_needs_server_offline">Sunteți offline. Aveți nevoie de server: încercați din nou când sunteți conectat.</string>
     <string name="song_unavailable_offline">Indisponibil offline</string>
     <string name="action_load_songs_failed">Nu s-au putut încărca cântecele. Încercați din nou.</string>
@@ -954,7 +957,7 @@
         <item quantity="other">%d de albume</item>
     </plurals>
     <string name="share_offline">Sunteți offline. Linkurile de partajare pot fi create când serverul este accesibil.</string>
-    <string name="share_failed">Partajarea nu a putut fi creată.</string>
+    <string name="share_failed">Partajarea nu a putut fi creată. Serverul nu a confirmat-o.</string>
     <string name="playlist_edit_needs_online_once">Deschideți acest playlist o dată online pentru a-l edita offline.</string>
     <string name="scan_offline">Sunteți offline. O scanare poate fi pornită când serverul este accesibil.</string>
     <string name="podcast_download_offline">Sunteți offline. Serverul poate fi rugat să descarce un episod când este accesibil.</string>
@@ -1198,6 +1201,8 @@
     <string name="pending_change_state_refused">Neacceptată de server</string>
     <string name="pending_change_state_uncertain">Neconfirmată</string>
     <string name="pending_change_state_conflict">Conflict</string>
+    <string name="pending_change_state_share_conflict">Modificată pe server. „Reîncercați” scrie versiunea dvs. peste ea.</string>
+    <string name="pending_change_state_share_unresolved">Neconfirmată, iar serverul afișează altceva. „Reîncercați” scrie versiunea dvs. peste ea.</string>
     <string name="pending_change_retry">Reîncercați</string>
     <string name="pending_change_discard">Renunțați</string>
     <string name="pending_change_retry_description">Reîncercați: %1$s</string>
@@ -1558,6 +1563,8 @@
     <string name="share_update_pending">Actualizarea partajării a fost salvată pe acest dispozitiv și așteaptă sincronizarea când serverul va fi accesibil</string>
     <string name="share_update_success">Partajarea a fost actualizată</string>
     <string name="share_update_failure">Partajarea nu a putut fi actualizată</string>
+    <string name="share_update_conflict">Modificată pe server</string>
+    <string name="share_update_unresolved">Actualizare neconfirmată</string>
     <string name="share_revoke_success">Partajarea a fost revocată</string>
     <string name="share_revoke_failure">Partajarea nu a putut fi revocată</string>
     <string name="share_revoke_pending">Revocarea a fost salvată pe acest dispozitiv și așteaptă sincronizarea când serverul va fi accesibil</string>
@@ -1584,6 +1591,7 @@
     <string name="radio_conflict_message">Modificarea salvată este păstrată pe acest dispozitiv. Verificați-o înainte de a încerca din nou modificarea.</string>
     <string name="radio_refused_title">Stația nu a putut fi salvată</string>
     <string name="radio_refused_message">Serverul nu a acceptat această modificare. Renunțați la ea pentru a vedea versiunea serverului.</string>
+    <string name="radio_refused_before_message">Serverul a refuzat să își listeze stațiile radio. Nu s-a trimis nimic.</string>
     <string name="radio_pending_not_supported">Neacceptată de acest server</string>
     <string name="radio_pending_not_allowed">Nepermisă pentru contul dvs.</string>
     <string name="radio_pending_server_problem">Serverul nu răspunde, se va reîncerca</string>

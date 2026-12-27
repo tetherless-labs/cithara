@@ -214,6 +214,8 @@
     <string name="podcast_episode_download_request_snackbar">您的请求已发送至服务器</string>
     <string name="podcast_info_empty_button">隐藏标签页</string>
     <string name="podcast_info_empty_title">还没有播客</string>
+    <string name="podcast_list_missing">服务器没有发送播客列表。</string>
+    <string name="podcast_episode_list_missing">服务器没有发送剧集列表。</string>
     <string name="podcast_release_date_duration_formatter">%1$s • %2$s</string>
     <string name="radio_editor_dialog_added">已添加电台</string>
     <string name="radio_editor_dialog_hint_homepage_url">电台主页 URL</string>
@@ -321,6 +323,7 @@
     <string name="share_bottom_sheet_delete">删除分享</string>
     <string name="share_bottom_sheet_update">更新分享</string>
     <string name="share_no_expiration">永不过期</string>
+    <string name="share_list_missing">服务器没有发送分享列表。</string>
     <string name="share_subtitle_item">到期日期：%1$s</string>
     <string name="share_unsupported_error">不支持分享或未启用</string>
     <string name="share_update_dialog_hint_description">描述</string>
@@ -511,7 +514,7 @@
     <string name="bottom_sheet_generating_instant_mix">正在生成即时混听…</string>
     <string name="home_mix_offline">您已离线。此操作需要连接服务器，请恢复在线后重试。</string>
     <string name="home_mix_failed">无法开始混听。请重试。</string>
-    <string name="home_mix_no_songs">未找到适合此混听的歌曲。</string>
+    <string name="home_mix_no_songs">未收到相似歌曲。</string>
     <string name="action_needs_server_offline">您已离线。此操作需要连接服务器，请恢复在线后重试。</string>
     <string name="song_unavailable_offline">离线时不可用</string>
     <string name="action_load_songs_failed">无法加载歌曲。请重试。</string>
@@ -886,7 +889,7 @@
         <item quantity="other">%d 张专辑</item>
     </plurals>
     <string name="share_offline">您已离线。服务器可连接时才能创建分享链接。</string>
-    <string name="share_failed">无法创建分享。</string>
+    <string name="share_failed">无法创建分享。服务器未确认。</string>
     <string name="playlist_edit_needs_online_once">请在联网时打开此播放列表一次，以便离线编辑。</string>
     <string name="scan_offline">您已离线。服务器可连接时才能开始扫描。</string>
     <string name="podcast_download_offline">您已离线。服务器可连接时，才能请求其下载剧集。</string>
@@ -1105,6 +1108,8 @@
     <string name="pending_change_state_refused">服务器未接受</string>
     <string name="pending_change_state_uncertain">未确认</string>
     <string name="pending_change_state_conflict">冲突</string>
+    <string name="pending_change_state_share_conflict">服务器上已更改。“重试”会用您的版本覆盖它。</string>
+    <string name="pending_change_state_share_unresolved">未确认，且服务器显示的是其他内容。“重试”会用您的版本覆盖它。</string>
     <string name="pending_change_retry">重试</string>
     <string name="pending_change_discard">丢弃</string>
     <string name="pending_change_retry_description">重试：%1$s</string>
@@ -1451,6 +1456,8 @@
     <string name="share_update_pending">分享更新已保存在此设备上，将在服务器可连接时同步</string>
     <string name="share_update_success">分享已更新</string>
     <string name="share_update_failure">无法更新分享</string>
+    <string name="share_update_conflict">服务器上已更改</string>
+    <string name="share_update_unresolved">更新未确认</string>
     <string name="share_revoke_success">分享已撤销</string>
     <string name="share_revoke_failure">无法撤销分享</string>
     <string name="share_revoke_pending">撤销操作已保存在此设备上，将在服务器可连接时同步</string>
@@ -1477,6 +1484,7 @@
     <string name="radio_conflict_message">已保存的编辑保留在此设备上。请先查看，再重试该更改。</string>
     <string name="radio_refused_title">无法保存电台</string>
     <string name="radio_refused_message">服务器未接受此更改。请丢弃它以查看服务器上的版本。</string>
+    <string name="radio_refused_before_message">服务器拒绝列出其电台。未发送任何内容。</string>
     <string name="radio_pending_not_supported">此服务器不支持</string>
     <string name="radio_pending_not_allowed">您的账户无权执行</string>
     <string name="radio_pending_server_problem">服务器没有响应，将再次尝试</string>

@@ -322,6 +322,8 @@
     <string name="podcast_episode_download_request_snackbar">リクエストをサーバーに送信しました</string>
     <string name="podcast_info_empty_button">タブを非表示</string>
     <string name="podcast_info_empty_title">ポッドキャストが見つかりません</string>
+    <string name="podcast_list_missing">サーバーからポッドキャストの一覧が送られてきませんでした。</string>
+    <string name="podcast_episode_list_missing">サーバーからエピソードの一覧が送られてきませんでした。</string>
     <string name="podcast_release_date_duration_formatter">%1$s • %2$s</string>
     <string name="podcast_release_no_date">日付なし</string>
     <string name="podcast_release_unknown_duration">再生時間不明</string>
@@ -488,6 +490,7 @@
     <string name="share_bottom_sheet_update">共有を更新</string>
     <string name="share_subtitle_item">有効期限: %1$s</string>
     <string name="share_no_expiration">なし</string>
+    <string name="share_list_missing">サーバーから共有の一覧が送られてきませんでした。</string>
     <string name="share_unsupported_error">共有機能が利用できないか、無効になっています</string>
     <string name="toolbar_navigation_drawer_open">ナビゲーションドロワーを開く</string>
     <string name="toolbar_navigation_drawer_closed">ナビゲーションドロワーを閉じる</string>
@@ -733,7 +736,7 @@
     <string name="artist_page_show_all_songs">すべての曲を表示</string>
     <string name="home_mix_offline">オフラインです。この操作にはサーバーが必要です。オンラインに戻ってからもう一度お試しください。</string>
     <string name="home_mix_failed">ミックスを開始できませんでした。もう一度お試しください。</string>
-    <string name="home_mix_no_songs">このミックスの曲が見つかりません。</string>
+    <string name="home_mix_no_songs">類似の曲は受信されませんでした。</string>
     <string name="action_needs_server_offline">オフラインです。この操作にはサーバーが必要です。オンラインに戻ってからもう一度お試しください。</string>
     <string name="song_unavailable_offline">オフラインでは利用できません</string>
     <string name="action_load_songs_failed">曲を読み込めませんでした。もう一度お試しください。</string>
@@ -966,7 +969,7 @@
         <item quantity="other">%d 枚のアルバム</item>
     </plurals>
     <string name="share_offline">オフラインです。共有リンクは、サーバーに接続できるときに作成できます。</string>
-    <string name="share_failed">共有を作成できませんでした。</string>
+    <string name="share_failed">共有を作成できませんでした。サーバーで確認が取れませんでした。</string>
     <string name="playlist_edit_needs_online_once">オフラインで編集するには、このプレイリストを一度オンラインで開いてください。</string>
     <string name="scan_offline">オフラインです。スキャンは、サーバーに接続できるときに開始できます。</string>
     <string name="podcast_download_offline">オフラインです。エピソードのダウンロードは、サーバーに接続できるときにサーバーへ依頼できます。</string>
@@ -1112,6 +1115,8 @@
     <string name="pending_change_state_refused">サーバーに受け付けられませんでした</string>
     <string name="pending_change_state_uncertain">未確認</string>
     <string name="pending_change_state_conflict">競合</string>
+    <string name="pending_change_state_share_conflict">サーバー側で変更されました。「再試行」すると、あなたの内容で上書きします。</string>
+    <string name="pending_change_state_share_unresolved">未確認で、サーバーには別の内容が表示されています。「再試行」すると、あなたの内容で上書きします。</string>
     <string name="pending_change_retry">再試行</string>
     <string name="pending_change_discard">破棄</string>
     <string name="pending_change_retry_description">再試行: %1$s</string>
@@ -1443,6 +1448,8 @@
     <string name="share_update_pending">共有の更新をこのデバイスに保存しました。サーバーに接続できるようになると同期されます</string>
     <string name="share_update_success">共有を更新しました</string>
     <string name="share_update_failure">共有を更新できませんでした</string>
+    <string name="share_update_conflict">サーバー側で変更されました</string>
+    <string name="share_update_unresolved">更新は未確認です</string>
     <string name="share_revoke_success">共有を取り消しました</string>
     <string name="share_revoke_failure">共有を取り消せませんでした</string>
     <string name="share_revoke_pending">取り消しをこのデバイスに保存しました。サーバーに接続できるようになると同期されます</string>
@@ -1469,6 +1476,7 @@
     <string name="radio_conflict_message">保存された編集内容はこのデバイスに保持されています。変更をもう一度試す前に確認してください。</string>
     <string name="radio_refused_title">局を保存できませんでした</string>
     <string name="radio_refused_message">サーバーがこの変更を受け付けませんでした。破棄すると、サーバー側の内容が表示されます。</string>
+    <string name="radio_refused_before_message">サーバーがラジオ局の一覧表示を拒否しました。何も送信されていません。</string>
     <string name="radio_pending_not_supported">このサーバーは非対応</string>
     <string name="radio_pending_not_allowed">このアカウントでは許可されていません</string>
     <string name="radio_pending_server_problem">サーバーが応答しないため、再試行します</string>

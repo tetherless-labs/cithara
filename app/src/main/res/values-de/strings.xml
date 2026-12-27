@@ -302,6 +302,8 @@
     <string name="podcast_episode_download_request_snackbar">Anfrage wurde an den Server gesendet.</string>
     <string name="podcast_info_empty_button">Tab ausblenden</string>
     <string name="podcast_info_empty_title">Keine Podcasts gefunden!</string>
+    <string name="podcast_list_missing">Der Server hat keine Podcast-Liste gesendet.</string>
+    <string name="podcast_episode_list_missing">Der Server hat keine Liste der Episoden gesendet.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="podcast_release_no_date">Kein Datum</string>
     <string name="podcast_release_unknown_duration">Unbekannte Dauer</string>
@@ -467,6 +469,7 @@
     <string name="share_bottom_sheet_update">Geteilten Link aktualisieren</string>
     <string name="share_subtitle_item">Ablaufdatum: %1$s</string>
     <string name="share_no_expiration">Nie</string>
+    <string name="share_list_missing">Der Server hat keine Liste der geteilten Links gesendet.</string>
     <string name="share_unsupported_error">Teilen wird nicht unterstützt oder ist deaktiviert</string>
     <string name="toolbar_navigation_drawer_open">Navigationsleiste geöffnet</string>
     <string name="toolbar_navigation_drawer_closed">Navigationsleiste geschlossen</string>
@@ -710,7 +713,7 @@
     <string name="artist_page_show_all_songs">Alle Titel anzeigen</string>
     <string name="home_mix_offline">Du bist offline. Dafür wird dein Server benötigt: Versuche es erneut, wenn du wieder online bist.</string>
     <string name="home_mix_failed">Der Mix konnte nicht gestartet werden. Versuche es erneut.</string>
-    <string name="home_mix_no_songs">Für diesen Mix wurden keine Titel gefunden.</string>
+    <string name="home_mix_no_songs">Keine ähnlichen Titel erhalten.</string>
     <string name="action_needs_server_offline">Du bist offline. Dafür wird dein Server benötigt: Versuche es erneut, wenn du wieder online bist.</string>
     <string name="song_unavailable_offline">Offline nicht verfügbar</string>
     <string name="action_load_songs_failed">Die Titel konnten nicht geladen werden. Versuche es erneut.</string>
@@ -995,7 +998,7 @@
         <item quantity="other">%d Alben</item>
     </plurals>
     <string name="share_offline">Du bist offline. Freigabelinks können erstellt werden, wenn der Server erreichbar ist.</string>
-    <string name="share_failed">Die Freigabe konnte nicht erstellt werden.</string>
+    <string name="share_failed">Die Freigabe konnte nicht erstellt werden. Der Server hat sie nicht bestätigt.</string>
     <string name="playlist_edit_needs_online_once">Öffne diese Wiedergabeliste einmal online, um sie offline bearbeiten zu können.</string>
     <string name="scan_offline">Du bist offline. Ein Scan kann gestartet werden, wenn der Server erreichbar ist.</string>
     <string name="podcast_download_offline">Du bist offline. Der Server kann gebeten werden, eine Folge herunterzuladen, wenn er erreichbar ist.</string>
@@ -1161,6 +1164,8 @@
     <string name="pending_change_state_refused">Vom Server nicht akzeptiert</string>
     <string name="pending_change_state_uncertain">Nicht bestätigt</string>
     <string name="pending_change_state_conflict">Konflikt</string>
+    <string name="pending_change_state_share_conflict">Auf dem Server geändert. „Wiederholen“ überschreibt dies mit deiner Version.</string>
+    <string name="pending_change_state_share_unresolved">Nicht bestätigt, und der Server zeigt etwas anderes. „Wiederholen“ überschreibt dies mit deiner Version.</string>
     <string name="pending_change_retry">Wiederholen</string>
     <string name="pending_change_discard">Verwerfen</string>
     <string name="pending_change_retry_description">Wiederholen: %1$s</string>
@@ -1499,6 +1504,8 @@
     <string name="share_update_pending">Die Aktualisierung der Freigabe ist auf diesem Gerät gespeichert und wartet auf die Synchronisierung, sobald der Server erreichbar ist</string>
     <string name="share_update_success">Freigabe aktualisiert</string>
     <string name="share_update_failure">Die Freigabe konnte nicht aktualisiert werden</string>
+    <string name="share_update_conflict">Auf dem Server geändert</string>
+    <string name="share_update_unresolved">Aktualisierung nicht bestätigt</string>
     <string name="share_revoke_success">Freigabe widerrufen</string>
     <string name="share_revoke_failure">Die Freigabe konnte nicht widerrufen werden</string>
     <string name="share_revoke_pending">Der Widerruf ist auf diesem Gerät gespeichert und wartet auf die Synchronisierung, sobald der Server erreichbar ist</string>
@@ -1525,6 +1532,7 @@
     <string name="radio_conflict_message">Die gespeicherte Änderung bleibt auf diesem Gerät erhalten. Prüfe sie, bevor du die Änderung erneut versuchst.</string>
     <string name="radio_refused_title">Der Sender konnte nicht gespeichert werden</string>
     <string name="radio_refused_message">Der Server hat diese Änderung nicht akzeptiert. Verwirf sie, um die Version des Servers zu sehen.</string>
+    <string name="radio_refused_before_message">Der Server hat es abgelehnt, seine Radiosender aufzulisten. Es wurde nichts gesendet.</string>
     <string name="radio_pending_not_supported">Von diesem Server nicht unterstützt</string>
     <string name="radio_pending_not_allowed">Für dein Konto nicht erlaubt</string>
     <string name="radio_pending_server_problem">Server antwortet nicht, neuer Versuch folgt</string>

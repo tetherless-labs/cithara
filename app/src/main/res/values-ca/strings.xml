@@ -252,6 +252,8 @@
     <string name="podcast_episode_download_request_snackbar">S\'ha enviat la sol·licitud al servidor</string>
     <string name="podcast_info_empty_button">Amaga la pestanya</string>
     <string name="podcast_info_empty_title">No s\'ha trobat cap pòdcast.</string>
+    <string name="podcast_list_missing">El servidor no ha enviat cap llista de pòdcasts.</string>
+    <string name="podcast_episode_list_missing">El servidor no ha enviat cap llista d’episodis.</string>
     <string name="podcast_release_date_duration_formatter">%1$s  •  %2$s</string>
     <string name="radio_editor_dialog_hint_homepage_url">URL de la pàgina d\'inici de la ràdio</string>
     <string name="radio_editor_dialog_hint_name">Nom de la ràdio</string>
@@ -401,6 +403,7 @@
     <string name="share_bottom_sheet_update">Actualitza l\'element compartit</string>
     <string name="share_subtitle_item">Data de venciment: %1$s</string>
     <string name="share_no_expiration">Mai</string>
+    <string name="share_list_missing">El servidor no ha enviat cap llista d’elements compartits.</string>
     <string name="share_unsupported_error">L\'ús compartit no s\'admet o no està habilitat</string>
     <string name="toolbar_navigation_drawer_open">Calaix de navegació obert</string>
     <string name="toolbar_navigation_drawer_closed">Calaix de navegació tancat</string>
@@ -656,7 +659,7 @@
     <string name="artist_page_show_all_songs">Mostra totes les cançons</string>
     <string name="home_mix_offline">Esteu fora de línia. Això necessita el servidor: torneu-ho a provar quan estigueu de nou en línia.</string>
     <string name="home_mix_failed">No s’ha pogut iniciar la mescla. Torneu-ho a provar.</string>
-    <string name="home_mix_no_songs">No s’ha trobat cap cançó per a aquesta mescla.</string>
+    <string name="home_mix_no_songs">No s’ha rebut cap cançó similar.</string>
     <string name="action_needs_server_offline">Esteu fora de línia. Això necessita el servidor: torneu-ho a provar quan estigueu de nou en línia.</string>
     <string name="song_unavailable_offline">No disponible fora de línia</string>
     <string name="action_load_songs_failed">No s’han pogut carregar les cançons. Torneu-ho a provar.</string>
@@ -1016,7 +1019,7 @@
         <item quantity="other">%d àlbums</item>
     </plurals>
     <string name="share_offline">Esteu fora de línia. Els enllaços per compartir es poden crear quan el servidor sigui accessible.</string>
-    <string name="share_failed">No s’ha pogut crear l’element compartit.</string>
+    <string name="share_failed">No s’ha pogut crear l’element compartit. El servidor no ho ha confirmat.</string>
     <string name="playlist_edit_needs_online_once">Obriu aquesta llista de reproducció una vegada en línia per poder-la editar fora de línia.</string>
     <string name="scan_offline">Esteu fora de línia. Es pot iniciar una anàlisi quan el servidor sigui accessible.</string>
     <string name="podcast_download_offline">Esteu fora de línia. Es pot demanar al servidor que baixi un episodi quan sigui accessible.</string>
@@ -1205,6 +1208,8 @@
     <string name="pending_change_state_refused">No acceptat pel servidor</string>
     <string name="pending_change_state_uncertain">No confirmat</string>
     <string name="pending_change_state_conflict">Conflicte</string>
+    <string name="pending_change_state_share_conflict">Modificat al servidor. «Torna-ho a provar» hi escriu a sobre la vostra versió.</string>
+    <string name="pending_change_state_share_unresolved">No confirmat, i el servidor mostra una altra cosa. «Torna-ho a provar» hi escriu a sobre la vostra versió.</string>
     <string name="pending_change_retry">Torna-ho a provar</string>
     <string name="pending_change_discard">Descarta</string>
     <string name="pending_change_retry_description">Torna-ho a provar: %1$s</string>
@@ -1565,6 +1570,8 @@
     <string name="share_update_pending">Actualització de l’element compartit desada en aquest dispositiu i en espera de sincronitzar-se quan el servidor sigui accessible</string>
     <string name="share_update_success">S’ha actualitzat l’element compartit</string>
     <string name="share_update_failure">No s’ha pogut actualitzar l’element compartit</string>
+    <string name="share_update_conflict">Modificat al servidor</string>
+    <string name="share_update_unresolved">Actualització no confirmada</string>
     <string name="share_revoke_success">S’ha revocat l’element compartit</string>
     <string name="share_revoke_failure">No s’ha pogut revocar l’element compartit</string>
     <string name="share_revoke_pending">Revocació desada en aquest dispositiu i en espera de sincronitzar-se quan el servidor sigui accessible</string>
@@ -1591,6 +1598,7 @@
     <string name="radio_conflict_message">L’edició desada es conserva en aquest dispositiu. Reviseu-la abans de tornar a provar el canvi.</string>
     <string name="radio_refused_title">No s’ha pogut desar l’emissora</string>
     <string name="radio_refused_message">El servidor no ha acceptat aquest canvi. Descarteu-lo per veure la versió del servidor.</string>
+    <string name="radio_refused_before_message">El servidor s’ha negat a llistar les seves emissores de ràdio. No s’ha enviat res.</string>
     <string name="radio_pending_not_supported">No admès per aquest servidor</string>
     <string name="radio_pending_not_allowed">No permès per al teu compte</string>
     <string name="radio_pending_server_problem">El servidor no respon, es tornarà a provar</string>

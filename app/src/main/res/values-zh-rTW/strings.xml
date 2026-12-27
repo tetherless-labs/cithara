@@ -214,6 +214,8 @@
     <string name="podcast_episode_download_request_snackbar">您的請求已發送至伺服器</string>
     <string name="podcast_info_empty_button">隱藏分頁</string>
     <string name="podcast_info_empty_title">未找到播客！</string>
+    <string name="podcast_list_missing">伺服器沒有傳送播客清單。</string>
+    <string name="podcast_episode_list_missing">伺服器沒有傳送劇集清單。</string>
     <string name="podcast_release_date_duration_formatter">%1$s • %2$s</string>
     <string name="radio_editor_dialog_added">已新增電臺</string>
     <string name="radio_editor_dialog_hint_homepage_url">電臺首頁 URL</string>
@@ -321,6 +323,7 @@
     <string name="share_bottom_sheet_delete">刪除分享</string>
     <string name="share_bottom_sheet_update">更新分享</string>
     <string name="share_no_expiration">永不過期</string>
+    <string name="share_list_missing">伺服器沒有傳送分享清單。</string>
     <string name="share_subtitle_item">到期日期：%1$s</string>
     <string name="share_unsupported_error">不支援分享或未啟用</string>
     <string name="share_update_dialog_hint_description">描述</string>
@@ -488,7 +491,7 @@
     <string name="bottom_sheet_generating_instant_mix">正在產生即時混合...</string>
     <string name="home_mix_offline">你目前離線。此操作需要連上伺服器，請在恢復連線後再試。</string>
     <string name="home_mix_failed">無法開始混合。請再試一次。</string>
-    <string name="home_mix_no_songs">找不到此混合的歌曲。</string>
+    <string name="home_mix_no_songs">未收到相似的歌曲。</string>
     <string name="action_needs_server_offline">你目前離線。此操作需要連上伺服器，請在恢復連線後再試。</string>
     <string name="song_unavailable_offline">離線時無法使用</string>
     <string name="action_load_songs_failed">無法載入歌曲。請再試一次。</string>
@@ -874,7 +877,7 @@
         <item quantity="other">%d 張專輯</item>
     </plurals>
     <string name="share_offline">你目前離線。伺服器可連線時才能建立分享連結。</string>
-    <string name="share_failed">無法建立分享。</string>
+    <string name="share_failed">無法建立分享。伺服器未確認。</string>
     <string name="playlist_edit_needs_online_once">請先在連線狀態下開啟此播放清單一次，才能離線編輯。</string>
     <string name="scan_offline">你目前離線。伺服器可連線時才能開始掃描。</string>
     <string name="podcast_download_offline">你目前離線。伺服器可連線時，才能要求它下載單集。</string>
@@ -1088,6 +1091,8 @@
     <string name="pending_change_state_refused">伺服器未接受</string>
     <string name="pending_change_state_uncertain">未確認</string>
     <string name="pending_change_state_conflict">衝突</string>
+    <string name="pending_change_state_share_conflict">伺服器上已變更。「重試」會以你的版本覆寫它。</string>
+    <string name="pending_change_state_share_unresolved">未確認，而且伺服器顯示的是其他內容。「重試」會以你的版本覆寫它。</string>
     <string name="pending_change_retry">重試</string>
     <string name="pending_change_discard">捨棄</string>
     <string name="pending_change_retry_description">重試：%1$s</string>
@@ -1442,6 +1447,8 @@
     <string name="share_update_pending">分享的更新已儲存在此裝置上，等伺服器可連線時同步</string>
     <string name="share_update_success">已更新分享</string>
     <string name="share_update_failure">無法更新分享</string>
+    <string name="share_update_conflict">伺服器上已變更</string>
+    <string name="share_update_unresolved">更新未確認</string>
     <string name="share_revoke_success">已撤銷分享</string>
     <string name="share_revoke_failure">無法撤銷分享</string>
     <string name="share_revoke_pending">撤銷已儲存在此裝置上，等伺服器可連線時同步</string>
@@ -1468,6 +1475,7 @@
     <string name="radio_conflict_message">已儲存的編輯保留在此裝置上。請先檢視，再重試這項變更。</string>
     <string name="radio_refused_title">無法儲存電臺</string>
     <string name="radio_refused_message">伺服器不接受這項變更。捨棄它即可查看伺服器上的版本。</string>
+    <string name="radio_refused_before_message">伺服器拒絕列出其電臺。未傳送任何內容。</string>
     <string name="radio_pending_not_supported">此伺服器不支援</string>
     <string name="radio_pending_not_allowed">您的帳號無權執行</string>
     <string name="radio_pending_server_problem">伺服器沒有回應，將再次嘗試</string>

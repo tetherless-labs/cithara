@@ -312,6 +312,8 @@
     <string name="podcast_episode_download_request_snackbar">Запрос отправлен на сервер</string>
     <string name="podcast_info_empty_button">Скрыть вкладку</string>
     <string name="podcast_info_empty_title">Подкастов нет</string>
+    <string name="podcast_list_missing">Сервер не прислал список подкастов.</string>
+    <string name="podcast_episode_list_missing">Сервер не прислал список эпизодов.</string>
     <string name="podcast_release_date_duration_formatter">%1$s • %2$s</string>
     <string name="podcast_release_no_date">Нет даты</string>
     <string name="podcast_release_unknown_duration">Неизв. длительность</string>
@@ -473,6 +475,7 @@
     <string name="share_bottom_sheet_update">Обновить ссылку</string>
     <string name="share_subtitle_item">Истекает: %1$s</string>
     <string name="share_no_expiration">Бессрочно</string>
+    <string name="share_list_missing">Сервер не прислал список общих ссылок.</string>
     <string name="share_unsupported_error">Общий доступ не поддерживается или не включён</string>
     <string name="toolbar_navigation_drawer_open">Меню открыто</string>
     <string name="toolbar_navigation_drawer_closed">Меню закрыто</string>
@@ -740,7 +743,7 @@
     <string name="artist_page_show_all_songs">Показать все треки</string>
     <string name="home_mix_offline">Нет подключения. Для этого нужен сервер: повторите попытку, когда появится сеть.</string>
     <string name="home_mix_failed">Не удалось запустить микс. Повторите попытку.</string>
-    <string name="home_mix_no_songs">Для этого микса не найдено треков.</string>
+    <string name="home_mix_no_songs">Похожие треки не получены.</string>
     <string name="action_needs_server_offline">Нет подключения. Для этого нужен сервер: повторите попытку, когда появится сеть.</string>
     <string name="song_unavailable_offline">Недоступно офлайн</string>
     <string name="action_load_songs_failed">Не удалось загрузить треки. Повторите попытку.</string>
@@ -1072,7 +1075,7 @@
         <item quantity="other">%d альбома</item>
     </plurals>
     <string name="share_offline">Нет подключения. Ссылки для общего доступа можно создать, когда сервер станет доступен.</string>
-    <string name="share_failed">Не удалось создать ссылку для общего доступа.</string>
+    <string name="share_failed">Не удалось создать ссылку для общего доступа. Сервер не подтвердил это.</string>
     <string name="playlist_edit_needs_online_once">Откройте этот плейлист один раз при наличии сети, чтобы затем редактировать его офлайн.</string>
     <string name="scan_offline">Нет подключения. Сканирование можно запустить, когда сервер станет доступен.</string>
     <string name="podcast_download_offline">Нет подключения. Попросить сервер скачать выпуск можно, когда он станет доступен.</string>
@@ -1263,6 +1266,8 @@
     <string name="pending_change_state_refused">Не принято сервером</string>
     <string name="pending_change_state_uncertain">Не подтверждено</string>
     <string name="pending_change_state_conflict">Конфликт</string>
+    <string name="pending_change_state_share_conflict">Изменено на сервере. «Повторить» запишет вашу версию поверх.</string>
+    <string name="pending_change_state_share_unresolved">Не подтверждено, а на сервере отображается другое. «Повторить» запишет вашу версию поверх.</string>
     <string name="pending_change_retry">Повторить</string>
     <string name="pending_change_discard">Отменить</string>
     <string name="pending_change_retry_description">Повторить: %1$s</string>
@@ -1615,6 +1620,8 @@
     <string name="share_update_pending">Изменение ссылки сохранено на этом устройстве и ждёт синхронизации, когда сервер станет доступен</string>
     <string name="share_update_success">Ссылка обновлена</string>
     <string name="share_update_failure">Не удалось обновить ссылку</string>
+    <string name="share_update_conflict">Ссылка изменена на сервере</string>
+    <string name="share_update_unresolved">Обновление не подтверждено</string>
     <string name="share_revoke_success">Ссылка отозвана</string>
     <string name="share_revoke_failure">Не удалось отозвать ссылку</string>
     <string name="share_revoke_pending">Отзыв сохранён на этом устройстве и ждёт синхронизации, когда сервер станет доступен</string>
@@ -1641,6 +1648,7 @@
     <string name="radio_conflict_message">Сохранённая правка хранится на этом устройстве. Просмотрите её, прежде чем повторять изменение.</string>
     <string name="radio_refused_title">Не удалось сохранить станцию</string>
     <string name="radio_refused_message">Сервер не принял это изменение. Отмените его, чтобы увидеть версию сервера.</string>
+    <string name="radio_refused_before_message">Сервер отказался выдать список своих радиостанций. Ничего не отправлено.</string>
     <string name="radio_pending_not_supported">Не поддерживается сервером</string>
     <string name="radio_pending_not_allowed">Недоступно для вашей учётной записи</string>
     <string name="radio_pending_server_problem">Сервер не отвечает, будет новая попытка</string>

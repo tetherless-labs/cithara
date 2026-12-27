@@ -106,6 +106,8 @@
     <string name="pending_change_state_refused">Non accettata dal server</string>
     <string name="pending_change_state_uncertain">Non confermata</string>
     <string name="pending_change_state_conflict">Conflitto</string>
+    <string name="pending_change_state_share_conflict">Modificata sul server. “Riprova” la sovrascrive con la tua versione.</string>
+    <string name="pending_change_state_share_unresolved">Non confermata, e il server mostra qualcos\'altro. “Riprova” la sovrascrive con la tua versione.</string>
     <string name="pending_change_retry">Riprova</string>
     <string name="pending_change_discard">Scarta</string>
     <string name="pending_change_retry_description">Riprova: %1$s</string>
@@ -533,6 +535,8 @@
     <string name="podcast_episode_download_request_snackbar">La tua richiesta è stata inviata al server</string>
     <string name="podcast_info_empty_button">Nascondi scheda</string>
     <string name="podcast_info_empty_title">Ancora nessun podcast</string>
+    <string name="podcast_list_missing">Il server non ha inviato un elenco dei podcast.</string>
+    <string name="podcast_episode_list_missing">Il server non ha inviato un elenco degli episodi.</string>
     <string name="podcast_release_date_duration_formatter">%1$s • %2$s</string>
     <string name="radio_editor_dialog_hint_homepage_url">URL Homepage Radio</string>
     <string name="radio_editor_dialog_hint_name">Nome Radio</string>
@@ -735,9 +739,10 @@
     <string name="share_bottom_sheet_update">Aggiorna condivisione</string>
     <string name="share_subtitle_item">Data di scadenza: %1$s</string>
     <string name="share_no_expiration">Mai</string>
+    <string name="share_list_missing">Il server non ha inviato un elenco delle condivisioni.</string>
     <string name="share_unsupported_error">La condivisione non è supportata o non è abilitata</string>
     <string name="share_offline">Sei offline. I link di condivisione si possono creare quando il server è raggiungibile.</string>
-    <string name="share_failed">Impossibile creare la condivisione.</string>
+    <string name="share_failed">Impossibile creare la condivisione. Il server non l\'ha confermata.</string>
     <string name="playlist_edit_needs_online_once">Apri questa playlist una volta online per modificarla offline.</string>
     <string name="scan_offline">Sei offline. Una scansione si può avviare quando il server è raggiungibile.</string>
     <string name="podcast_download_offline">Sei offline. Puoi chiedere al server di scaricare un episodio quando è raggiungibile.</string>
@@ -1326,7 +1331,7 @@
     <string name="bottom_sheet_generating_instant_mix">Creazione del mix istantaneo…</string>
     <string name="home_mix_offline">Sei offline. Serve il server: riprova quando sarai di nuovo online.</string>
     <string name="home_mix_failed">Impossibile avviare il mix. Riprova.</string>
-    <string name="home_mix_no_songs">Nessun brano trovato per questo mix.</string>
+    <string name="home_mix_no_songs">Nessun brano simile ricevuto.</string>
     <string name="action_needs_server_offline">Sei offline. Serve il server: riprova quando sarai di nuovo online.</string>
     <string name="song_unavailable_offline">Non disponibile offline</string>
     <string name="action_load_songs_failed">Impossibile caricare i brani. Riprova.</string>
@@ -1582,6 +1587,8 @@
     <string name="share_update_pending">Aggiornamento della condivisione salvato sul dispositivo, in attesa di sincronizzazione quando il server è raggiungibile</string>
     <string name="share_update_success">Condivisione aggiornata</string>
     <string name="share_update_failure">Impossibile aggiornare la condivisione</string>
+    <string name="share_update_conflict">Modificata sul server</string>
+    <string name="share_update_unresolved">Aggiornamento non confermato</string>
     <string name="share_revoke_success">Condivisione revocata</string>
     <string name="share_revoke_failure">Impossibile revocare la condivisione</string>
     <string name="share_revoke_pending">Revoca salvata sul dispositivo, in attesa di sincronizzazione quando il server è raggiungibile</string>
@@ -1608,6 +1615,7 @@
     <string name="radio_conflict_message">La modifica salvata è conservata su questo dispositivo. Rivedila prima di riprovare.</string>
     <string name="radio_refused_title">Impossibile salvare la stazione</string>
     <string name="radio_refused_message">Il server non ha accettato questa modifica. Scartala per vedere la versione del server.</string>
+    <string name="radio_refused_before_message">Il server ha rifiutato di elencare le sue stazioni radio. Non è stato inviato nulla.</string>
     <string name="radio_pending_not_supported">Non supportata da questo server</string>
     <string name="radio_pending_not_allowed">Non consentita per il tuo account</string>
     <string name="radio_pending_server_problem">Il server non risponde, riproverò</string>

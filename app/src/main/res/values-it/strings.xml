@@ -1542,9 +1542,9 @@
     <string name="search_suggestion_too_short">Digita almeno 2 caratteri</string>
     <string name="search_suggestion_error">Impossibile cercare ora. Controlla la connessione.</string>
     <string name="search_failed">Impossibile cercare. Riprova.</string>
-    <string name="search_offline_no_match">Sei offline. Nessun risultato tra i brani salvati.</string>
-    <string name="search_server_silent_no_match">%1$s non risponde. Nessun risultato tra i brani salvati.</string>
-    <string name="search_server_silent_no_match_no_name">Il server non risponde. Nessun risultato tra i brani salvati.</string>
+    <string name="search_offline_no_match">Sei offline. Nessun risultato tra ciò che è salvato.</string>
+    <string name="search_server_silent_no_match">%1$s non risponde. Nessun risultato tra ciò che è salvato.</string>
+    <string name="search_server_silent_no_match_no_name">Il server non risponde. Nessun risultato tra ciò che è salvato.</string>
     <string name="server_not_answering_yet">%1$s non risponde ancora. Lo sto aspettando…</string>
     <string name="server_not_answering_yet_no_name">Il server non risponde ancora. Lo sto aspettando…</string>
     <string name="search_suggestion_no_results">Nessun risultato per “%1$s”</string>

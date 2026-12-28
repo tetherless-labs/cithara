@@ -77,7 +77,11 @@ class PlaylistPageRefreshTest {
     private val fetches = mutableListOf<FetchCall>()
     private val opens = mutableListOf<OpenCall>()
 
+    // Moves with a change of a playlist of the server, made on any screen.
+    private var revision = 0L
+
     private val repository = mock(PlaylistRepository::class.java).also { repo ->
+        whenever(repo.playlistRevision()).thenAnswer { revision }
         whenever(repo.playlistUpdateTrigger).thenReturn(MutableLiveData<Boolean>())
         whenever(repo.getPlaylistSongs(any<String>(), any<Runnable>(), any<Consumer<Playlist>>(), any<Consumer<Boolean>>()))
             .thenAnswer { invocation ->
@@ -565,6 +569,121 @@ class PlaylistPageRefreshTest {
 
         assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
         assertEquals(false, viewModel.pull.spinning)
+    }
+
+    @Test
+    fun aPullSentDuringARemovalThatFailedStillSaysSoOnThePageAfterTheReadsOfTheRemovalFailed() {
+        showPlaylist("p1", "a", "b")
+        viewModel.removeSong("p1", 0, object : PlaylistRepository.AddToPlaylistCallback {
+            override fun onSuccess() {}
+            override fun onFailure() {}
+            override fun onAllSkipped() {}
+        })
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        val callback = org.mockito.kotlin.argumentCaptor<PlaylistRepository.AddToPlaylistCallback>()
+        org.mockito.kotlin.verify(repository).enqueueRemovePlaylistTrack(org.mockito.kotlin.eq("p1"), any(), org.mockito.kotlin.eq(0), callback.capture())
+        callback.firstValue.onFailure()
+        // The read of the list after the failed removal, and its one repeat: neither brings a list.
+        fetches[0].live.value = null
+        fetches[1].live.value = null
+        assertEquals(false, viewModel.isWriting)
+
+        pulls.single().fail()
+
+        assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
+        assertEquals(1, failures)
+        assertEquals("the page says it could not update", true, viewModel.songsLoadFailed.value)
+    }
+
+    // ---- the page opened again, or come back to, while a read is out
+
+    private fun openedAgain() = viewModel.setPlaylist(Playlist("p1", "Old name", 60, null), true)
+
+    @Test
+    fun theReadAfterAFailedRemovalDoesNotReplaceTheListOfAReadSentAfterIt() {
+        showPlaylist("p1", "a", "b")
+        viewModel.removeSong("p1", 0, object : PlaylistRepository.AddToPlaylistCallback {
+            override fun onSuccess() {}
+            override fun onFailure() {}
+            override fun onAllSkipped() {}
+        })
+        val callback = org.mockito.kotlin.argumentCaptor<PlaylistRepository.AddToPlaylistCallback>()
+        org.mockito.kotlin.verify(repository).enqueueRemovePlaylistTrack(org.mockito.kotlin.eq("p1"), any(), org.mockito.kotlin.eq(0), callback.capture())
+        callback.firstValue.onFailure()
+
+        viewModel.setPlaylist(Playlist("p2", "Other", 60, null))
+        viewModel.setPlaylist(Playlist("p1", "Old name", 60, null))
+        viewModel.playlistSongLiveList
+        opens.last().answer(songs("a", "b", "c"))
+        fetches.single().live.value = songs("a", "b")
+
+        assertEquals(listOf("a", "b", "c"), ids(viewModel.songs().value))
+        assertEquals(false, viewModel.isWriting)
+    }
+
+    @Test
+    fun openedAgainAfterAChangeWhileItsFirstReadIsOutThePageAsksAgain() {
+        viewModel.setPlaylist(Playlist("p1", "Old name", 60, null))
+        viewModel.playlistSongLiveList
+
+        revision++
+        openedAgain()
+        assertEquals(2, opens.size)
+        opens[0].answer(songs("a"))
+        assertNull(viewModel.songs().value)
+        opens[1].answer(songs("a", "b"))
+
+        assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
+    }
+
+    @Test
+    fun openedAgainDuringAPullThePageAsksAgainOnceForEachChange() {
+        showPlaylist("p1", "a")
+        viewModel.pull.refresh(null)
+
+        openedAgain()
+        assertEquals("nothing changed", 0, opens.size)
+
+        revision++
+        openedAgain()
+        assertEquals(1, opens.size)
+
+        openedAgain()
+        assertEquals("nothing changed since that read", 1, opens.size)
+    }
+
+    @Test
+    fun aPageWithoutAListDoesNotTakeAnAnswerSentBeforeTheEditEnded() {
+        viewModel.setPlaylist(Playlist("p1", "Old name", 60, null))
+        viewModel.playlistSongLiveList
+        viewModel.setPendingTracks(null, true, "r1")
+        viewModel.setPendingTracks(null, false)
+        viewModel.refreshSongs()
+
+        opens[0].answer(songs("a"))
+        assertNull("sent before the change", viewModel.songs().value)
+        opens[1].answer(songs("a", "b"))
+        assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
+    }
+
+    @Test
+    fun theReadAfterAFailedRemovalDoesNotReplaceAnEditThatStartedWaitingWhileItWasOut() {
+        showPlaylist("p1", "a", "b")
+        viewModel.removeSong("p1", 0, object : PlaylistRepository.AddToPlaylistCallback {
+            override fun onSuccess() {}
+            override fun onFailure() {}
+            override fun onAllSkipped() {}
+        })
+        val callback = org.mockito.kotlin.argumentCaptor<PlaylistRepository.AddToPlaylistCallback>()
+        org.mockito.kotlin.verify(repository).enqueueRemovePlaylistTrack(org.mockito.kotlin.eq("p1"), any(), org.mockito.kotlin.eq(0), callback.capture())
+        callback.firstValue.onFailure()
+
+        viewModel.setPendingTracks(songs("a", "b", "c"), true, "r1")
+        fetches.single().live.value = songs("a", "b")
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(false, viewModel.isWriting)
     }
 
     // ---- a waiting edit that ends while a read is out

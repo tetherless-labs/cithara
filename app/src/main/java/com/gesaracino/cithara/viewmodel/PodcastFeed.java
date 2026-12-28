@@ -7,6 +7,7 @@ import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
+import com.gesaracino.cithara.library.sync.AnswerOrder;
 import com.gesaracino.cithara.repository.ListAnswer;
 import com.gesaracino.cithara.repository.ListOutcome;
 import com.gesaracino.cithara.repository.NoListReason;
@@ -43,20 +44,16 @@ final class PodcastFeed<T> {
     // The last answer as it came, so a change of what is laid over it (the queued changes) can be shown without a request.
     private List<T> lastAnswer;
 
-    // The number of the request that started last: only its outcome is recorded.
-    private int requestNumber;
-    // The number of the newest request whose answer was shown: an older one is dropped.
-    private int shownRequest;
+    // Which answer of the requests still counts.
+    private final AnswerOrder order = new AnswerOrder();
     // Requests that have not ended, without those sent before the newest fresh one: that one takes their place.
     private int running;
     // The number of the newest fresh request, whether it runs and for which account and server it was sent.
-    private int freshNumber;
+    private long freshNumber;
     private boolean freshRunning;
     private Object freshScope;
     // Answers of requests older than this one are not shown: a pull replaced them.
-    private int replacedBelow;
-    // The number of the newest request that was sent because the list changed.
-    private int changedNumber;
+    private long replacedBelow;
     // Who the requests are sent for.
     private final Supplier<Object> scope;
     // The pulls that wait for the newest fresh request.
@@ -147,9 +144,8 @@ final class PodcastFeed<T> {
 
     /** A fresh request that is sent whatever runs: the list changed. */
     void fresh(@NonNull Function<Consumer<Boolean>, LiveData<List<T>>> start) {
-        changedNumber = requestNumber + 1;
         // An answer asked for before this change is not shown, also if this request brings no list.
-        replacedBelow = changedNumber;
+        order.changed();
         request(start, true);
     }
 
@@ -171,7 +167,7 @@ final class PodcastFeed<T> {
      * (after delivering the answer).
      */
     private void request(@NonNull Function<Consumer<Boolean>, LiveData<List<T>>> start, boolean fresh) {
-        int number = ++requestNumber;
+        long number = order.send();
         running = fresh ? 1 : running + 1;
         Object sentFor = scope.get();
         if (fresh) {
@@ -184,14 +180,14 @@ final class PodcastFeed<T> {
         NoListReason[] why = new NoListReason[1];
         LiveData<List<T>> answer = start.apply(new ListOutcome(reason -> why[0] = reason, ended -> {
             if (number >= freshNumber) running--;
-            if (number == requestNumber) {
+            if (order.isLast(number)) {
                 noList.setValue(ended == ListAnswer.NO_LIST);
                 failed.setValue(ended != ListAnswer.LIST);
             }
             if (fresh && number == freshNumber) {
                 freshRunning = false;
                 // It brought no list and none is shown: an older one is better than nothing, back to the last change.
-                if (ended != ListAnswer.LIST && lastAnswer == null) replacedBelow = Math.min(replacedBelow, changedNumber);
+                if (ended != ListAnswer.LIST && lastAnswer == null) replacedBelow = 0;
                 List<Consumer<PullEnd>> told = new ArrayList<>(waiting);
                 waiting.clear();
                 for (Consumer<PullEnd> pull : told) pull.accept(PullControllerKt.pullEndOf(ended, why[0]));
@@ -203,8 +199,8 @@ final class PodcastFeed<T> {
                 if (list == null) return;
                 // One answer per request.
                 answer.removeObserver(this);
-                if (number < shownRequest || number < replacedBelow || !Objects.equals(sentFor, scope.get())) return;
-                shownRequest = number;
+                // The order is asked last: only an answer that is shown counts as used.
+                if (number < replacedBelow || !Objects.equals(sentFor, scope.get()) || !order.use(number)) return;
                 lastAnswer = list;
                 items.setValue(shape.apply(list));
             }

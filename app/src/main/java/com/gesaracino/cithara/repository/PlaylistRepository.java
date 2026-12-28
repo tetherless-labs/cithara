@@ -23,6 +23,7 @@ import com.gesaracino.cithara.database.dao.PlaylistSongDao;
 import com.gesaracino.cithara.database.dao.SyncedPlaylistDao;
 import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.library.LibraryGraph;
+import com.gesaracino.cithara.library.sync.AnswerOrder;
 import com.gesaracino.cithara.model.PinnedPlaylist;
 import com.gesaracino.cithara.model.PlaylistSong;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
@@ -333,6 +334,7 @@ public class PlaylistRepository {
         String sentFor = Preferences.getServerId();
         long countAtStart = changeCount(sentFor);
         long revisionAtStart = sentFor == null ? 0L : catalogueGateway().detailRevision(sentFor);
+        DetailRead detailRead = DetailRead.send(sentFor, id);
 
         App.getSubsonicClientInstance(false)
                 .getPlaylistClient()
@@ -360,7 +362,7 @@ public class PlaylistRepository {
                                 // The cache thread iterates its list while the editor may be
                                 // removing from the one just published, so it gets a copy.
                                 if (sentFor != null && isFreshDetail(response, id))
-                                    cachePlaylistSongs(sentFor, sr.getPlaylist(), new ArrayList<>(songs), countAtStart, revisionAtStart);
+                                    cachePlaylistSongs(sentFor, sr.getPlaylist(), new ArrayList<>(songs), countAtStart, revisionAtStart, detailRead);
                             } else {
                                 // Subsonic Standard Error Code 70: The requested data was not found.
                                 if (sentFor != null) handleMissingPlaylist(sentFor, id, onMissing, countAtStart);
@@ -416,6 +418,7 @@ public class PlaylistRepository {
         String sentFor = Preferences.getServerId();
         long countAtStart = changeCount(sentFor);
         long revisionAtStart = sentFor == null ? 0L : catalogueGateway().detailRevision(sentFor);
+        DetailRead detailRead = DetailRead.send(sentFor, id);
 
         App.getSubsonicClientInstance(false)
                 .getPlaylistClient()
@@ -445,7 +448,7 @@ public class PlaylistRepository {
                             }
                             if (onAnswered != null) onAnswered.accept(sr.getPlaylist());
                             listLivePlaylistSongs.setValue(songs);
-                            if (sentFor != null) cachePlaylistSongs(sentFor, sr.getPlaylist(), new ArrayList<>(songs), countAtStart, revisionAtStart);
+                            if (sentFor != null) cachePlaylistSongs(sentFor, sr.getPlaylist(), new ArrayList<>(songs), countAtStart, revisionAtStart, detailRead);
                         } else {
                             // Subsonic Standard Error Code 70: The requested data was not found.
                             if (sentFor != null) handleMissingPlaylist(sentFor, id, onMissing, countAtStart);
@@ -512,6 +515,7 @@ public class PlaylistRepository {
         String sentFor = Preferences.getServerId();
         long countAtStart = changeCount(sentFor);
         long revisionAtStart = sentFor == null ? 0L : catalogueGateway().detailRevision(sentFor);
+        DetailRead detailRead = DetailRead.send(sentFor, id);
         OpeningLoad load = new OpeningLoad();
 
         executeCacheWrite(() -> {
@@ -548,7 +552,7 @@ public class PlaylistRepository {
                                 }
                                 if (onAnswered != null) onAnswered.accept(sr.getPlaylist());
                                 listLivePlaylistSongs.setValue(songs);
-                                if (sentFor != null) cachePlaylistSongs(sentFor, sr.getPlaylist(), new ArrayList<>(songs), countAtStart, revisionAtStart);
+                                if (sentFor != null) cachePlaylistSongs(sentFor, sr.getPlaylist(), new ArrayList<>(songs), countAtStart, revisionAtStart, detailRead);
                             } else {
                                 // Subsonic Standard Error Code 70: The requested data was not found.
                                 if (sentFor != null) handleMissingPlaylist(sentFor, id, onMissing, countAtStart);
@@ -631,10 +635,38 @@ public class PlaylistRepository {
                 && entries.stream().allMatch(song -> song != null && song.getId() != null && !song.getId().isBlank());
     }
 
-    private void cachePlaylistSongs(String serverId, Playlist playlist, List<Child> songs, long count, long revision) {
+    /** A read of one playlist whose answer may be saved: its number among the reads of that playlist. */
+    private static final class DetailRead {
+        private final AnswerOrder order;
+        private final long number;
+
+        private DetailRead(AnswerOrder order) {
+            this.order = order;
+            this.number = order.send();
+        }
+
+        /** Null with no active server: nothing is saved then. */
+        @Nullable
+        static DetailRead send(@Nullable String serverId, String playlistId) {
+            return serverId == null ? null : new DetailRead(LibraryGraph.INSTANCE.getPlaylistRevision().order(serverId, playlistId));
+        }
+    }
+
+    private void cachePlaylistSongs(String serverId, Playlist playlist, List<Child> songs, long count, long revision, DetailRead read) {
         executeCacheWrite(() -> commitWrite(serverId, count, () ->
                 catalogueGateway().commitDetailBlocking(serverId, revision, () ->
-                        savePlaylistDetail(serverId, playlist, songs))));
+                        saveUnlessOvertaken(read, serverId, playlist, songs))));
+    }
+
+    /** Called inside the fences of the write: the list of a read sent later, already saved, is not written over. */
+    private void saveUnlessOvertaken(DetailRead read, String serverId, Playlist playlist, List<Child> songs) {
+        if (read.order.use(read.number)) savePlaylistDetail(serverId, playlist, songs);
+    }
+
+    /** Moves with every change of a playlist of the active server, also one still waiting to be sent. */
+    public long playlistRevision() {
+        String serverId = Preferences.getServerId();
+        return serverId == null ? 0L : catalogueGateway().detailRevision(serverId);
     }
 
     @VisibleForTesting
@@ -924,6 +956,7 @@ public class PlaylistRepository {
         String sentFor = Preferences.getServerId();
         long countAtStart = changeCount(sentFor);
         long revisionAtStart = sentFor == null ? 0L : catalogueGateway().detailRevision(sentFor);
+        DetailRead detailRead = DetailRead.send(sentFor, playlistId);
         AddToPlaylistRead.Decision decision = new AddToPlaylistRead.Decision();
         Consumer<AddToPlaylistRead.Next> proceed = next -> {
             if (next == null) return;
@@ -950,7 +983,7 @@ public class PlaylistRepository {
                             executeCacheWrite(() -> {
                                 java.util.concurrent.atomic.AtomicBoolean saved = new java.util.concurrent.atomic.AtomicBoolean();
                                 commitWrite(sentFor, countAtStart, () -> saved.set(catalogueGateway().commitDetailBlocking(
-                                        sentFor, revisionAtStart, () -> savePlaylistDetail(sentFor, sr.getPlaylist(), songs))));
+                                        sentFor, revisionAtStart, () -> saveUnlessOvertaken(detailRead, sentFor, sr.getPlaylist(), songs))));
                                 runOnMain(() -> proceed.accept(decision.onFetch(
                                         saved.get() ? AddToPlaylistRead.Fetch.ANSWER : AddToPlaylistRead.Fetch.FAILURE)));
                             });

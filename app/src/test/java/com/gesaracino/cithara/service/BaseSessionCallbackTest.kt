@@ -62,6 +62,8 @@ class BaseSessionCallbackTest {
      */
     @Before
     fun startUnlocked() {
+        // The queue's resumption waits while a ping is out: none of an earlier test's may be.
+        com.gesaracino.cithara.testutil.forgetOutstandingPings()
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(App.getContext())
             .edit().putBoolean("play_unlock_confirmed", true).commit()
     }

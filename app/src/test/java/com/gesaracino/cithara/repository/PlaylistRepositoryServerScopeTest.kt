@@ -211,6 +211,62 @@ class PlaylistRepositoryServerScopeTest {
         verify(tables.songDao, never()).deleteForPlaylist(any(), any())
     }
 
+    // ---- two reads of one playlist that overlap
+
+    /** A call whose answers come when the test gives them, in any order. */
+    private class HeldCall : Call<ApiResponse> {
+        val callbacks = mutableListOf<Callback<ApiResponse>>()
+        override fun enqueue(callback: Callback<ApiResponse>) { callbacks += callback }
+        override fun execute(): Response<ApiResponse> = throw UnsupportedOperationException()
+        override fun isExecuted() = false
+        override fun cancel() {}
+        override fun isCanceled() = false
+        override fun clone(): Call<ApiResponse> = this
+        override fun request(): Request = Request.Builder().url("http://localhost/").build()
+        override fun timeout(): Timeout = Timeout.NONE
+
+        fun answer(read: Int, call: Call<ApiResponse>) = call.enqueue(object : Callback<ApiResponse> {
+            override fun onResponse(c: Call<ApiResponse>, response: Response<ApiResponse>) = callbacks[read].onResponse(this@HeldCall, response)
+            override fun onFailure(c: Call<ApiResponse>, t: Throwable) = callbacks[read].onFailure(this@HeldCall, t)
+        })
+    }
+
+    @Test
+    fun anOlderPlaylistAnswerThatComesLastIsNotSavedOverTheNewerOne() {
+        val tables = Tables()
+        val saved = mutableListOf<List<String>>()
+        doAnswer { invocation -> saved += invocation.getArgument<List<PlaylistSong>>(1).map { it.id }; null }
+            .whenever(tables.songDao).insertAllFor(any(), any())
+        val held = HeldCall()
+
+        withRepository(tables, playlistCall = held) { repo ->
+            repo.getPlaylistSongs("p1", true)
+            repo.getPlaylistSongs("p1", null, null, null)
+            held.answer(1, playlistAnswer("new"))
+            held.answer(0, playlistAnswer("old"))
+        }
+
+        assertEquals(listOf(listOf("new")), saved)
+    }
+
+    @Test
+    fun anOlderPlaylistAnswerIsSavedWhenTheNewerReadFailed() {
+        val tables = Tables()
+        val saved = mutableListOf<List<String>>()
+        doAnswer { invocation -> saved += invocation.getArgument<List<PlaylistSong>>(1).map { it.id }; null }
+            .whenever(tables.songDao).insertAllFor(any(), any())
+        val held = HeldCall()
+
+        withRepository(tables, playlistCall = held) { repo ->
+            repo.getPlaylistSongs("p1", true)
+            repo.getPlaylistSongs("p1", null, null, null)
+            held.answer(1, FakeCall(failure = IOException("offline")))
+            held.answer(0, playlistAnswer("old"))
+        }
+
+        assertEquals(listOf(listOf("old")), saved)
+    }
+
     // ---- D-9 and D-12: the write goes through the wrapper, and lastPlayed survives
 
     // ---- the fallback decision, through getPlaylistSongs

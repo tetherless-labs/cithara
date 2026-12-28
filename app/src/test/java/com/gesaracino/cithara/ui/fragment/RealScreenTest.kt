@@ -148,6 +148,7 @@ abstract class RealScreenTest internal constructor() {
         server.tearDown()
         dropDownloadManager()
         followsDownloads.set(followedBefore)
+        com.gesaracino.cithara.testutil.forgetOutstandingPings()
     }
 
     // ---- the device's network, through the callback the app registers

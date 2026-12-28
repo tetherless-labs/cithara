@@ -20,6 +20,7 @@ import com.gesaracino.cithara.ui.section.ReconnectGate;
 import com.gesaracino.cithara.ui.section.ServerChangeGate;
 import com.gesaracino.cithara.ui.section.ServerChangeLoadQueue;
 import com.gesaracino.cithara.library.LibraryGraph;
+import com.gesaracino.cithara.library.sync.AnswerOrder;
 import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionStateLiveData;
@@ -56,10 +57,8 @@ public class RadioViewModel extends AndroidViewModel {
     private final ServerChangeLoadQueue serverChangeQueue = new ServerChangeLoadQueue();
     private final SectionStateLiveData state;
 
-    // The number of the request that started last: only its outcome is recorded.
-    private int requestNumber;
-    // The number of the newest request whose answer was shown: an older one is dropped.
-    private int shownRequest;
+    // Which answer of the station requests still counts.
+    private final AnswerOrder order = new AnswerOrder();
     // Requests that have not ended.
     private int requestsRunning;
     // The number of the saved read asked for last: only its copy is shown.
@@ -155,8 +154,7 @@ public class RadioViewModel extends AndroidViewModel {
         boolean changed = serverChangeGate.changed(serverId, counts);
         if (!changed && !selectionChanged) return;
         pull.checkScope();
-        requestNumber++;
-        shownRequest = requestNumber;
+        order.changed();
         savedReadNumber++;
         if (changed && serverChangeQueue.request()) request();
     }
@@ -177,10 +175,10 @@ public class RadioViewModel extends AndroidViewModel {
 
     private void readSaved() {
         int number = ++savedReadNumber;
-        int shownBefore = shownRequest;
+        long shownBefore = order.getLastUsed();
         radioRepository.readSavedStations(saved -> {
             // A newer read, or an answer that came after this one was asked for, is the better copy.
-            if (number != savedReadNumber || shownBefore != shownRequest) return;
+            if (number != savedReadNumber || shownBefore != order.getLastUsed()) return;
             internetRadioStations.setValue(saved);
         });
     }
@@ -194,20 +192,19 @@ public class RadioViewModel extends AndroidViewModel {
      * press), so the server is asked even if the list is known not to be supported.
      */
     private void request(@Nullable Consumer<PullEnd> onEnded, boolean manual) {
-        int number = ++requestNumber;
+        long number = order.send();
         requestsRunning++;
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token serverChangeQueueToken = serverChangeQueue.started();
         Consumer<List<InternetRadioStation>> onAnswered =
                 answered -> {
                     // The answer of a request that was passed by a later one that already answered is older.
-                    if (number < shownRequest) return;
-                    shownRequest = number;
+                    if (!order.use(number)) return;
                     internetRadioStations.setValue(answered);
                 };
         NoListReason[] why = {null};
         Consumer<Boolean> onOutcome = new ListOutcome(reason -> why[0] = reason, answer -> {
             requestsRunning--;
-            if (number == requestNumber) loadFailed.setValue(answer != ListAnswer.LIST);
+            if (order.isLast(number)) loadFailed.setValue(answer != ListAnswer.LIST);
             if (onEnded != null) onEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));
             if (serverChangeQueue.finished(serverChangeQueueToken)) request();
         });

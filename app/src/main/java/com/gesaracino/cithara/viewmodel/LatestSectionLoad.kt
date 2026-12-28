@@ -3,6 +3,7 @@ package com.gesaracino.cithara.viewmodel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
+import com.gesaracino.cithara.library.sync.AnswerOrder
 import com.gesaracino.cithara.repository.ListAnswer
 import com.gesaracino.cithara.repository.ListOutcome
 import com.gesaracino.cithara.repository.NoListReason
@@ -15,10 +16,7 @@ import java.util.function.Function
  * once a newer one's was shown. Only the request sent last says whether the section failed.
  */
 class LatestSectionLoad<T>(private val data: MutableLiveData<T>, private val failed: MutableLiveData<Boolean>) {
-    private var sent = 0L
-    // The request whose answer is shown, and the oldest request whose answer may still be.
-    private var shown = 0L
-    private var floor = 0L
+    private val order = AnswerOrder()
     // Requests of [loadList] that have not ended.
     private var running = 0
     // The observers of the sources that may still deliver, by request.
@@ -28,7 +26,7 @@ class LatestSectionLoad<T>(private val data: MutableLiveData<T>, private val fai
     val isBusy: Boolean get() = running > 0
 
     /** What was asked for so far is out of date. */
-    fun invalidate() { floor = ++sent + 1 }
+    fun invalidate() { order.changed() }
 
     /** No more answers are wanted: the view model is cleared. */
     fun clear() {
@@ -41,7 +39,7 @@ class LatestSectionLoad<T>(private val data: MutableLiveData<T>, private val fai
              replaces: Boolean = true) {
         val mine = next(replaces)
         val source = start.apply(Consumer {
-            if (mine == sent) failed.value = it
+            if (order.isLast(mine)) failed.value = it
             onEnded?.accept(it)
         })
         follow(mine, source, accepted)
@@ -58,7 +56,7 @@ class LatestSectionLoad<T>(private val data: MutableLiveData<T>, private val fai
         running++
         val source = start.apply(ListOutcome(why) { answer ->
             running--
-            if (mine == sent) {
+            if (order.isLast(mine)) {
                 noList.value = answer == ListAnswer.NO_LIST
                 failed.value = answer != ListAnswer.LIST
             }
@@ -67,15 +65,16 @@ class LatestSectionLoad<T>(private val data: MutableLiveData<T>, private val fai
         follow(mine, source, accepted)
     }
 
-    private fun next(replaces: Boolean): Long = (++sent).also { if (replaces) floor = it }
+    private fun next(replaces: Boolean): Long {
+        if (replaces) order.changed()
+        return order.send()
+    }
 
     // Not bound to a view: the answer is the section's also when the view that asked for it is gone.
     private fun follow(mine: Long, source: LiveData<T>, accepted: Consumer<T>?) {
         val observer = Observer<T> { value ->
-            if (mine < floor || mine < shown) return@Observer
             // A list load's source has no value until the server sent one.
-            if (value == null) return@Observer
-            shown = mine
+            if (value == null || !order.use(mine)) return@Observer
             // An older request has nothing more to say.
             sources.keys.filter { it < mine }.forEach { key -> sources.remove(key)?.let { (s, o) -> s.removeObserver(o) } }
             data.value = value

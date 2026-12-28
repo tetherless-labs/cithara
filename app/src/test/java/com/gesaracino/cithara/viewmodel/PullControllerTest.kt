@@ -860,4 +860,3 @@ class PullControllerTest {
         assertEquals(PullEnd.Void, pullEndOf(ListAnswer.NONE, NoListReason.Void))
     }
 }
-

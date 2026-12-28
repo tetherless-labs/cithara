@@ -98,6 +98,7 @@ class PullGestureTest {
         dropDownloadManager()
         followsDownloads.set(followedBefore)
         mock.shutdown()
+        com.gesaracino.cithara.testutil.forgetOutstandingPings()
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))

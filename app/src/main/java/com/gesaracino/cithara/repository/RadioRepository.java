@@ -263,6 +263,7 @@ public class RadioRepository {
         final String serverId = cacheServerId();
         final long count = changes.current(serverId);
         final long rev = revision.current(serverId);
+        final long read = revision.order(serverId).send();
 
         if (stateOf(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
             // What a failed call gives: the stations of the device (and any cached ones).
@@ -282,7 +283,7 @@ public class RadioRepository {
                         List<InternetRadioStation> stations = usable.get();
                         if (stations != null) {
                             dropBlankHomePages(stations);
-                            cacheAndMerge(radioStation, serverId, stations, count, rev, retried ? null : () -> loadInto(radioStation, true));
+                            cacheAndMerge(radioStation, serverId, stations, count, rev, read, retried ? null : () -> loadInto(radioStation, true));
                         } else {
                             fallbackToCache(radioStation, serverId, count);
                         }
@@ -339,6 +340,7 @@ public class RadioRepository {
         final String serverId = cacheServerId();
         final long count = changes.current(serverId);
         final long rev = revision.current(serverId);
+        final long read = revision.order(serverId).send();
 
         if (!manual && stateOf(OP_GET_INTERNET_RADIO_STATIONS) == CapabilityState.NOT_SUPPORTED) {
             answerFromSaved(serverId, count, onAnswered, onOutcome);
@@ -373,7 +375,7 @@ public class RadioRepository {
                             });
                         } else {
                             dropBlankHomePages(stations);
-                            cacheAndMerge(serverId, stations, count, rev, retried ? null : () -> load(manual, onAnswered, onOutcome, true),
+                            cacheAndMerge(serverId, stations, count, rev, read, retried ? null : () -> load(manual, onAnswered, onOutcome, true),
                                     merged -> deliver(serverId, merged, count, onAnswered, onOutcome), () -> postToMain(() -> reportVoid(onOutcome)));
                         }
                     }
@@ -463,15 +465,15 @@ public class RadioRepository {
      * Replaces the cached stations of the server with the answer (in one transaction, so a failure keeps the old
      * ones), shows them with the stations of the device, then fetches their covers.
      */
-    private void cacheAndMerge(MutableLiveData<List<InternetRadioStation>> liveData, String serverId, List<InternetRadioStation> subsonicStations, long count, long rev, Runnable repeat) {
-        cacheAndMerge(serverId, subsonicStations, count, rev, repeat, list -> postToMain(() -> changes.deliverIfCurrent(serverId, count, () -> liveData.setValue(list))), () -> {});
+    private void cacheAndMerge(MutableLiveData<List<InternetRadioStation>> liveData, String serverId, List<InternetRadioStation> subsonicStations, long count, long rev, long read, Runnable repeat) {
+        cacheAndMerge(serverId, subsonicStations, count, rev, read, repeat, list -> postToMain(() -> changes.deliverIfCurrent(serverId, count, () -> liveData.setValue(list))), () -> {});
     }
 
     /** The same, handing the list to {@code deliver} (on the thread of the work, before the covers are fetched). */
     @androidx.annotation.VisibleForTesting
     void executeCacheWrite(Runnable work) { new Thread(work).start(); }
 
-    private void cacheAndMerge(String serverId, List<InternetRadioStation> subsonicStations, long count, long rev, Runnable repeat,
+    private void cacheAndMerge(String serverId, List<InternetRadioStation> subsonicStations, long count, long rev, long read, Runnable repeat,
                                Consumer<List<InternetRadioStation>> deliver, Runnable stale) {
         executeCacheWrite(() -> {
             AppDatabase db = AppDatabase.getInstance();
@@ -481,13 +483,19 @@ public class RadioRepository {
             // The counter is bumped inside the same fence by every writer of the cache, so this check is exact: an older answer
             // is not written; it is requested once more, and if that one crosses a write too it is dropped (OBR-004).
             final boolean[] crossed = {false};
+            // The list of a read sent later is already saved: this one is not written over it.
+            final boolean[] overtaken = {false};
             boolean committed = changes.commitIfCurrent(serverId, count, () -> {
-                if (revision.current(serverId) != rev) crossed[0] = true; else cacheWriter.replace(serverId, cacheList);
+                if (revision.current(serverId) != rev) crossed[0] = true;
+                else if (!revision.order(serverId).use(read)) overtaken[0] = true;
+                else cacheWriter.replace(serverId, cacheList);
             });
             if (crossed[0] && repeat != null) { repeat.run(); return; }
             if (!committed || crossed[0]) { stale.run(); return; }
 
             if (changes.current(serverId) != count) { stale.run(); return; }
+            // The newer list is there: it answers this read too.
+            if (overtaken[0]) { deliver.accept(savedStations(serverId)); return; }
             List<InternetRadioStation> merged = new ArrayList<>(subsonicStations);
             for (InternetRadioStationCache local : db.internetRadioStationDao().getLocal()) {
                 merged.add(local.toInternetRadioStation());

@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.server.ActiveServer;
+import com.gesaracino.cithara.library.sync.AnswerOrder;
 import com.gesaracino.cithara.ui.section.ServerChangeGate;
 import com.gesaracino.cithara.ui.section.ServerChangeLoadQueue;
 import com.gesaracino.cithara.repository.ListAnswer;
@@ -61,13 +62,13 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             resolvedServerPlaylist = null;
         }
         // No read sent before the edit ended may put its answer on the page: the server may have read before the edit.
-        if (tracksPending && !pending) publishedSequence = editEndedSequence = ++fetchSequence;
+        if (tracksPending && !pending) editEndedSequence = order.changed();
         tracksPending = pending;
         pendingTrackRevision = revision;
         pendingTracks = tracks == null ? null : new ArrayList<>(tracks);
         if (!pending) publishResolvedServerVersion();
         if (pending && pendingTracks != null) {
-            publishedSequence = ++fetchSequence;
+            order.changed();
             songLiveList.setValue(new ArrayList<>(pendingTracks));
         }
     }
@@ -93,14 +94,18 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     }
     private String writingPlaylistId;
     private String reportedGonePlaylistId;
-    private int fetchSequence;
-    private int publishedSequence;
+    // Which answer of the song reads still counts.
+    private final AnswerOrder order = new AnswerOrder();
     // A read numbered below this was sent while an edit of the songs that has since ended, delivered or given up, waited.
-    private int editEndedSequence;
+    private long editEndedSequence;
+    // The playlist revision when the pull that runs was sent.
+    private long pullRevision;
+    // The same for the opening fetch that has not ended.
+    private long openingRevision;
 
     // The sequence of the opening fetch (refreshSongs) that has not ended yet, or 0: the page asks
     // for its list from several places while it is built, and one fetch is enough.
-    private int openingSequence;
+    private long openingSequence;
 
     // Counts the writes (removeSong, restoreSong) started on this page. A saved copy that was read
     // before a write started is older than what the write works on, so it is dropped.
@@ -271,7 +276,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     private void publishResolvedServerVersion() {
         if (tracksPending || resolvedServerSongs == null || playlist == null ||
                 !playlist.getId().equals(resolvedServerPlaylist)) return;
-        publishedSequence = ++fetchSequence;
+        order.changed();
         songLiveList.setValue(resolvedServerSongs);
         resolvedServerSongs = null;
         resolvedServerPlaylist = null;
@@ -288,17 +293,17 @@ public class PlaylistPageViewModel extends AndroidViewModel {
         if (playlist == null) return;
         int startedOn = page;
         long metadataAtStart = metadataGeneration;
-        int sequence = ++fetchSequence;
+        long sequence = order.send();
         openingSequence = sequence;
+        openingRevision = playlistRepository.playlistRevision();
         String forPlaylist = playlist.getId();
         int writesAtStart = writeCount;
-        int publishedAtStart = publishedSequence;
         boolean[] published = new boolean[1];
         Playlist[] answered = new Playlist[1];
         int epoch = serverChangeEpoch;
         ServerChangeLoadQueue.Token token = serverChangeQueue.started();
         LiveData<List<Child>> remoteData = playlistRepository.getPlaylistSongsOrSaved(forPlaylist, () -> { if (epoch == serverChangeEpoch && startedOn == page) playlistMissing(forPlaylist); },
-                saved -> { if (epoch == serverChangeEpoch) publishSaved(startedOn, forPlaylist, writesAtStart, publishedAtStart, saved); },
+                saved -> { if (epoch == serverChangeEpoch) publishSaved(startedOn, forPlaylist, writesAtStart, sequence, saved); },
                 fresh -> answered[0] = fresh,
                 failed -> {
                     if (openingSequence == sequence) openingSequence = 0;
@@ -316,8 +321,6 @@ public class PlaylistPageViewModel extends AndroidViewModel {
                 // the newest fetch or the write's own answer lands. A null is the server saying the
                 // playlist is gone, which the repository's callback has already reported.
                 if (epoch != serverChangeEpoch || startedOn != page || playlist == null || !forPlaylist.equals(playlist.getId()) || songs == null) return;
-                boolean movedPast = forPlaylist.equals(writingPlaylistId) || sequence < publishedSequence;
-                if (movedPast && songLiveList.getValue() != null) return;
                 published[0] = publishRefreshed(forPlaylist, sequence, songs, answered[0], metadataAtStart);
             }
         });
@@ -327,15 +330,15 @@ public class PlaylistPageViewModel extends AndroidViewModel {
      * Shows the saved songs the opening fetch read, only while that is still right: the page holds
      * the playlist the read was for, still holds no list (an answer, a pull, a reconnect reload or
      * a write that published has put a newer one there, and a saved copy is never put over it), no
-     * write is out, none has started and nothing has been published since the read began. Their
+     * write is out, none has started and no edit of the songs has ended since the read began. Their
      * outcome is not decided here: the load reports it, and the state is DATA until it does.
      * The read is not a fetch, so it neither moves the sequences nor ends the load.
      */
-    private void publishSaved(int startedOn, String forPlaylist, int writesAtStart, int publishedAtStart,
+    private void publishSaved(int startedOn, String forPlaylist, int writesAtStart, long sequence,
                               @Nullable List<Child> saved) {
         if (startedOn != page || playlist == null || !forPlaylist.equals(playlist.getId())) return;
         if (saved == null || saved.isEmpty() || songLiveList.getValue() != null) return;
-        if (forPlaylist.equals(writingPlaylistId) || writeCount != writesAtStart || publishedSequence != publishedAtStart) return;
+        if (forPlaylist.equals(writingPlaylistId) || writeCount != writesAtStart || sequence < editEndedSequence) return;
         savedCopy = saved;
         songLiveList.setValue(saved);
     }
@@ -345,9 +348,9 @@ public class PlaylistPageViewModel extends AndroidViewModel {
      * A load that ended after the page moved on says nothing. A load whose list was dropped (a
      * newer fetch or a write has taken over) says nothing either: the one that took over will.
      */
-    private void settle(int startedOn, String forPlaylist, int sequence, boolean published, boolean failed) {
+    private void settle(int startedOn, String forPlaylist, long sequence, boolean published, boolean failed) {
         if (startedOn != page || playlist == null || !forPlaylist.equals(playlist.getId())) return;
-        if (!published && (sequence != fetchSequence || forPlaylist.equals(writingPlaylistId))) return;
+        if (!published && (!order.isLast(sequence) || forPlaylist.equals(writingPlaylistId))) return;
         loadFailed.setValue(failed);
     }
 
@@ -369,7 +372,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
         boolean changed = serverChangeGate.changed(serverId, counts);
         if (!changed && !selectionChanged) return;
         serverChangeEpoch++;
-        ++fetchSequence;
+        order.changed();
         if (changed && playlist != null && serverChangeQueue.request()) ask(null);
     }
 
@@ -405,7 +408,8 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     private void ask(@Nullable java.util.function.Consumer<PullEnd> ended) {
         int startedOn = page;
         long metadataAtStart = metadataGeneration;
-        int sequence = ++fetchSequence;
+        long sequence = order.send();
+        if (ended != null) pullRevision = playlistRepository.playlistRevision();
         String forPlaylist = playlist.getId();
         Playlist[] answered = new Playlist[1];
         boolean[] published = new boolean[1];
@@ -445,17 +449,17 @@ public class PlaylistPageViewModel extends AndroidViewModel {
      * changes nothing. A null list is the server saying the playlist is gone: the missing flow
      * runs by the repository's callback, and the list on screen stays until the dialog is closed.
      */
-    private boolean publishRefreshed(String forPlaylist, int sequence, List<Child> songs, @Nullable Playlist fresh, long metadataAtStart) {
+    private boolean publishRefreshed(String forPlaylist, long sequence, List<Child> songs, @Nullable Playlist fresh, long metadataAtStart) {
         if (playlist == null || !forPlaylist.equals(playlist.getId()) || songs == null) return false;
-        boolean movedPast = forPlaylist.equals(writingPlaylistId) || sequence < publishedSequence;
-        if (movedPast && songLiveList.getValue() != null) return false;
+        boolean listShown = songLiveList.getValue() != null;
+        if (listShown && forPlaylist.equals(writingPlaylistId)) return false;
+        if (!order.use(sequence) && (listShown || sequence < editEndedSequence)) return false;
         if (fresh != null) {
             if (metadataPending && pendingMetadataName != null) playlist.setName(pendingMetadataName);
             else if (!metadataPending && metadataGeneration == metadataAtStart && fresh.getName() != null) playlist.setName(fresh.getName());
             playlist.setSongCount(fresh.getSongCount());
             playlist.setDuration(fresh.getDuration());
         }
-        publishedSequence = sequence;
         if (tracksPending && pendingTracks == null && songs.isEmpty() && songLiveList.getValue() != null
                 && !songLiveList.getValue().isEmpty()) {
             // Track changes are queued but their saved projection has not reached the page yet: an empty answer is
@@ -483,7 +487,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
         }
         writingPlaylistId = playlistId;
         writeCount++;
-        publishedSequence = ++fetchSequence;
+        order.changed();
         List<Child> shorter = new ArrayList<>(songs);
         Child removed = shorter.remove(index);
         songLiveList.setValue(shorter);
@@ -505,7 +509,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
                     writingPlaylistId = null;
                 } else if (sameIds(current, songs)) {
                     writingPlaylistId = null;
-                    publishedSequence = ++fetchSequence;
+                    order.changed();
                     List<Child> again = new ArrayList<>(current);
                     again.remove(index);
                     songLiveList.setValue(again);
@@ -573,7 +577,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             @Override public void onQueued() {
                 writingPlaylistId = null;
                 if (workflowCurrent(epoch, writeServer, writeChange) && playlist != null && playlistId.equals(playlist.getId())) {
-                    publishedSequence = ++fetchSequence;
+                    order.changed();
                     songLiveList.setValue(desired);
                     callback.onQueued();
                 } else callback.onFailure();
@@ -625,13 +629,11 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     }
 
     /**
-     * Advances the fetch sequence, so every fetch out lands as stale, when the page still holds
-     * playlistId, and says whether it does.
+     * Takes the number of a read, so that no fetch out says whether the list failed, when the page
+     * still holds playlistId. Their answers are still taken.
      */
-    private boolean invalidateFetches(String playlistId) {
-        if (playlist == null || !playlist.getId().equals(playlistId)) return false;
-        ++fetchSequence;
-        return true;
+    private void invalidateFetches(String playlistId) {
+        if (playlist != null && playlist.getId().equals(playlistId)) order.send();
     }
 
     /**
@@ -648,8 +650,10 @@ public class PlaylistPageViewModel extends AndroidViewModel {
         }
         String serverId = activeServer == null ? serverChangeGate.getServer() : activeServer.get();
         long changeCount = changeCounter == null || serverId == null ? 0 : changeCounter.current(serverId);
+        // This read takes no number: it never says whether the list failed, so a read sent before it keeps saying so.
+        long allowedAtSend = order.getOldestAllowed();
+        long sentBefore = order.getLastSent();
         LiveData<List<Child>> remote = playlistRepository.getPlaylistSongs(playlistId, false, () -> { if (epoch == serverChangeEpoch) playlistMissing(playlistId); });
-        int sequence = fetchSequence;
         remote.observeForever(new androidx.lifecycle.Observer<List<Child>>() {
             @Override
             public void onChanged(List<Child> songs) {
@@ -665,8 +669,10 @@ public class PlaylistPageViewModel extends AndroidViewModel {
                 }
                 writingPlaylistId = null;
                 if (songs != null) commitWorkflow(epoch, serverId, changeCount, () -> {
-                    if (publishedSequence <= sequence && invalidateFetches(playlistId)) {
-                        publishedSequence = fetchSequence;
+                    if (playlist != null && playlist.getId().equals(playlistId) && order.getOldestAllowed() == allowedAtSend
+                            && order.getLastUsed() <= sentBefore) {
+                        // What the server has after the write: no read sent before now is newer.
+                        order.changed();
                         songLiveList.setValue(songs);
                     }
                 });
@@ -714,6 +720,10 @@ public class PlaylistPageViewModel extends AndroidViewModel {
         // The argument can be a repository-emitted model; the page owns the copy it updates.
         if (isDifferentPlaylist || freshOpen) this.playlist = copyPlaylist(playlist);
         reportedGonePlaylistId = null;
+        // A read sent before a change of a playlist is out: its answer would show the list without that change.
+        long revision = playlistRepository.playlistRevision();
+        boolean readOutdated = pull.isRunning(PULL_PART) && revision != pullRevision
+                || openingSequence != 0 && revision != openingRevision;
 
         if (isDifferentPlaylist) {
             resolvedServerSongs = null;
@@ -729,10 +739,12 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             loadFailed.setValue(null); // before the list, so the new page starts loading and not failed
             this.songLiveList.setValue(null); // Clear old data immediately
             playlistMissingEvent.setValue(false);
-        } else if (freshOpen && writingPlaylistId == null && !pull.isRunning(PULL_PART)
-                && (openingSequence == 0 || changedSummary)) {
+        } else if (freshOpen && writingPlaylistId == null
+                && (readOutdated || !pull.isRunning(PULL_PART) && (openingSequence == 0 || changedSummary))) {
             // Treat a new navigation as a new page, even when a prior read is still in flight.
             // Re-read Room while the new network request runs; an earlier response cannot win.
+            order.changed();
+            pullRevision = playlistRepository.playlistRevision();
             page++;
             openingSequence = 0;
             savedCopy = null;

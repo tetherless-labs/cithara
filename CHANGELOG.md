@@ -58,6 +58,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Fixed
 
+- When two updates of your radio stations or of a playlist overlap, the older answer no longer replaces the newer list, on screen or in what is saved for offline use.
 - One unclear answer of the server no longer switches off podcasts, shares or the library scan. The app says "not supported" only when the server's version or documentation says so.
 - When the server sends no podcast or share list, the app says so and offers Retry, instead of showing an empty list.
 - More changes whose result is unknown now show as "Not confirmed" instead of "Not accepted". A change to the queue or to a radio station can still show as "Not accepted" when the server refuses the app's next check.

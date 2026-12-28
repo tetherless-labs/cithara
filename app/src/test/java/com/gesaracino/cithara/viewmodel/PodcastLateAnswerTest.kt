@@ -21,6 +21,12 @@ class PodcastLateAnswerTest {
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
     private class Request(private val live: MutableLiveData<List<PodcastChannel>>, private val outcome: Consumer<Boolean>) {
+        @Suppress("UNCHECKED_CAST")
+        fun answerEpisodes(episode: String) {
+            (live as MutableLiveData<List<PodcastEpisode>>).value = listOf(PodcastEpisode(id = episode, status = "completed"))
+            outcome.accept(false)
+        }
+
         fun answer(episode: String) {
             live.value = listOf(PodcastChannel(id = "c1", title = "Show", episodes = listOf(PodcastEpisode(id = episode))))
             outcome.accept(false)
@@ -41,6 +47,8 @@ class PodcastLateAnswerTest {
         doAnswer { sent(it.arguments[0]) }.`when`(repo).getPodcastChannelsFresh(any())
         doAnswer { sent(it.arguments[2]) }.`when`(repo).getPodcastChannels(eq(true), eq("c1"), any())
         doAnswer { sent(it.arguments[1]) }.`when`(repo).getPodcastChannelWithEpisodesFresh(eq("c1"), any())
+        doAnswer { sent(it.arguments[1]) }.`when`(repo).getNewestPodcastEpisodes(any<Int>(), any<Consumer<Boolean>>())
+        doAnswer { sent(it.arguments[0]) }.`when`(repo).getNewestPodcastEpisodesFresh(any())
     }
     private var account = "first"
     private val environment = pullEnvironment(account = { account })
@@ -48,6 +56,8 @@ class PodcastLateAnswerTest {
 
     private fun catalogue() =
         PodcastChannelCatalogueViewModel(mock(Application::class.java), repository, offline, 0L, environment)
+
+    private fun tab() = PodcastViewModel(mock(Application::class.java), repository, offline, 0L, environment)
 
     private fun page() = PodcastChannelPageViewModel(mock(Application::class.java), repository, offline, 0L, environment)
         .also { it.podcastChannel = PodcastChannel(id = "c1") }
@@ -61,6 +71,44 @@ class PodcastLateAnswerTest {
         requests[0].answer("removed")
 
         assertNull(model.episodes.value)
+    }
+
+    @Test
+    fun afterAReadThatFailedAnOlderAnswerDoesNotComeBackToTheCatalogue() {
+        val model = catalogue()
+        model.load()
+        model.refreshAfterWrite()
+        requests[1].fail()
+        requests[0].answer("removed")
+
+        assertNull(model.podcastChannels.value)
+    }
+
+    @Test
+    fun afterAReadThatFailedAnOlderAnswerDoesNotComeBackToTheTab() {
+        val model = tab()
+        model.loadPodcasts()
+        model.refreshPodcastChannelsAfterWrite()
+        model.refreshNewestPodcastEpisodesAfterWrite()
+        requests[2].fail()
+        requests[3].fail()
+        requests[0].answer("removed")
+        requests[1].answerEpisodes("removed")
+
+        assertNull(model.podcastChannels.value)
+        assertNull(model.newestPodcastEpisodes.value)
+    }
+
+    @Test
+    fun anAnswerForAnotherAccountIsNotShownOnTheTab() {
+        val model = tab()
+        model.loadPodcasts()
+        account = "second"
+        requests[0].answer("theirs")
+        requests[1].answerEpisodes("theirs")
+
+        assertNull(model.podcastChannels.value)
+        assertNull(model.newestPodcastEpisodes.value)
     }
 
     @Test

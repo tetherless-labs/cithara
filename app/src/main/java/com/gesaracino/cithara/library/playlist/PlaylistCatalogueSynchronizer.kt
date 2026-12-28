@@ -8,12 +8,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
-/** Serializes catalogue commits with confirmed local playlist mutations. */
+/** Serializes catalogue commits with confirmed local playlist mutations, and keeps the order of each playlist's reads. */
 class PlaylistRevision {
     private class State { val mutex = Mutex(); @Volatile var revision = 0L }
     private val states = ConcurrentHashMap<String, State>()
     private fun state(id: String) = states.computeIfAbsent(id) { State() }
     fun current(id: String): Long = state(id).revision
+    private val orders = ConcurrentHashMap<Pair<String, String>, AnswerOrder>()
+    /** The order of the reads of one playlist of the server, for every repository. */
+    fun order(id: String, playlistId: String): AnswerOrder = orders.computeIfAbsent(id to playlistId) { AnswerOrder() }
     suspend fun <T> mutate(id: String, work: suspend () -> T): T = state(id).let { state ->
         state.mutex.withLock { state.revision++; work() }
     }

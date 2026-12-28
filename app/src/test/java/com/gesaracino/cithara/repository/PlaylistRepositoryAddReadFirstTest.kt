@@ -47,6 +47,8 @@ import java.util.function.Consumer
  * outbox's own duplicate filter are fakes; the timeout is run by the test.
  */
 class PlaylistRepositoryAddReadFirstTest {
+    @get:org.junit.Rule val instantTaskExecutorRule = androidx.arch.core.executor.testing.InstantTaskExecutorRule()
+
     private val realOffline = OfflineNotice.offlineSource
     private val realSignIn = OfflineNotice.signInNeededSource
     private val realProblem = OfflineNotice.serverProblemSource
@@ -114,6 +116,7 @@ class PlaylistRepositoryAddReadFirstTest {
         hasBase: Boolean = false,
         allowDuplicates: Boolean = false,
         call: Call<ApiResponse>,
+        pageRead: Call<ApiResponse> = FakeCall(),
         block: (PlaylistRepository, Run) -> T,
     ): T {
         val run = Run()
@@ -128,6 +131,7 @@ class PlaylistRepositoryAddReadFirstTest {
         }
         val playlistClient = mock(PlaylistClient::class.java)
         whenever(playlistClient.getPlaylistFresh("p1")).thenReturn(call)
+        whenever(playlistClient.getPlaylist("p1")).thenReturn(pageRead)
         val subsonic = mock(Subsonic::class.java)
         whenever(subsonic.playlistClient).thenReturn(playlistClient)
         val changes = com.gesaracino.cithara.library.sync.ServerChangeCounter()
@@ -184,6 +188,20 @@ class PlaylistRepositoryAddReadFirstTest {
 
     private fun add(repository: PlaylistRepository, run: Run, vararg ids: String) =
         repository.addSongsToPlaylistModels("p1", ids.map { Child(it) }, null, run.recorder)
+
+    @Test fun theReadOfAnAddOvertakenByALaterReadDoesNotSaveOverItsList() {
+        val call = Held()
+        val pageRead = Held()
+        withAdd(call = call, pageRead = pageRead) { repo, run ->
+            add(repo, run, "b")
+            repo.getPlaylistSongs("p1", true)
+            deliver(pageRead, answer("a", "b"))
+            deliver(call, answer("a"))
+
+            assertEquals(listOf(listOf("a", "b")), run.savedCopies)
+            assertEquals("the add sees the newer list", listOf("allSkipped"), run.recorder.calls)
+        }
+    }
 
     @Test fun noCopyAndTheAnswerHoldsTheSongIsAllSkippedAndNoRowIsQueued() {
         val call = Held()

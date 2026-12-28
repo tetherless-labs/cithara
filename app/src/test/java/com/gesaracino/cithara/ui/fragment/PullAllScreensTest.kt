@@ -225,6 +225,7 @@ class PullAllScreensTest(private val screen: PulledScreen) {
         dropDownloadManager()
         followsDownloads.set(followedBefore)
         dropCachedClients()
+        com.gesaracino.cithara.testutil.forgetOutstandingPings()
     }
 
     /**

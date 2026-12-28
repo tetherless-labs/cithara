@@ -70,6 +70,7 @@ class RadioStaleListReadTest {
     private val release = CountDownLatch(1)
     private val listRequests = AtomicInteger()
     private val reached = CountDownLatch(1)
+    @Volatile private var failList = false
 
     /** The server's stations; the outbox's read and write stand-ins and the list answers use it. */
     private val serverStations = CopyOnWriteArrayList<RadioStationValue>()
@@ -83,12 +84,15 @@ class RadioStaleListReadTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val snapshot = answer(serverStations.toList())   // the server as it is when the request arrives
                 if (listRequests.incrementAndGet() == 1) { reached.countDown(); release.await(30, TimeUnit.SECONDS) }
+                else if (failList) return MockResponse.Builder().code(500).build()
                 return MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(snapshot).build()
             }
         }
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
         subsonic.signIn()
         database = TestDatabases.inMemory(ApplicationProvider.getApplicationContext())
+        // The app keeps the first database it is given for the whole process: it takes its own before this one is put in.
+        com.gesaracino.cithara.library.LibraryGraph.database
         databaseBefore = appDatabase(); appDatabase(database)
         val dao = database.internetRadioStationDao()
         radio = RadioRepositoryHarnessFactory.create(
@@ -173,6 +177,70 @@ class RadioStaleListReadTest {
         assertEquals("no repeat", 1, listRequests.get())
         assertEquals(mapOf("s1" to "Ns1", "s2" to "Ns2", "s9" to "Ns9"), cache())
     }
+
+    /** Sends a list read that the server holds, and a second one that it answers at once. */
+    private fun twoReadsTheOlderHeld(older: CopyOnWriteArrayList<Boolean>, newer: CopyOnWriteArrayList<Boolean>) {
+        radio.refreshInternetRadioStations(Consumer { }, Consumer { older += it })
+        assertTrue("the first list request reached the server", reached.await(20, TimeUnit.SECONDS))
+        serverStations += RadioStationValue("s9", "Ns9", "http://stream/s9", null)
+        radio.refreshInternetRadioStations(Consumer { }, Consumer { newer += it })
+        waitFor("the newer list outcome") { newer.isNotEmpty() }
+    }
+
+    @Test fun anOlderListAnswerThatComesLastIsNotSavedOverTheNewerOne() {
+        val older = CopyOnWriteArrayList<Boolean>()
+        val newer = CopyOnWriteArrayList<Boolean>()
+        twoReadsTheOlderHeld(older, newer)
+        assertEquals(mapOf("s1" to "Ns1", "s2" to "Ns2", "s9" to "Ns9"), cache())
+        release.countDown()
+        waitFor("the older list outcome") { older.isNotEmpty() }
+        assertEquals("the older list must not be saved", mapOf("s1" to "Ns1", "s2" to "Ns2", "s9" to "Ns9"), cache())
+        assertEquals("the newer list is there: not a failure", listOf(false), older.toList())
+    }
+
+    @Test fun anOvertakenListReadHandsOverTheSavedListAndNotItsOwn() {
+        val shown = CopyOnWriteArrayList<List<String?>>()
+        val outcomes = CopyOnWriteArrayList<Boolean>()
+        radio.refreshInternetRadioStations(Consumer { list -> shown += list.map { it.id } }, Consumer { outcomes += it })
+        assertTrue(reached.await(20, TimeUnit.SECONDS))
+        serverStations += RadioStationValue("s9", "Ns9", "http://stream/s9", null)
+        val newer = CopyOnWriteArrayList<Boolean>()
+        radio.refreshInternetRadioStations(Consumer { }, Consumer { newer += it })
+        waitFor("the newer list outcome") { newer.isNotEmpty() }
+        release.countDown()
+        waitFor("the older list outcome") { outcomes.isNotEmpty() }
+        assertEquals(listOf(listOf<String?>("s1", "s2", "s9")), shown.toList())
+    }
+
+    @Test fun anOvertakenListReadOfTheOtherFormNeitherSavesNorShowsItsOwnList() {
+        val older = radio.getInternetRadioStations()
+        assertTrue(reached.await(20, TimeUnit.SECONDS))
+        serverStations += RadioStationValue("s9", "Ns9", "http://stream/s9", null)
+        val newer = CopyOnWriteArrayList<Boolean>()
+        radio.refreshInternetRadioStations(Consumer { }, Consumer { newer += it })
+        waitFor("the newer list outcome") { newer.isNotEmpty() }
+        release.countDown()
+        waitFor("the older list") { !older.value.isNullOrEmpty() }
+        assertEquals(listOf("s1", "s2", "s9"), older.value!!.map { it.id })
+        assertEquals(mapOf("s1" to "Ns1", "s2" to "Ns2", "s9" to "Ns9"), cache())
+    }
+
+    @Test fun anOlderListAnswerIsSavedWhenTheNewerReadFailed() {
+        cacheEmptied()
+        val older = CopyOnWriteArrayList<Boolean>()
+        val newer = CopyOnWriteArrayList<Boolean>()
+        radio.refreshInternetRadioStations(Consumer { }, Consumer { older += it })
+        assertTrue(reached.await(20, TimeUnit.SECONDS))
+        failList = true
+        radio.refreshInternetRadioStations(Consumer { }, Consumer { newer += it })
+        waitFor("the newer list outcome") { newer.isNotEmpty() }
+        assertEquals(listOf(true), newer.toList())
+        release.countDown()
+        waitFor("the older list outcome") { older.isNotEmpty() }
+        assertEquals(mapOf("s1" to "Ns1", "s2" to "Ns2"), cache())
+    }
+
+    private fun cacheEmptied() = database.internetRadioStationDao().deleteSubsonic(SERVER)
 
     private companion object { const val SERVER = "srv-p4-radio" }
 }

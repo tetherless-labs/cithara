@@ -17,6 +17,7 @@ import com.gesaracino.cithara.library.rating.RatingItemType
 import com.gesaracino.cithara.library.album.toEntity
 import com.gesaracino.cithara.library.album.toSongEntity
 import com.gesaracino.cithara.library.artist.toEntity
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.LibraryRemoteProvider
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.remote.RemoteResult
@@ -46,6 +47,9 @@ import kotlinx.coroutines.withContext
  *    unstar clears it. Only rows that exist are touched, nothing is created for an item the server
  *    did not send.
  * 4. `markSuccess`
+ *
+ * A list with an item without an id is not whole: it removes no star and takes no heart on screen away, its
+ * items are added and updated, the other lists are applied as usual, and so is the success.
  *
  * A failed request records the attempt and the error and changes nothing else. A server answer
  * without `album`, `artist` or `song` keys (nothing starred) is a valid, complete pass.
@@ -113,17 +117,21 @@ class StarredSynchronizer(
 
         val now = clock()
         val albums = starred.albums.orEmpty()
-            .filter { it.id != null }
+            .filter { !it.id.isNullOrBlank() }
             .distinctBy { it.id }
             .map { it.toEntity(serverId, now) }
         val artists = starred.artists.orEmpty()
-            .filter { it.id != null }
+            .filter { !it.id.isNullOrBlank() }
             .distinctBy { it.id }
             .map { it.toEntity(serverId, now) }
         val songs = starred.songs.orEmpty()
-            .filter { child -> (child.id as String?) != null }
+            .filter { child -> !(child.id as String?).isNullOrBlank() }
             .distinctBy { it.id }
             .map { it.toSongEntity(serverId, it.albumId, now) }
+
+        val albumsWhole = LibraryRemoteDataSource.allHaveAnId(starred.albums) { it.id }
+        val artistsWhole = LibraryRemoteDataSource.allHaveAnId(starred.artists) { it.id }
+        val songsWhole = LibraryRemoteDataSource.allHaveAnId(starred.songs) { it.id as String? }
 
         if (!serverExists(serverId)) return skipped("server-gone")
         var pendingCount = 0
@@ -133,15 +141,15 @@ class StarredSynchronizer(
             // committed during a network refresh must not be overwritten by its stale snapshot.
             val newest = newestPerItem(favoriteDao.getPendingForServer(serverId))
             pendingCount = newest.size
-            albumDao.clearStarred(serverId)
-            artistDao.clearStarred(serverId)
-            songDao.clearStarred(serverId)
+            if (albumsWhole) albumDao.clearStarred(serverId)
+            if (artistsWhole) artistDao.clearStarred(serverId)
+            if (songsWhole) songDao.clearStarred(serverId)
             if (albums.isNotEmpty()) albumDao.upsertAlbums(albums)
             if (artists.isNotEmpty()) artistDao.upsertArtists(artists)
             if (songs.isNotEmpty()) songDao.upsertSongs(songs)
             userItemStateDao?.let { dao ->
-                dao.recordServerRatings(serverId, RatingItemType.ALBUM.name, starred.albums.orEmpty().mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
-                dao.recordServerRatings(serverId, RatingItemType.SONG.name, starred.songs.orEmpty().mapNotNull { s -> (s.id as String?)?.let { it to s.userRating } }, ratingVersion)
+                dao.recordServerRatings(serverId, RatingItemType.ALBUM.name, starred.albums.orEmpty().mapNotNull { a -> a.id?.takeUnless { it.isBlank() }?.let { it to a.userRating } }, ratingVersion)
+                dao.recordServerRatings(serverId, RatingItemType.SONG.name, starred.songs.orEmpty().mapNotNull { s -> (s.id as String?)?.takeUnless { it.isBlank() }?.let { it to s.userRating } }, ratingVersion)
             }
             for (row in newest) {
                 val starredAt = if (row.toStar) row.timestamp else null
@@ -158,10 +166,13 @@ class StarredSynchronizer(
             true
         }
         if (!committed) return skipped("favorite-changed")
+        // Hearts follow the lists that are whole: an item missing from another one may still be starred.
         if (epoch != null) changes?.deliverIfCurrent(serverId, epoch) {
             if (currentServer() == serverId && FavoriteMutationVersion.current(serverId) == favoriteVersion) {
                 FavoriteRegistry.reconcile(registrySnapshot,
-                    songs.map { it.id }.toSet(), albums.map { it.id }.toSet(), artists.map { it.id }.toSet())
+                    songs.map { it.id }.toSet().takeIf { songsWhole },
+                    albums.map { it.id }.toSet().takeIf { albumsWhole },
+                    artists.map { it.id }.toSet().takeIf { artistsWhole })
             }
         }
         Log.d(

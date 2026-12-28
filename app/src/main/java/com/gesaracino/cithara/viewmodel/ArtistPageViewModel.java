@@ -487,7 +487,7 @@ public class ArtistPageViewModel extends AndroidViewModel {
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token songsChangeQueueToken = songsChangeQueue.started();
         // The reporting overload: a failed call posts nothing and reports it.
         NoListReason[] why = {null};
-        MutableLiveData<List<Child>> fresh = artistRepository.getTopSongs(artistId, artist.getName(), 20, new ListOutcome(reason -> why[0] = reason, answer -> {
+        MutableLiveData<List<Child>> fresh = artistRepository.getTopSongs(artistId, artist.getName(), ArtistExtrasStore.MOST_TOP_SONGS, new ListOutcome(reason -> why[0] = reason, answer -> {
             store.deliverIfCurrent(serverId, count, () -> { if (topSongs == target && sequence == songsSequence) failed.setValue(answer != ListAnswer.LIST); });
             if (songsChangeQueue.finished(songsChangeQueueToken) && artist != null) reloadTopSongs(artist.getId());
             if (pullEnded != null) pullEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));

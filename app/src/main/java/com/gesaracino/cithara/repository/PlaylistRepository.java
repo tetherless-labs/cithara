@@ -628,7 +628,8 @@ public class PlaylistRepository {
         if (!isAccepted(response) || response.raw().networkResponse() == null) return false;
         com.gesaracino.cithara.subsonic.models.PlaylistWithSongs playlist = response.body().getSubsonicResponse().getPlaylist();
         if (playlist == null || !Objects.equals(id, playlist.getId())
-                || playlist.getSongCount() < 0 || playlist.getDuration() < 0) return false;
+                || playlist.getSongCount() < 0 || playlist.getDuration() < 0
+                || playlist.leavesEmptinessUnsaid()) return false;
         List<Child> entries = playlist.getEntries();
         if (entries == null) return playlist.getSongCount() == 0;
         return entries.size() == playlist.getSongCount()

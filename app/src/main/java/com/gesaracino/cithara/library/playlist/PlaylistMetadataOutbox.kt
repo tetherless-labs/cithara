@@ -941,7 +941,8 @@ class PlaylistMetadataOutbox(
                 if (readOutcome !is ApiOutcome.Ok) return@async OutboxWriteClient.classifyPreRead(row.revision, readOutcome)
                 val fresh = response.body()?.subsonicResponse?.playlist ?: return@async WriteResult.Retryable(row.revision, "READ_FAILED")
                 val current = fresh.entries.orEmpty()
-                if (fresh.id != intent.playlistId || fresh.songCount != current.size || current.any { it.id.isBlank() }) {
+                if (fresh.id != intent.playlistId || fresh.songCount != current.size || current.any { it.id.isBlank() } ||
+                    fresh.leavesEmptinessUnsaid()) {
                     return@async WriteResult.Uncertain(row.revision, "INCOMPLETE_BASE")
                 }
                 var effective = intent
@@ -1108,7 +1109,8 @@ class PlaylistMetadataOutbox(
             val fresh = response.body()?.subsonicResponse?.playlist ?: return@resolution false
             if (fresh.id != id) return@resolution false
             val remoteTracks = fresh.entries.orEmpty()
-            val complete = fresh.songCount == remoteTracks.size && remoteTracks.none { it.id.isBlank() }
+            val complete = fresh.songCount == remoteTracks.size && remoteTracks.none { it.id.isBlank() } &&
+                !fresh.leavesEmptinessUnsaid()
             if (!complete) return@resolution false
             var changed = false
             playlistLock(server, id).withLock { changes.commitIfCurrentSuspending(server, epoch) {

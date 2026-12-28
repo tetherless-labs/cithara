@@ -32,6 +32,9 @@ import kotlinx.coroutines.withContext
  * the generation sweep, the orphan sweep and the `markSuccess` bookkeeping share **one**
  * transaction. A failed request writes nothing and deletes nothing (AC-5, AC-6).
  *
+ * An index that is not [com.gesaracino.cithara.library.remote.ArtistIndex.whole] sweeps nothing: its artists
+ * are added and updated. Its success is recorded as usual.
+ *
  * The server check runs right before the transaction, never inside it (Room forbids blocking DAO
  * calls such as `ServerDao.getById` inside a suspending transaction). A server deleted after the
  * check is harmless: the purge cancels and joins this job before it deletes.
@@ -140,8 +143,10 @@ class ArtistIndexSynchronizer(
         if (!serverExists(serverId)) return skipped("server-gone")
         tx.run {
             artistDao.upsertPageKeepingStars(serverId, artists, entries)
-            artistDao.deleteEntriesOlderThan(serverId, listKey, generation)
-            artistDao.deleteOrphanArtists(serverId)
+            if (index.whole) {
+                artistDao.deleteEntriesOlderThan(serverId, listKey, generation)
+                artistDao.deleteOrphanArtists(serverId)
+            }
             stateStore.markSuccess(key, fullPass = true, changeToken = token)
         }
         Log.d(TAG, "artist index synced: artists=${artists.size} ms=${clock() - startedAt}")

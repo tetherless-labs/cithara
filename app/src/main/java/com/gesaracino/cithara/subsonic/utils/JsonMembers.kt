@@ -3,9 +3,11 @@ package com.gesaracino.cithara.subsonic.utils
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.ArtistID3
 import com.gesaracino.cithara.subsonic.models.Child
+import com.gesaracino.cithara.subsonic.models.PlaylistWithSongs
 import com.gesaracino.cithara.subsonic.models.Starred2
 import com.google.gson.Gson
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.TypeAdapter
 import com.google.gson.TypeAdapterFactory
 import com.google.gson.reflect.TypeToken
@@ -38,8 +40,9 @@ interface JsonMembersAware {
  * The record is taken from a [JsonElement] tree of the object, which costs several times the memory
  * of the parsed objects while it lives. That is accepted where the object is small: album lists come
  * in pages of 500 at most, and the entries of the other lists and the single objects are small.
- * [Starred2] is one answer without pages that holds every starred song, so it is read member by
- * member instead ([Starred2Adapter]).
+ * [Starred2] and [PlaylistWithSongs] are answers without pages that hold every starred song and every
+ * song of a playlist, so their lists are read member by member instead ([Starred2Adapter],
+ * [PlaylistAdapter]).
  */
 class JsonMembersAdapterFactory : TypeAdapterFactory {
     override fun <T : Any?> create(gson: Gson, type: TypeToken<T>): TypeAdapter<T>? {
@@ -50,6 +53,9 @@ class JsonMembersAdapterFactory : TypeAdapterFactory {
             return Starred2Adapter(gson, delegate as TypeAdapter<Starred2?>) as TypeAdapter<T>
         }
         val elements = gson.getAdapter(JsonElement::class.java)
+        if (type.rawType == PlaylistWithSongs::class.java) {
+            return PlaylistAdapter(gson, delegate as TypeAdapter<PlaylistWithSongs?>, elements) as TypeAdapter<T>
+        }
         return object : TypeAdapter<T>() {
             override fun write(out: JsonWriter, value: T) = delegate.write(out, value)
 
@@ -96,6 +102,41 @@ private class Starred2Adapter(gson: Gson, private val delegate: TypeAdapter<Star
             }
         }
         reader.endObject()
+        value.jsonMembers = JsonMembers(present, nulls)
+        return value
+    }
+}
+
+/**
+ * Reads a [PlaylistWithSongs] with a tree of its own members only, not of its songs. Anything but an
+ * object is left to [delegate].
+ */
+private class PlaylistAdapter(
+    gson: Gson,
+    private val delegate: TypeAdapter<PlaylistWithSongs?>,
+    private val elements: TypeAdapter<JsonElement>,
+) : TypeAdapter<PlaylistWithSongs?>() {
+    private val songs = gson.listAdapter<Child>(Child::class.java)
+
+    override fun write(out: JsonWriter, value: PlaylistWithSongs?) = delegate.write(out, value)
+
+    override fun read(reader: JsonReader): PlaylistWithSongs? {
+        if (reader.peek() != JsonToken.BEGIN_OBJECT) return delegate.read(reader)
+        val rest = JsonObject()
+        var entries: List<Child>? = null
+        val present = HashSet<String>()
+        val nulls = HashSet<String>()
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val name = reader.nextName()
+            present += name
+            // A member sent twice counts as it was sent last.
+            if (reader.peek() == JsonToken.NULL) nulls += name else nulls -= name
+            if (name == "entry") entries = songs.read(reader) else rest.add(name, elements.read(reader))
+        }
+        reader.endObject()
+        val value = delegate.fromJsonTree(rest) ?: return null
+        value.entries = entries
         value.jsonMembers = JsonMembers(present, nulls)
         return value
     }

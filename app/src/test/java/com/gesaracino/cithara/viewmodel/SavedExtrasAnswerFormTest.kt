@@ -142,7 +142,10 @@ class SavedExtrasAnswerFormTest(private val extra: Extra, private val form: Form
             Form.EMPTY_CONTAINER, Form.EMPTY_LIST -> nothing()
             else -> saved
         }
-        assertEquals("$extra $form: the saved copy", expected, savedCopy())
+        // A list with a song without an id is not whole: the page shows it, and the saved copy keeps the saved
+        // songs it does not name.
+        val expectedCopy = if (form == Form.SOME_ITEMS_WITHOUT_ID) "n1,s1,s2" else expected
+        assertEquals("$extra $form: the saved copy", expectedCopy, savedCopy())
         assertEquals("$extra $form: one outcome", listOf(!replaces), visit.outcomes)
         assertEquals("$extra $form: on the page", expected, visit.shown)
         assertEquals("$extra $form: requests", listOf(extra.operation), server.operations)

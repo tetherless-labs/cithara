@@ -2,6 +2,8 @@ package com.gesaracino.cithara.subsonic.models
 
 import android.os.Parcelable
 import androidx.annotation.Keep
+import com.gesaracino.cithara.subsonic.utils.JsonMembers
+import com.gesaracino.cithara.subsonic.utils.JsonMembersAware
 import com.google.gson.annotations.SerializedName
 import kotlinx.parcelize.Parcelize
 
@@ -10,7 +12,16 @@ import kotlinx.parcelize.Parcelize
 class PlaylistWithSongs(
     @SerializedName("entry")
     var entries: List<Child>? = null,
-) : Playlist(""), Parcelable {
+) : Playlist(""), Parcelable, JsonMembersAware {
+    @Transient
+    override var jsonMembers: JsonMembers? = null
+
+    /**
+     * True for an answer without tracks that does not say there are none: its song count was left
+     * out or sent as `null`, and reads as 0 all the same. Nothing saved may be replaced by it.
+     */
+    fun leavesEmptinessUnsaid(): Boolean = entries.isNullOrEmpty() &&
+        jsonMembers?.let { !it.wasSent("songCount") || it.wasSentAsNull("songCount") } == true
 
     // Do NOT redeclare `id` here. Overriding the base property creates a second `id`
     // backing field, and Gson then sees two JSON fields named "id" (this class's and

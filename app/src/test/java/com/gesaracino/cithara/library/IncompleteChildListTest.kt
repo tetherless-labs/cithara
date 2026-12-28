@@ -182,10 +182,10 @@ class IncompleteTrackListTest(private val answer: ChildAnswer) : SavedListTest()
                 taken("12 of 12", "12", ChildAnswer.ITEMS, 12),
                 kept("no song has an id", "2", """[{"title":"no id"},{"title":"none either"}]"""),
                 kept("no song has an id that is not blank", "2", """[{"id":"","title":"empty"},{"id":" ","title":"blank"}]"""),
-                // A song with a blank id beside one with an id is saved as it is, as before.
+                // A song with a blank id beside one with an id: merged, and nothing is removed.
                 ChildAnswer(
                     "one song of two has an id", SavedChildren.TWELVE, "2", """[{"id":"t01","title":"Track 1"},{"id":"","title":"blank"}]""",
-                    children = 2, accepted = true, savedIds = listOf("", "t01"),
+                    children = 2, accepted = true, savedIds = (1..12).map { "t%02d".format(it) },
                 ),
             )
             ).map { arrayOf<Any>(it) }
@@ -249,7 +249,7 @@ class IncompleteArtistAlbumListTest(private val answer: ChildAnswer) : ArtistAlb
         assertEquals("$answer: requests", listOf("getArtist"), server.operations)
         if (answer.accepted) {
             assertEquals("$answer", SyncOutcome.Success, outcome)
-            assertEquals("$answer", (1..answer.children).map { "a%02d".format(it) }, savedAlbums())
+            assertEquals("$answer", answer.savedIds ?: (1..answer.children).map { "a%02d".format(it) }, savedAlbums())
             assertEquals("$answer: success", clock, successOf().lastSuccessAt)
             assertNull("$answer: no error", successOf().lastError)
         } else {
@@ -270,7 +270,11 @@ class IncompleteArtistAlbumListTest(private val answer: ChildAnswer) : ArtistAlb
                 taken("1 of 3", "3", ChildAnswer.ITEMS, 1),
                 taken("3 with count 2", "2", ChildAnswer.ITEMS, 3),
                 kept("no album has an id", "2", """[{"name":"no id"},{"id":" ","name":"blank"}]"""),
-                taken("one album of two has an id", "2", """[{"id":"a01","name":"Album 1","artistId":"ar"},{"name":"no id"}]""", 1),
+                // Not whole: the two albums it does not name stay.
+                ChildAnswer(
+                    "one album of two has an id", SavedChildren.TWELVE, "2", """[{"id":"a01","name":"Album 1","artistId":"ar"},{"name":"no id"}]""",
+                    children = 1, accepted = true, savedIds = listOf("a01", "a02", "a03"),
+                ),
             )
             ).map { arrayOf<Any>(it) }
     }

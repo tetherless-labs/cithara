@@ -486,10 +486,14 @@ class ArtistLibraryRepository(
                 val now = clock()
                 val listKey = albumsListKey(artistId)
                 val artistEntity = artist.toEntity(serverId, now)
-                val albums = artist.albums.orEmpty().filter { it.id != null }
+                // With an album without an id the list is not whole: the saved albums it does not name stay, after it.
+                val whole = LibraryRemoteDataSource.allHaveAnId(artist.albums) { it.id }
+                val albums = artist.albums.orEmpty().filter { !it.id.isNullOrBlank() }
                 val albumEntities = albums.map { it.toEntity(serverId, now) }
-                val entries = albums.mapIndexed { index, album ->
-                    LibraryAlbumListEntryEntity(serverId, listKey, album.id!!, index, 0L)
+                val named = albums.map { it.id!! }
+                val kept = if (whole) emptyList() else albumDao.observeList(serverId, listKey).first().map { it.id } - named.toSet()
+                val entries = (named + kept).mapIndexed { index, id ->
+                    LibraryAlbumListEntryEntity(serverId, listKey, id, index, 0L)
                 }
                 // The existence check cannot run inside the transaction: Room rejects blocking DAO
                 // calls (ServerDao is a Java DAO) there. A server deleted after this check is

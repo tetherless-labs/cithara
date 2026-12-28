@@ -9,6 +9,7 @@ import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.LibraryFeatureFlags
 import com.gesaracino.cithara.library.album.LibraryJson
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.subsonic.models.ArtistInfo2
 import com.gesaracino.cithara.subsonic.models.Child
@@ -87,11 +88,12 @@ class ArtistExtrasStore(
         }
     }
 
-    /** Saves the top songs answer of [artistId] (empty or not), leaving the saved info alone. */
+    /**
+     * Saves the top songs answer of [artistId] (empty or not), leaving the saved info alone. An answer with a
+     * song without an id removes no saved song (see [storeTopSongs]).
+     */
     suspend fun saveTopSongs(serverId: String, artistId: String, songs: List<Child>) {
-        io.write("top songs") {
-            dao.saveTopSongs(serverId, artistId, LibraryJson.gson.toJson(songs, TOP_SONGS_TYPE), clock())
-        }
+        io.write("top songs") { storeTopSongs(serverId, artistId, songs) }
     }
 
     // ---------------------------------------------------------------------------------------
@@ -126,10 +128,27 @@ class ArtistExtrasStore(
     fun saveTopSongsAsync(serverId: String, artistId: String, songs: List<Child>) = saveTopSongsAsync(serverId, artistId, songs, changeCount(serverId))
 
     fun saveTopSongsAsync(serverId: String, artistId: String, songs: List<Child>, count: Long) {
-        io.saveInOrder(serverId, count) { dao.saveTopSongs(serverId, artistId, LibraryJson.gson.toJson(songs, TOP_SONGS_TYPE), clock()) }
+        io.saveInOrder(serverId, count) { storeTopSongs(serverId, artistId, songs) }
     }
 
     // ---------------------------------------------------------------------------------------
+
+    /**
+     * A list with a song without an id is not whole: the songs it names are saved first, then the saved ones it
+     * does not name, up to [MOST_TOP_SONGS].
+     */
+    private suspend fun storeTopSongs(serverId: String, artistId: String, songs: List<Child>) {
+        var saving = songs
+        if (!LibraryRemoteDataSource.allHaveAnId(songs) { it.id as String? }) {
+            val saved = dao.get(serverId, artistId)?.topSongsJson
+                ?.let { LibraryJson.gson.fromJson<List<Child?>?>(it, TOP_SONGS_TYPE) }?.filterNotNull().orEmpty()
+            val named = songs.filter { !(it.id as String?).isNullOrBlank() }
+            val ids = named.mapTo(HashSet()) { it.id }
+            saving = (named + saved.filter { !(it.id as String?).isNullOrBlank() && it.id !in ids })
+                .take(MOST_TOP_SONGS)
+        }
+        dao.saveTopSongs(serverId, artistId, LibraryJson.gson.toJson(saving, TOP_SONGS_TYPE), clock())
+    }
 
     /** A copy with only what the page uses: no image URLs, which could carry the session's credentials. */
     private fun ArtistInfo2.forStorage(): ArtistInfo2 {
@@ -153,8 +172,11 @@ class ArtistExtrasStore(
     /** Gson skips the constructors of what it reads, so a list or an element can be missing: a list with no holes. */
     private fun ArtistInfo2.readable(): ArtistInfo2 = apply { similarArtists = similarArtists?.filterNotNull().orEmpty() }
 
-    private companion object {
-        const val TAG = "ArtistExtrasStore"
-        val TOP_SONGS_TYPE = object : TypeToken<List<Child?>>() {}.type
+    companion object {
+        /** The top songs the artist page asks for, and so the most a saved list holds. */
+        const val MOST_TOP_SONGS = 20
+
+        private const val TAG = "ArtistExtrasStore"
+        private val TOP_SONGS_TYPE = object : TypeToken<List<Child?>>() {}.type
     }
 }

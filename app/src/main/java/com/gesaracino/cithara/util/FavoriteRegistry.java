@@ -54,22 +54,36 @@ public final class FavoriteRegistry {
         return new Snapshot(generation, accepted);
     }
 
-    /** Apply a complete fresh starred answer without displacing taps made during the request. */
+    /**
+     * Apply a fresh starred answer without displacing taps made during the request. A null set is a list that
+     * was not whole: the hearts of its kind stay as they are.
+     */
     public static synchronized void reconcile(Snapshot snapshot, Set<String> songs, Set<String> albums,
                                               Set<String> artists) {
         if (snapshot.generation != generation) return;
         Set<String> fresh = new HashSet<>();
-        for (String id : songs) fresh.add(key(Kind.SONG, id));
-        for (String id : albums) fresh.add(key(Kind.ALBUM, id));
-        for (String id : artists) fresh.add(key(Kind.ARTIST, id));
-        staleValues.replaceAll((key, value) -> fresh.contains(key));
+        Set<String> followed = new HashSet<>();
+        addKind(Kind.SONG, songs, fresh, followed);
+        addKind(Kind.ALBUM, albums, fresh, followed);
+        addKind(Kind.ARTIST, artists, fresh, followed);
+        staleValues.replaceAll((key, value) -> followed.contains(kindOf(key)) ? fresh.contains(key) : value);
         snapshot.records.forEach((key, record) -> {
-            if (record.accepted && records.get(key) == record) {
+            if (followed.contains(kindOf(key)) && record.accepted && records.get(key) == record) {
                 records.remove(key);
                 staleValues.put(key, fresh.contains(key));
             }
         });
         changed();
+    }
+
+    private static void addKind(Kind kind, Set<String> ids, Set<String> fresh, Set<String> followed) {
+        if (ids == null) return;
+        followed.add(kind.name());
+        for (String id : ids) fresh.add(key(kind, id));
+    }
+
+    private static String kindOf(String key) {
+        return key.substring(0, key.indexOf(':'));
     }
 
     /** Use when the caller has a saved Room row. Only an unacknowledged tap overlays it. */

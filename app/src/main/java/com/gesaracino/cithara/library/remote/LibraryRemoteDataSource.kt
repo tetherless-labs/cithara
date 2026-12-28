@@ -31,7 +31,13 @@ import retrofit2.awaitResponse
  * error 70, and the app concluded it from the album list (see
  * [LibraryRemoteDataSource.getArtistIndex]).
  */
-data class ArtistIndex(val artists: List<ArtistID3>, val lastModified: Long?, val emptinessInferred: Boolean = false)
+data class ArtistIndex(
+    val artists: List<ArtistID3>,
+    val lastModified: Long?,
+    val emptinessInferred: Boolean = false,
+    /** False when the answer also had artists without an id: one missing from [artists] can still be on the server. */
+    val whole: Boolean = true,
+)
 
 /**
  * The bookmarks of `getBookmarks` that name an item. [whole] is false when the answer also had entries that name
@@ -130,9 +136,10 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
 
     /**
      * `getArtists`, flattened in server order: absent `artist` lists and artists without an id are
-     * skipped. A response without the `artists` wrapper, with `index` or the `artist` list of a
-     * group sent as `null`, or with artists of which none has an id is [RemoteError.Malformed]; a
-     * wrapper without `index` is an empty index.
+     * skipped, and with the latter the index is not [ArtistIndex.whole]. A response without the `artists`
+     * wrapper, with `index` or the `artist` list of a group sent as `null`, or with groups of which none
+     * has an artist with an id is [RemoteError.Malformed]; a wrapper without `index`, or with an empty
+     * one, is an empty index.
      *
      * Subsonic error 70 alone proves nothing: Navidrome answers it for a library with no artists,
      * and also for a music folder that does not exist or that the user may not see. It is read as
@@ -148,13 +155,13 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
             val artists = response.artists
             val indices = artists?.indices.orEmpty()
             val listed = indices.flatMap { it.artists.orEmpty() }
-            val flat = listed.filter { it.id != null }
+            val flat = listed.filter { !it.id.isNullOrBlank() }
             if (artists == null || artists.sentAsNull("index") || indices.any { it.sentAsNull("artist") } ||
-                (listed.isNotEmpty() && flat.isEmpty())
+                (indices.isNotEmpty() && flat.isEmpty())
             ) {
                 RemoteResult.Failure(RemoteError.Malformed)
             } else {
-                RemoteResult.Success(ArtistIndex(flat, artists.lastModified))
+                RemoteResult.Success(ArtistIndex(flat, artists.lastModified, whole = flat.size == listed.size))
             }
         }
         val notFound = result is RemoteResult.Failure && result.error == RemoteError.Subsonic(NOT_FOUND)
@@ -371,5 +378,12 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
         @JvmStatic
         fun <T : Any> noneHasAnId(items: List<T?>?, id: (T) -> String?): Boolean =
             !items.isNullOrEmpty() && items.all { it == null || id(it).isNullOrBlank() }
+
+        /**
+         * True when every item has an id. Only such a list shows what the server no longer has: one that is
+         * not whole updates and adds the items it names, and removes nothing.
+         */
+        fun <T : Any> allHaveAnId(items: List<T?>?, id: (T) -> String?): Boolean =
+            items.orEmpty().all { it != null && !id(it).isNullOrBlank() }
     }
 }

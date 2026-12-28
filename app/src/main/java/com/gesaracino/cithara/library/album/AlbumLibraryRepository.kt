@@ -540,7 +540,10 @@ class AlbumLibraryRepository(
                 album.id = albumId // the requested id is the cache key, whatever the server echoes
                 val now = clock()
                 val albumEntity = album.toEntity(serverId, now)
-                val songEntities = album.songs.orEmpty().map { it.toSongEntity(serverId, albumId, now) }
+                // A list with a song without an id is not whole: its songs are merged into the saved ones.
+                val whole = LibraryRemoteDataSource.allHaveAnId(album.songs) { it.id as String? }
+                val songs = album.songs.orEmpty().filter { !(it.id as String?).isNullOrBlank() }
+                val songEntities = songs.map { it.toSongEntity(serverId, albumId, now) }
                 // The existence check cannot run inside the transaction: Room rejects blocking DAO
                 // calls (ServerDao is a Java DAO) there. A server deleted after this check is
                 // harmless: the purge cancels and joins this job before it deletes.
@@ -549,7 +552,7 @@ class AlbumLibraryRepository(
                 // deletion, so a saved complete list that would lose a track stays as it is.
                 // Tracks are counted by id: a track listed twice is one track.
                 val trackIds = songEntities.mapTo(HashSet()) { it.id }
-                if (state?.lastSuccessAt != null && trackIds.size < (album.songCount ?: 0) &&
+                if (whole && state?.lastSuccessAt != null && trackIds.size < (album.songCount ?: 0) &&
                     !trackIds.containsAll(songDao.getAlbumTrackIds(serverId, albumId))
                 ) {
                     stateStore.markFailure(key, RemoteError.Malformed)
@@ -559,10 +562,10 @@ class AlbumLibraryRepository(
                 val committed = tx.run {
                     if (FavoriteMutationVersion.current(serverId) != favoriteVersion) return@run false
                     albumDao.upsertAlbums(listOf(albumEntity))
-                    songDao.replaceAlbumTracks(serverId, albumId, songEntities)
+                    if (whole) songDao.replaceAlbumTracks(serverId, albumId, songEntities) else songDao.upsertSongs(songEntities)
                     // ratingVersion precedes the request, so a rating confirmed meanwhile keeps its value.
                     userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, listOf(albumId to album.userRating), ratingVersion)
-                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.SONG.name, album.songs.orEmpty().map { it.id to it.userRating }, ratingVersion)
+                    userItemStateDao?.recordServerRatings(serverId, RatingItemType.SONG.name, songs.map { it.id to it.userRating }, ratingVersion)
                     favoriteDao?.getPendingForServer(serverId)?.groupBy { it.itemKey() }?.values?.forEach { rows ->
                         val row = rows.maxBy { it.timestamp }
                         val value = if (row.toStar) row.timestamp else null

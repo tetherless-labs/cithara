@@ -174,9 +174,10 @@ class CataloguePageRuleTest : SavedListTest() {
         assertSucceeded(sync(pageSize = 3))
 
         assertEquals(listOf(0, 3, 4), offsets())
-        assertEquals(listOf("a", "b", "c"), saved())
+        // Not whole: the album it does not name stays at its old place.
+        assertEquals(listOf("a", "b", "c", "x"), saved().sorted())
         assertEquals(
-            listOf("0", "2", "3"),
+            listOf("0", "2", "3", "3"),
             column("SELECT position FROM library_album_list_entry WHERE server_id = ? AND list_key = ? ORDER BY position", SERVER, listKey),
         )
         assertOthersUntouched(before)

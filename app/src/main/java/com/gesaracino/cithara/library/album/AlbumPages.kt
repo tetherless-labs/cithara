@@ -29,7 +29,7 @@ internal class AlbumPages {
      * order; or null when there is none.
      */
     fun accept(page: List<AlbumID3>): List<AlbumID3>? {
-        val albums = page.filter { it.id != null }.distinctBy { it.id }
+        val albums = page.filter { !it.id.isNullOrBlank() }.distinctBy { it.id }
         val new = albums.filter { seen.add(it.id!!) }
         if (new.isEmpty()) return null
         if (new.size < albums.size) overlapped = true

@@ -26,6 +26,7 @@ import com.gesaracino.cithara.library.sync.SyncStateStore
 import com.gesaracino.cithara.library.sync.TransactionRunner
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.util.Preferences
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Date
@@ -44,6 +45,8 @@ import java.util.Date
  * - One request per sync. The albums, the new list entries, the removal of the entries of older
  *   generations and the `markSuccess` bookkeeping are written in **one** transaction, so a reader
  *   sees the old snapshot or the new one, never a mix.
+ * - An answer with an album without an id removes nothing: the albums it names come first, then the
+ *   saved ones it does not name, up to [LIST_SIZE] entries.
  * - A failed request records the failure and keeps every row (the last snapshot stays visible).
  * - Albums are never swept here. The catalogue sync owns the orphan sweep, and it keeps every
  *   album that any list entry references (see `LibraryAlbumDao.deleteOrphanAlbums`).
@@ -108,7 +111,8 @@ class AlbumListSynchronizer(
         val remote = remoteFactory.forServer(serverId) ?: return skipped("no-server")
         val generation = stateStore.beginAttempt(key)
 
-        val page = when (val result = fetchList(remote, type, year, folderId)) {
+        var whole = true
+        val page = when (val result = fetchList(remote, type, year, folderId) { whole = it }) {
             is RemoteResult.Failure -> return fail(key, result.error, result.noAnswer)
             is RemoteResult.Success -> result.value
         }
@@ -118,16 +122,23 @@ class AlbumListSynchronizer(
         val entries = ArrayList<LibraryAlbumListEntryEntity>(page.size)
         val seen = HashSet<String>()
         for (album in page) {
-            val id = album.id ?: continue
+            val id = album.id?.takeUnless { it.isBlank() } ?: continue
             if (!seen.add(id)) continue // the entry key is (server, list, album): keep the first position
             albums += album.toEntity(serverId, now)
             entries += LibraryAlbumListEntryEntity(serverId, key.scope, id, entries.size, generation)
         }
 
+        if (!whole) {
+            val saved = albumDao.observeList(serverId, key.scope).first().map { it.id }
+            saved.filterNot(seen::contains).take((LIST_SIZE - entries.size).coerceAtLeast(0)).forEach { id ->
+                entries += LibraryAlbumListEntryEntity(serverId, key.scope, id, entries.size, generation)
+            }
+        }
+
         if (!serverExists(serverId)) return skipped("server-gone")
         tx.run {
             albumDao.upsertPageKeepingStars(serverId, albums, entries)
-            userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
+            userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.takeUnless { it.isBlank() }?.let { it to a.userRating } }, ratingVersion)
             albumDao.deleteEntriesOlderThan(serverId, key.scope, generation)
             stateStore.markSuccess(key, fullPass = true, changeToken = null)
         }
@@ -175,17 +186,32 @@ class AlbumListSynchronizer(
 
         /**
          * Asks the server for the list [type] (for [NEW_RELEASES] this year's albums, [year], sorted
-         * and cut by [newestOfYear]) of the music folder [folderId]. Nothing is saved here.
+         * and cut by [newestOfYear]) of the music folder [folderId]. Nothing is saved here. [onAnswer] hears
+         * whether every album the server listed had an id.
          */
-        suspend fun fetchList(remote: LibraryRemoteDataSource, type: String, year: Int?, folderId: String?): RemoteResult<List<AlbumID3>> {
-            if (type != NEW_RELEASES) return remote.getAlbumListPage(type, LIST_SIZE, 0, folderId)
+        suspend fun fetchList(
+            remote: LibraryRemoteDataSource,
+            type: String,
+            year: Int?,
+            folderId: String?,
+            onAnswer: (whole: Boolean) -> Unit = {},
+        ): RemoteResult<List<AlbumID3>> {
+            if (type != NEW_RELEASES) {
+                return remote.getAlbumListPage(type, LIST_SIZE, 0, folderId)
+                    .also { if (it is RemoteResult.Success) onAnswer(allHaveAnId(it.value)) }
+            }
 
             val thisYear = requireNotNull(year) { "the new releases need a year" }
             return when (val result = remote.getAlbumListByYear(thisYear, thisYear, YEAR_REQUEST_SIZE, folderId)) {
-                is RemoteResult.Success -> RemoteResult.Success(newestOfYear(result.value))
+                is RemoteResult.Success -> {
+                    onAnswer(allHaveAnId(result.value))
+                    RemoteResult.Success(newestOfYear(result.value))
+                }
                 is RemoteResult.Failure -> result
             }
         }
+
+        private fun allHaveAnId(albums: List<AlbumID3>) = LibraryRemoteDataSource.allHaveAnId(albums) { it.id }
 
         /**
          * The new releases of a `byYear` answer: the albums with an id, once each, sorted by `created`
@@ -194,7 +220,7 @@ class AlbumListSynchronizer(
         fun newestOfYear(albums: List<AlbumID3>): List<AlbumID3> {
             val byCreated = nullsFirst(naturalOrder<Date>())
             return albums
-                .filter { it.id != null }
+                .filter { !it.id.isNullOrBlank() }
                 .distinctBy { it.id }
                 .sortedWith { a, b -> byCreated.compare(b.created, a.created) }
                 .take(LIST_SIZE)

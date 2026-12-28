@@ -11,6 +11,7 @@ import com.gesaracino.cithara.database.userstate.UserItemStateDao
 import com.gesaracino.cithara.library.rating.RatingItemType
 import com.gesaracino.cithara.database.library.entity.LibraryAlbumEntity
 import com.gesaracino.cithara.database.library.entity.LibraryAlbumListEntryEntity
+import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.LibraryRemoteProvider
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.remote.RemoteResult
@@ -49,6 +50,7 @@ import kotlinx.coroutines.withContext
  *   [AlbumPages]). An empty first page of a complete pass therefore sweeps the whole catalogue, as
  *   it does for a truly empty library. An answer without a usable list is not an empty page: the
  *   data source reports it as a failure, and nothing is swept.
+ * - After an album without an id, on any page, the pass sweeps nothing. Its success is recorded as usual.
  * - A page with nothing new fails the pass. Pages that overlap are written, but nothing is swept
  *   and no success is recorded.
  *
@@ -129,6 +131,7 @@ class AlbumCatalogueSynchronizer(
         // Step 6: page loop. Rows are only added and updated here.
         val generation = stateStore.beginAttempt(key)
         val pages = AlbumPages()
+        var whole = true
         var requests = 0
         while (true) {
             val offset = pages.offset
@@ -139,11 +142,12 @@ class AlbumCatalogueSynchronizer(
             requests++
             if (page.isEmpty()) break
             pages.accept(page) ?: return fail(key, RemoteError.Malformed) // no progress
+            if (!LibraryRemoteDataSource.allHaveAnId(page) { it.id }) whole = false
             val now = clock()
             val albums = ArrayList<LibraryAlbumEntity>(page.size)
             val entries = ArrayList<LibraryAlbumListEntryEntity>(page.size)
             page.forEachIndexed { index, album ->
-                val id = album.id ?: return@forEachIndexed
+                val id = album.id?.takeUnless { it.isBlank() } ?: return@forEachIndexed
                 albums += album.toEntity(serverId, now)
                 entries += LibraryAlbumListEntryEntity(serverId, listKey, id, offset + index, generation)
             }
@@ -154,7 +158,7 @@ class AlbumCatalogueSynchronizer(
             tx.run {
                 albumDao.upsertPageKeepingStars(serverId, albums, entries)
                 // ratingVersion precedes every request of the pass, so a rating confirmed meanwhile is kept.
-                userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.let { it to a.userRating } }, ratingVersion)
+                userItemStateDao?.recordServerRatings(serverId, RatingItemType.ALBUM.name, page.mapNotNull { a -> a.id?.takeUnless { it.isBlank() }?.let { it to a.userRating } }, ratingVersion)
             }
             currentCoroutineContext().ensureActive()
         }
@@ -176,8 +180,11 @@ class AlbumCatalogueSynchronizer(
         // Step 8: sweep and bookkeeping together.
         if (!serverExists(serverId)) return skipped("server-gone")
         tx.run {
-            albumDao.deleteEntriesOlderThan(serverId, listKey, generation)
-            albumDao.deleteOrphanAlbums(serverId)
+            // An album without an id may be a saved one: then nothing is removed.
+            if (whole) {
+                albumDao.deleteEntriesOlderThan(serverId, listKey, generation)
+                albumDao.deleteOrphanAlbums(serverId)
+            }
             stateStore.markSuccess(key, fullPass = true, changeToken = token)
         }
         Log.d(TAG, "catalogue synced: pages=$requests albums=${pages.offset} ms=${clock() - startedAt}")

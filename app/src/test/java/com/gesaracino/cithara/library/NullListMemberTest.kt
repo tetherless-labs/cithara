@@ -20,6 +20,7 @@ import okhttp3.ExperimentalOkHttpApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +57,7 @@ enum class SavedListKind(
 }
 
 /** An answer to the request of [kind] after it was filled, and whether it may change what is saved. */
-class LaterAnswer(val kind: SavedListKind, val name: String, val payload: String, val keeps: Boolean) {
+class LaterAnswer(val kind: SavedListKind, val name: String, val payload: String, val keeps: Boolean, val merged: Boolean = false) {
     override fun toString() = "$kind, $name"
 }
 
@@ -128,12 +129,20 @@ class NullListMemberTest(private val answer: LaterAnswer) : SavedListTest() {
             assertEquals("$answer: success", clock, savedState().lastSuccessAt)
             assertNull("$answer: no error", savedState().lastError)
         }
+        if (answer.merged) {
+            val starred = listOf("library_album", "library_artist", "library_song")
+                .flatMap { column("SELECT id FROM $it WHERE starred IS NOT NULL") }
+            assertTrue("$answer: $starred", starred.containsAll(listOf("al1", "ar1", "so1")))
+        }
         assertEquals("$answer: the waiting like", likes, rowsOf("favorite"))
     }
 
     companion object {
         private fun kept(kind: SavedListKind, name: String, payload: String) = LaterAnswer(kind, name, payload, keeps = true)
         private fun emptied(kind: SavedListKind, name: String, payload: String) = LaterAnswer(kind, name, payload, keeps = false)
+
+        private fun merged(kind: SavedListKind, name: String, payload: String) =
+            LaterAnswer(kind, name, payload, keeps = false, merged = true)
 
         /** A `starred2` answer with the items given for one list, and the saved item in each other one. */
         private fun starred(
@@ -154,9 +163,10 @@ class NullListMemberTest(private val answer: LaterAnswer) : SavedListTest() {
             kept(SavedListKind.STARRED, "no album has an id", starred(album = """{"name":"no id"},{"id":" ","name":"blank"}""")),
             kept(SavedListKind.STARRED, "no artist has an id", starred(artist = """{"name":"no id"},{"id":" ","name":"blank"}""")),
             kept(SavedListKind.STARRED, "no song has an id", starred(song = """{"title":"no id"},{"id":" ","title":"blank"}""")),
-            emptied(SavedListKind.STARRED, "one album of two has an id", starred(album = """{"id":"al2","name":"B","starred":"2026-01-02T00:00:00Z"},{"name":"no id"}""")),
-            emptied(SavedListKind.STARRED, "one artist of two has an id", starred(artist = """{"id":"ar2","name":"S","starred":"2026-01-02T00:00:00Z"},{"name":"no id"}""")),
-            emptied(SavedListKind.STARRED, "one song of two has an id", starred(song = """{"id":"so2","title":"T","starred":"2026-01-02T00:00:00Z"},{"title":"no id"}""")),
+            // Not whole: the saved item of that list stays.
+            merged(SavedListKind.STARRED, "one album of two has an id", starred(album = """{"id":"al2","name":"B","starred":"2026-01-02T00:00:00Z"},{"name":"no id"}""")),
+            merged(SavedListKind.STARRED, "one artist of two has an id", starred(artist = """{"id":"ar2","name":"S","starred":"2026-01-02T00:00:00Z"},{"name":"no id"}""")),
+            merged(SavedListKind.STARRED, "one song of two has an id", starred(song = """{"id":"so2","title":"T","starred":"2026-01-02T00:00:00Z"},{"title":"no id"}""")),
             kept(SavedListKind.GENRES, "genre null", ""","genres":{"genre":null}"""),
             emptied(SavedListKind.GENRES, "no list member", ""","genres":{}"""),
             kept(SavedListKind.PLAYLISTS, "playlist null", ""","playlists":{"playlist":null}"""),
@@ -167,6 +177,9 @@ class NullListMemberTest(private val answer: LaterAnswer) : SavedListTest() {
             kept(SavedListKind.ARTISTS, "artists of a group null", ""","artists":{"index":[{"name":"A","artist":[{"id":"a1","name":"Abba"}]},{"name":"B","artist":null}]}"""),
             kept(SavedListKind.ARTISTS, "artists without id", ""","artists":{"index":[{"name":"A","artist":[{"name":"no id"}]}]}"""),
             emptied(SavedListKind.ARTISTS, "no index", ""","artists":{}"""),
+            emptied(SavedListKind.ARTISTS, "an empty index", ""","artists":{"index":[]}"""),
+            kept(SavedListKind.ARTISTS, "only a group without its list", ""","artists":{"index":[{"name":"A"}]}"""),
+            kept(SavedListKind.ARTISTS, "only groups without artists", ""","artists":{"index":[{"name":"A","artist":[]},{"name":"B"}]}"""),
             emptied(SavedListKind.ARTISTS, "a group without its list", ""","artists":{"index":[{"name":"A","artist":[{"id":"a1","name":"Abba"}]},{"name":"B"}]}"""),
         ).map { arrayOf<Any>(it) }
     }

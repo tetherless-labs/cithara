@@ -71,6 +71,13 @@ fun WriteResult.forUnrepeatableWrite(): WriteResult =
 private val MAY_HAVE_BEEN_HANDLED = setOf("HTTP_303", "HTTP_502", "HTTP_503", "HTTP_504")
 
 /**
+ * Whether this answer to a write says that the server did not carry it out: a sign-in, a refusal, or a failure after
+ * which the request was not handled. False for a confirmed write and for one whose outcome is unknown.
+ */
+fun WriteResult.provesNotCarriedOut(): Boolean =
+    this !is WriteResult.Confirmed && forUnrepeatableWrite() !is WriteResult.Uncertain
+
+/**
  * A fresh write answer may identify the resource that the server created. [evidence] is what the same raw answer
  * (or failure) proves about the server, for the features that decide on it; null when nothing was asked or the
  * answer was not fresh. [result] is the same whether or not a feature reads it.

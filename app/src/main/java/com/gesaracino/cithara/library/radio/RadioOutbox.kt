@@ -12,6 +12,7 @@ import com.gesaracino.cithara.library.outbox.OutboxWriteClient
 import com.gesaracino.cithara.library.outbox.PreparedWriteAnswer
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.outbox.provesNotCarriedOut
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
@@ -39,6 +40,11 @@ private data class RadioIntent(
      * never proof that the server applied the change.
      */
     val dispatched: Boolean? = null,
+    /**
+     * True while every dispatch of an edit or deletion was answered as not carried out: the server does not hold the
+     * change, although [dispatched] says that a request left.
+     */
+    val notCarriedOut: Boolean? = null,
 )
 /**
  * Why a queued station change is not delivered, kept in the payload of its row (so it survives a restart) and shown by
@@ -87,6 +93,13 @@ object RadioDeliveryReason {
  * says nothing), or the dispatched station is recorded. Only the marker false is proof that nothing was sent.
  */
 private fun mayHaveBeenDispatched(value: RadioIntent) = value.sent != null || (value.action == "create" && value.dispatched != false)
+
+/**
+ * Whether the server may hold the effect of an edit or deletion: a request of it left, or may have (a row of an older
+ * version says nothing), and no answer says that it was not carried out. Such a change is never refused because of a
+ * read. A creation is not covered here: one that may have arrived is not sent again but looked for in the list.
+ */
+private fun mayHaveArrived(value: RadioIntent) = value.action != "create" && value.dispatched != false && value.notCarriedOut != true
 
 /**
  * The one rule of "Keep on this device", for the button and for [RadioOutbox.keepOnDevice]: a new station may be kept
@@ -187,7 +200,11 @@ class RadioOutbox(
                 }
                 val resolvedId = mapped ?: previous?.serverId ?: incoming.serverId
                 val value = when {
-                    previous?.action == CREATE && incoming.action == UPDATE -> previous.copy(name = incoming.name, stream = incoming.stream, homepage = incoming.homepage, reason = null)
+                    previous?.action == CREATE && incoming.action == UPDATE -> {
+                        val merged = previous.copy(name = incoming.name, stream = incoming.stream, homepage = incoming.homepage, reason = null)
+                        // An older row that is sent again anyway: the record of the earlier request must not hold the new one back.
+                        if (previous.dispatched == null && old?.state in SENT_AGAIN_STATES) merged.copy(sent = null, beforeIds = null) else merged
+                    }
                     previous?.action == CREATE && incoming.action == DELETE -> previous.copy(deleteAfterCreate = true, reason = null)
                     incoming.action == CREATE -> incoming
                     else -> {
@@ -195,9 +212,12 @@ class RadioOutbox(
                             ?.let { cache -> RadioStationValue(cache.id, cache.name.orEmpty(), cache.streamUrl.orEmpty(), cache.homePageUrl) }
                         // A request of the replaced change may have been sent, or may be sent now.
                         val dispatched = if (previous == null) false else if (old.state == OutboxProcessor.SENDING) true else previous.dispatched
+                        val notCarriedOut = previous?.notCarriedOut?.takeIf { old?.state != OutboxProcessor.SENDING }
                         if (incoming.action == DELETE && baseline != null) incoming.copy(key = key, serverId = resolvedId,
-                            name = baseline.name, stream = baseline.stream, homepage = baseline.homepage, baseline = baseline, dispatched = dispatched)
-                        else incoming.copy(key = key, serverId = resolvedId, baseline = baseline, dispatched = dispatched)
+                            name = baseline.name, stream = baseline.stream, homepage = baseline.homepage, baseline = baseline,
+                            dispatched = dispatched, notCarriedOut = notCarriedOut)
+                        else incoming.copy(key = key, serverId = resolvedId, baseline = baseline, dispatched = dispatched,
+                            notCarriedOut = notCarriedOut)
                     }
                 }
                 val uncertainCreate = previous?.action == CREATE && !unsent && old?.state in setOf(OutboxProcessor.SENDING, OutboxProcessor.UNCERTAIN)
@@ -211,12 +231,26 @@ class RadioOutbox(
         return saved
     }
 
-    override suspend fun send(entry: OutboxEntry): WriteResult = checkNotNull(deliver(entry, unconfirmed = false))
+    /**
+     * A new station that a version without the dispatch mark sent and left waiting for sign-in: that version also said
+     * "sign in" for an HTTP 403, so the server may hold the station. It recorded [RadioIntent.sent] only immediately
+     * before the request. Not a row that waited to be tried again (the request never left) or was refused.
+     */
+    private fun leftUnknownByAnOlderVersion(value: RadioIntent, state: String?) =
+        value.action == CREATE && value.dispatched == null && value.sent != null && state !in SENT_AGAIN_STATES
+
+    override suspend fun send(entry: OutboxEntry): WriteResult {
+        if (!leftUnknownByAnOlderVersion(parse(entry), entry.state)) return checkNotNull(deliver(entry, unconfirmed = false))
+        // Looked for in a fresh list like any unconfirmed creation, and not sent again.
+        reconcile(entry)
+        return WriteResult.Uncertain(entry.revision, "RADIO_CREATE_UNRESOLVED")
+    }
 
     /**
      * Null, only for an [unconfirmed] edit or deletion that may have been sent: the read gave no station list (it failed
      * or was refused), so nothing was learnt and the change stays unconfirmed. Such a row has no timed wake-up: it is
-     * read again at the next event.
+     * read again at the next event. A waiting one that may have arrived is not refused by a refused list, which says
+     * nothing about it: it becomes unconfirmed. A failed read leaves it waiting, to be tried again like any other.
      */
     private suspend fun deliver(entry: OutboxEntry, unconfirmed: Boolean): WriteResult? {
         var value = parse(entry)
@@ -235,9 +269,13 @@ class RadioOutbox(
         if (capabilities(entry.serverId).state(operation.path) == CapabilityState.NOT_SUPPORTED)
             return finish(entry, value, WriteResult.Refused(entry.revision, "NOT_SUPPORTED"), RadioDeliveryReason.NOT_SUPPORTED)
         val listed = read(entry.serverId)
-        // Only the marker false proves that nothing was sent; a sign-in answer is handled as on a first attempt.
-        if (unconfirmed && value.dispatched != false && listed !is RadioRead.Fresh && listed != RadioRead.Authentication)
-            return null
+        // A sign-in answer is handled as on a first attempt.
+        if (mayHaveArrived(value) && listed !is RadioRead.Fresh && listed != RadioRead.Authentication) {
+            if (unconfirmed) return null
+            // A refused list; a read that failed is handled below.
+            if (listed != RadioRead.Unavailable && listed != RadioRead.ServerProblem)
+                return WriteResult.Uncertain(entry.revision, "RADIO_UNCONFIRMED")
+        }
         val fresh = when (listed) {
             is RadioRead.Fresh -> listed.stations
             RadioRead.Authentication -> return finish(entry, value, WriteResult.AuthenticationRequired(entry.revision, "RADIO_AUTH"), null)
@@ -279,11 +317,14 @@ class RadioOutbox(
             if (current == null || value.baseline == null || !same(current, value.baseline))
                 return finish(entry, value, WriteResult.Refused(entry.revision, CONFLICT_CODE), null)
         }
-        // Marked before anything is sent, so that a later refused list does not claim that nothing was sent.
-        val prepared = value.copy(dispatched = true)
+        // Marked before anything is sent, so that a later read that is refused does not settle the change.
+        val arrivedBefore = mayHaveArrived(value)
+        val prepared = value.copy(dispatched = true, notCarriedOut = null)
         db.outboxDao().updatePayload(entry.serverId, entry.operationId, entry.revision, gson.toJson(prepared))
         val answer = perform(entry, operation, prepared)
-        return finish(entry, prepared, answer.result, writeReason(answer))
+        // Every such answer also has a reason, so [finish] saves this with it.
+        val answered = if (!arrivedBefore && answer.result.provesNotCarriedOut()) prepared.copy(notCarriedOut = true) else prepared
+        return finish(entry, answered, answer.result, writeReason(answer))
     }
 
     /**
@@ -547,6 +588,8 @@ class RadioOutbox(
         private const val UPDATE = "update"
         private const val DELETE = "delete"
         private const val CONFLICT = "conflict"
+        /** The states in which an older new station is sent again, although it was recorded as sent. */
+        private val SENT_AGAIN_STATES = setOf(OutboxProcessor.RETRY, OutboxProcessor.REFUSED)
         private val DISCARDABLE_STATES = setOf(CONFLICT, OutboxProcessor.REFUSED, OutboxProcessor.AUTH, OutboxProcessor.RETRY)
         private const val CONFLICT_CODE = "RADIO_CONFLICT"
         private const val LIST_NOT_AUTHORIZED = "RADIO_NOT_AUTHORIZED"

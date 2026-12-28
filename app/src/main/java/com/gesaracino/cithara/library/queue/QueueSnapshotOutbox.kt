@@ -13,6 +13,7 @@ import com.gesaracino.cithara.library.outbox.OutboxProcessor
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
 import com.gesaracino.cithara.library.outbox.WriteOperation
 import com.gesaracino.cithara.library.outbox.WriteResult
+import com.gesaracino.cithara.library.outbox.provesNotCarriedOut
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.google.gson.Gson
 import java.util.UUID
@@ -23,7 +24,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 @Keep
-private data class QueueIntent(val desired: QueueSnapshot, val approved: QueueSnapshot? = null, val conflict: QueueSnapshot? = null)
+private data class QueueIntent(
+    val desired: QueueSnapshot, val approved: QueueSnapshot? = null, val conflict: QueueSnapshot? = null,
+    /**
+     * Whether the server may hold the effect of a request of this change: false until one is about to be sent, and
+     * again when the answer says that it was not carried out. Null: a row of an older version, which says nothing.
+     */
+    val dispatched: Boolean? = null,
+)
 @Keep
 data class QueueConflict(val revision: String, val epoch: Long, val serverItems: Int, val deviceItems: Int)
 
@@ -81,7 +89,13 @@ class QueueSnapshotOutbox(
                 // overwrite. A snapshot that replaces one being sent keeps it, since that send may not be confirmed; if it
                 // is, [confirmedAfterReplacement] replaces it by the confirmed value.
                 val approved = if (old?.state == OutboxProcessor.SENDING) previous?.approved else null
-                val value = QueueIntent(snapshot, approved = approved, conflict = conflict)
+                // A request of the replaced change may have arrived, or may be sent now.
+                val dispatched = when {
+                    previous == null -> false
+                    old?.state == OutboxProcessor.SENDING -> true
+                    else -> previous.dispatched
+                }
+                val value = QueueIntent(snapshot, approved = approved, conflict = conflict, dispatched = dispatched)
                 val now = System.currentTimeMillis()
                 db.outboxDao().put(OutboxEntry(server, OPERATION, UUID.randomUUID().toString(), kind,
                     OPERATION, gson.toJson(value), now, now, 0, if (conflict != null) CONFLICT else OutboxProcessor.PENDING))
@@ -191,17 +205,24 @@ class QueueSnapshotOutbox(
 
     /**
      * Null, only for an [unconfirmed] save: the read gave no queue (it failed or was refused), so nothing was learnt
-     * and the save stays unconfirmed. Such a row has no timed wake-up: it is read again at the next event.
+     * and the save stays unconfirmed. Such a row has no timed wake-up: it is read again at the next event. A waiting
+     * save that may have arrived is not refused by a refused read, which says nothing about it: it becomes unconfirmed.
+     * A failed read leaves it waiting, to be tried again like any other.
      */
     private suspend fun inspectAndSend(entry: OutboxEntry, unconfirmed: Boolean): WriteResult? {
+        val value = intent(entry)
+        val mayHaveArrived = value.dispatched != false
         val current = when (val answer = read(entry.serverId)) {
             is QueueRead.Fresh -> answer.snapshot
             QueueRead.Authentication -> return WriteResult.AuthenticationRequired(entry.revision, "QUEUE_AUTH")
             // A failed or refused read says nothing about a save that may have arrived.
-            is QueueRead.Refused -> return if (unconfirmed) null else WriteResult.Refused(entry.revision, answer.code)
+            is QueueRead.Refused -> return when {
+                unconfirmed -> null
+                mayHaveArrived -> WriteResult.Uncertain(entry.revision, "QUEUE_UNCONFIRMED")
+                else -> WriteResult.Refused(entry.revision, answer.code)
+            }
             QueueRead.Unavailable -> return if (unconfirmed) null else WriteResult.Retryable(entry.revision, "QUEUE_READ_UNAVAILABLE")
         }
-        val value = intent(entry)
         if (current.sameContent(value.desired)) {
             verified[entry.revision] = current
             return WriteResult.Confirmed(entry.revision)
@@ -217,13 +238,18 @@ class QueueSnapshotOutbox(
         }
         val params = value.desired.ids.map { "id" to it } +
             listOfNotNull(value.desired.current?.let { "current" to it }, value.desired.position?.let { "position" to it.toString() })
+        // Marked before anything is sent, for exactly the claimed revision.
+        val sending = value.copy(dispatched = true)
+        db.outboxDao().updatePayload(entry.serverId, OPERATION, entry.revision, gson.toJson(sending))
         val outcome = write(entry.serverId, entry.revision, WriteOperation.SAVE_PLAY_QUEUE, params)
+        if (!mayHaveArrived && outcome.provesNotCarriedOut())
+            db.outboxDao().updatePayload(entry.serverId, OPERATION, entry.revision, gson.toJson(value))
         if (outcome !is WriteResult.Confirmed) return outcome
         return when (val after = read(entry.serverId)) {
             is QueueRead.Fresh -> if (after.snapshot.sameContent(value.desired)) {
                 verified[entry.revision] = after.snapshot
                 WriteResult.Confirmed(entry.revision)
-            } else conflict(entry, value, after.snapshot)
+            } else conflict(entry, sending, after.snapshot)
             else -> WriteResult.Uncertain(entry.revision, "QUEUE_CONFIRMATION_UNAVAILABLE")
         }
     }

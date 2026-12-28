@@ -246,7 +246,7 @@ class RadioRefusalTest {
         first.await()
         list = { page(403) }
         deliver(outbox)
-        assertEquals(OutboxProcessor.REFUSED, row(key).state)
+        assertEquals(OutboxProcessor.UNCERTAIN, row(key).state)
         assertNull(shown(outbox, key).pendingReason)
     }
 
@@ -258,7 +258,7 @@ class RadioRefusalTest {
         list = { page(403) }
         val outbox = outbox()
         deliver(outbox)
-        assertEquals(OutboxProcessor.REFUSED, row("r1").state)
+        assertEquals(OutboxProcessor.UNCERTAIN, row("r1").state)
         assertNull(shown(outbox, "r1").pendingReason)
     }
 

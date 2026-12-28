@@ -6,7 +6,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Added
 
-- Podcast episodes can be downloaded to the phone from the episode menu. Downloaded episodes are listed in Downloads under their channel and play offline.
+- Podcast episodes can be downloaded to the phone from the episode menu. Downloaded episodes are listed in Downloads under their channel and play offline. Lightweight Music Server (LMS) refuses these downloads; with Nextcloud Music the phone must reach the podcast's own site.
 - "Keep on this device" for a new radio station that the server did not take: the station is kept in your own stations on the phone and the waiting change is dropped.
 - A like or unlike that the server refuses for good (for example, your account is not allowed to) stays in "Changes waiting to sync" as "Not accepted", with Retry and Discard. The heart goes back to what the server has, and the app stops sending it by itself.
 - Podcast channels you add or remove show at once: a removed channel or episode disappears from the lists, and an added channel appears as "waiting to sync" until the server has it. They stay through refreshes and restarts.
@@ -61,7 +61,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - When two updates of your radio stations or of a playlist overlap, the older answer no longer replaces the newer list, on screen or in what is saved for offline use.
 - One unclear answer of the server no longer switches off podcasts, shares or the library scan. The app says "not supported" only when the server's version or documentation says so.
 - When the server sends no podcast or share list, the app says so and offers Retry, instead of showing an empty list.
-- More changes whose result is unknown now show as "Not confirmed" instead of "Not accepted". A change to the queue or to a radio station can still show as "Not accepted" when the server refuses the app's next check.
+- More changes whose result is unknown now show as "Not confirmed" instead of "Not accepted". This includes a change to the queue or to a radio station when the server then refuses the app's next check.
 - A "not found" answer alone no longer counts as proof that a share, podcast channel or episode was removed. The app then also looks at the server's current list.
 - Before the app repeats a share edit whose result is unknown, it compares the edit with the share on the server and leaves the decision to you if they don't fit. A first attempt is not compared, and a change made on another device just after the check can still be overwritten.
 - An individual song download that receives HTTP 403 without a specific Subsonic error code stays in the list as failed, and the app no longer asks you to sign in again.
@@ -81,6 +81,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - In Android Auto, tapping a song now uses the newest list that contains it.
 - A finished item no longer comes back in Continue listening after its bookmark is deleted, or when the app is closed right after you clear its resume position.
 - "Keep on this device" is no longer offered for a radio station that the server may already have created.
+- After an update from 4.33.0, a new radio station that was waiting for sign-in is no longer created again without asking: the app looks for it in the server's list. If it is not there, it stays as "Not confirmed" until you discard it.
 - The radio editor's Save and a rating are released when you switch server while they wait, instead of staying busy.
 - Loading the play queue right after switching server no longer loads the old server's queue.
 - Opening a playlist while changes to its tracks are waiting no longer briefly shows it empty.
@@ -91,6 +92,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - A rating changed on the phone is no longer overwritten by an older answer from the server.
 - A podcast channel is not added twice after a gateway timeout.
 - Saved albums, artists, radio stations and artist notes no longer disappear after an incomplete answer from the server.
+- A list from the server with some entries the app cannot identify no longer removes saved albums, artists, songs or likes from your library.
 - Large libraries are now complete when the server, or a proxy in front of it, returns fewer albums per page than asked.
 - Offline, the Radio tab keeps the newest saved stations instead of an older copy.
 - A waiting radio change is no longer marked done or in conflict because of an incomplete station list.
@@ -109,7 +111,7 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - On a server where another app saved a bookmark at the very start of a song or episode, Continue listening, resume positions and bookmark removals sync again. Such a bookmark is not shown as a place to resume.
 - Songs, downloads and covers play and load from a server whose address starts with "rest" (for example `rest.example.org`).
 - In the Libre version, a song that another app (a car or a voice assistant) adds to the queue without artist information no longer shows a technical address in place of the artist.
-- On LMS, a decade's song list shows only songs of those years, and the Android Auto genre shuffle plays only songs of that genre. LMS ignores those filters, so the app now applies them itself.
+- On LMS, a decade's song list shows only songs of those years, and the Android Auto genre shuffle plays only songs of that genre. LMS ignores those filters, so the app now applies them itself; a decade's list can therefore be shorter than the decade's songs, or empty.
 - After you play another song from an album, playlist, artist, search or song list page, only that song shows the pause icon; the song that played before no longer keeps it.
 - Up next no longer bounces up and down when you scroll a short queue quickly: a fast scroll that reaches the top or the end of the list stops there, and dragging the list down from the top still closes it.
 - In Android Auto, a mix whose request fails no longer stops what was playing.

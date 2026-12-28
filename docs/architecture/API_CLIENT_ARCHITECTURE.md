@@ -1,6 +1,6 @@
 # How the API client works
 
-Date: 2026-12-25. Code: `main` at 04c90cdd; support, answers, writes and the server profile as of the changes after 98cc6dcf.
+Date: 2026-12-25. Code: `main` at 04c90cdd; support, answers, writes and the server profile as of the changes after 98cc6dcf; playlist parsing and the podcast and decade limits as of the changes after c51c6f25.
 
 This document explains how Cithara talks to its music server. It describes the code as it is, not a plan: it holds no gap analysis and no target design. The one requirement it states, for a user's pull to refresh (section 6), is cross-referenced to the gaps of `OFFLINE_FIRST.md`. Every statement was checked against the source unless it is marked "library behaviour" (what Retrofit or OkHttp does by itself) or "inference".
 
@@ -216,7 +216,7 @@ The client certificate, when one is set, is applied to the same client (`ClientC
 
 ### The answer
 
-- **Parsing.** Gson, lenient, with three adapters: `EmptyDateTypeAdapter` (an empty or unreadable date is null; ISO-8601 with any number of fraction digits), `BookmarksDeserializer` and `JsonMembersAdapterFactory`. Gson reads `null` like a member left out, so the last one records on list containers, albums and artists which members were sent and which as `null`. Only code that replaces saved data reads it ([when an answer replaces saved data](OFFLINE_FIRST.md#when-an-answer-replaces-saved-data)).
+- **Parsing.** Gson, lenient, with three adapters: `EmptyDateTypeAdapter` (an empty or unreadable date is null; ISO-8601 with any number of fraction digits), `BookmarksDeserializer` and `JsonMembersAdapterFactory`. Gson reads `null` like a member left out, so the last one records on list containers, albums, artists and playlists which members were sent and which as `null`. Only code that replaces saved data reads it ([when an answer replaces saved data](OFFLINE_FIRST.md#when-an-answer-replaces-saved-data)).
 - **Envelope.** `ApiResponse.subsonicResponse` starts as a `failed` response, so an answer without the wrapper reads as failed, not as a crash.
 - **Thread.** `enqueue` callbacks arrive on the main thread (library behaviour: Retrofit on Android). The sync and the profile refresher use `awaitResponse()` from coroutines instead.
 - **Meaning.** Retrofit only separates "a response arrived" from "no response". What the response means is decided by the caller, with the helpers of section 7.
@@ -592,3 +592,5 @@ These are facts about the current code, not proposals.
     - While one answer for an address is still being read, another for the same address is not stored. The stored one can be the older (observed in a test).
     - An entry is kept under the address and user name, not under the saved server. Editing or deleting a server removes nothing: the entry stays until it is evicted or replaced, and the same address and user name read it again (observed in a test).
     - If the system or the user empties the cache folder while the app runs, requests still succeed (observed in a test). The open cache then works without its journal until the process ends or OkHttp writes the journal anew. What it stores in that time is found after the next start only if the journal is written anew before the process ends (the loss observed in a test, the rewrite read in the OkHttp source).
+15. **LMS: a decade's song list can be shorter than the decade's songs, or empty.** The server ignores the year filter of random songs; the app keeps the matching songs of a sample ([upstream issue](../api/upstream-issues/lms-1-random-songs-filters.md)).
+16. **Podcast episodes saved on the phone use `download`.** LMS refuses it for an episode, so none can be saved there. Nextcloud Music redirects to the podcast's own site, so the phone must reach that site.

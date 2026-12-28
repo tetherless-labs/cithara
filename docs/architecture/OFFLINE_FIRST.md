@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Describes** | `main` at `04c90cdd`, Room schema 37; answers, writes, lists and the server profile as of the changes after `98cc6dcf` (2026-12-25); pull to refresh as of the changes after `c3b165cb` (2026-12-28). Checked against the source code. |
+| **Describes** | `main` at `04c90cdd`, Room schema 37; answers, writes, lists and the server profile as of the changes after `98cc6dcf` (2026-12-25); pull to refresh as of the changes after `c3b165cb`, lists that are not whole, playlist answers, unconfirmed changes and the purge limit as of the changes after `c51c6f25` (2026-12-28). Checked against the source code. |
 | **Related** | [API client architecture](API_CLIENT_ARCHITECTURE.md) covers requests, sign-in, the HTTP cache and answer classification. The [decision index](decisions/README.md) lists the architecture decisions; the [regression coverage](../testing/REGRESSION_COVERAGE.md) lists the tests that protect them. |
 | **Paths** | `M/` is `app/src/main/java/com/gesaracino/cithara/`. `F/` is `app/src/full/java/com/gesaracino/cithara/` (Full and Play flavours only). |
 
@@ -26,7 +26,7 @@ The architecture covers library browsing and every user change aimed at the serv
 | P3 | Offline only on evidence | A connect-phase failure or a failed probe marks the server unreachable. A slow or cut-off request starts at most one confirming probe. |
 | P4 | No polling | While the server is away, pings go out only on listed events ([§5.4](#54-pings)), and other requests only as listed in [§5.5](#55-what-contacts-an-unreachable-server). Every automatic retry is bounded. |
 | P5 | Changes are durable intents | A change is saved for its server, with a revision, before any delivery. Only outbox processors deliver it. |
-| P6 | Data belongs to a server | Saved rows are keyed by `server_id`. A per-server **epoch fence** stops late answers from restoring purged data. |
+| P6 | Data belongs to a server | Saved rows are keyed by `server_id`. A purge cancels the running passes and advances a per-server **epoch**, so a late answer does not restore purged data (limit: G-22). |
 | P7 | One screen-state model | Sections and screens derive their state from one decision table ([§6.4](#64-screen-states)). |
 | P8 | Nothing pending is invisible | Pending changes are shown, counted, listed and resolvable ([§7.8](#78-making-pending-changes-visible)). |
 
@@ -95,7 +95,7 @@ There is no dependency-injection framework. `LibraryGraph` and `NetworkGraph` ar
 | | `PlayServerCheck` | The check before the user's Play or Retry while the server is `UNREACHABLE` ([§5.4](#54-pings)). | |
 | | `SignInSignals`, `PingSignInState` | Set and clear the sign-in flag from syncs, writes, downloads and ping answers. | |
 | Read path | `AlbumLibraryRepository`, `ArtistLibraryRepository`, `StarredRepository`, `CatalogueRepository` | Observe Room for the active server. Start revalidation passes. Register observed keys for reconnects. | `M/library/album`, `artist`, `starred`, `catalogue` |
-| | `*Synchronizer` classes: AlbumCatalogue, AlbumList, ArtistIndex, GenreIndex, PlaylistCatalogue, Starred | Fetch one resource and write it to Room in one fenced transaction. The album-list, album-catalogue and artist-index passes keep the stored favourite value of rows already saved ([§10.6](#106-limitations-by-design)). | same, `genre`, `playlist` |
+| | `*Synchronizer` classes: AlbumCatalogue, AlbumList, ArtistIndex, GenreIndex, PlaylistCatalogue, Starred | Fetch one resource and write it to Room in transactions ([epoch fence](#62-a-revalidation-pass): not all of them). The album-list, album-catalogue and artist-index passes keep the stored favourite value of rows already saved ([§10.6](#106-limitations-by-design)). | same, `genre`, `playlist` |
 | | `BookmarkSynchronizer` | Continue listening's bookmark read, a pass on `BOOKMARKS`. The request is sent with no lock held. Under the fence it records the attempt and merges the answer into the saved resume points (`Preferences`, not Room). A bookmark at position 0, or without a position (Navidrome omits it at 0), is on the server but is never a resume point; a list with [entries without an id](#when-an-answer-replaces-saved-data) removes less (`LibraryRemoteDataSource.getBookmarks`). | `M/library/bookmark/` |
 | | `SavedLinkLookup`, `ArtistLinkLookup` | Item links: offline the saved item opens with no request; online the server is asked, and a saved copy answers only when the server gives no usable answer. | `M/repository/` |
 | | `PlaylistDetailStore`, `AlbumExtrasStore`, `ArtistExtrasStore`, `SavedSongListStore` | Save answers that screens requested, for later offline use. | |
@@ -172,7 +172,7 @@ The two meanings of **rating** are kept apart. `user_item_state` holds the confi
 
 Signing out asks first when changes are waiting or the server is not online. Waiting changes are kept and sent after the next sign-in. `recent_search` and Android Auto's `session_media_item` are not server-scoped, and a purge leaves them. Android Auto's lists (`session_media_item` and the list in memory, `CarLists`, Full and Play) belong to the server and library they were asked of. They are emptied when the server in use changes, when the entry in use becomes another library and when the playback service releases its players. An answer that arrives after such a change is not kept: a mix or voice answer is then refused, and a mix still being built stops without asking for more or adding to the queue. A selection that carries only an id is played from the newest of these lists that holds it. With none, the request fails, what is playing goes on and the car is told ([Android Auto messages](ANDROID_AUTO_MESSAGES.md)). Limit: an old row whose id the server in use has also listed plays that server's song, because only the id arrives.
 
-A **purge** advances the server's **epoch** (`ServerChangeCounter.beginPurge`/`endPurge`), a counter of how many times its saved data was replaced. Reads and deliveries capture the epoch before their request. They commit only while it is unchanged and no purge is open (`commitIfCurrent`, `deliverIfCurrent`). An answer that was in flight during a purge therefore cannot bring the data back.
+A **purge** advances the server's **epoch** (`ServerChangeCounter.beginPurge`/`endPurge`), a counter of how many times its saved data was replaced. It cancels and joins the server's running passes, then deletes the rows. Deliveries and fenced reads capture the epoch before their request and commit only while it is unchanged and no purge is open (`commitIfCurrent`, `deliverIfCurrent`). Which library passes are fenced, and what that leaves open: [§6.2](#62-a-revalidation-pass).
 
 ### 4.3 Freshness windows
 
@@ -383,7 +383,7 @@ sequenceDiagram
         Sync->>Srv: request
         alt usable answer
             Srv-->>Sync: data
-            Sync->>DB: write in one transaction, only if the epoch is unchanged
+            Sync->>DB: write in a transaction (epoch fence: see below)
             DB-->>UI: updated rows
         else failure
             Sync->>DB: record the error code
@@ -398,7 +398,7 @@ sequenceDiagram
 | Cooldown | 30 s after a failed attempt, an ordinary pass skips. |
 | Forced pass | Skips the freshness and cooldown checks; a pull is one, and so are some passes of the app. `RefreshOrigin` decides the offline gate: a pull (`USER`) is held back only without a device network, an `AUTOMATIC` pass, forced or not, while the app is offline. The starred and the album and artist detail passes have no offline gate (G-01). Every pass request asks the server (`no-cache`). A forced call that joins an ordinary pass which then skips runs once more, and so does a pull that joins an automatic pass which ended as offline. |
 | Scan token | Album catalogue and artist index passes record success without a full fetch when the server's scan token is unchanged and the last full pass is under 7 days old. A server that is scanning, and forced passes, never skip. |
-| Commit fence | A write commits only under the epoch captured before the request ([§4.2](#42-server-ownership)). |
+| Commit fence | Genre and playlist-catalogue passes and the bookmark read write only under the epoch captured before the request ([§4.2](#42-server-ownership)); the artist index does so only for an emptiness inferred from error 70. The album catalogue, album list, artist index, starred, album page and artist page passes otherwise rely on the purge cancelling and joining them. Limit: G-22. |
 | Failure | Stored as a classified code in `library_sync_state.last_error`. A retryable failure queues a catch-up job (`CatchUpRouter`). |
 
 #### When an answer replaces saved data
@@ -407,16 +407,16 @@ A saved list is replaced or cleared only by a live `ok` answer that says what th
 
 | The answer holds | Effect on the saved list |
 | --- | --- |
-| The list's container with items | Replaced |
+| The list's container with items | Replaced, unless the list is not whole (below) |
 | The container holding nothing: `{}`, or `[]` inside it | The server's own "empty": its scope is cleared |
-| No container, or `null` for it; a wrong JSON type; the list sent as `null`; items of which none has an id | A failure: saved rows and the last success time stay |
+| No container, or `null` for it; a wrong JSON type; the list sent as `null`; items of which none has an id; artist index groups with no artist that has an id | A failure: saved rows and the last success time stay |
 
 - **Scope:** album lists (catalogue, Home lists, New releases), artist index, album tracks, an artist's albums, starred items, genres, playlists, bookmarks, server radio stations, top songs, artist info and album notes. Artist info and album notes are each one record: the container alone decides. So similar artists without an id are saved with the artist info; only `similarArtist` sent as `null` is a failure.
 - **The parser reads `null` like a member left out,** so the app's client records which members an answer held (`JsonMembers`).
-- **Entries without an id:** "none has an id" holds for album lists, the artist index, each of the three starred lists, album tracks, an artist's albums and top songs. A station or playlist list fails with any such entry, genres when none has a name. Bookmarks judge entry by entry (below).
+- **Entries without an id:** an id is missing or blank. A list of albums, artists, tracks, starred items (each of the three by itself) or top songs in which only some entries have one is **not whole**: it updates and adds what it names and removes nothing, except beyond the size of a full list (20 for a Home list, New releases or saved top songs). Its success is recorded as for a whole list. While a list keeps having such an entry, items deleted on the server stay listed. A station or playlist list fails with any such entry, genres when none has a name. Bookmarks judge entry by entry (below).
 - **Bookmarks:** a list in which only some entries have an id merges the good ones, removes only what one of them names at position 0 or without a position, and proves no absence: it confirms no deletion.
 - **Play queue (exception):** no `playQueue` member means that no queue is saved.
-- **Playlist page:** no tracks are accepted with a track count of 0, and a count that was not sent reads as 0.
+- **Playlist page:** an answer without tracks is accepted only with a track count of 0 that was sent.
 
 | Case | Rule | Limit |
 | --- | --- | --- |
@@ -690,9 +690,13 @@ Features refine these results:
 - **Likes:** every `Refused` answer is a definitive refusal: the row is kept with the reason, never sent again by itself, and the display returns to the confirmed state. A sign-in answer stops the pass and counts no attempt. An unknown answer stops the pass and counts against the [budget](#74-retry-and-wake-up), which never turns into a refusal. Error 70 removes the row.
 - **Podcast add:** a 502 or 504 without a Subsonic body is `Uncertain` and reconciled by a fresh channel list. After a 303 or 503 it is sent again (a possible defect, not confirmed). A refused podcast change keeps its reason, is listed as "Not accepted by the server", and the podcast tab says "The server refused the change".
 - **Error 70 on a removal:** a share revoke, channel or episode removal is done only when a complete fresh list shows the item absent (an episode with status `deleted` is absent). Listed: `Refused`. No usable list: `Uncertain`. A bookmark deletion likewise needs a complete list without the item, else it is `Refused`.
-- **Radio:** a sent new station answered with 403 is `uncertain`, so it offers no "Keep on this device" and is not resent; so is every waiting answer that does not prove the request was not handled (429 included). A change refused at the list read says that nothing was sent only if no attempt has sent it. The delivery read is mapped in [S10](#s10-a-radio-change-and-an-unclear-server-answer).
+- **Radio:** a sent new station answered with 403 is `uncertain`, so it offers no "Keep on this device" and is not resent; so is every waiting answer that does not prove the request was not handled (429 included). A refused list read refuses only a change that has not arrived, and it says that nothing was sent only if no request of the change was sent. The delivery read is mapped in [S10](#s10-a-radio-change-and-an-unclear-server-answer).
 - **Playlists:** uncertain create and track writes become `conflict`. In the reconcile of a name or visibility change, a fresh read answered with error 70 refuses the change and marks the playlist missing. Any other unclear answer keeps the row `uncertain`.
-- **A failed or refused read never settles an unconfirmed write:** an `uncertain` queue save, station edit or station deletion stays `uncertain`, with no timed wake-up, and the server is read again at the next [delivery trigger](#73-when-delivery-runs). A sign-in answer moves it to `auth`. Limit: once the row waits as `pending` again (sign-in, Retry) or as `retry` (a 303, or a 502, 503 or 504 without a Subsonic body), a refused read can still end it as `refused`, although the change may have arrived; nothing is lost or sent twice.
+- **A refused or failed read never settles a write that may have arrived** (queue save, station edit, station deletion), also when it waits again after a sign-in or the person's Retry, or after a 303, or a 502, 503 or 504 without a Subsonic body:
+  - *Refused read:* the row becomes, or stays, `uncertain`, with no timed wake-up; the server is read again at the next [delivery trigger](#73-when-delivery-runs).
+  - *Failed read* (no connection, a server error, a 404): a waiting row is `retry` with its timed attempts, like any change; an `uncertain` one stays `uncertain`.
+  - A sign-in answer moves the row to `auth`. A change that the server did not carry out (never sent, answered "sign in", refused, or not handled) follows the answer to the read. A row saved by an older version does not say what was sent, and counts as possibly arrived.
+  - Limit: a playlist track change that waits again after a 303, or a 502, 503 or 504 without a Subsonic body, can still be ended as `refused` by a refused read, although it may have arrived (seen in a test).
 
 ### 7.6 Sign-in pause and resume
 
@@ -750,7 +754,7 @@ sequenceDiagram
 | Value kinds (rating, bookmark, share) | The latest intent wins. The older answer applies nothing to the newer row and records nothing of its own (only the write client's epoch-checked side effects still run). The value kinds have no step for a confirmed answer to a replaced row. |
 | Podcast add, channel or episode removal | Not replaced while queued: tapping again on a row that is `pending`, `retry`, `sending` or `uncertain` is accepted as already queued and changes nothing. Only a `refused` or `auth` row is replaced, by a new `pending` revision. |
 | Play queue, radio edit | The confirmed predecessor becomes the baseline of the newer row (`confirmedAfterReplacement`). |
-| Radio create | The row carries a dispatch marker. An unsent create is merged with an edit or dropped by a delete. A dispatched create, or one saved by an older version (no marker, never taken as proof of "not sent"), is reconciled and never resent blindly, and is never offered **Keep on this device** because of a later server problem. A unique confirmed match produces an automatic follow-up for a newer edit or delete; with none or several matches nothing is automatic. |
+| Radio create | The row carries a dispatch marker. An unsent create is merged with an edit or dropped by a delete. A create that is being sent or unconfirmed is reconciled and never resent blindly. A missing marker (older version) is never taken as proof of "not sent": no **Keep on this device** because of a later server problem. An older version's create that was sent and is not `retry` or `refused` (so also one from 4.33.0 waiting for sign-in) is looked for in a fresh list, not sent again. A unique confirmed match produces an automatic follow-up for a newer edit or delete; with none or several matches nothing is automatic. Limits: an older create in `retry` or `refused` is sent again; one never created shows **Not confirmed** if held after a plain HTTP 401, or if 4.33.0 never got its request out and the next list read is answered "sign in"; an unreleased build between 4.33.0 and this rule that already marked its rows can send one again after a 403. |
 
 - **Not delivered by the outbox:** a podcast list or newest-episode refresh, and **Use this match** for a radio station, read the server with no lock (bounded at 110 s). They record and deliver only while the epoch holds.
 - **Playlist outbox: claim, send, commit.** Its pass follows the same three steps. The per-playlist lock covers only the short claim check and the short commit, never a request; whole passes are serialized by a pass mutex that no user action takes. **Use server version**, **Apply my edit** and the candidate adoption read the server with no lock too, and their commits check the exact row and revision. A person's **Discard**, **Retry** and **Drop missing** on a row whose request or reconciliation is out right now answer at once without effect (the app says it couldn't discard or resend the change; the row stays and is delivered), and **Undo** of a deletion that is being sent is refused. Nothing waits for the 110 s request.
@@ -759,7 +763,7 @@ sequenceDiagram
 - **Screens that wait for an answer** (the radio editor's Save, a rating control) are always answered: with the result while the server and epoch are the ones captured, and with a failure when they changed, so the screen is never left waiting.
 - **A play queue answer without a position.** The position is optional in the answer. When the server's queue is compared with the one the phone sends, a missing position counts as 0: with the same songs, order and current song, it matches an expected 0 and no other position. The answer is parsed and stored as it is.
 - **Loading the play queue** captures the active server and its epoch with the request. The answer of a server that was left, or whose library was replaced, is dropped and the load reports a failure.
-- **A purge closes the server's gate first.** A sync pass that started after the purge began, before the rows were deleted, cannot commit whatever epoch it captured, until the purge has ended.
+- **A purge closes the server's gate first.** A fenced write cannot commit while it is open, whatever epoch it captured. Unfenced library passes are outside this ([G-22](#105-implementation-gaps)).
 - **Radio station-list reads** cannot undo a change acknowledged meanwhile. Every writer of the radio cache bumps a per-server counter (`RadioRevision`). A read that crossed a bump is not written and is repeated once. Of two reads that overlap, the older answer is not written over the newer one (`RadioRevision.order`); the screen that asked gets the saved list. The saved songs of a playlist follow the same order (`PlaylistRevision.order`).
 - **Resume positions** are saved on the phone at once, in a local-only order per server, never behind a bookmark read. A local save does not invalidate a bookmark read in flight; acknowledgements, completions, deletions and the acknowledgement of a bookmark deletion do. Clearing a resume point is durable when it returns, so a finished item that has no bookmark does not come back after a process kill. A bookmark deletion the server refused no longer hides its bookmark. Only the session's current player saves a resume point ([§8.1](#81-playback)).
 - **Share edits** keep, beside the wanted value, the server's value before the edit and the values of replaced edits. An edit that may have reached the server is written again only after a fresh complete share list, read in the same step:
@@ -906,7 +910,7 @@ Media3 and WorkManager network requirements need a validated network, which a LA
 | Counted reconnect, "Retry failed downloads" | Waiting downloads may run, and failed ones are re-sent. The run count is reset. |
 | Download completes | The player-size song and album covers are kept in Glide (not with Data saver). |
 
-A podcast episode is downloaded like a song, by its stream id with `type` = `podcast`, in both storages. Downloads are listed by the Downloads screen from Room, episodes included, with a "Waiting" group for queued rows. Folder downloads behave differently (G-15).
+A podcast episode is downloaded like a song, by its stream id with `type` = `podcast`, in both storages. Limits: LMS refuses `download` for an episode, so it cannot be saved; Nextcloud Music redirects to the podcast's own site, which the phone must reach ([API client §16](API_CLIENT_ARCHITECTURE.md#16-limits-to-know)). Downloads are listed by the Downloads screen from Room, episodes included, with a "Waiting" group for queued rows. Folder downloads behave differently (G-15).
 
 **Implementation rules**
 
@@ -947,7 +951,7 @@ A podcast episode is downloaded like a song, by its stream id with `type` = `pod
 | Reachability check (not a circuit breaker) | Resilience | Do not wait for a server that did not answer | While the server is `UNREACHABLE`, automatic passes and outboxes wait, and network-only reads come from the HTTP cache. Any answer ends that state. It is in memory only, changes on evidence from real requests, counts no failures and never asks on a timer. Limits: [ADR-006](decisions/ADR-006-no-circuit-breaker.md) (006-2). Some requests ignore it (G-01). | No polling (P4); battery | `OfflineMode`, `ServerReachability` |
 | Single-flight | Resilience | Duplicate concurrent requests | `SyncCoordinator` per sync key; `probeNow` per profile; the running pull and its reads; `KEEP` work | One request serves all waiting callers | `M/library/sync/SyncCoordinator.kt` |
 | Exponential backoff with attempt cap | Resilience | Retry transient failures without endless traffic | Outbox 30 s → 15 min with 8 wake-up attempts; likes 8 or 3; `download-retry` 6 runs; playback recovery 5 retries (0, 1, 2, 4, 4 s) inside an 8 s or 12 s silence budget | Bounded retries instead of polling | `OutboxProcessor.backoffMillis` |
-| Fencing token | Resilience | Late answers overwriting newer state | Server epoch for purges; revision per change | Correctness across purges and re-edits | `ServerChangeCounter`, `OutboxStore` |
+| Fencing token | Resilience | Late answers overwriting newer state | Server epoch for purges ([not every pass](#62-a-revalidation-pass)); revision per change | Correctness across purges and re-edits | `ServerChangeCounter`, `OutboxStore` |
 | Idempotency-aware retry | Resilience | Repeating a write may duplicate it | Retry only for operations safe to repeat; a `ping` before a play report | Prefer an unresolved row to a silent duplicate | `PendingChangeRules`, `PlayReportOutbox` |
 | Observer with a monotonic counter | Design | A boolean "online" loses short offline periods | Screens watch the reconnect count, not the offline flag | Every reconnect is seen exactly once | `ReconnectCounter`, `ReconnectGate` |
 | State machine | Design | Consistent states and transitions | Screen states ([§6.4](#64-screen-states)), outbox rows ([§7.2](#72-row-lifecycle-generic-and-playlist-outboxes)), reachability ([§5.2](#52-reachability-and-evidence)) | One rule per concern; no hand-rolled states | `SectionAvailability`, `OutboxProcessor` |
@@ -1057,6 +1061,7 @@ These are observed in code. None is backed by a recorded decision.
 | G-19 | Likes have no "sending" guard. | A like can be discarded while it is being sent. | `FavoriteIntentWriter.kt` |
 | G-20 | Dead code:<ul><li>direct `setRating` methods;</li><li>`SharingRepository.updateShare`/`deleteShare`;</li><li>podcast create and delete in `PodcastRepository`;</li><li>`FavoriteOutboxWorker`, never enqueued;</li><li>`WriteOperation.START_SCAN` and `DOWNLOAD_PODCAST_EPISODE`;</li><li>`PlaylistMetadataOutbox.withTrackLock`, which would hold the playlist's lock across a request and has no production caller;</li><li>the `review` and `blocked` states, never written.</li></ul> | None. It risks misleading readers. | `M/repository/`, `M/library/` |
 | G-21 | Lists kept only in the HTTP cache (podcasts, shares, music folders, folders, similar songs): the cache keeps answers in the order they arrive, not the order they were asked for. A late older answer, or a failed plain read, can replace a newer stored copy. | Offline, an older list than the one seen, or none, until the next good read. | `RetrofitClient` (the shared `Cache`), [§10.6](#106-limitations-by-design) |
+| G-22 | The album catalogue, album list, artist index, starred, album page and artist page passes write without the epoch fence (the artist index uses it only for an inferred emptiness); a purge cancels and joins those running before it deletes. One that starts between the two can write. | Nothing of the removed library was seen to stay. After a server edit, the new library can be recorded as read while albums or artists are missing, until a pull or a later full pass (up to 7 days). No user action is known to start a pass then. | `LibraryCacheCleaner.purge` |
 
 ### 10.6 Limitations by design
 
@@ -1117,7 +1122,7 @@ sequenceDiagram
     else due
         Sync->>Srv: getAlbumList2 pages, or the scan token is unchanged
         Srv-->>Sync: albums
-        Sync->>DB: one transaction under the captured epoch
+        Sync->>DB: write page by page, then sweep in one transaction
         DB-->>VM: updated albums
     end
 ```
@@ -1445,12 +1450,13 @@ sequenceDiagram
 | --- | --- | --- |
 | Normal list | Delivered | (see S4 and S6) |
 | Sign-in refused (401, error 40, 41, 42, 44) | `auth` | Sign-in needed |
-| Error 50 (also under 401 or 403) | `refused`, reason permission, nothing sent | Not allowed |
-| Refused: 403 without a specific code, another 4xx, error 10, 20, 30, 43, 60 | `refused`, nothing sent | "The server refused to list its radio stations. Nothing was sent." |
+| Error 50 (also under 401 or 403) | `refused`, reason permission only if the change was never sent | Not allowed, when never sent |
+| Refused: 403 without a specific code, another 4xx, error 10, 20, 30, 43, 60 | `refused` | "The server refused to list its radio stations. Nothing was sent.", when the change was never sent |
 | No answer | `retry`, reason unreachable | Waiting to sync |
 | Any other bad answer (404, 408, 410, 421, 425, 429, a redirect, error 0, 5xx, not a Subsonic answer, an `ok` without a usable list) | `retry`, reason server problem | "Server isn’t answering, will try again", with Discard and, for a new station that was never dispatched, **Keep on this device** |
 | `NOT_SUPPORTED` before the read | `refused`, reason not supported | Not supported |
 
+- **A change that may have arrived** is not refused by those two rows: it becomes `uncertain` ([7.5](#75-how-an-answer-is-classified)).
 - **Reasons** are kept in the row payload (`RadioDeliveryReason`), never a server message. A change that was never sent is never described as rejected by the server; a refusal after sending says "refused by the server".
 - **Write answers** follow [7.5](#75-how-an-answer-is-classified): an unknown one is `uncertain`; a create then looks for a candidate in a fresh list and is never re-sent by itself; an update or a delete is reconciled against a fresh list.
 - **Keep on this device** (`RadioOutbox.keepOnDevice`, rule in `RadioKeepOnDevice.allowed`) applies to a new station that no attempt can have created: waiting for sign-in, waiting on a server problem (only while the create was provably never dispatched: a dispatched create, or one saved by an older version, may have been created by the attempt that was sent), or `refused` when it was never sent or the refusal guarantees no effect (not allowed after sending, refused after sending). A `refused` row that was sent and has no reason is not eligible. In the server's commit fence and one transaction it reuses an identical local station or adds one, and removes the row and its mapping. It is never offered for `sending`, `uncertain` or `conflict`, for updates or for deletions.

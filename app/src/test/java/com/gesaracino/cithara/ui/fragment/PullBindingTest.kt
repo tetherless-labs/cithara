@@ -1,0 +1,626 @@
+package com.gesaracino.cithara.ui.fragment
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.map
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import androidx.viewpager2.widget.ViewPager2
+import com.gesaracino.cithara.R
+import com.gesaracino.cithara.core.network.FailureCause
+import com.gesaracino.cithara.service.MediaService
+import com.gesaracino.cithara.ui.activity.MainActivity
+import com.gesaracino.cithara.ui.feedback.ActionFeedback
+import com.gesaracino.cithara.ui.feedback.OfflineNotice
+import com.gesaracino.cithara.ui.feedback.RefreshFeedback
+import com.gesaracino.cithara.util.DownloadGate
+import com.gesaracino.cithara.util.DownloadUtil
+import com.gesaracino.cithara.viewmodel.PullController
+import com.gesaracino.cithara.viewmodel.PullEnd
+import com.gesaracino.cithara.viewmodel.PullEnvironment
+import com.gesaracino.cithara.viewmodel.PullMessage
+import com.gesaracino.cithara.viewmodel.PullPart
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.function.Consumer
+
+/** The screen's state that outlives its views, as a screen's view model holds its controller. */
+class PullHostModel : ViewModel() {
+    val starts = mutableListOf<Consumer<PullEnd>>()
+    /** The parts that were started, by name, in order. */
+    val asked = mutableListOf<String>()
+    /** When each of them was. */
+    val askedAt = mutableListOf<Long>()
+    val pull = PullController(
+        List(parts) { "part$it" }.map { name ->
+            PullPart(name, {
+                asked.add(name)
+                askedAt.add(SystemClock.uptimeMillis())
+                starts.add(it)
+            })
+        },
+        PullEnvironment(Handler(Looper.getMainLooper()), { SystemClock.uptimeMillis() }, { network }, { "account" }, { }),
+    )
+
+    companion object {
+        var network = true
+        var parts = 1
+
+        /** Stands for the device's network as the app publishes it: a value is a change of it. */
+        var networkChanges = MutableLiveData<Unit>()
+    }
+}
+
+/** The real widget; it counts the calls that hide the spinner. */
+class RecordingSwipeRefresh(context: Context) : SwipeRefreshLayout(context) {
+    var hides = 0
+
+    override fun setRefreshing(refreshing: Boolean) {
+        if (!refreshing) hides++
+        super.setRefreshing(refreshing)
+    }
+}
+
+/** A screen with a pull, bound as the screens bind it. */
+class PullHostFragment : Fragment() {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        RecordingSwipeRefresh(requireContext()).apply { addView(ScrollView(context)) }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val model = ViewModelProvider(requireActivity())[PullHostModel::class.java]
+        PullBinding.bind(
+            this, view as SwipeRefreshLayout, model.pull,
+            requireActivity().intent.getBooleanExtra(PullHostActivity.PAGER, false),
+            network = PullHostModel.networkChanges,
+        )
+    }
+}
+
+/** An activity with the screen alone, or as the first page of a pager. */
+class PullHostActivity : AppCompatActivity() {
+    var pager: ViewPager2? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.AppTheme)
+        super.onCreate(savedInstanceState)
+        if (intent.getBooleanExtra(PAGER, false)) {
+            val view = ViewPager2(this).apply { id = android.R.id.list }
+            setContentView(view)
+            view.offscreenPageLimit = 1
+            view.adapter = object : FragmentStateAdapter(this as FragmentActivity) {
+                override fun getItemCount() = 2
+                override fun createFragment(position: Int): Fragment = if (position == 0) PullHostFragment() else Fragment()
+            }
+            pager = view
+        } else if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction().add(android.R.id.content, PullHostFragment()).commitNow()
+        }
+    }
+
+    companion object {
+        const val PAGER = "pager"
+    }
+}
+
+/**
+ * How a pull's message bar and spinner follow the life of their screen: one bar, taken away by a new pull, a success, the
+ * return of the network and by leaving; shown again on a new view only when it was not seen to its end. The bar is the
+ * app's real one, on the real main activity; a pager is tried on an activity of its own, where the message is a toast.
+ */
+@RunWith(AndroidJUnit4::class)
+class PullBindingTest {
+    private var controller: ActivityController<out AppCompatActivity>? = null
+    private val offlineBefore = OfflineNotice.offlineSource
+    private val framesPausedBefore = ShadowChoreographer.isPaused()
+    private var followedBefore = false
+
+    private val followsDownloads by lazy {
+        DownloadGate::class.java.getDeclaredField("started").apply { isAccessible = true }.get(null) as AtomicBoolean
+    }
+
+    /** A new process has no download manager: one of an earlier test's application cannot be driven by this one's. */
+    private fun dropDownloadManager() {
+        val manager = DownloadUtil::class.java.getDeclaredField("downloadManager").apply { isAccessible = true }
+        try {
+            (manager.get(null) as DownloadManager?)?.release()
+        } catch (e: IllegalArgumentException) {
+            // Robolectric dropped the receiver with that test's application.
+            if (e.message?.startsWith("Receiver not registered") != true) throw e
+        }
+        for (name in listOf("downloadManager", "downloaderManager", "downloadNotificationHelper")) {
+            DownloadUtil::class.java.getDeclaredField(name).apply { isAccessible = true }.set(null, null)
+        }
+    }
+
+    @Before
+    fun setUp() {
+        OfflineNotice.offlineSource = { false }
+        // No media session in this process: the screens' browser then never connects.
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(application).declareComponentUnbindable(ComponentName(application, MediaService::class.java))
+        followedBefore = followsDownloads.getAndSet(true)
+        dropDownloadManager()
+    }
+
+    @After
+    fun tearDown() {
+        controller?.close()
+        OfflineNotice.offlineSource = offlineBefore
+        PullHostModel.network = true
+        PullHostModel.parts = 1
+        PullHostModel.networkChanges = MutableLiveData()
+        ShadowChoreographer.setPaused(framesPausedBefore)
+        // What the closed activity posted has to run here. Robolectric empties the looper between tests, and Compose's
+        // dispatcher, one for the whole process, then waits for good for the run it asked for: no later screen's
+        // composition ends, and every later activity of the run stays in memory.
+        idle(1_000)
+        dropDownloadManager()
+        followsDownloads.set(followedBefore)
+    }
+
+    /** The screen on the main activity, whose message bar is the app's. */
+    private fun open() {
+        ShadowDialog.reset()
+        ShadowToast.reset()
+        val opened = Robolectric.buildActivity(MainActivity::class.java)
+        controller = opened
+        opened.setup()
+        idle()
+        activity.supportFragmentManager.beginTransaction().add(android.R.id.content, PullHostFragment()).commitNow()
+        idle()
+    }
+
+    private fun openPager() {
+        ShadowToast.reset()
+        val opened = Robolectric.buildActivity(
+            PullHostActivity::class.java, Intent().putExtra(PullHostActivity.PAGER, true),
+        )
+        controller = opened
+        opened.setup()
+        idle()
+    }
+
+    private val activity get() = controller!!.get() as FragmentActivity
+    private val model get() = ViewModelProvider(activity)[PullHostModel::class.java]
+
+    private fun idle(millis: Long = 0) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+
+    private fun screen() = activity.supportFragmentManager.fragments.flatMap { listOf(it) + it.childFragmentManager.fragments }
+        .filterIsInstance<PullHostFragment>().single()
+
+    private fun swipe() = screen().requireView() as RecordingSwipeRefresh
+
+    /** The gesture, as the view reports it: the widget spins by itself and calls its listener. */
+    private fun gesture() {
+        swipe().isRefreshing = true
+        ReflectionHelpers.getField<SwipeRefreshLayout.OnRefreshListener>(swipe(), "mListener").onRefresh()
+        idle()
+    }
+
+    private fun end(end: PullEnd) {
+        model.starts.last().accept(end)
+        idle(1_000)
+    }
+
+    private fun refused() = end(PullEnd.NoAnswer(FailureCause.CONNECT_REFUSED))
+
+    private fun views(view: View): List<View> =
+        listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }.orEmpty())
+
+    private fun inWindow(id: Int) = views(activity.window.decorView).filter { it.id == id && it.isShown }
+
+    /** What the bars on screen say. */
+    private fun bars() = inWindow(com.google.android.material.R.id.snackbar_text).map { (it as TextView).text.toString() }
+
+    private fun action() = inWindow(com.google.android.material.R.id.snackbar_action).singleOrNull() as Button?
+
+    private fun tapTryAgain() {
+        assertEquals(text(R.string.offline_sheet_try_again), action()!!.text.toString())
+        action()!!.performClick()
+        idle(1_000)
+    }
+
+    private fun text(id: Int) = activity.getString(id)
+
+    private fun recreate() {
+        controller!!.recreate()
+        idle(1_000)
+    }
+
+    private fun leaveForAnotherScreen() {
+        activity.supportFragmentManager.beginTransaction()
+            .remove(screen()).commit()
+        idle(1_000)
+    }
+
+    // ---- the bar
+
+    @Test
+    fun theAppsOwnPullAsksForTheDeliveryOfWaitingChanges() {
+        val before = RefreshFeedback.onServerAnswered
+        var deliveries = 0
+        RefreshFeedback.onServerAnswered = { deliveries++ }
+        try {
+            PullEnvironment.production().serverAnswered.run()
+        } finally {
+            RefreshFeedback.onServerAnswered = before
+        }
+
+        assertEquals(1, deliveries)
+    }
+
+    @Test
+    fun aFailureIsOneBarWithTryAgainAndNoDialog() {
+        open()
+        gesture()
+
+        refused()
+
+        assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+        assertEquals(0, ShadowDialog.getShownDialogs().size)
+        tapTryAgain()
+        assertEquals("asked again", 2, model.starts.size)
+        assertEquals(emptyList<String>(), bars())
+        refused()
+        assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+    }
+
+    @Test
+    fun theLibraryThatIsChangingIsSaidWithoutTryAgain() {
+        open()
+        gesture()
+
+        end(PullEnd.Incomplete)
+
+        assertEquals(listOf(text(R.string.pull_scanning_body)), bars())
+        assertNull(action())
+    }
+
+    @Test
+    fun nothingIsSaidWhileThePullRunsAndALateSuccessSaysNothing() {
+        open()
+        gesture()
+
+        idle(10_000)
+        assertEquals(emptyList<String>(), bars())
+        end(PullEnd.Success)
+
+        assertEquals(emptyList<String>(), bars())
+    }
+
+    @Test
+    fun theBarStaysAsLongAsUndoAndRetryAndIsNotShownAgainOnceSeen() {
+        assertEquals(ActionFeedback.UNDO_DURATION_MS, ActionFeedback.durationFor(R.string.offline_sheet_try_again))
+        open()
+        gesture()
+        refused()
+
+        idle(6_000)
+
+        assertEquals("gone by itself", emptyList<String>(), bars())
+        assertNull(model.pull.state.value!!.message)
+        recreate()
+        assertEquals("seen to its end", emptyList<String>(), bars())
+    }
+
+    @Test
+    fun aRotationShowsTheUnseenBarAgainOnceAndItsTryAgainWorks() {
+        open()
+        gesture()
+        refused()
+
+        recreate()
+
+        assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+        tapTryAgain()
+        assertEquals(2, model.starts.size)
+        recreate()
+        assertEquals(emptyList<String>(), bars())
+    }
+
+    @Test
+    fun aNewPullTakesTheBarAway() {
+        open()
+        gesture()
+        refused()
+
+        gesture()
+        idle(1_000)
+
+        assertEquals(emptyList<String>(), bars())
+        end(PullEnd.Success)
+        assertEquals(emptyList<String>(), bars())
+    }
+
+    /** The device has a network, or none, and the app publishes the change. */
+    private fun network(has: Boolean) {
+        PullHostModel.network = has
+        PullHostModel.networkChanges.value = Unit
+        idle(1_000)
+    }
+
+    @Test
+    fun noConnectionGoesWhenTheNetworkReturnsAndDoesNotComeBack() {
+        open()
+        PullHostModel.network = false
+        gesture()
+        assertEquals(listOf(text(R.string.offline_sheet_network_title)), bars())
+
+        network(true)
+
+        assertEquals(emptyList<String>(), bars())
+        assertEquals("nothing was asked", 0, model.starts.size)
+        network(false)
+        recreate()
+        assertEquals(emptyList<String>(), bars())
+    }
+
+    @Test
+    fun anotherMessageStaysWhenTheNetworkChanges() {
+        open()
+        gesture()
+        refused()
+
+        network(false)
+        network(true)
+
+        assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+    }
+
+    @Test
+    fun leavingTheScreenTakesTheBarAwayAndATapOnItDoesNothing() {
+        open()
+        gesture()
+        refused()
+        val tryAgain = action()!!
+        val pull = model.pull
+
+        leaveForAnotherScreen()
+
+        assertEquals(emptyList<String>(), bars())
+        tryAgain.performClick()
+        idle()
+        assertEquals(1, model.starts.size)
+        assertNull(pull.state.value!!.message)
+    }
+
+    @Test
+    fun nothingIsSaidOfAPullWhoseScreenWasLeft() {
+        open()
+        gesture()
+        val pull = model.pull
+        leaveForAnotherScreen()
+
+        model.starts.last().accept(PullEnd.NoAnswer(FailureCause.CONNECT_REFUSED))
+        idle(1_000)
+
+        assertEquals(emptyList<String>(), bars())
+        assertEquals(0, ShadowToast.shownToastCount())
+        assertNull(pull.state.value!!.message)
+    }
+
+    @Test
+    fun inTheBackgroundTheMessageWaitsForTheReturn() {
+        open()
+        gesture()
+        controller!!.pause().stop()
+        refused()
+        assertEquals(emptyList<String>(), bars())
+
+        controller!!.restart().start().resume()
+        idle(1_000)
+
+        assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+        assertFalse(swipe().isRefreshing)
+    }
+
+    @Test
+    fun aRotationInTheBackgroundIsNotLeaving() {
+        open()
+        gesture()
+        controller!!.pause().stop()
+        refused()
+
+        controller!!.recreate()
+        controller!!.restart().start().resume()
+        idle(1_000)
+
+        assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+    }
+
+    // ---- a page of a pager
+
+    @Test
+    fun anotherPageOfThePagerDropsTheMessageOfThePull() {
+        openPager()
+        gesture()
+
+        (activity as PullHostActivity).pager!!.setCurrentItem(1, false)
+        idle(100)
+        refused()
+        (activity as PullHostActivity).pager!!.setCurrentItem(0, false)
+        idle(100)
+
+        assertNull(model.pull.state.value!!.message)
+        assertEquals(0, ShadowToast.shownToastCount())
+    }
+
+    @Test
+    fun aPagerPageSentToTheBackgroundIsNotLeftAndAMessageThatCannotBeABarIsSaidOnce() {
+        openPager()
+        gesture()
+        controller!!.pause()
+        idle()
+        controller!!.stop()
+        refused()
+
+        controller!!.restart().start().resume()
+        idle()
+
+        assertEquals(1, ShadowToast.shownToastCount())
+        assertEquals(text(R.string.pull_unreachable_title), ShadowToast.getTextOfLatestToast())
+        recreate()
+        assertEquals(1, ShadowToast.shownToastCount())
+    }
+
+    // ---- one spinner from the gesture to the end
+
+    /** A screen whose spinner has not been hidden since the test began to look. */
+    private fun openAndWatchTheSpinner(): RecordingSwipeRefresh {
+        clockMovesOnlyAsTold()
+        open()
+        return swipe().also { it.hides = 0 }
+    }
+
+    private fun assertSpinnerNeverHidden(swipe: RecordingSwipeRefresh) {
+        assertEquals("never hidden", 0, swipe.hides)
+        assertTrue(swipe.isRefreshing)
+    }
+
+    private fun assertSpinnerHiddenOnce(swipe: RecordingSwipeRefresh) {
+        assertEquals("hidden once, at its end", 1, swipe.hides)
+        assertFalse(swipe.isRefreshing)
+    }
+
+    @Test
+    fun oneSpinnerFromTheGestureUntilThreeSecondsAreNearlyOver() {
+        val swipe = openAndWatchTheSpinner()
+
+        val reported = reportedGesture()
+        idleUntil(reported + 2_499)
+        assertSpinnerNeverHidden(swipe)
+        idleUntil(reported + 2_500)
+
+        assertSpinnerHiddenOnce(swipe)
+    }
+
+    @Test
+    fun aSecondPullThatJoinsDoesNotHideTheSpinner() {
+        val swipe = openAndWatchTheSpinner()
+        gesture()
+        idle(1_000)
+
+        gesture()
+
+        assertSpinnerNeverHidden(swipe)
+        end(PullEnd.Success)
+        assertSpinnerHiddenOnce(swipe)
+    }
+
+    @Test
+    fun anAnswerAtOnceStopsTheSpinnerOnce() {
+        val swipe = openAndWatchTheSpinner()
+        gesture()
+        assertSpinnerNeverHidden(swipe)
+
+        end(PullEnd.Success)
+
+        assertSpinnerHiddenOnce(swipe)
+    }
+
+    @Test
+    fun aNewPullAfterOneThatFailedDoesNotHideItsSpinner() {
+        open()
+        gesture()
+        refused()
+        val swipe = swipe().also { it.hides = 0 }
+
+        gesture()
+
+        assertSpinnerNeverHidden(swipe)
+    }
+
+    @Test
+    fun tryAgainDoesNotHideItsSpinnerBeforeItsEnd() {
+        val swipe = openAndWatchTheSpinner()
+        gesture()
+        refused()
+        swipe.hides = 0
+
+        action()!!.performClick()
+        idle()
+
+        assertEquals("asked again", 2, model.asked.size)
+        assertSpinnerNeverHidden(swipe)
+        end(PullEnd.Success)
+        assertSpinnerHiddenOnce(swipe)
+    }
+
+    // ---- the gesture
+
+    @Test
+    fun theGestureStartsOnePullAndTheSpinnerFollowsIt() {
+        open()
+
+        gesture()
+
+        assertEquals(1, model.starts.size)
+        assertTrue(swipe().isRefreshing)
+        idle(3_000)
+        assertFalse(swipe().isRefreshing)
+        assertEquals(emptyList<String>(), bars())
+    }
+
+    @Test
+    fun withoutANetworkTheSpinnerStopsAtOnceAndTheBarSaysSo() {
+        open()
+        PullHostModel.network = false
+
+        gesture()
+        idle(1_000)
+
+        assertFalse(swipe().isRefreshing)
+        gesture()
+        idle(1_000)
+        assertFalse("also when nothing changed", swipe().isRefreshing)
+        assertEquals("never two bars", listOf(text(R.string.offline_sheet_network_title)), bars())
+    }
+
+    /** Otherwise the frames of the spinner's animation move the looper's clock on their own. */
+    private fun clockMovesOnlyAsTold() = ShadowChoreographer.setPaused(true)
+
+    /** A gesture, and the time it was reported to the pull: the finger left 200 ms before. */
+    private fun reportedGesture(): Long = SystemClock.uptimeMillis().also { gesture() }
+
+    /** Waits until the clock shows [time]; it must not be past it. */
+    private fun idleUntil(time: Long) {
+        idle(time - SystemClock.uptimeMillis())
+        assertEquals("the clock is where the test says", time, SystemClock.uptimeMillis())
+    }
+}

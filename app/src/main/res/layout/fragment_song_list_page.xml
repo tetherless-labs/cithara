@@ -93,6 +93,10 @@
                         android:id="@+id/song_list_message_text_view"
                         style="@style/EmptyStateText"
                         android:text="@string/section_offline_nothing_saved" />
+
+                    <Button
+                        android:id="@+id/song_list_empty_retry"
+                        style="@style/ListRetry" />
                 </LinearLayout>
             </FrameLayout>
         </LinearLayout>

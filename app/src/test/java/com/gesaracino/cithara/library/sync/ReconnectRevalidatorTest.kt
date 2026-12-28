@@ -2,6 +2,7 @@ package com.gesaracino.cithara.library.sync
 
 import com.gesaracino.cithara.core.network.ReconnectCounter
 import com.gesaracino.cithara.database.library.entity.LibrarySyncStateEntity
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -27,7 +28,8 @@ class ReconnectRevalidatorTest {
         val states = HashMap<SyncKey, LibrarySyncStateEntity?>()
         val calls = mutableListOf<Pair<SyncKey, Boolean>>()
         val scope = CoroutineScope(StandardTestDispatcher(testScope.testScheduler))
-        val revalidator = ReconnectRevalidator(offline.count, scope) { states[it] }
+        var isBeingRead: (SyncKey) -> Boolean = { false }
+        val revalidator = ReconnectRevalidator(offline.count, scope, { states[it] }) { isBeingRead(it) }
 
         /** Collects `track(key)` over an upstream that never completes, until the returned job is cancelled. */
         fun collect(key: SyncKey, failWith: Exception? = null): Job = scope.launch {
@@ -63,6 +65,48 @@ class ReconnectRevalidatorTest {
     )
 
     private fun healthyState(key: SyncKey) = failedState(key).copy(lastSuccessAt = 5_000L, lastError = null)
+
+    /**
+     * The reconnect that a forced pass's own first answer caused finds that pass still running, with the
+     * failure of the earlier read still recorded. Nothing more is sent for it.
+     */
+    @Test
+    fun aKeyWhoseForcedPassRunsAtTheReconnectIsNotReadAgain() = runTest {
+        val f = Fixture(this, startOffline = true)
+        f.states[keyA] = failedState(keyA)
+        f.collect(keyA)
+        val coordinator = SyncCoordinator(f.scope)
+        f.isBeingRead = coordinator::isForcedPassRunning
+        val answer = CompletableDeferred<SyncOutcome>()
+        f.scope.launch { coordinator.run(keyA, force = true) { answer.await() } }
+        advanceUntilIdle()
+
+        f.setOffline(false)
+        answer.complete(SyncOutcome.Success)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Pair<SyncKey, Boolean>>(), f.calls)
+    }
+
+    /** The control of the case above: a pass that is not forced, and a forced one that ended, do not hold a read back. */
+    @Test
+    fun aPassThatIsNotForcedOrThatHasEndedDoesNotHoldTheReadBack() = runTest {
+        val f = Fixture(this, startOffline = true)
+        f.states[keyA] = failedState(keyA)
+        f.collect(keyA)
+        val coordinator = SyncCoordinator(f.scope)
+        f.isBeingRead = coordinator::isForcedPassRunning
+        coordinator.run(keyA, force = true) { SyncOutcome.Success }
+        val answer = CompletableDeferred<SyncOutcome>()
+        f.scope.launch { coordinator.run(keyA, force = false) { answer.await() } }
+        advanceUntilIdle()
+
+        f.setOffline(false)
+        answer.complete(SyncOutcome.Success)
+        advanceUntilIdle()
+
+        assertEquals(listOf(keyA to true), f.calls)
+    }
 
     @Test
     fun changeForcesEachRegisteredKeyOnceForOnlyThatServer() = runTest {
@@ -256,7 +300,7 @@ class ReconnectRevalidatorTest {
         val offline = ReconnectCounter().also { it.connectedChanged(false) }
         val calls = mutableListOf<Boolean>()
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
-        val revalidator = ReconnectRevalidator(offline.count, scope) { throw IllegalStateException("db") }
+        val revalidator = ReconnectRevalidator(offline.count, scope, { throw IllegalStateException("db") })
         scope.launch {
             revalidator.track(keyA, openUpstream) { force -> calls += force; null }.collect { }
         }

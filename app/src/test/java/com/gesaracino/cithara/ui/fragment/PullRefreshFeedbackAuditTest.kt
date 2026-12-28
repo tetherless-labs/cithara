@@ -1,108 +1,104 @@
 package com.gesaracino.cithara.ui.fragment
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Source audit of OUX-1.05: every pull-to-refresh listener of the screens below hands its view
- * model a callback, keeps the spinner until that callback runs, and reports through
- * `RefreshFeedback.report`. Nothing stops the spinner before the callback.
+ * Every pull to refresh of the app goes through the shared piece (ADR-005): the spinner and the message are drawn by
+ * [PullBinding] from what the screen's controller says. The layouts and the sources are searched, not a list of screens,
+ * so a new pull that is not connected fails here. The one exception is the login's server list, which refreshes what is
+ * on the device.
  */
 class PullRefreshFeedbackAuditTest {
-    private val dir = File("src/main/java/com/gesaracino/cithara/ui/fragment")
+    private val exceptions = setOf("fragment_login")
 
-    // The Music tab's listener hands the pull to MusicPullRefresh (checked in the last test).
-    private val fragments = listOf(
-        "LibraryFragment.java",
-        "AlbumCatalogueFragment.java",
-        "ArtistCatalogueFragment.java",
-        "GenreCatalogueFragment.java",
-        "PlaylistCatalogueFragment.java",
-        "HomeTabRadioFragment.java",
-        "AlbumListPageFragment.java",
-        "ArtistListPageFragment.java",
-        "HomeTabPodcastFragment.java",
-    )
+    private val sources = File("src").listFiles()!!
+        // The app's own sources: not the tests of any variant.
+        .filter { !it.name.startsWith("test") && !it.name.startsWith("androidTest") && it.name != "sharedTest" }
+        .flatMap { it.walk().filter { file -> file.extension == "java" || file.extension == "kt" }.toList() }
+        .associateWith { it.readText() }
 
-    /** The text between the braces of the lambda that starts at [open] (the index of its `{`). */
-    private fun block(src: String, open: Int): String {
-        var depth = 0
-        var i = open
-        while (i < src.length) {
-            when (src[i]) {
-                '{' -> depth++
-                '}' -> if (--depth == 0) return src.substring(open + 1, i)
+    /** Layout name to the ids of its pull-to-refresh views, over every `layout*` folder of every source set. */
+    private val pulls: Map<String, Set<String>> = File("src").walk()
+        .filter { it.extension == "xml" && it.parentFile.name.startsWith("layout") }
+        .flatMap { layout ->
+            Regex("<[\\w.]*SwipeRefreshLayout\\b[^>]*>").findAll(layout.readText()).map { tag ->
+                layout.nameWithoutExtension to
+                    (Regex("android:id=\"@\\+id/(\\w+)\"").find(tag.value)?.groupValues?.get(1) ?: "(no id)")
             }
-            i++
         }
-        error("unbalanced braces")
-    }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { it.value.toSet() }
 
-    /** The body of every `setOnRefreshListener(() -> { ... })` of [src]. */
-    private fun listeners(src: String): List<String> =
-        Regex("""setOnRefreshListener\(\s*\(\)\s*->\s*\{""").findAll(src).map { block(src, it.range.last) }.toList()
+    private fun camel(name: String) = name.split('_').joinToString("") { it.replaceFirstChar(Char::uppercase) }
 
-    @Test
-    fun everyListedFragmentHasOneRefreshListener() {
-        for (name in fragments) {
-            val src = File(dir, name).readText()
-            assertEquals("$name has exactly one refresh listener", 1, listeners(src).size)
-        }
-    }
+    private fun screensOf(layout: String) = sources.filterValues { it.contains("${camel(layout)}Binding.inflate(") }
 
     @Test
-    fun everyRefreshListenerPassesACallbackThatReports() {
-        for (name in fragments) {
-            val body = listeners(File(dir, name).readText()).single()
-            assertTrue("$name: the listener passes a callback taking the result", Regex("""\bresult\s*->""").containsMatchIn(body))
-            assertTrue("$name: the callback reports", body.contains("RefreshFeedback.report("))
-            assertTrue("$name: the callback guards the view before stopping the spinner",
-                Regex("""if\s*\(bind\s*!=\s*null\)\s*bind\.\w+\.setRefreshing\(false\)""").containsMatchIn(body))
+    fun everyPullToRefreshViewIsBoundToTheSharedPiece() {
+        assertEquals("pull-to-refresh layouts", 18, (pulls.keys - exceptions).size)
+        val unbound = (pulls - exceptions).flatMap { (layout, ids) ->
+            ids.filterNot { id ->
+                val field = camel(id).replaceFirstChar(Char::lowercase)
+                val bound = Regex("PullBinding\\.bind\\(\\s*this,\\s*bind\\.$field\\b")
+                screensOf(layout).values.any { bound.containsMatchIn(it) }
+            }.map { "$layout: $it" }
         }
+        assertTrue("no PullBinding for $unbound", unbound.isEmpty())
     }
 
     @Test
-    fun noRefreshListenerStopsTheSpinnerBeforeTheCallback() {
-        for (name in fragments) {
-            val body = listeners(File(dir, name).readText()).single()
-            val callback = Regex("""\bresult\s*->""").find(body)?.range?.first ?: Int.MAX_VALUE
-            val stops = Regex("""setRefreshing\(""").findAll(body).map { it.range.first }.toList()
-            assertTrue("$name: the listener stops the spinner", stops.isNotEmpty())
-            assertTrue("$name: the spinner is stopped only inside the callback", stops.all { it > callback })
-        }
+    fun theSuiteOfTheAgreedBehaviourHasEveryScreenWithAPull() {
+        val withAPull = (pulls.keys - exceptions).flatMap { layout -> screensOf(layout).keys.map { it.nameWithoutExtension } }.toSet()
+        assertEquals(withAPull, PullAllScreensTest.screens().map { (it.single() as PulledScreen).fragment }.toSet())
     }
 
+    /** The files whose code, not their comments, has [pattern]. */
+    private fun sourcesWith(pattern: String) = sources.filterValues { text ->
+        Regex(pattern).containsMatchIn(text.replace(Regex("(?s)/\\*.*?\\*/|//[^\\n]*"), ""))
+    }.keys.map { it.name }.toSet()
+
+    /**
+     * A pull's message is put on screen in one place. The words of the bar, the report that it was shown and the words
+     * that only a pull has stay with [PullBinding]; what else knows of a message decides it or puts it in the page.
+     */
     @Test
-    fun theListenersUseTheViewModelsReportingMethods() {
-        val expected = mapOf(
-            "LibraryFragment.java" to "libraryViewModel.refreshAll(getViewLifecycleOwner(), result ->",
-            "AlbumCatalogueFragment.java" to "albumCatalogueViewModel.refresh(result ->",
-            "ArtistCatalogueFragment.java" to "artistCatalogueViewModel.refresh(result ->",
-            "GenreCatalogueFragment.java" to "genreCatalogueViewModel.refresh(result ->",
-            "PlaylistCatalogueFragment.java" to "playlistCatalogueViewModel.refresh(result ->",
-            "HomeTabRadioFragment.java" to "radioViewModel.refreshInternetRadioStations(result ->",
-            "AlbumListPageFragment.java" to "albumListPageViewModel.refresh(result ->",
-            "ArtistListPageFragment.java" to "artistListPageViewModel.refresh(result ->",
-            "HomeTabPodcastFragment.java" to "podcastViewModel.refresh(result ->",
+    fun nothingButTheSharedPieceCanShowThePullsMessage() {
+        assertEquals(setOf("PullBinding.kt"), sourcesWith("\\bbarText\\b"))
+        assertEquals(
+            setOf("PullBinding.kt"),
+            sourcesWith("R\\.string\\.(pull_partial_title|pull_unreachable_title|pull_scanning_body)\\b"),
         )
-        for ((name, call) in expected) {
-            val body = listeners(File(dir, name).readText()).single()
-            assertTrue("$name calls $call", body.contains(call))
-        }
+        // The controller declares it; the list of waiting changes has a function of the same name, for its own messages.
+        assertEquals(
+            setOf("PullController.kt", "PullBinding.kt", "PendingChangesViewModel.kt", "PendingChangesFragment.kt"),
+            sourcesWith("\\bmessageShown\\b"),
+        )
+        // The page of the Radio tab and of the empty places read which message it was, to say it in the page.
+        assertEquals(
+            setOf("PullController.kt", "PullBinding.kt", "RadioTabViews.kt"),
+            sourcesWith("\\bPullMessage\\b"),
+        )
     }
 
     @Test
-    fun theMusicTabHandsItsPullToTheControllerThatReportsAndGuardsTheView() {
-        val src = File(dir, "HomeTabMusicFragment.java").readText()
-        val body = listeners(src).single()
-        assertTrue("the listener starts the pull through MusicPullRefresh", body.contains("musicPull.onRefresh()"))
-        assertTrue("the result is reported through RefreshFeedback", src.contains("RefreshFeedback.report(host, result)"))
-        assertTrue("the spinner is stopped only with the view guarded",
-            Regex("""if\s*\(bind\s*!=\s*null\)\s*bind\.homeMusicSwipeRefresh\.setRefreshing\(false\)""").containsMatchIn(src))
-        assertTrue("the controller is told when the view is destroyed", src.contains("musicPull.onViewDestroyed()"))
-        assertTrue("the pull goes through the view model's reporting method",
-            src.contains("homeViewModel.refreshAll(getViewLifecycleOwner(), waitMillis, onForcing, onResult)"))
+    fun noScreenSetsARefreshListenerItself() {
+        val listening = sources.filterValues { it.contains("OnRefreshListener") }.keys.map { it.name }.toSet()
+        assertEquals(setOf("PullBinding.kt", "LoginFragment.java"), listening)
+    }
+
+    @Test
+    fun noScreenSaysAResultOrDrivesTheSpinnerItself() {
+        for (layout in pulls.keys - exceptions) {
+            val screens = screensOf(layout)
+            assertFalse("no source inflates $layout", screens.isEmpty())
+            for ((file, source) in screens) {
+                assertFalse("${file.name} reports a refresh itself", source.contains("RefreshFeedback."))
+                assertFalse("${file.name} drives the spinner itself", source.contains(".setRefreshing("))
+            }
+        }
     }
 }

@@ -1,5 +1,10 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.R;
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.ui.section.SectionState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.content.ComponentName;
 import android.os.Bundle;
 import android.os.Handler;
@@ -26,7 +31,6 @@ import com.gesaracino.cithara.service.MediaService;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.InternetRadioStationAdapter;
 import com.gesaracino.cithara.ui.dialog.RadioEditorDialog;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.RadioTabViews;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.Preferences;
@@ -42,6 +46,7 @@ public class HomeTabRadioFragment extends Fragment implements ClickCallback, Rad
     private RadioViewModel radioViewModel;
 
     private InternetRadioStationAdapter internetRadioStationAdapter;
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
 
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
 
@@ -93,14 +98,8 @@ public class HomeTabRadioFragment extends Fragment implements ClickCallback, Rad
         // gesture starts only when it is at its top.
         bind.homeRadioSwipeRefresh.setOnChildScrollUpCallback((parent, child) ->
                 bind.internetRadioStationRecyclerView.canScrollVertically(-1));
-        bind.homeRadioSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            radioViewModel.refreshInternetRadioStations(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.homeRadioSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
+        ListRetry.onTap(bind.internetRadioStationMessageRetry, R.string.home_title_internet_radio_station,
+                radioViewModel.getPull()::pullByTap);
 
         bind.internetRadioStationPreTextView.setOnClickListener(v -> {
             RadioEditorDialog dialog = new RadioEditorDialog(this);
@@ -141,10 +140,13 @@ public class HomeTabRadioFragment extends Fragment implements ClickCallback, Rad
         // The stations, with a notice over them when they could not be refreshed; a message when there are
         // none to show; "No stations yet" when the server has none (the title names a list: it is only shown with
         // stations).
-        radioViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                RadioTabViews.apply(state, bind.internetRadioStationTitleRow, bind.internetRadioStationRecyclerView,
-                        bind.emptyRadioStationLayout, bind.internetRadioStationMessageLayout,
-                        bind.internetRadioStationMessageTextView, bind.internetRadioStationNoticeTextView));
+        radioViewModel.getState().observe(getViewLifecycleOwner(), state -> {
+            RadioTabViews.apply(state, bind.internetRadioStationTitleRow, bind.internetRadioStationRecyclerView,
+                    bind.emptyRadioStationLayout, bind.internetRadioStationMessageLayout,
+                    bind.internetRadioStationMessageTextView, bind.internetRadioStationNoticeTextView);
+            showNothingSaved();
+        });
+        radioViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
 
         // Sends again a request that failed once the app leaves offline mode.
         com.gesaracino.cithara.library.server.ActiveServer.serverIdLiveData().observe(getViewLifecycleOwner(), server ->
@@ -155,6 +157,17 @@ public class HomeTabRadioFragment extends Fragment implements ClickCallback, Rad
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), radioViewModel::onReconnects);
 
         radioViewModel.loadInternetRadioStations();
+        // After the views' own observers: the bar is silent while the page speaks.
+        PullBinding.bind(this, bind.homeRadioSwipeRefresh, radioViewModel.getPull(), true, pageSpeaks);
+    }
+
+    /** With nothing to show the tab also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = radioViewModel.getState().getValue();
+        PullState pull = radioViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(RadioTabViews.applyPull(state, pull, bind.internetRadioStationMessageLayout,
+                bind.internetRadioStationMessageTextView, bind.internetRadioStationMessageRetry));
     }
 
     private void initializeMediaBrowser() {

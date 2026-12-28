@@ -7,7 +7,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.starred.StarredState
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.subsonic.models.ArtistID3
 import com.gesaracino.cithara.ui.section.SectionState
@@ -50,46 +49,8 @@ class ArtistListPageViewModelTest {
             { reloads++ },
             offline,
             reconnectsAtStart,
-            { done, backOnline -> backOnlines += backOnline; done.accept(online) },
+            pullEnvironment({ online }),
         ).also { it.title = title }
-
-    private val backOnlines = mutableListOf<Runnable>()
-
-    @Test
-    fun anOfflinePullEndsAtOnceAndForcesTheSyncQuietlyWhenTheServerAnswers() {
-        online = false
-        val vm = viewModel()
-        vm.openList()
-        val results = mutableListOf<RefreshResult>()
-
-        vm.refresh { results += it }
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(0, forcedCallbacks.size)
-
-        backOnlines.single().run()
-        assertEquals(1, forcedCallbacks.size)
-        forcedCallbacks.single().accept(SyncOutcome.Failed(RemoteError.Network))
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedOrThePageChangedDoesNothing() {
-        online = false
-        val vm = viewModel()
-        vm.openList()
-        vm.refresh { }
-        vm.title = Constants.ARTIST_DOWNLOADED
-        vm.openList()
-        backOnlines.removeAt(0).run()
-        assertEquals(0, forcedCallbacks.size)
-
-        vm.title = Constants.ARTIST_STARRED
-        vm.openList()
-        vm.refresh { }
-        vm.onCleared()
-        backOnlines.removeAt(0).run()
-        assertEquals(0, forcedCallbacks.size)
-    }
 
     private fun <T> LiveData<T>.record(): MutableList<T> {
         val seen = mutableListOf<T>()
@@ -198,26 +159,26 @@ class ArtistListPageViewModelTest {
     fun aPullReportsOneResultWhenTheSyncEnds() {
         val vm = viewModel()
         vm.openList()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
         assertTrue("waits for the sync", results.isEmpty())
         assertEquals(1, forcedCallbacks.size)
 
         forcedCallbacks.single().accept(SyncOutcome.Success)
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
     }
 
     @Test
     fun aFailedSyncIsReportedAsFailed() {
         val vm = viewModel()
         vm.openList()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
         forcedCallbacks.single().accept(SyncOutcome.Failed(RemoteError.Malformed))
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.FAILED), results)
     }
 
     @Test
@@ -225,11 +186,11 @@ class ArtistListPageViewModelTest {
         online = false
         val vm = viewModel()
         vm.openList()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertTrue(forcedCallbacks.isEmpty())
     }
 
@@ -237,25 +198,25 @@ class ArtistListPageViewModelTest {
     fun aPullThatArrivesWhileOneRunsJoinsIt() {
         val vm = viewModel()
         vm.openList()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
+        vm.pull.pullAndReport { results += it }
         assertEquals("one sync for both", 1, forcedCallbacks.size)
 
         forcedCallbacks.single().accept(SyncOutcome.Success)
-        assertEquals(listOf(RefreshResult.DONE, RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE, PullResult.DONE), results)
     }
 
     @Test
     fun theDownloadedListHasNothingToAsk() {
         val vm = viewModel(title = Constants.ARTIST_DOWNLOADED)
         vm.openList()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         assertTrue(forcedCallbacks.isEmpty())
     }
 
@@ -273,6 +234,23 @@ class ArtistListPageViewModelTest {
 
         vm.onReconnects(1)
         assertEquals("a rise counts once", 1, reloads)
+    }
+
+    // The pull's own answer is what ends the offline mode, so the reconnect can arrive while the pull still runs.
+    @Test
+    fun backOnlineWhileAPullRunsAsksNothingMore() {
+        val vm = viewModel(reconnectsAtStart = 0)
+        vm.artistsSectionState.record()
+        vm.openList()
+        starred.value = starredState(emptyList(), failed = true)
+        vm.pull.pull()
+
+        vm.onReconnects(1)
+        assertEquals(0, reloads)
+
+        forcedCallbacks.single().accept(SyncOutcome.Failed(RemoteError.Network))
+        vm.onReconnects(2)
+        assertEquals(1, reloads)
     }
 
     @Test

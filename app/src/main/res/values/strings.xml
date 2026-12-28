@@ -1411,6 +1411,12 @@
     <string name="offline_sheet_network_none">Not connected</string>
     <string name="offline_sheet_last_reached_label">Last reached</string>
     <string name="offline_sheet_try_again">Try again</string>
+    <!-- What a pull to refresh says (the other texts are the ones of the offline panel) -->
+    <string name="pull_unreachable_title">Can\'t reach the server</string>
+    <string name="pull_slow_title">The server is taking longer than usual</string>
+    <string name="pull_partial_title">Not everything was refreshed</string>
+    <string name="pull_scanning_title">The library is changing</string>
+    <string name="pull_scanning_body">The library is being scanned or changed on the server, so the refresh isn\'t complete. Try again later.</string>
     <string name="offline_sheet_checking">Checking…</string>
     <string name="offline_sheet_still_offline">Still no answer. Try again later.</string>
     <string name="offline_sheet_still_sign_in">The server still doesn\'t accept the saved username and password.</string>

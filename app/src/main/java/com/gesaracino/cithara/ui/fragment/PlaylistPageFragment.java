@@ -21,6 +21,10 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
+import com.gesaracino.cithara.viewmodel.PullController;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
 import androidx.lifecycle.ViewModelProvider;
@@ -43,7 +47,6 @@ import com.gesaracino.cithara.subsonic.models.Playlist;
 import com.gesaracino.cithara.service.MediaService;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.adapter.SongHorizontalAdapter;
 import com.gesaracino.cithara.ui.fragment.bottomsheetdialog.PlaylistRowBottomSheetDialog;
 import com.gesaracino.cithara.ui.itemmenu.PageTray;
@@ -71,6 +74,8 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
     private FragmentPlaylistPageBinding bind;
     private MainActivity activity;
     private PlaylistPageViewModel playlistPageViewModel;
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private PlaybackViewModel playbackViewModel;
 
     private SongHorizontalAdapter songHorizontalAdapter;
@@ -248,7 +253,8 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
     }
 
     private void initPendingChanges(Playlist playlist) {
-        final boolean[] hadTracks = {false};
+        // From the view model, which saw the edit that was waiting when the page was closed: its end is one to read after.
+        final boolean[] hadTracks = {playlistPageViewModel.hasPendingTracks()};
         final String[] resolvedId = {playlist.getId()};
         com.gesaracino.cithara.library.playlist.PlaylistMetadataBridge.observe(playlist.getId()).observe(getViewLifecycleOwner(), state -> {
             if (bind == null) return;
@@ -645,15 +651,6 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
      * when the app is back online.
      */
     private void initSongsState() {
-        playlistPageViewModel.getSongsSectionState().observe(getViewLifecycleOwner(), state -> {
-            if (bind == null || state == null) return;
-
-            ScreenViews.apply(state, bind.songRecyclerView, bind.playlistTracksEmptyLayout,
-                    bind.playlistTracksMessageTextView, bind.playlistTracksNoticeTextView, R.string.playlist_page_empty,
-                    true); // the page has its own placeholder while loading
-            bind.songRecyclerViewPlaceholder.setVisibility(state == SectionState.LOADING ? View.VISIBLE : View.GONE);
-        });
-
         // A load that ended with no answer leaves the saved songs as the list: a kept playlist
         // works from them as it always did (the list observer waits while the server may still answer).
         playlistPageViewModel.getSongsLoadFailed().observe(getViewLifecycleOwner(), failed -> {
@@ -673,23 +670,30 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
     /**
      * Pull to refresh. The layout is around the whole content under the toolbar, so the gesture
      * starts only when the app bar is expanded and the songs (and, in landscape, the info pane) are
-     * at their top. The refresh always asks the server; the spinner follows the view model, which
-     * outlives this fragment, so what it calls back must not touch a view that may be gone.
+     * at their top. The pull is the view model's, which outlives this fragment.
      */
     private void initSwipeRefresh() {
         // playlistInfoScrollView exists in landscape only.
         bind.playlistPageSwipeRefresh.setScrollTargets(bind.appBarLayout, bind.songRecyclerView, bind.playlistInfoScrollView);
-        bind.playlistPageSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            playlistPageViewModel.refresh(() -> {
-                // The user may have left the screen meanwhile: then there is nothing to report.
-                if (bind != null) RefreshFeedback.failed(host);
-            });
-        });
+        PullController pull = playlistPageViewModel.getPull();
+        ListRetry.onTap(bind.playlistTracksRetry, R.string.search_title_playlist, pull::pullByTap);
+        playlistPageViewModel.getSongsSectionState().observe(getViewLifecycleOwner(), state -> showSongsState());
+        pull.getState().observe(getViewLifecycleOwner(), state -> showSongsState());
+        PullBinding.bind(this, bind.playlistPageSwipeRefresh, pull, false, pageSpeaks);
+    }
 
-        playlistPageViewModel.getRefreshing().observe(getViewLifecycleOwner(), refreshing -> {
-            if (bind != null) bind.playlistPageSwipeRefresh.setRefreshing(Boolean.TRUE.equals(refreshing));
-        });
+    private void showSongsState() {
+        SectionState state = playlistPageViewModel.getSongsSectionState().getValue();
+        PullState pull = playlistPageViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+
+        ScreenViews.apply(state, bind.songRecyclerView, bind.playlistTracksEmptyLayout,
+                bind.playlistTracksMessageTextView, bind.playlistTracksNoticeTextView, R.string.playlist_page_empty,
+                true); // the page has its own placeholder while loading
+        // A pull's sign is its spinner.
+        bind.songRecyclerViewPlaceholder.setVisibility(state == SectionState.LOADING && !pull.getRunning() ? View.VISIBLE : View.GONE);
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.playlistTracksEmptyLayout, bind.playlistTracksMessageTextView,
+                bind.playlistTracksRetry, R.string.playlist_page_empty, true));
     }
 
     private void initializeMediaBrowser() {

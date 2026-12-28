@@ -28,7 +28,6 @@ import com.gesaracino.cithara.library.shares.RevocationPayload
 import com.gesaracino.cithara.library.shares.ShareMetadataIntent
 import com.gesaracino.cithara.library.shares.ShareRevocation
 import com.gesaracino.cithara.library.shares.ShareRevocationBridge
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.model.HomeSector
 import com.gesaracino.cithara.repository.PlaylistRepository
 import com.gesaracino.cithara.repository.PodcastRepository
@@ -176,7 +175,7 @@ class RefreshedListsOfflineTest {
     // ---- the screens
 
     private fun tab(offline: Boolean = false) =
-        PodcastViewModel(application, PodcastRepository(), MutableLiveData(offline), 0L) { done, _ -> done.accept(true) }
+        PodcastViewModel(application, PodcastRepository(), MutableLiveData(offline), 0L, pullEnvironment())
 
     private fun channelPage(offline: Boolean = false) =
         PodcastChannelPageViewModel(application, PodcastRepository(), MutableLiveData(offline), 0L)
@@ -187,7 +186,7 @@ class RefreshedListsOfflineTest {
             HomeSector(Constants.HOME_SECTOR_CONTINUE_LISTENING, "off", false, 2)))
         val snapshot = MutableLiveData(CatalogueState<Playlist>(serverId, emptyList(), false, false, false, null, null))
         return HomeViewModel(application, org.mockito.Mockito.mock(PlaylistRepository::class.java), snapshot, { },
-            { done, _ -> done.accept(true) }, { _, _ -> })
+            { _, _, _ -> }, pullEnvironment())
             .apply { confirmShares = java.util.function.BiConsumer { _, _ -> } }
     }
 
@@ -207,10 +206,10 @@ class RefreshedListsOfflineTest {
         assertEquals(listOf("a"), channels.titles())
 
         version = "b"
-        var result: RefreshResult? = null
-        model.refresh { result = it }
+        var result: PullResult? = null
+        model.pull.pullAndReport { result = it }
         await("the pull") { result != null }
-        assertEquals(RefreshResult.DONE, result)
+        assertEquals(PullResult.DONE, result)
         assertEquals(listOf("b"), channels.titles())
         assertEquals(listOf("e-b"), newest.ids())
 
@@ -285,10 +284,10 @@ class RefreshedListsOfflineTest {
         val model = home()
         val shares = openedShares(model)
 
-        var result: RefreshResult? = null
+        var result: PullResult? = null
         model.refreshAll(owner) { result = it }
         await("the pull") { result != null }
-        assertEquals(RefreshResult.DONE, result)
+        assertEquals(PullResult.DONE, result)
         assertEquals(listOf("sh-b"), shares.shareIds())
 
         assertSharesOfflineAfterARestart("sh-b")
@@ -307,8 +306,8 @@ class RefreshedListsOfflineTest {
         val shares = homeModel.getShares(owner).watched()
         await("the shares") { shares.value != null }
         version = "b"
-        var result: RefreshResult? = null
-        model.refresh { result = it }
+        var result: PullResult? = null
+        model.pull.pullAndReport { result = it }
         await("the pull") { result != null }
         assertEquals(listOf("b"), channels.titles())
 

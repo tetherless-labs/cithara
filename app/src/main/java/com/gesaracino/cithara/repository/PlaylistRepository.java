@@ -411,7 +411,7 @@ public class PlaylistRepository {
                                                          @Nullable Consumer<Boolean> onOutcome) {
         if (id.startsWith("local-playlist:")) return temporaryRead(id,
                 resolved -> getPlaylistSongs(resolved, onMissing, onAnswered, onOutcome), server -> savedSongs(server, id),
-                songs -> { if (onOutcome != null) onOutcome.accept(true); });
+                songs -> ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.Void.INSTANCE));
         MutableLiveData<List<Child>> listLivePlaylistSongs = new MutableLiveData<>();
         String sentFor = Preferences.getServerId();
         long countAtStart = changeCount(sentFor);
@@ -424,10 +424,17 @@ public class PlaylistRepository {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (!commit(sentFor, countAtStart, () -> {
-                        if (!current(sentFor, countAtStart) || response.raw().networkResponse() == null ||
-                                PlaylistCacheFallback.shouldFallBack(response, null) ||
+                        if (!current(sentFor, countAtStart)) {
+                            ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.Void.INSTANCE);
+                            return;
+                        }
+                        if (response.raw().networkResponse() == null) {
+                            ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
+                            return;
+                        }
+                        if (PlaylistCacheFallback.shouldFallBack(response, null) ||
                                 (response.body().getSubsonicResponse().getPlaylist() != null && !isFreshDetail(response, id))) {
-                            if (onOutcome != null) onOutcome.accept(true);
+                            ListOutcome.report(onOutcome, ListAnswer.NO_LIST);
                             return;
                         }
                         SubsonicResponse sr = response.body().getSubsonicResponse();
@@ -445,12 +452,12 @@ public class PlaylistRepository {
                             listLivePlaylistSongs.setValue(null);
                         }
                         if (onOutcome != null) onOutcome.accept(false);
-                        })) { if (onOutcome != null) onOutcome.accept(true); }
+                        })) { ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.Void.INSTANCE); }
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        if (onOutcome != null) onOutcome.accept(true);
+                        ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.of(t));
                     }
                 });
 

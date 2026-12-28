@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
 import androidx.navigation.Navigation;
@@ -36,10 +37,14 @@ import com.gesaracino.cithara.ui.section.ListPageHeader;
 import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
 import com.gesaracino.cithara.ui.section.SectionState;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.gesaracino.cithara.viewmodel.PodcastChannelCatalogueViewModel;
 
 @OptIn(markerClass = UnstableApi.class)
 public class PodcastChannelCatalogueFragment extends Fragment implements ClickCallback {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
+
     private static final String TAG = "PodcastChannelCatalogue";
 
     private FragmentPodcastChannelCatalogueBinding bind;
@@ -117,14 +122,33 @@ public class PodcastChannelCatalogueFragment extends Fragment implements ClickCa
 
         // Asks again for the channels when the app leaves offline mode after the request failed.
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), podcastChannelCatalogueViewModel::onReconnects);
-        // A queued addition or removal shows at once, laid over whatever the server last answered.
-        com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.pending().observe(getViewLifecycleOwner(), podcastChannelCatalogueViewModel::setPendingChanges);
+        // A queued addition or removal shows at once, laid over whatever the server last answered; a confirmed one
+        // asks the server again.
+        java.util.Set<String> refreshed = new java.util.HashSet<>();
+        com.gesaracino.cithara.library.podcast.PodcastOutboxBridge.pending().observe(getViewLifecycleOwner(), actions -> {
+            podcastChannelCatalogueViewModel.setPendingChanges(actions);
+            if (actions == null) { refreshed.clear(); return; }
+            for (com.gesaracino.cithara.library.podcast.PendingPodcastAction action : actions) {
+                if ("confirmed".equals(action.getState()) && refreshed.add(action.getRevision())) {
+                    podcastChannelCatalogueViewModel.refreshAfterWrite();
+                }
+            }
+        });
         podcastChannelCatalogueViewModel.load();
+        initSwipeRefresh();
 
         bind.podcastChannelCatalogueRecyclerView.setOnTouchListener((v, event) -> {
             hideKeyboard(v);
             return false;
         });
+    }
+
+    /** Pull to refresh, bound after the views' own observers: the bar is silent while the page speaks. */
+    private void initSwipeRefresh() {
+        podcastChannelCatalogueViewModel.getPull().getState().observe(getViewLifecycleOwner(), state -> showState());
+        RecyclerView grid = bind.podcastChannelCatalogueRecyclerView;
+        bind.podcastChannelCatalogueSwipeRefresh.setOnChildScrollUpCallback((parent, child) -> grid.canScrollVertically(-1));
+        PullBinding.bind(this, bind.podcastChannelCatalogueSwipeRefresh, podcastChannelCatalogueViewModel.getPull(), false, pageSpeaks);
     }
 
     private void showState() {
@@ -134,9 +158,15 @@ public class PodcastChannelCatalogueFragment extends Fragment implements ClickCa
         ScreenViews.apply(state, bind.podcastChannelCatalogueRecyclerView, bind.podcastChannelCatalogueEmptyLayout,
                 bind.podcastChannelCatalogueMessageTextView, bind.podcastChannelCatalogueNoticeTextView,
                 R.string.podcast_info_empty_title);
-        ListRetry.apply(state, bind.podcastChannelCatalogueMessageTextView, bind.podcastChannelCatalogueRetryButton,
-                Boolean.TRUE.equals(podcastChannelCatalogueViewModel.getAnsweredWithoutList().getValue()),
-                R.string.podcast_list_missing);
+        PullState pull = podcastChannelCatalogueViewModel.getPull().getState().getValue();
+        if (pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.podcastChannelCatalogueEmptyLayout, bind.podcastChannelCatalogueMessageTextView,
+                bind.podcastChannelCatalogueRetryButton, R.string.podcast_info_empty_title, false, podcastChannelCatalogueViewModel.isLoading()));
+        // The server answered without a list: the page says that, not only that nothing could be updated.
+        if (state == SectionState.NOTICE_ONLY && !pull.getRunning()
+                && Boolean.TRUE.equals(podcastChannelCatalogueViewModel.getAnsweredWithoutList().getValue())) {
+            bind.podcastChannelCatalogueMessageTextView.setText(R.string.podcast_list_missing);
+        }
     }
 
     @Override

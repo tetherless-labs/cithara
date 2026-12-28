@@ -104,13 +104,10 @@ class PlaylistPageRefreshTest {
         }
     }
 
-    // Online unless a test says otherwise: the pull goes on at once.
-    private val prepare = PullPrepare.Controlled()
-
     // Built on first use: the constructor observes a LiveData, which needs the instant executor rule
     // (it starts after the test class is constructed).
     private val viewModel: PlaylistPageViewModel by lazy {
-        PlaylistPageViewModel(mock(Application::class.java), repository, MutableLiveData(false), 0L, prepare)
+        PlaylistPageViewModel(mock(Application::class.java), repository, MutableLiveData(false), 0L, pullEnvironment())
     }
 
     private fun songs(vararg ids: String) = ids.map { Child(it) }
@@ -126,76 +123,15 @@ class PlaylistPageRefreshTest {
         }
     }
 
-    // ---- the pull when the server is away (ManualRefresh answers at once)
-
-    @Test
-    fun anUnreachablePullEndsAtOnceWithTheOfflineMessageOnceAndAsksNothing() {
-        showPlaylist("p1", "old")
-        prepare.answer = false
-        var messages = 0
-
-        viewModel.refresh { messages++ }
-
-        assertEquals(false, viewModel.refreshing.value)
-        assertEquals(1, messages)
-        assertEquals(0, pulls.size)
-    }
-
-    @Test
-    fun whenTheServerAnswersLaterThePlaylistIsAskedAgainQuietly() {
-        showPlaylist("p1", "old")
-        prepare.answer = false
-        var messages = 0
-        viewModel.refresh { messages++ }
-
-        prepare.backOnline.single().run()
-        assertEquals(1, pulls.size)
-        assertEquals(false, viewModel.refreshing.value)
-        pulls.single().answer(songs("fresh"))
-
-        assertEquals(listOf("fresh"), ids(viewModel.playlistSongLiveList.value))
-        assertEquals(false, viewModel.refreshing.value)
-        assertEquals(1, messages)
-    }
-
-    @Test
-    fun theQuietRefreshDoesNothingAfterTheModelIsClearedOrThePageMoved() {
-        showPlaylist("p1", "old")
-        prepare.answer = false
-        viewModel.refresh(null)
-        viewModel.setPlaylist(Playlist("p2", "Other", 60, null))
-        prepare.backOnline[0].run()
-        assertEquals(0, pulls.size)
-
-        viewModel.refresh(null)
-        viewModel.onCleared()
-        prepare.backOnline[1].run()
-        assertEquals(0, pulls.size)
-    }
-
-    @Test
-    fun anOnlinePullAnswerAfterThePageMovedTouchesNothing() {
-        showPlaylist("p1", "old")
-        prepare.answer = null
-        var messages = 0
-        viewModel.refresh { messages++ }
-        viewModel.setPlaylist(Playlist("p2", "Other", 60, null))
-
-        prepare.ready.single().accept(true)
-
-        assertEquals(0, pulls.size)
-        assertEquals(0, messages)
-    }
-
     @Test
     fun oldDetailReplyCannotOverwritePendingOrJustConfirmedRename() {
         showPlaylist("p1", "old")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         viewModel.setPendingMetadata("New name", true)
         pulls.last().answer(songs("fresh"), Playlist("p1", "Server old"))
         assertEquals("New name", viewModel.playlist!!.name)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         viewModel.setPendingMetadata(null, false)
         pulls.last().answer(songs("fresh"), Playlist("p1", "Server old"))
         assertEquals("New name", viewModel.playlist!!.name)
@@ -283,7 +219,7 @@ class PlaylistPageRefreshTest {
     fun serverChangeWaitsForOutstandingReadAndCoalesces() {
         showPlaylist("p1", "old")
         viewModel.onServerChanges("srv", mapOf("srv" to 1L))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         viewModel.onServerChanges("srv", mapOf("srv" to 2L))
         viewModel.onServerChanges("srv", mapOf("srv" to 3L))
         assertEquals(1, pulls.size)
@@ -322,7 +258,7 @@ class PlaylistPageRefreshTest {
     fun aPullAsksTheServerForTheShownPlaylistThroughTheReportingOverloadOnly() {
         showPlaylist("p1", "a")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(listOf("p1"), pulls.map { it.id })
         assertTrue("the pull never goes through the call that serves the saved copy", fetches.isEmpty() && opens.isEmpty())
@@ -332,10 +268,10 @@ class PlaylistPageRefreshTest {
     fun aPullOfAPageWithNoPlaylistDoesNothing() {
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
 
         assertTrue(pulls.isEmpty())
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
         assertEquals(0, failures)
     }
 
@@ -345,11 +281,11 @@ class PlaylistPageRefreshTest {
     fun theSpinnerIsOnFromTheStartOfAPullUntilTheAnswer() {
         showPlaylist("p1", "a")
         val seen = mutableListOf<Boolean?>()
-        viewModel.refreshing.observeForever { seen += it }
+        viewModel.pull.spinnerChanges().observeForever { seen += it }
         assertEquals(listOf<Boolean?>(false), seen)
 
-        viewModel.refresh(null)
-        assertEquals(true, viewModel.refreshing.value)
+        viewModel.pull.refresh(null)
+        assertEquals(true, viewModel.pull.spinning)
 
         pulls[0].answer(songs("a", "b"))
         assertEquals(listOf<Boolean?>(false, true, false), seen)
@@ -360,19 +296,19 @@ class PlaylistPageRefreshTest {
         showPlaylist("p1", "a")
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         pulls[0].answer(songs("a", "b", "c"))
 
         assertEquals(listOf("a", "b", "c"), ids(viewModel.songs().value))
         assertEquals(0, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
     fun anAnsweredPullAlsoPublishesAnEmptyList() {
         showPlaylist("p1", "a", "b")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(emptyList())
 
         assertEquals(emptyList<String>(), ids(viewModel.songs().value))
@@ -384,7 +320,7 @@ class PlaylistPageRefreshTest {
         val held = viewModel.playlist!!
         assertEquals("Old name", held.name)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(songs("a", "b"), Playlist("p1", "Road trip", 500, null).also { it.songCount = 2 })
 
         assertSame("the page keeps its own Playlist object", held, viewModel.playlist)
@@ -398,7 +334,7 @@ class PlaylistPageRefreshTest {
         showPlaylist("p1", "a")
         val unnamed = Playlist("p1", null, 500, null)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(songs("a"), unnamed)
 
         assertEquals("Old name", viewModel.playlist!!.name)
@@ -411,12 +347,12 @@ class PlaylistPageRefreshTest {
         showPlaylist("p1", "a")
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         pulls[0].gone()
 
         assertEquals("the existing dialog event", true, viewModel.playlistMissingEvent.value)
         assertEquals(0, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
         assertEquals("the list stays until the dialog is closed", listOf("a"), ids(viewModel.songs().value))
     }
 
@@ -429,7 +365,7 @@ class PlaylistPageRefreshTest {
         var failures = 0
         var spinnerInOnFailed: Boolean? = null
 
-        viewModel.refresh { failures++; spinnerInOnFailed = viewModel.refreshing.value }
+        viewModel.pull.refresh { failures++; spinnerInOnFailed = viewModel.pull.spinning }
         pulls[0].fail()
 
         assertSame("the list on screen is the same one", before, viewModel.songs().value)
@@ -446,12 +382,12 @@ class PlaylistPageRefreshTest {
         showPlaylist("p1")
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         pulls[0].fail()
 
         assertNull(viewModel.songs().value)
         assertEquals(1, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
         assertTrue(viewModel.playlistMissingEvent.value != true)
     }
 
@@ -459,22 +395,22 @@ class PlaylistPageRefreshTest {
     fun aFailedPullWithNoOnFailedIsFine() {
         showPlaylist("p1", "a")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].fail()
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
     fun aNewPullCanStartAfterAFailedOne() {
         showPlaylist("p1", "a")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].fail()
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(2, pulls.size)
-        assertEquals(true, viewModel.refreshing.value)
+        assertEquals(true, viewModel.pull.spinning)
     }
 
     // ---- one at a time
@@ -483,8 +419,8 @@ class PlaylistPageRefreshTest {
     fun aSecondPullWhileOneRunsStartsNothing() {
         showPlaylist("p1", "a")
 
-        viewModel.refresh(null)
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(1, pulls.size)
     }
@@ -492,10 +428,10 @@ class PlaylistPageRefreshTest {
     // ---- the guards of the other fetches
 
     @Test
-    fun anAnswerDroppedBecauseAWriteIsOutStillEndsTheSpinnerWithNoMessage() {
+    fun anAnswerKeptOutByAWriteStillEndsTheSpinnerAndIsSaid() {
         showPlaylist("p1", "a", "b")
         var failures = 0
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         // A remove starts after the pull was sent: its answer is not out yet.
         viewModel.removeSong("p1", 0, object : PlaylistRepository.AddToPlaylistCallback {
             override fun onSuccess() {}
@@ -509,28 +445,26 @@ class PlaylistPageRefreshTest {
 
         assertSame("the older list does not replace the one the write shows", shorter, viewModel.songs().value)
         assertEquals(listOf("b"), ids(viewModel.songs().value))
-        assertEquals(false, viewModel.refreshing.value)
-        assertEquals(0, failures)
+        assertEquals(false, viewModel.pull.spinning)
+        assertEquals("the user's own edit held the answer back: said, as for any part that is missing", 1, failures)
         assertEquals("a dropped answer changes nothing, the header included", "Old name", viewModel.playlist!!.name)
     }
 
     @Test
-    fun anAnswerDroppedBecauseANewerFetchWasIssuedEndsTheSpinnerWithNoMessage() {
+    fun anAnswerDroppedBecauseANewerOneIsShownEndsTheSpinnerWithNoMessage() {
         showPlaylist("p1", "a")
         var failures = 0
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         viewModel.refreshSongs() // newer than the pull
+        opens[0].answer(songs("new"))
         val onScreen = viewModel.songs().value
 
         pulls[0].answer(songs("old"), Playlist("p1", "Stale name", 1, null))
 
         assertSame(onScreen, viewModel.songs().value)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
         assertEquals(0, failures)
         assertEquals("Old name", viewModel.playlist!!.name)
-
-        // The newer fetch's own answer is the one the page takes.
-        opens[0].answer(songs("new"))
         assertEquals(listOf("new"), ids(viewModel.songs().value))
     }
 
@@ -538,11 +472,22 @@ class PlaylistPageRefreshTest {
     fun aPullIsTheNewestFetchSoAnEarlierAnswerLandsStale() {
         showPlaylist("p1", "a")
         viewModel.refreshSongs()
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
+        pulls[0].answer(songs("a", "b"))
         opens[0].answer(songs("earlier"))
 
-        assertEquals("the earlier fetch is dropped, the list on screen stays", listOf("a"), ids(viewModel.songs().value))
+        assertEquals("the earlier fetch is not put over the pull's answer", listOf("a", "b"), ids(viewModel.songs().value))
+    }
+
+    @Test
+    fun anEarlierAnswerThatComesBeforeThePullsIsShown() {
+        showPlaylist("p1", "a")
+        viewModel.refreshSongs()
+        viewModel.pull.refresh(null)
+
+        opens[0].answer(songs("earlier"))
+        assertEquals(listOf("earlier"), ids(viewModel.songs().value))
 
         pulls[0].answer(songs("a", "b"))
         assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
@@ -552,7 +497,7 @@ class PlaylistPageRefreshTest {
     fun aStaleAnswerStillGivesAPageWithNoListItsFirstList() {
         showPlaylist("p1")
         viewModel.playlistSongLiveList // the first fetch, still out
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         opens[0].answer(songs("early"))
         assertEquals("a list beats none until the newest fetch lands", listOf("early"), ids(viewModel.songs().value))
@@ -567,15 +512,15 @@ class PlaylistPageRefreshTest {
     fun aPullThatEndsAfterThePageMovedToAnotherPlaylistDoesNothingThere() {
         showPlaylist("p1", "a")
         var failures = 0
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
 
         showPlaylist("p2", "x")
-        assertEquals("the new page starts with no spinner", false, viewModel.refreshing.value)
+        assertEquals("the new page starts with no spinner", false, viewModel.pull.spinning)
         pulls[0].answer(songs("a", "b"), Playlist("p1", "Other name", 1, null))
 
         assertEquals(listOf("x"), ids(viewModel.songs().value))
         assertEquals("Old name", viewModel.playlist!!.name)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
         assertEquals(0, failures)
     }
 
@@ -583,22 +528,22 @@ class PlaylistPageRefreshTest {
     fun aFailedPullThatEndsAfterThePageMovedOnSaysNothingAndDoesNotTouchTheSpinnerOfTheNewPage() {
         showPlaylist("p1", "a")
         var failures = 0
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         showPlaylist("p2", "x")
-        viewModel.refresh(null) // a pull of the new page, running
+        viewModel.pull.refresh(null) // a pull of the new page, running
 
         pulls[0].fail()
 
         assertEquals(0, failures)
-        assertEquals("the spinner is the new pull's", true, viewModel.refreshing.value)
+        assertEquals("the spinner is the new pull's", true, viewModel.pull.spinning)
         pulls[1].answer(songs("x", "y"))
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
     fun aGonePullThatEndsAfterThePageMovedOnRaisesNoDialogOnTheNewPage() {
         showPlaylist("p1", "a")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         showPlaylist("p2", "x")
 
         pulls[0].gone()
@@ -610,16 +555,191 @@ class PlaylistPageRefreshTest {
     @Test
     fun theSamePlaylistOpenedAgainKeepsAPullRunning() {
         showPlaylist("p1", "a")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         // The same playlist again (a rotation): the list and the pull in flight belong to it.
         viewModel.setPlaylist(Playlist("p1", "Old name", 60, null))
-        assertEquals(true, viewModel.refreshing.value)
+        assertEquals(true, viewModel.pull.spinning)
 
         pulls[0].answer(songs("a", "b"))
 
         assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
+    // ---- a waiting edit that ends while a read is out
+
+    /** An edit waits and the page shows it: a, b and the new c. The server does not have it yet. */
+    private fun editWaits() {
+        showPlaylist("p1", "a", "b")
+        viewModel.setPendingTracks(songs("a", "b", "c"), true, "r1")
+    }
+
+    /** The edit is delivered, or given up: the page asks for the list again. */
+    private fun editEnds() {
+        viewModel.setPendingTracks(null, false)
+        viewModel.refreshSongs()
+    }
+
+    private fun assertTheEditStays(vararg ids: String) = assertEquals(ids.toList(), ids(viewModel.songs().value))
+
+    @Test
+    fun aPullSentBeforeTheEditWasDeliveredDoesNotUndoItAndIsSaid() {
+        editWaits()
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        editEnds()
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(false, viewModel.pull.spinning)
+        assertEquals("never silently", 1, failures)
+        opens.last().answer(songs("a", "b", "c"))
+        assertTheEditStays("a", "b", "c")
+    }
+
+    @Test
+    fun aPullSentBeforeTheEditWasDeliveredDoesNotUndoItWhenTheNewerReadFailsFirst() {
+        editWaits()
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        editEnds()
+        opens.last().onOutcome?.accept(true)
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(1, failures)
+    }
+
+    @Test
+    fun anOpeningReadSentBeforeTheEditWasDeliveredDoesNotUndoIt() {
+        editWaits()
+        viewModel.refreshSongs()
+        val before = opens.last()
+        editEnds()
+
+        before.answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+    }
+
+    @Test
+    fun aPullSentBeforeTheEditWasGivenUpDoesNotPutItsAnswerOnThePage() {
+        editWaits()
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        editEnds()
+
+        pulls[0].answer(songs("z"))
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(1, failures)
+        opens.last().answer(songs("a", "b"))
+        assertTheEditStays("a", "b")
+    }
+
+    @Test
+    fun aPullSentBeforeTwoEditsOfWhichTheSecondBeganBeforeTheFirstEndedDoesNotUndoThem() {
+        editWaits()
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        viewModel.setPendingTracks(songs("a", "b", "c", "d"), true, "r2")
+        editEnds()
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c", "d")
+        assertEquals(1, failures)
+    }
+
+    @Test
+    fun aPullSentWhileAnEditWaitsKeepsTheEditAndSaysNothing() {
+        editWaits()
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(false, viewModel.pull.spinning)
+        assertEquals(0, failures)
+    }
+
+    @Test
+    fun aPullSentBeforeAnEditBeganKeepsTheEditAndSaysNothingWhileItWaits() {
+        showPlaylist("p1", "a", "b")
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        viewModel.setPendingTracks(songs("a", "b", "c"), true, "r1")
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(0, failures)
+    }
+
+    @Test
+    fun aPullSentBeforeAnEditThatBeganAndEndedDoesNotUndoItAndIsSaid() {
+        showPlaylist("p1", "a", "b")
+        var failures = 0
+        viewModel.pull.refresh { failures++ }
+        viewModel.setPendingTracks(songs("a", "b", "c"), true, "r1")
+        editEnds()
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+        assertEquals(1, failures)
+    }
+
+    @Test
+    fun anOpeningReadSentBeforeAnEditThatBeganAndEndedDoesNotUndoIt() {
+        showPlaylist("p1", "a", "b")
+        viewModel.refreshSongs()
+        val before = opens.last()
+        viewModel.setPendingTracks(songs("a", "b", "c"), true, "r1")
+        editEnds()
+
+        before.answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+    }
+
+    @Test
+    fun aPullSentAfterTheEditEndedPutsItsAnswerOnThePage() {
+        editWaits()
+        editEnds()
+        viewModel.pull.refresh(null)
+
+        pulls[0].answer(songs("a", "b", "c", "n"))
+
+        assertTheEditStays("a", "b", "c", "n")
+    }
+
+    @Test
+    fun anOpeningReadSentBeforeAnEditBeganKeepsTheEditWhileItWaits() {
+        showPlaylist("p1", "a", "b")
+        viewModel.refreshSongs()
+        viewModel.setPendingTracks(songs("a", "b", "c"), true, "r1")
+
+        opens.last().answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c")
+    }
+
+    @Test
+    fun aPullAskedBeforeThePageWasClosedAndTheEditEndedIsNotPutOverTheNewRead() {
+        editWaits()
+        viewModel.pull.refresh(null)
+        // Closed, delivered, opened again: the page's read, then the first state it is told.
+        viewModel.setPlaylist(Playlist("p1", "Old name", 60, null).also { it.songCount = 3 }, true)
+        editEnds()
+        opens.last().answer(songs("a", "b", "c", "n"))
+
+        pulls[0].answer(songs("a", "b"))
+
+        assertTheEditStays("a", "b", "c", "n")
+    }
 }

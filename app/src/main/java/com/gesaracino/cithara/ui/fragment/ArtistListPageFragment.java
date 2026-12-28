@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.ui.section.SectionState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Bundle;
@@ -29,7 +33,6 @@ import com.gesaracino.cithara.subsonic.models.AlbumID3;
 import com.gesaracino.cithara.subsonic.models.ArtistID3;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.ui.activity.MainActivity;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ScreenViews;
 import com.gesaracino.cithara.ui.adapter.ArtistHorizontalAdapter;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
@@ -47,6 +50,7 @@ public class ArtistListPageFragment extends Fragment implements ClickCallback {
     private ArtistListPageViewModel artistListPageViewModel;
 
     private ArtistHorizontalAdapter artistHorizontalAdapter;
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     // null until the user picks one: the list is in the server's order.
     private String sortOrder = null;
 
@@ -129,7 +133,10 @@ public class ArtistListPageFragment extends Fragment implements ClickCallback {
 
             ScreenViews.apply(state, bind.artistListRecyclerView, bind.artistListEmptyLayout,
                     bind.artistListMessageTextView, bind.artistListNoticeTextView, R.string.section_empty);
+            showNothingSaved();
         });
+        artistListPageViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
+        ListRetry.onTap(bind.artistListEmptyRetry, R.string.artist_list_page_title, artistListPageViewModel.getPull()::pullByTap);
 
         // Loads the starred list again once the app leaves offline mode, if the load failed.
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), artistListPageViewModel::onReconnects);
@@ -139,18 +146,11 @@ public class ArtistListPageFragment extends Fragment implements ClickCallback {
         artistListPageViewModel.openList();
 
         // Pull to refresh: the layout's direct child is not the list (the empty state shares it),
-        // so the gesture starts only when the list is at its top. The spinner stays until the
-        // pull's one result arrives; that result says what happened.
+        // so the gesture starts only when the list is at its top.
         bind.artistListSwipeRefresh.setOnChildScrollUpCallback((parent, child) ->
                 bind.artistListRecyclerView.canScrollVertically(-1));
-        bind.artistListSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            artistListPageViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.artistListSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
+        // After the views' own observers: the bar is silent while the page speaks.
+        PullBinding.bind(this, bind.artistListSwipeRefresh, artistListPageViewModel.getPull(), false, pageSpeaks);
 
         bind.artistListRecyclerView.setOnTouchListener((v, event) -> {
             hideKeyboard(v);
@@ -158,6 +158,15 @@ public class ArtistListPageFragment extends Fragment implements ClickCallback {
         });
 
         bind.artistListSortImageView.setOnClickListener(view -> showPopupMenu(view, R.menu.sort_horizontal_artist_popup_menu));
+    }
+
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = artistListPageViewModel.getArtistsSectionState().getValue();
+        PullState pull = artistListPageViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.artistListEmptyLayout, bind.artistListMessageTextView,
+                bind.artistListEmptyRetry, R.string.section_empty));
     }
 
     @Override

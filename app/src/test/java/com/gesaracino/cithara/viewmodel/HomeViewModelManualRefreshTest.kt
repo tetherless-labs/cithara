@@ -16,7 +16,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.core.network.NetworkGraph
 import com.gesaracino.cithara.library.catalogue.CatalogueState
 import com.gesaracino.cithara.library.remote.RemoteError
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.model.HomeSector
 import com.gesaracino.cithara.repository.PlaylistRepository
@@ -59,8 +58,8 @@ class HomeViewModelManualRefreshTest {
     val instantTaskExecutor = InstantTaskExecutorRule()
 
     private val application: Application = ApplicationProvider.getApplicationContext()
-    private val prepares = mutableListOf<Consumer<Boolean>>()
-    private val backOnlines = mutableListOf<Runnable>()
+    private var network = true
+    private var reconnectCount = 0L
     private val playlistPasses = mutableListOf<Consumer<SyncOutcome>?>()
     private val bookmarkRequests = mutableListOf<Consumer<SyncOutcome>>()
     private val bookmarkForced = mutableListOf<Boolean>()
@@ -99,134 +98,87 @@ class HomeViewModelManualRefreshTest {
         return HomeViewModel(
             application, playlistRepository, snapshot,
             { playlistPasses += it },
-            { done, backOnline -> prepares += done; backOnlines += backOnline },
-            { force, done -> bookmarkForced += force; bookmarkRequests += done },
+            { force, _, done -> bookmarkForced += force; bookmarkRequests += done },
+            pullEnvironment(hasNetwork = { network }, reconnects = { reconnectCount }),
         )
     }
 
     // ---- the pull that reports
 
     @Test
-    fun aPullProbesFirstThenReportsTheOutcomeOfEachEnabledSectionOnce() {
-        val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
-        val results = mutableListOf<RefreshResult>()
+    fun theReconnectThatAPullCausesDoesNotReadTheBookmarksAgain() {
+        val model = home(Constants.HOME_SECTOR_CONTINUE_LISTENING)
+        val after = NetworkGraph.offlineMode.currentReconnects() + 1
+        model.refreshAll(owner) { }
 
-        model.refreshAll(owner) { results += it }
-        assertEquals(0, playlistPasses.size)
-        prepares.removeAt(0).accept(true)
-        assertEquals(1, playlistPasses.size)
-        assertTrue(results.isEmpty())
-        playlistPasses.single()!!.accept(SyncOutcome.Failed(RemoteError.Http(500)))
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        // The pull's own answer ends the offline state: the count has risen when the answer is told.
+        reconnectCount = after
+        bookmarkRequests.single().accept(SyncOutcome.Success)
+        model.onReconnects(owner, after)
 
-        model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
-        playlistPasses.last()!!.accept(SyncOutcome.Success)
-        assertEquals(listOf(RefreshResult.FAILED, RefreshResult.DONE), results)
+        assertEquals("the bookmarks are read once", 1, bookmarkRequests.size)
     }
 
     @Test
-    fun theCallersWaitReachesTheStepBeforeAndOnForcingRunsOnlyWhenOnline() {
-        mock.enqueue(MockResponse.Builder().build())
-        mock.start(InetAddress.getByName("127.0.0.1"), 0)
-        owner.registry.currentState = Lifecycle.State.STARTED
-        subsonic.signIn()
-        Preferences.setHomeSectorList(listOf(HomeSector(Constants.HOME_SECTOR_PINNED_PLAYLISTS, "p", true, 1)))
-        val waits = mutableListOf<Long>()
-        val answers = mutableListOf<Consumer<Boolean>>()
-        val model = HomeViewModel(
-            application, playlistRepository, snapshot,
-            { playlistPasses += it },
-            HomeViewModel.Prepare { done, _, waitMillis -> answers += done; waits += waitMillis },
-            { force, done -> bookmarkForced += force; bookmarkRequests += done },
-        )
-        var forcing = 0
+    fun aPullReportsTheOutcomeOfEachEnabledSectionOnce() {
+        val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
+        val results = mutableListOf<PullResult>()
 
-        model.refreshAll(owner, 2_650L, { forcing++ }) { }
-        answers.removeAt(0).accept(false)
-        assertEquals(0, forcing)
-        model.refreshAll(owner, 1_000L, { forcing++ }) { }
-        answers.removeAt(0).accept(true)
+        model.refreshAll(owner) { results += it }
+        assertEquals(1, playlistPasses.size)
+        assertTrue(results.isEmpty())
+        playlistPasses.single()!!.accept(SyncOutcome.Failed(RemoteError.Http(500)))
+        assertEquals(listOf(PullResult.FAILED), results)
 
-        assertEquals(listOf(2_650L, 1_000L), waits)
-        assertEquals(1, forcing)
+        model.refreshAll(owner) { results += it }
+        playlistPasses.last()!!.accept(SyncOutcome.Success)
+        assertEquals(listOf(PullResult.FAILED, PullResult.DONE), results)
     }
 
     @Test
     fun aPullWithoutANetworkAsksNothingAndReportsOffline() {
         val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
+        network = false
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(false)
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(0, playlistPasses.size)
-    }
-
-    @Test
-    fun anOfflinePullEndsAtOnceThenTheEnabledSectionsAreForcedQuietlyWhenTheServerAnswers() {
-        val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
-        val results = mutableListOf<RefreshResult>()
-
-        model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(false)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(0, playlistPasses.size)
-
-        backOnlines.single().run()
-        assertEquals(1, playlistPasses.size)
-        playlistPasses.single()!!.accept(SyncOutcome.Failed(RemoteError.Http(500)))
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() {
-        val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
-        model.refreshAll(owner) { }
-        prepares.removeAt(0).accept(false)
-        model.onCleared()
-
-        backOnlines.single().run()
-
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertEquals(0, playlistPasses.size)
     }
 
     @Test
     fun anOfflineSkipOfASectionIsOfflineAndFailedBeatsOffline() {
         val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
         playlistPasses.single()!!.accept(SyncOutcome.Skipped("offline"))
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.OFFLINE), results)
     }
 
     @Test
     fun withNothingEnabledThePullIsDoneAtOnce() {
         val model = home()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
     }
 
     // ---- the shares part
 
-    private fun pullSharesPart(answer: MockResponse): Triple<List<RefreshResult>, HomeViewModel, List<SectionState>> {
+    private fun pullSharesPart(answer: MockResponse): Triple<List<PullResult>, HomeViewModel, List<SectionState>> {
         // Queued before home() adds its own empty answer, so it is the one the shares request gets.
         mock.enqueue(answer)
         val model = home(Constants.HOME_SECTOR_SHARED)
         App.getInstance().preferences.edit().putBoolean("share", true).commit()
         val states = mutableListOf<SectionState>()
         model.sharesState.observeForever { states += it }
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (results.isEmpty() && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -239,7 +191,7 @@ class HomeViewModelManualRefreshTest {
     private fun assertPullSaysNoList(answer: MockResponse) {
         val (results, model, states) = pullSharesPart(answer)
 
-        assertEquals(listOf(RefreshResult.NO_LIST), results)
+        assertEquals(listOf(PullResult.NO_LIST), results)
         assertTrue(states.toString(), states.last() != SectionState.EMPTY)
         var noList: Boolean? = null
         model.sharesAnsweredWithoutList.observeForever { noList = it }
@@ -260,7 +212,7 @@ class HomeViewModelManualRefreshTest {
         val (results, _, states) = pullSharesPart(
             MockResponse.Builder().addHeader("Content-Type", "application/json").body("""{"subsonic-response":{"status":"ok","version":"1.16.1","shares":{}}}""").build())
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         assertEquals(SectionState.EMPTY, states.last())
     }
 
@@ -274,7 +226,7 @@ class HomeViewModelManualRefreshTest {
             val (results, _, states) = pullSharesPart(
                 MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build())
 
-            assertEquals(listOf(RefreshResult.FAILED), results)
+            assertEquals(listOf(PullResult.FAILED), results)
             assertTrue(states.toString(), states.last() != SectionState.EMPTY)
         } finally {
             // The cut connection marks the server unreachable for the process.
@@ -342,57 +294,54 @@ class HomeViewModelManualRefreshTest {
     @Test
     fun anOfflinePullWithContinueListeningMakesNoBookmarkRequest() {
         val model = home(Constants.HOME_SECTOR_CONTINUE_LISTENING)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
+        network = false
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(false)
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertEquals(0, bookmarkRequests.size)
     }
 
     @Test
     fun anOnlinePullMakesExactlyOneForcedBookmarkRequestAndItsAnswerCountsDone() {
         val model = home(Constants.HOME_SECTOR_CONTINUE_LISTENING)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
         assertEquals(1, bookmarkRequests.size)
         assertEquals(listOf(true), bookmarkForced)
         assertTrue(results.isEmpty())
         bookmarkRequests.removeAt(0).accept(SyncOutcome.Success)
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
     }
 
-    private fun pullBookmarkPart(outcome: SyncOutcome): RefreshResult {
+    private fun pullBookmarkPart(outcome: SyncOutcome): PullResult {
         val model = home(Constants.HOME_SECTOR_CONTINUE_LISTENING)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
         bookmarkRequests.removeAt(0).accept(outcome)
         return results.single()
     }
 
     @Test
     fun theBookmarksPartOfThePullReportsTheClassifiedOutcome() {
-        assertEquals(RefreshResult.FAILED, pullBookmarkPart(SyncOutcome.Failed(RemoteError.Http(501))))
-        assertEquals(RefreshResult.DONE, pullBookmarkPart(SyncOutcome.Skipped("server-changed")))
-        assertEquals(RefreshResult.FAILED, pullBookmarkPart(SyncOutcome.Failed(RemoteError.Network)))
-        assertEquals(RefreshResult.OFFLINE, pullBookmarkPart(SyncOutcome.Skipped(RefreshResult.OFFLINE_REASON)))
+        assertEquals(PullResult.FAILED, pullBookmarkPart(SyncOutcome.Failed(RemoteError.Http(501))))
+        assertEquals(PullResult.DONE, pullBookmarkPart(SyncOutcome.Skipped("server-changed")))
+        assertEquals(PullResult.FAILED, pullBookmarkPart(SyncOutcome.Failed(RemoteError.Network)))
+        assertEquals(PullResult.OFFLINE, pullBookmarkPart(SyncOutcome.Skipped("offline")))
     }
 
     @Test
     fun aBookmarkRequestThatWasNotAnsweredMakesThePullFailed() {
         val model = home(Constants.HOME_SECTOR_CONTINUE_LISTENING)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
         model.refreshAll(owner) { results += it }
-        prepares.removeAt(0).accept(true)
         bookmarkRequests.removeAt(0).accept(SyncOutcome.Failed(RemoteError.Network))
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.FAILED), results)
     }
 
     @Test
@@ -400,7 +349,6 @@ class HomeViewModelManualRefreshTest {
         val model = home(Constants.HOME_SECTOR_PINNED_PLAYLISTS)
 
         model.refreshAll(owner) { }
-        prepares.removeAt(0).accept(true)
 
         assertEquals(0, bookmarkRequests.size)
     }

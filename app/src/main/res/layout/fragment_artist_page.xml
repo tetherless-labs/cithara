@@ -108,6 +108,16 @@
             android:paddingTop="@dimen/section_first_margin_top"
             android:paddingBottom="@dimen/bottom_sheet_behavior_peek_height">
 
+            <TextView
+                android:id="@+id/artist_page_pull_notice"
+                style="@style/SectionNotice"
+                android:visibility="gone"
+                tools:text="@string/pull_unreachable_title" />
+
+            <Button
+                android:id="@+id/artist_page_pull_retry"
+                style="@style/ListRetry" />
+
             <!-- Play, Shuffle and Artist mix on one line, the heart at the end of it. When the screen or
                  the text size is too small for the three buttons they wrap under each other and the
                  heart stays where it is. The menu is in the header, with the back arrow. The flow stops

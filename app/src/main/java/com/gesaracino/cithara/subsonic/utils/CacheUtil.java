@@ -188,7 +188,8 @@ public class CacheUtil {
     // takes the answer as it comes): they may be answered from the HTTP cache while the app is offline
     // because the server is away, as they already are while the phone has no network (SCR-17). Pings
     // (probes), writes, media and cover art are never in it, nor is a request that asks for a fresh
-    // answer (no-cache or no-store: the "Fresh" reads); the pulls of screens built from these reads ask the server first through ManualRefresh. getArtistInfo, getArtistInfo2 and
+    // answer (no-cache or no-store: the "Fresh" reads). The pulls of screens built from these reads use the
+    // Fresh reads, so they are sent whenever the device has a network. getArtistInfo, getArtistInfo2 and
     // getTopSongs are not in it: they have Room copies (library_artist_extras, the saved top songs), so
     // they go to the network and the saved copies cover them when the server is away.
     private static final Map<String, StoredList> STORED_READ_OPERATIONS = new HashMap<>();

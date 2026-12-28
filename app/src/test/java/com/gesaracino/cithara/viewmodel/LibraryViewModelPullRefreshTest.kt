@@ -11,7 +11,7 @@ import com.gesaracino.cithara.library.album.AlbumSample
 import com.gesaracino.cithara.library.artist.ArtistLibraryRepository
 import com.gesaracino.cithara.library.artist.ArtistSample
 import com.gesaracino.cithara.library.remote.RemoteError
-import com.gesaracino.cithara.library.sync.RefreshResult
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.repository.DirectoryRepository
 import com.gesaracino.cithara.repository.PlaylistRepository
@@ -50,6 +50,7 @@ class LibraryViewModelPullRefreshTest {
                 Function<Long, LiveData<ArtistSample>> { MutableLiveData() },
                 MutableLiveData(com.gesaracino.cithara.library.catalogue.CatalogueState<Genre>("s", emptyList(), false, true, false, null, 1L)), {},
                 MutableLiveData(com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>("s", emptyList(), false, true, false, null, 1L)), {},
+                java.util.function.BooleanSupplier { true }, pullEnvironment(),
             )
         }
 
@@ -90,6 +91,7 @@ class LibraryViewModelPullRefreshTest {
                 Function<Long, LiveData<ArtistSample>> { MutableLiveData() },
                 MutableLiveData(com.gesaracino.cithara.library.catalogue.CatalogueState<Genre>("s", emptyList(), false, true, false, null, 1L)), { genreRefreshes++ },
                 MutableLiveData(com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>("s", emptyList(), false, true, false, null, 1L)), { playlistRefreshes++ },
+                java.util.function.BooleanSupplier { true }, pullEnvironment(),
             )
 
             mockStatic(LibraryGraph::class.java).use { graph ->
@@ -137,8 +139,6 @@ class LibraryViewModelPullRefreshTest {
     private var foldersVisible = true
 
     private class Pull {
-        val prepares = mutableListOf<java.util.function.Consumer<Boolean>>()
-        val backOnlines = mutableListOf<Runnable>()
         val albums = mutableListOf<java.util.function.Consumer<SyncOutcome>>()
         val artists = mutableListOf<java.util.function.Consumer<SyncOutcome>>()
         val genres = mutableListOf<java.util.function.Consumer<SyncOutcome>>()
@@ -148,14 +148,16 @@ class LibraryViewModelPullRefreshTest {
     }
 
     /** Runs [body] with a model whose five parts of a pull wait for the test to end them. */
-    private fun withPull(body: (LibraryViewModel, Pull) -> Unit) {
+    private fun withPull(network: Boolean = true, body: (LibraryViewModel, Pull) -> Unit) {
         val pull = Pull()
         val albumRepository = mock(AlbumLibraryRepository::class.java)
         val artistRepository = mock(ArtistLibraryRepository::class.java)
-        org.mockito.Mockito.doAnswer { pull.albums += it.arguments[1] as java.util.function.Consumer<SyncOutcome>; null }
-            .`when`(albumRepository).refreshCatalogueAsync(org.mockito.kotlin.eq(true), org.mockito.kotlin.any())
-        org.mockito.Mockito.doAnswer { pull.artists += it.arguments[1] as java.util.function.Consumer<SyncOutcome>; null }
-            .`when`(artistRepository).refreshArtistIndexAsync(org.mockito.kotlin.eq(true), org.mockito.kotlin.any())
+        org.mockito.Mockito.doAnswer { pull.albums += it.arguments[2] as java.util.function.Consumer<SyncOutcome>; null }
+            .`when`(albumRepository).refreshCatalogueAsync(org.mockito.kotlin.eq(true), org.mockito.kotlin.eq(RefreshOrigin.USER),
+                org.mockito.kotlin.any())
+        org.mockito.Mockito.doAnswer { pull.artists += it.arguments[2] as java.util.function.Consumer<SyncOutcome>; null }
+            .`when`(artistRepository).refreshArtistIndexAsync(org.mockito.kotlin.eq(true), org.mockito.kotlin.eq(RefreshOrigin.USER),
+                org.mockito.kotlin.any())
         val directory = mock(DirectoryRepository::class.java)
         whenever(directory.getMusicFolders(org.mockito.kotlin.any(), org.mockito.kotlin.any())).thenAnswer {
             pull.foldersFromServer += it.arguments[0] as Boolean
@@ -172,11 +174,8 @@ class LibraryViewModelPullRefreshTest {
                 { pull.genres += it },
                 MutableLiveData(com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>("s", emptyList(), false, true, false, null, 1L)),
                 { pull.playlists += it },
-                java.util.function.BiConsumer<java.util.function.Consumer<Boolean>, Runnable> { done, backOnline ->
-                    pull.prepares += done
-                    pull.backOnlines += backOnline
-                },
                 java.util.function.BooleanSupplier { foldersVisible },
+                pullEnvironment(hasNetwork = { network }),
             )
         }
         mockStatic(LibraryGraph::class.java).use { graph ->
@@ -186,99 +185,54 @@ class LibraryViewModelPullRefreshTest {
         }
     }
 
-    @Test
-    fun aReportingPullProbesFirstThenRequestsAllFiveSectionsAndReportsOnceTheWorstResult() = withPull { model, pull ->
-        val owner = startedOwner()
-        val results = mutableListOf<RefreshResult>()
+    /** As the screen's gesture, with what the parts ended with told as one result. */
+    private fun LibraryViewModel.pulled(): MutableList<PullResult> = mutableListOf<PullResult>().also { results ->
+        pull.pullAndReport { results += it }
+    }
 
-        model.refreshAll(owner) { results += it }
-        org.junit.Assert.assertEquals(0, pull.albums.size)
-        pull.prepares.single().accept(true)
+    @Test
+    fun aPullRequestsAllFiveSectionsAndEndsOnceAllEnded() = withPull { model, pull ->
+        val results = model.pulled()
 
         // Albums, artists, genres, playlists and the Music folders are all asked again (SCR-14).
-        org.junit.Assert.assertEquals(1, pull.albums.size)
-        org.junit.Assert.assertEquals(1, pull.artists.size)
-        org.junit.Assert.assertEquals(1, pull.genres.size)
-        org.junit.Assert.assertEquals(1, pull.playlists.size)
-        org.junit.Assert.assertEquals(1, pull.folders.size)
+        org.junit.Assert.assertEquals(listOf(1, 1, 1, 1, 1),
+            listOf(pull.albums.size, pull.artists.size, pull.genres.size, pull.playlists.size, pull.folders.size))
+        org.junit.Assert.assertEquals("the folders are asked of the server", listOf(true), pull.foldersFromServer)
 
         pull.albums.single().accept(SyncOutcome.Success)
         pull.artists.single().accept(SyncOutcome.Skipped("offline"))
         pull.genres.single().accept(SyncOutcome.Failed(RemoteError.Http(501)))
         pull.playlists.single().accept(SyncOutcome.Success)
         org.junit.Assert.assertTrue(results.isEmpty())
-        pull.folders.single().accept(true)
+        pull.folders.single().accept(false)
 
-        org.junit.Assert.assertEquals(listOf(RefreshResult.FAILED), results)
+        org.junit.Assert.assertEquals(listOf(PullResult.FAILED), results)
     }
 
     @Test
-    fun aReportingPullWithoutANetworkRequestsNothingAndReportsOffline() = withPull { model, pull ->
-        val results = mutableListOf<RefreshResult>()
+    fun aPullWithoutANetworkRequestsNothingAndReportsOffline() = withPull(network = false) { model, pull ->
+        val results = model.pulled()
 
-        model.refreshAll(startedOwner()) { results += it }
-        pull.prepares.single().accept(false)
-
-        org.junit.Assert.assertEquals(listOf(RefreshResult.OFFLINE), results)
+        org.junit.Assert.assertEquals(listOf(PullResult.OFFLINE), results)
         org.junit.Assert.assertTrue(pull.albums.isEmpty() && pull.folders.isEmpty() && pull.genres.isEmpty())
     }
 
     @Test
-    fun anOfflinePullEndsAtOnceAndRequestsAllFiveSectionsQuietlyWhenTheServerAnswers() = withPull { model, pull ->
-        val results = mutableListOf<RefreshResult>()
-
-        model.refreshAll(startedOwner()) { results += it }
-        pull.prepares.single().accept(false)
-        org.junit.Assert.assertEquals(listOf(RefreshResult.OFFLINE), results)
-        org.junit.Assert.assertTrue(pull.albums.isEmpty())
-
-        pull.backOnlines.single().run()
-        org.junit.Assert.assertEquals(1, pull.albums.size)
-        org.junit.Assert.assertEquals(1, pull.artists.size)
-        org.junit.Assert.assertEquals(1, pull.genres.size)
-        org.junit.Assert.assertEquals(1, pull.playlists.size)
-        org.junit.Assert.assertEquals(1, pull.folders.size)
+    fun aPullThatAllSucceedsIsDone() = withPull { model, pull ->
+        val results = model.pulled()
         pull.albums.single().accept(SyncOutcome.Success)
         pull.artists.single().accept(SyncOutcome.Success)
         pull.genres.single().accept(SyncOutcome.Success)
         pull.playlists.single().accept(SyncOutcome.Success)
-        pull.folders.single().accept(true)
-        org.junit.Assert.assertEquals(listOf(RefreshResult.OFFLINE), results)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() = withPull { model, pull ->
-        model.refreshAll(startedOwner()) { }
-        pull.prepares.single().accept(false)
-        model.onCleared()
-
-        pull.backOnlines.single().run()
-
-        org.junit.Assert.assertTrue(pull.albums.isEmpty() && pull.folders.isEmpty() && pull.genres.isEmpty())
-    }
-
-    @Test
-    fun aReportingPullThatAllSucceedsIsDone() = withPull { model, pull ->
-        val results = mutableListOf<RefreshResult>()
-
-        model.refreshAll(startedOwner()) { results += it }
-        pull.prepares.single().accept(true)
-        pull.albums.single().accept(SyncOutcome.Success)
-        pull.artists.single().accept(SyncOutcome.Skipped("fresh"))
-        pull.genres.single().accept(SyncOutcome.Success)
-        pull.playlists.single().accept(SyncOutcome.Success)
         pull.folders.single().accept(false)
 
-        org.junit.Assert.assertEquals(listOf(RefreshResult.DONE), results)
+        org.junit.Assert.assertEquals(listOf(PullResult.DONE), results)
     }
 
     @Test
     fun aPullWithTheMusicDirectoriesHiddenNeverRequestsThemAndEndsWithTheFourOtherParts() = withPull { model, pull ->
         foldersVisible = false
-        val results = mutableListOf<RefreshResult>()
-
-        model.refreshAll(startedOwner()) { results += it }
-        pull.prepares.single().accept(true)
+        val results = model.pulled()
 
         org.junit.Assert.assertTrue(pull.folders.isEmpty())
         org.junit.Assert.assertEquals(listOf(1, 1, 1, 1), listOf(pull.albums.size, pull.artists.size, pull.genres.size, pull.playlists.size))
@@ -288,29 +242,13 @@ class LibraryViewModelPullRefreshTest {
         org.junit.Assert.assertTrue(results.isEmpty())
         pull.playlists.single().accept(SyncOutcome.Success)
 
-        org.junit.Assert.assertEquals(listOf(RefreshResult.DONE), results)
-        org.junit.Assert.assertTrue(pull.folders.isEmpty())
-    }
-
-    @Test
-    fun aQuietBackOnlinePullWithTheMusicDirectoriesHiddenDoesNotRequestThemEither() = withPull { model, pull ->
-        foldersVisible = false
-
-        model.refreshAll(startedOwner()) { }
-        pull.prepares.single().accept(false)
-        pull.backOnlines.single().run()
-
-        org.junit.Assert.assertEquals(1, pull.albums.size)
-        org.junit.Assert.assertEquals(1, pull.playlists.size)
+        org.junit.Assert.assertEquals(listOf(PullResult.DONE), results)
         org.junit.Assert.assertTrue(pull.folders.isEmpty())
     }
 
     @Test
     fun aPullWithTheMusicDirectoriesShownAndTheirLoadFailingIsFailed() = withPull { model, pull ->
-        val results = mutableListOf<RefreshResult>()
-
-        model.refreshAll(startedOwner()) { results += it }
-        pull.prepares.single().accept(true)
+        val results = model.pulled()
         pull.albums.single().accept(SyncOutcome.Success)
         pull.artists.single().accept(SyncOutcome.Success)
         pull.genres.single().accept(SyncOutcome.Success)
@@ -318,14 +256,13 @@ class LibraryViewModelPullRefreshTest {
         org.junit.Assert.assertTrue(results.isEmpty())
         pull.folders.single().accept(true)
 
-        org.junit.Assert.assertEquals(listOf(RefreshResult.FAILED), results)
+        org.junit.Assert.assertEquals(listOf(PullResult.FAILED), results)
     }
 
     @Test
     fun aReconnectReloadsFailedMusicDirectoriesOnlyWhileTheSettingIsOn() = withPull { model, pull ->
         val owner = startedOwner()
-        model.refreshAll(owner) { }
-        pull.prepares.single().accept(true)
+        model.refreshAll()
         pull.folders.single().accept(true)
 
         foldersVisible = false

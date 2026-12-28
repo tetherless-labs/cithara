@@ -462,6 +462,9 @@ class RadioShareScanCapabilityTest {
     @Test
     fun aNetworkFailureRecordsNothing() {
         val offline = OfflineModeState()
+        // Nor may the ping of an earlier cut connection count here.
+        offline.awaitConfirmingProbe()
+        offline.forgetServer()
         for (op in allOps()) {
             val before = mock.requestCount
             // The request is read, then the connection is cut. OkHttp may retry, so more than one is queued.
@@ -469,6 +472,7 @@ class RadioShareScanCapabilityTest {
             assertFalse(op.name, succeeded(op))
             assertTrue("${op.name} reached the server", mock.requestCount > before)
             // The cut connection marks the server unreachable for the process, and then nothing would be sent.
+            offline.awaitConfirmingProbe()
             offline.forgetServer()
         }
         nothingRecorded()

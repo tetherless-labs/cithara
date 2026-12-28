@@ -10,6 +10,7 @@ import com.gesaracino.cithara.core.network.OfflineMode
 import com.gesaracino.cithara.core.network.Reachability
 import com.gesaracino.cithara.core.network.ServerCondition
 import com.gesaracino.cithara.core.network.ServerReachability
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.robolectric.Shadows.shadowOf
@@ -125,6 +126,28 @@ class OfflineModeState {
         awaitSettled(runMainLooper = false)
         renewLiveData()
     }
+
+    /**
+     * Waits for the confirming ping that a failed request can have started (`ServerReachability.suspect`). It runs on
+     * its own and records its outcome when it ends: a reset made before that is undone by it.
+     */
+    fun awaitConfirmingProbe() {
+        val job = ServerReachability::class.java.getDeclaredField("confirmJob").apply { isAccessible = true }
+            .get(NetworkGraph.serverReachability) as Job? ?: return
+        val deadline = System.nanoTime() + SETTLE_TIMEOUT_MS * 1_000_000
+        while (!job.isCompleted) {
+            check(System.nanoTime() < deadline) { "the confirming ping did not end in $SETTLE_TIMEOUT_MS ms" }
+            Thread.sleep(5)
+        }
+    }
+
+    /**
+     * Whether the check that follows a network's return (`ServerReachability.recheckAfterNetworkChange`) is still to
+     * end. It first waits a real moment on a parked coroutine, so no thread shows that it is coming.
+     */
+    fun isNetworkRecheckPending(): Boolean =
+        (ServerReachability::class.java.getDeclaredField("networkJob").apply { isAccessible = true }
+            .get(NetworkGraph.serverReachability) as Job?)?.isActive == true
 
     /**
      * Waits until the published offline state (`OfflineMode.isOffline` and `status`) has caught up with the sources. They are `stateIn` flows on the application scope, so a write to the

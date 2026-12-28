@@ -13,7 +13,7 @@ import java.util.function.Consumer
  * treated as offline (the service fails a play request at once when the app is known offline).
  *
  * - The device is not connected, or the server is not marked unreachable: the play request goes at once.
- * - Otherwise `ManualRefresh` starts (or joins) one user probe and answers within its grace (1.5 s); then
+ * - Otherwise `PlayServerCheck` starts (or joins) one user probe and answers within its grace (1.5 s); then
  *   the play request is sent once, whatever the answer. Online: the service connects. Still offline: the
  *   service fails at once and the failure popup shows again. Nothing plays later by itself, so a failure
  *   is never followed by music the person did not just ask for.
@@ -44,8 +44,8 @@ class PlayRequest internal constructor(
 
     companion object {
         private val default = PlayRequest(
-            willProbeFirst = { NetworkGraph.manualRefresh.willProbeFirst() },
-            checkServer = { onReady -> NetworkGraph.manualRefresh.prepareThen(onReady, null) },
+            willProbeFirst = { NetworkGraph.playServerCheck.isNeeded() },
+            checkServer = { onReady -> NetworkGraph.playServerCheck.checkThen(onReady) },
             sendPlay = { Util.handlePlayButtonAction(it) },
         )
 

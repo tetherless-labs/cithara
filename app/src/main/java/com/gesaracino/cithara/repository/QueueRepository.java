@@ -308,10 +308,12 @@ public class QueueRepository {
 
     /**
      * Like {@link #syncBookmarksFromServerReporting(boolean, java.util.function.Consumer)}, with the
-     * outcome of the bookmark read instead of whether it answered.
+     * outcome of the bookmark read instead of whether it answered. {@code origin} says who asked: a
+     * read the user asked for goes out whenever the device has a network.
      */
-    public void syncBookmarksFromServerOutcome(boolean force, @Nullable java.util.function.Consumer<com.gesaracino.cithara.library.sync.SyncOutcome> onDone) {
-        ResumeBookmarkSync.INSTANCE.syncOutcome(force, onDone);
+    public void syncBookmarksFromServerOutcome(boolean force, @NonNull com.gesaracino.cithara.library.sync.RefreshOrigin origin,
+                                               @Nullable java.util.function.Consumer<com.gesaracino.cithara.library.sync.SyncOutcome> onDone) {
+        ResumeBookmarkSync.INSTANCE.syncOutcome(force, origin, onDone);
     }
 
     public void insert(Child media, boolean reset, int afterIndex) {

@@ -5,6 +5,7 @@ import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.sync.Freshness
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
@@ -67,21 +68,28 @@ class BookmarkSynchronizer(
     private val hiddenIds: suspend (String) -> Set<String> = { emptySet() },
     private val resumePoints: ResumePointState = PreferencesResumePointState,
     private val requestTimeoutMillis: Long = REQUEST_TIMEOUT_MILLIS,
+    private val hasNoNetwork: () -> Boolean = isOffline,
 ) {
-    suspend fun sync(serverId: String, force: Boolean): SyncOutcome = syncForUpload(serverId, force).outcome
+    suspend fun sync(serverId: String, force: Boolean, origin: RefreshOrigin = RefreshOrigin.AUTOMATIC): SyncOutcome =
+        syncForUpload(serverId, force, origin).outcome
 
     /** Like [sync], and also returns the pending local points of the merge. */
-    suspend fun syncForUpload(serverId: String, force: Boolean): BookmarkPass {
+    suspend fun syncForUpload(serverId: String, force: Boolean, origin: RefreshOrigin = RefreshOrigin.AUTOMATIC): BookmarkPass {
         val key = SyncKey(serverId, SyncResource.BOOKMARKS, SyncScopes.ALL)
         var epoch = 0L
         var pending: List<Preferences.ResumePoint> = emptyList()
-        val outcome = coordinator.run(key, force) {
-            runPass(key, force) { e, p -> epoch = e; pending = p }
+        val outcome = coordinator.run(key, force, origin) {
+            runPass(key, force, origin) { e, p -> epoch = e; pending = p }
         }
         return BookmarkPass(outcome, epoch, pending)
     }
 
-    private suspend fun runPass(key: SyncKey, force: Boolean, report: (Long, List<Preferences.ResumePoint>) -> Unit): SyncOutcome {
+    private suspend fun runPass(
+        key: SyncKey,
+        force: Boolean,
+        origin: RefreshOrigin,
+        report: (Long, List<Preferences.ResumePoint>) -> Unit,
+    ): SyncOutcome {
         val serverId = key.serverId
         if (activeServerId() != serverId) return SyncOutcome.Skipped("server-changed")
         val epoch = changes.current(serverId)
@@ -92,12 +100,12 @@ class BookmarkSynchronizer(
             if (!policy.shouldAttempt(state, now, false)) return SyncOutcome.Skipped("cooldown")
             if (policy.freshness(state, now) == Freshness.FRESH) return SyncOutcome.Skipped("fresh")
         }
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (activeServerId() != serverId || changes.current(serverId) != epoch) return SyncOutcome.Skipped("server-changed")
         val generation = resumePoints.generation(serverId)
         val invalidation = resumePoints.invalidation(serverId)
         val remote = remoteFactory.forServer(serverId) ?: return SyncOutcome.Skipped("no-server")
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (activeServerId() != serverId || changes.current(serverId) != epoch) return SyncOutcome.Skipped("server-changed")
         val result = try {
             withTimeout(requestTimeoutMillis) { remote.getBookmarks() }
@@ -147,7 +155,7 @@ class BookmarkSynchronizer(
         report(epoch, merged)
         return when (result) {
             is RemoteResult.Success -> SyncOutcome.Success
-            is RemoteResult.Failure -> SyncOutcome.Failed(result.error)
+            is RemoteResult.Failure -> SyncOutcome.Failed(result.error, result.noAnswer)
         }
     }
 

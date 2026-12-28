@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.artist
 
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import kotlinx.coroutines.flow.Flow
 
@@ -12,5 +13,11 @@ interface ArtistCatalogueSource {
     fun observeArtistIndex(reload: Flow<Unit>): Flow<ArtistCatalogueUiState>
 
     /** See [ArtistLibraryRepository.refreshArtistIndex]. */
-    suspend fun refreshArtistIndex(force: Boolean): SyncOutcome
+    suspend fun refreshArtistIndex(force: Boolean, origin: RefreshOrigin = RefreshOrigin.AUTOMATIC): SyncOutcome
+
+    /**
+     * The read of the screen's pull: asked by the user, whatever is saved. It returns when the index was read, also in
+     * network-only mode. See [ArtistLibraryRepository.pullArtistIndex].
+     */
+    suspend fun pullArtistIndex(): SyncOutcome = refreshArtistIndex(force = true, origin = RefreshOrigin.USER)
 }

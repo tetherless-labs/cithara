@@ -29,51 +29,62 @@
         style="@style/ListPageNotice"
         android:text="@string/section_update_failed" />
 
-    <FrameLayout
+    <!-- Around the list and the empty state, so the pull also works while the empty state shows. -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/index_swipe_refresh"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/index_content"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/index_recycler_view"
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/index_content"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingTop="4dp"
-                android:paddingBottom="@dimen/global_padding_bottom"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                android:layout_height="match_parent">
 
-            <com.gesaracino.cithara.helper.recyclerview.FastScrollbar
-                android:id="@+id/fast_scrollbar"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_marginBottom="@dimen/global_padding_bottom"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-        </androidx.constraintlayout.widget.ConstraintLayout>
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/index_recycler_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="@dimen/global_padding_bottom"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
 
-        <LinearLayout
-            android:id="@+id/index_empty_layout"
-            style="@style/EmptyState"
-            tools:ignore="UseCompoundDrawables">
+                <com.gesaracino.cithara.helper.recyclerview.FastScrollbar
+                    android:id="@+id/fast_scrollbar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginBottom="@dimen/global_padding_bottom"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
 
-            <ImageView
-                style="@style/EmptyStateImage"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ui_empty_list" />
+            <LinearLayout
+                android:id="@+id/index_empty_layout"
+                style="@style/EmptyState"
+                tools:ignore="UseCompoundDrawables">
 
-            <TextView
-                android:id="@+id/index_message_text_view"
-                style="@style/EmptyStateText"
-                android:text="@string/section_offline_nothing_saved" />
-        </LinearLayout>
-    </FrameLayout>
+                <ImageView
+                    style="@style/EmptyStateImage"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ui_empty_list" />
+
+                <TextView
+                    android:id="@+id/index_message_text_view"
+                    style="@style/EmptyStateText"
+                    android:text="@string/section_offline_nothing_saved" />
+
+                <Button
+                    android:id="@+id/index_empty_retry"
+                    style="@style/ListRetry" />
+            </LinearLayout>
+        </FrameLayout>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </LinearLayout>

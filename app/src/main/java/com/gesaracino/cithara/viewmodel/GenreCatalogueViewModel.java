@@ -11,86 +11,71 @@ import androidx.lifecycle.Transformations;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.catalogue.CatalogueState;
-import com.gesaracino.cithara.library.sync.RefreshResult;
+import com.gesaracino.cithara.library.sync.RefreshOrigin;
 import com.gesaracino.cithara.library.sync.SyncOutcome;
+import com.gesaracino.cithara.ui.section.ReconnectGate;
 import com.gesaracino.cithara.subsonic.models.Genre;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionStateLiveData;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /** The shared saved genre catalogue, sorted for the full list. */
 public class GenreCatalogueViewModel extends AndroidViewModel {
+    private static final String PART = "genres";
     private final LiveData<List<Genre>> sortedGenres;
     private final LiveData<SectionState> state;
-    private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(false);
+    private final PullController pull;
+    private final ReconnectGate reconnectGate;
     private final Consumer<Consumer<SyncOutcome>> refresh;
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
-    private final List<Consumer<RefreshResult>> waiting = new ArrayList<>();
 
     public GenreCatalogueViewModel(@NonNull Application application) {
         this(application, LibraryGraph.getGenreCatalogueRepository().stateLiveData(),
                 NetworkGraph.getOfflineMode().isOfflineLiveData(),
-                callback -> LibraryGraph.getGenreCatalogueRepository().refreshAsync(callback));
+                callback -> LibraryGraph.getGenreCatalogueRepository().refreshAsync(RefreshOrigin.USER, callback), PullEnvironment.production(),
+                NetworkGraph.getOfflineMode().currentReconnects());
     }
 
     @VisibleForTesting
     GenreCatalogueViewModel(@NonNull Application application, LiveData<CatalogueState<Genre>> catalogue,
                             LiveData<Boolean> offline, Consumer<Consumer<SyncOutcome>> refresh) {
-        this(application, catalogue, offline, refresh,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+        this(application, catalogue, offline, refresh, PullEnvironment.production(), 0L);
     }
 
     @VisibleForTesting
     GenreCatalogueViewModel(@NonNull Application application, LiveData<CatalogueState<Genre>> catalogue,
                             LiveData<Boolean> offline, Consumer<Consumer<SyncOutcome>> refresh,
-                            BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                            PullEnvironment environment) {
+        this(application, catalogue, offline, refresh, environment, 0L);
+    }
+
+    @VisibleForTesting
+    GenreCatalogueViewModel(@NonNull Application application, LiveData<CatalogueState<Genre>> catalogue,
+            LiveData<Boolean> offline, Consumer<Consumer<SyncOutcome>> refresh, PullEnvironment environment, long reconnectsAtStart) {
         super(application);
+        this.reconnectGate = new ReconnectGate(reconnectsAtStart);
         this.refresh = refresh;
-        this.prepare = prepare;
+        this.pull = new PullController(Collections.singletonList(new PullPart(PART,
+                ended -> this.refresh.accept(outcome -> ended.accept(PullControllerKt.pullEndOf(outcome))))), environment);
         sortedGenres = Transformations.map(catalogue, value -> GenreOrder.byName(value.getRows()));
         state = SectionStateLiveData.catalogue(catalogue, offline);
     }
 
-    /**
-     * The pull that reports: probes first when the server is marked unreachable
-     * ({@code ManualRefresh}), then forces the catalogue, and tells {@code onResult} how it ended,
-     * exactly once on the main thread. A pull that arrives while one runs joins it and gets the
-     * same result. The saved rows stay whatever the result. Offline, the result is OFFLINE
-     * and the spinner ends (after the probe, at most 1.5 s, when the server is marked unreachable); if the probe that {@code ManualRefresh} keeps running
-     * then finds the server, the catalogue is forced once more, quietly (no spinner, no result;
-     * nothing happens once the model is cleared).
-     */
-    public void refresh(@NonNull Consumer<RefreshResult> onResult) {
-        waiting.add(onResult);
-        if (waiting.size() > 1) return;
-        refreshing.setValue(true);
-        prepare.accept(online -> {
-            if (!online) {
-                finish(RefreshResult.OFFLINE);
-            } else {
-                refresh.accept(outcome -> finish(RefreshResult.of(outcome)));
-            }
-        }, () -> {
-            if (!cleared) refresh.accept(outcome -> { });
-        });
+    /** The screen's pull to refresh: one forced read of the catalogue, asked by the user. */
+    public PullController getPull() { return pull; }
+
+    /** Feed it every value of the offline mode reconnect count: what a failed pull left in the page is out of date. */
+    public void onReconnects(long reconnects) {
+        if (reconnectGate.backOnline(reconnects)) pull.forgetProblem();
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
+        pull.clear();
     }
 
-    private void finish(RefreshResult result) {
-        refreshing.setValue(false);
-        List<Consumer<RefreshResult>> toTell = new ArrayList<>(waiting);
-        waiting.clear();
-        for (Consumer<RefreshResult> consumer : toTell) consumer.accept(result);
-    }
 
     private long randomSeed = RandomOrder.newSeed();
 
@@ -103,7 +88,6 @@ public class GenreCatalogueViewModel extends AndroidViewModel {
     /** The user picked Random again: the next {@link #randomOrder} is another order. */
     public void reshuffle() { randomSeed = RandomOrder.newSeed(); }
 
-    public LiveData<Boolean> getRefreshing() { return refreshing; }
     public LiveData<List<Genre>> getGenreList() { return sortedGenres; }
     public LiveData<SectionState> getState() { return state; }
 }

@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.ui.section.SectionState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Bundle;
@@ -31,7 +35,6 @@ import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.PlaylistHorizontalAdapter;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
 import com.gesaracino.cithara.ui.section.ScreenViews;
@@ -56,6 +59,8 @@ public class PlaylistCatalogueFragment extends Fragment implements ClickCallback
         super.onCreate(savedInstanceState);
         setHasOptionsMenu(true);
     }
+
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -125,11 +130,26 @@ public class PlaylistCatalogueFragment extends Fragment implements ClickCallback
 
         // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show,
         // also when the server has no playlists.
-        playlistCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                ScreenViews.apply(state, bind.playlistCatalogueRecyclerView, bind.playlistCatalogueEmptyLayout,
-                        bind.playlistCatalogueMessageTextView, bind.playlistCatalogueNoticeTextView,
-                        R.string.playlist_catalogue_empty));
+        playlistCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state -> {
+            ScreenViews.apply(state, bind.playlistCatalogueRecyclerView, bind.playlistCatalogueEmptyLayout,
+                    bind.playlistCatalogueMessageTextView, bind.playlistCatalogueNoticeTextView,
+                    R.string.playlist_catalogue_empty);
+            showNothingSaved();
+        });
+        playlistCatalogueViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
+        ListRetry.onTap(bind.playlistCatalogueEmptyRetry, R.string.playlist_catalogue_title, playlistCatalogueViewModel.getPull()::pullByTap);
+        NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), playlistCatalogueViewModel::onReconnects);
+        // After the views' own observers: the bar is silent while the page speaks.
+        PullBinding.bind(this, bind.playlistCatalogueSwipeRefresh, playlistCatalogueViewModel.getPull(), false, pageSpeaks);
+    }
 
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = playlistCatalogueViewModel.getState().getValue();
+        PullState pull = playlistCatalogueViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.playlistCatalogueEmptyLayout, bind.playlistCatalogueMessageTextView,
+                bind.playlistCatalogueEmptyRetry, R.string.playlist_catalogue_empty));
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -151,27 +171,10 @@ public class PlaylistCatalogueFragment extends Fragment implements ClickCallback
         initSwipeRefresh();
     }
 
-    /**
-     * Pull to refresh. The layout's direct child is not the list (the empty state shares it), so
-     * the gesture starts only when the list is at its top. The refresh always asks the server and
-     * rewrites the database table, which is the list on screen (so the filter typed here is
-     * re-applied by the list observer). The spinner follows the view model, which outlives this
-     * fragment, so what it calls back must not touch a view that may be gone.
-     */
+    /** The layout's direct child is not the list (the empty state shares it), so the gesture starts only at the top. */
     private void initSwipeRefresh() {
         RecyclerView list = bind.playlistCatalogueRecyclerView;
         bind.playlistCatalogueSwipeRefresh.setOnChildScrollUpCallback((parent, child) -> list.canScrollVertically(-1));
-        bind.playlistCatalogueSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            playlistCatalogueViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.playlistCatalogueSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
-
-        playlistCatalogueViewModel.getRefreshing().observe(getViewLifecycleOwner(), refreshing ->
-                bind.playlistCatalogueSwipeRefresh.setRefreshing(Boolean.TRUE.equals(refreshing)));
     }
 
     /** The order is the one the view model keeps in the preferences. */

@@ -384,6 +384,77 @@ class SyncCoordinatorTest {
         assertEquals(0, forcedRuns.get())
     }
 
+    // ------------------------------------------------------------- a pull joining an automatic pass
+
+    @Test
+    fun aUsersCallJoiningAnAutomaticPassThatWasHeldBackRunsItsOwnBlockOnce() = runTest {
+        listOf(false to false, false to true, true to true).forEachIndexed { index, (automaticForced, usersForced) ->
+            val coordinator = newCoordinator()
+            val gate = CompletableDeferred<Unit>()
+            val runs = AtomicInteger()
+            val held = SyncOutcome.Skipped("offline")
+
+            val automatic = async { coordinator.run(keyA1, force = automaticForced) { gate.await(); held } }
+            runCurrent()
+            val users = (1..2).map {
+                async {
+                    coordinator.run(keyA1, usersForced, RefreshOrigin.USER) { runs.incrementAndGet(); SyncOutcome.Success }
+                }
+            }
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals("case $index", held, automatic.await())
+            assertEquals("case $index", List(2) { SyncOutcome.Success }, users.map { it.await() })
+            assertEquals("case $index", 1, runs.get())
+            coordinatorScope?.cancel()
+        }
+    }
+
+    @Test
+    fun aUsersCallTakesTheOutcomeOfAUsersPassAndOfAnAutomaticOneThatFetched() = runTest {
+        val coordinator = newCoordinator()
+        val gate = CompletableDeferred<Unit>()
+        val runs = AtomicInteger()
+
+        val users = async { coordinator.run(keyA1, true, RefreshOrigin.USER) { gate.await(); SyncOutcome.Skipped("offline") } }
+        val automatic = async { coordinator.run(keyB, force = true) { gate.await(); SyncOutcome.Failed(RemoteError.Network) } }
+        runCurrent()
+        val joined = listOf(keyA1, keyB).map { key ->
+            async { coordinator.run(key, true, RefreshOrigin.USER) { runs.incrementAndGet(); SyncOutcome.Success } }
+        }
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(SyncOutcome.Skipped("offline"), users.await())
+        assertEquals(
+            listOf(SyncOutcome.Skipped("offline"), SyncOutcome.Failed(RemoteError.Network)),
+            joined.map { it.await() },
+        )
+        assertEquals(SyncOutcome.Failed(RemoteError.Network), automatic.await())
+        assertEquals(0, runs.get())
+    }
+
+    @Test
+    fun anAutomaticForcedCallTakesTheSkipOfTheAutomaticForcedPassThatWasHeldBack() = runTest {
+        val coordinator = newCoordinator()
+        val gate = CompletableDeferred<Unit>()
+        val runs = AtomicInteger()
+
+        val first = async { coordinator.run(keyA1, force = true) { gate.await(); SyncOutcome.Skipped("offline") } }
+        runCurrent()
+        val second = async { coordinator.run(keyA1, force = true) { runs.incrementAndGet(); SyncOutcome.Success } }
+        runCurrent()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(SyncOutcome.Skipped("offline"), first.await())
+        assertEquals(SyncOutcome.Skipped("offline"), second.await())
+        assertEquals(0, runs.get())
+    }
+
     @Test
     fun aForcedCallJoiningAPassThatWasCancelledGetsCancelledAndDoesNotRun() = runTest {
         val coordinator = newCoordinator()

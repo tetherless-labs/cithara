@@ -29,6 +29,7 @@ import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.sync.Freshness
 import com.gesaracino.cithara.library.sync.ReconnectRevalidator
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -43,6 +44,8 @@ import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.util.Preferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -52,6 +55,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -60,6 +64,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
@@ -109,6 +114,8 @@ class AlbumLibraryRepository(
     private val clock: () -> Long = System::currentTimeMillis,
     private val reconnects: StateFlow<Long> = ReconnectRevalidator.NEVER_RECONNECTS,
     private val isOffline: () -> Boolean = { false },
+    /** What holds back a refresh the user asked for ([RefreshOrigin.USER]). */
+    private val hasNoNetwork: () -> Boolean = isOffline,
     private val favoriteDao: FavoriteDao? = null,
     private val userItemStateDao: UserItemStateDao? = null,
     /** The phone's downloads: an album that could not be loaded shows the ones of its songs that are saved (OUX-2.04). Null: none. */
@@ -119,7 +126,7 @@ class AlbumLibraryRepository(
      * with force, the others TTL-aware. `LibraryGraph` passes the offline-mode
      * reconnect count as [reconnects].
      */
-    private val reconnect = ReconnectRevalidator(reconnects, scope, stateStore::get)
+    private val reconnect = ReconnectRevalidator(reconnects, scope, stateStore::get, coordinator::isForcedPassRunning)
 
     fun onServerChanged(serverId: String) = reconnect.onServerChanged(serverId)
 
@@ -130,7 +137,19 @@ class AlbumLibraryRepository(
 
     /** Types of the album lists whose network-only flow must fetch again (see [refreshAlbumList]). */
     private data class ListRefresh(val serverId: String, val folderId: String?, val type: String)
-    private val networkListRefresh = MutableSharedFlow<ListRefresh>(extraBufferCapacity = 8)
+
+    /** A fetch of the network-only list [list], and who asked for it. */
+    private data class ListTrigger(val list: ListRefresh, val origin: RefreshOrigin = RefreshOrigin.AUTOMATIC)
+    private val networkListRefresh = MutableSharedFlow<ListTrigger>(extraBufferCapacity = 8)
+
+    /**
+     * One pull of a network-only catalogue, for the flows that show that catalogue while it reads. [answer] is what it
+     * read, or null when it ends without delivering anything.
+     */
+    private class CataloguePull(val serverId: String, val folderId: String?) {
+        val answer = CompletableDeferred<RemoteResult<List<AlbumID3>>?>()
+    }
+    private val cataloguePulls = MutableSharedFlow<CataloguePull>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     // ---------------------------------------------------------------------------------------
     // Catalogue
@@ -209,22 +228,76 @@ class AlbumLibraryRepository(
             .let { reconnect.track(key, it) { force -> if (!isOffline()) synchronizer.sync(serverId, folderId, force) else null } }
     }
 
-    private fun networkOnlyCatalogue(serverId: String): Flow<AlbumCatalogueUiState> = reconnects.take(if (isOffline()) 2 else 1).flatMapLatest {
-        flow {
-            if (isOffline()) {
-                emit(networkOnlyState(emptyList(), refreshing = false, errorCode = null))
-                return@flow
+    /**
+     * The catalogue in memory. A collection reads it for itself when it starts and, if it started offline, after the
+     * reconnect. It also shows what a pull reads ([pullCatalogue]) that started while it was collected. The read that
+     * started last wins: an older one is cancelled, so its answer never takes the place of a newer one. A read that got
+     * no list keeps the albums of the last one.
+     */
+    private fun networkOnlyCatalogue(serverId: String): Flow<AlbumCatalogueUiState> {
+        // Per collection, and only touched by the single collector of this flow.
+        var albums = emptyList<AlbumID3>()
+        var followed: CataloguePull? = null
+        val held = { RefreshOrigin.AUTOMATIC.isHeldBack(hasNoNetwork, isOffline) }
+        // A pull to follow, or null for a read of the collection's own.
+        val reads = merge(
+            cataloguePulls.filter { pull ->
+                pull.serverId == serverId && pull.folderId == withContext(dispatchers.io) { folderIdFor(serverId) }
+            },
+            reconnects.take(if (held()) 2 else 1).drop(1).map<Long, CataloguePull?> { null },
+        )
+            .filter { pull ->
+                if (pull != null) followed = pull
+                // A reconnect while the followed pull still reads is left to that pull.
+                pull != null || followed?.answer?.isCompleted != false
             }
-            Log.d(TAG, "catalogue: network-only mode")
-            emit(networkOnlyState(emptyList(), refreshing = true, errorCode = null))
-            val folderId = withContext(dispatchers.io) { folderIdFor(serverId) }
-            val result = fetchAllAlbums(folderId)
-            emit(
-                when (result) {
-                    is RemoteResult.Success -> networkOnlyState(result.value, refreshing = false, errorCode = null)
-                    is RemoteResult.Failure -> networkOnlyState(emptyList(), refreshing = false, errorCode = result.error.code)
-                },
-            )
+            .onStart { emit(null) }
+        return reads.flatMapLatest { pull ->
+            flow {
+                // A pull that delivers nothing leaves the read to the collection.
+                val result = pull?.answer?.await() ?: run {
+                    if (held()) {
+                        emit(networkOnlyState(albums, refreshing = false, errorCode = null))
+                        return@flow
+                    }
+                    Log.d(TAG, "catalogue: network-only mode")
+                    emit(networkOnlyState(albums, refreshing = true, errorCode = null))
+                    fetchAllAlbums(withContext(dispatchers.io) { folderIdFor(serverId) })
+                }
+                emit(
+                    when (result) {
+                        is RemoteResult.Success -> {
+                            albums = result.value
+                            networkOnlyState(albums, refreshing = false, errorCode = null)
+                        }
+                        is RemoteResult.Failure -> networkOnlyState(albums, refreshing = false, errorCode = result.error.code)
+                    },
+                )
+            }
+        }
+    }
+
+    override suspend fun pullCatalogue(): SyncOutcome {
+        val serverId = activeServerId.value ?: return SyncOutcome.Skipped("no-session")
+        if (hasNoNetwork()) return SyncOutcome.Skipped("offline")
+        if (offlineEnabled && serverExists(serverId)) return refreshCatalogue(force = true, origin = RefreshOrigin.USER)
+        return pullNetworkCatalogue(serverId)
+    }
+
+    private suspend fun pullNetworkCatalogue(serverId: String): SyncOutcome {
+        val pull = CataloguePull(serverId, withContext(dispatchers.io) { folderIdFor(serverId) })
+        cataloguePulls.tryEmit(pull)
+        try {
+            val result = fetchAllAlbums(pull.folderId)
+            if (activeServerId.value != serverId) return SyncOutcome.Skipped("server-changed")
+            pull.answer.complete(result)
+            return when (result) {
+                is RemoteResult.Success -> SyncOutcome.Success
+                is RemoteResult.Failure -> SyncOutcome.Failed(result.error, result.noAnswer)
+            }
+        } finally {
+            // Cancelled, another server or an exception: nothing is delivered. A no-op after a delivery.
+            pull.answer.complete(null)
         }
     }
 
@@ -260,11 +333,12 @@ class AlbumLibraryRepository(
 
     /**
      * Brings the catalogue of the active server up to date. [force] ignores freshness and the
-     * cool-down. Returns `Skipped` when there is no active server or the repository is network-only.
+     * cool-down; [origin] says who asked, and with it what holds the pass back. Returns `Skipped`
+     * when there is no active server or the repository is network-only.
      */
-    override suspend fun refreshCatalogue(force: Boolean): SyncOutcome {
+    override suspend fun refreshCatalogue(force: Boolean, origin: RefreshOrigin): SyncOutcome {
         val serverId = activeServerId.value ?: return SyncOutcome.Skipped("no-session")
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (!offlineEnabled) return SyncOutcome.Skipped("network-only")
         return synchronizer.sync(serverId, folderIdFor(serverId), force)
     }
@@ -513,7 +587,7 @@ class AlbumLibraryRepository(
                     stateStore.markFailure(key, result.error)
                     Log.d(TAG, "album sync failed: ${result.error.code}")
                 }
-                SyncOutcome.Failed(result.error)
+                SyncOutcome.Failed(result.error, result.noAnswer)
             }
         }
     }
@@ -568,10 +642,10 @@ class AlbumLibraryRepository(
     private fun networkOnlyAlbumList(serverId: String, type: String, folderId: String?): Flow<List<AlbumID3>> =
         reconnects.take(if (isOffline()) 2 else 1).flatMapLatest {
             networkListRefresh
-            .filter { it == ListRefresh(serverId, folderId, type) }
-            .onStart { emit(ListRefresh(serverId, folderId, type)) }
-            .mapLatest {
-                if (isOffline()) return@mapLatest emptyList()
+            .filter { it.list == ListRefresh(serverId, folderId, type) }
+            .onStart { emit(ListTrigger(ListRefresh(serverId, folderId, type))) }
+            .mapLatest { trigger ->
+                if (trigger.origin.isHeldBack(hasNoNetwork, isOffline)) return@mapLatest emptyList()
                 Log.d(TAG, "album list: network-only mode")
                 val remote = openSession()
                 when (val result = remote?.let { AlbumListSynchronizer.fetchList(it, type, listSynchronizer.yearFor(type), folderId) }) {
@@ -591,10 +665,10 @@ class AlbumLibraryRepository(
         var last: AlbumListState? = null // per collection; the transform runs one attempt at a time
         return reconnects.take(if (isOffline()) 2 else 1).flatMapLatest {
             networkListRefresh
-            .filter { it == ListRefresh(serverId, folderId, type) }
-            .onStart { emit(ListRefresh(serverId, folderId, type)) }
-            .transformLatest {
-                if (isOffline()) {
+            .filter { it.list == ListRefresh(serverId, folderId, type) }
+            .onStart { emit(ListTrigger(ListRefresh(serverId, folderId, type))) }
+            .transformLatest { trigger ->
+                if (trigger.origin.isHeldBack(hasNoNetwork, isOffline)) {
                     emit(last ?: AlbumListState(emptyList(), loadFailed = false, settled = false))
                     return@transformLatest
                 }
@@ -617,13 +691,13 @@ class AlbumLibraryRepository(
      * Brings the album list [type] of the active server up to date. [force] ignores freshness and
      * the cool-down. In network-only mode there is no cache to update, so it makes the running
      * network-only flows of [type] fetch again and returns `Skipped`. Also `Skipped` without an
-     * active server.
+     * active server. [origin] says who asked, and with it what holds the refresh back.
      */
-    suspend fun refreshAlbumList(type: String, force: Boolean): SyncOutcome {
+    suspend fun refreshAlbumList(type: String, force: Boolean, origin: RefreshOrigin = RefreshOrigin.AUTOMATIC): SyncOutcome {
         val serverId = activeServerId.value ?: return SyncOutcome.Skipped("no-session")
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (!offlineEnabled || !serverExists(serverId)) {
-            networkListRefresh.tryEmit(ListRefresh(serverId, folderIdFor(serverId), type))
+            networkListRefresh.tryEmit(ListTrigger(ListRefresh(serverId, folderIdFor(serverId), type), origin))
             return SyncOutcome.Skipped("network-only")
         }
         return listSynchronizer.sync(serverId, type, force)
@@ -701,15 +775,15 @@ class AlbumLibraryRepository(
     }
 
     /**
-     * Java bridge for a user-forced pass: runs [refreshCatalogue] in the repository scope and
-     * delivers the outcome to [callback] on the main thread, exactly once. It keeps the offline
-     * gate (`Skipped("offline")`), so the caller prepares the state first (`ManualRefresh`). An
+     * Java bridge for a pass with a result: runs [refreshCatalogue] in the repository scope and
+     * delivers the outcome to [callback] on the main thread, exactly once. [origin] says who
+     * asked: a pull is held back only without a device network (`Skipped("offline")`). An
      * unexpected exception is reported as `Failed(Malformed)`.
      */
-    fun refreshCatalogueAsync(force: Boolean, callback: Consumer<SyncOutcome>) {
+    fun refreshCatalogueAsync(force: Boolean, origin: RefreshOrigin, callback: Consumer<SyncOutcome>) {
         scope.launch {
             val outcome = try {
-                refreshCatalogue(force)
+                refreshCatalogue(force, origin)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -735,19 +809,19 @@ class AlbumLibraryRepository(
         val folderId = folderIdFor(serverId)
         if (isOffline()) return
         scope.launch {
-            if (!offlineEnabled || !serverExists(serverId)) networkListRefresh.tryEmit(ListRefresh(serverId, folderId, type))
+            if (!offlineEnabled || !serverExists(serverId)) networkListRefresh.tryEmit(ListTrigger(ListRefresh(serverId, folderId, type)))
             else listSynchronizer.sync(serverId, type, folderId, force)
         }
     }
 
     /**
-     * Java bridge for a user-forced pass: runs [refreshAlbumList] and delivers the outcome to
+     * Java bridge for a pass with a result: runs [refreshAlbumList] and delivers the outcome to
      * [callback] on the main thread, exactly once (see [refreshCatalogueAsync]).
      */
-    fun refreshAlbumListAsync(type: String, force: Boolean, callback: Consumer<SyncOutcome>) {
+    fun refreshAlbumListAsync(type: String, force: Boolean, origin: RefreshOrigin, callback: Consumer<SyncOutcome>) {
         scope.launch {
             val outcome = try {
-                refreshAlbumList(type, force)
+                refreshAlbumList(type, force, origin)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

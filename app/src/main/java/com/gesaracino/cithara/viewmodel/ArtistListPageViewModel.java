@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.viewmodel;
 
+import java.util.Collections;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
@@ -12,7 +13,6 @@ import androidx.lifecycle.MediatorLiveData;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.starred.StarredState;
-import com.gesaracino.cithara.library.sync.RefreshResult;
 import com.gesaracino.cithara.library.sync.SyncOutcome;
 import com.gesaracino.cithara.subsonic.models.ArtistID3;
 import com.gesaracino.cithara.ui.section.KnownEmpty;
@@ -23,7 +23,6 @@ import com.gesaracino.cithara.util.Constants;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -44,9 +43,8 @@ public class ArtistListPageViewModel extends AndroidViewModel {
     private final Supplier<LiveData<StarredState<ArtistID3>>> starredState;
     private final Consumer<Consumer<SyncOutcome>> forcedRefresh;
     private final Runnable reload;
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
-    private final List<Consumer<RefreshResult>> waitingForResult = new ArrayList<>();
+    private static final String LIST = "list";
+    private final PullController pull;
 
     public String title;
 
@@ -74,14 +72,14 @@ public class ArtistListPageViewModel extends AndroidViewModel {
                 () -> LibraryGraph.getStarredRepository().refreshAsync(true),
                 NetworkGraph.getOfflineMode().isOfflineLiveData(),
                 NetworkGraph.getOfflineMode().currentReconnects(),
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+                PullEnvironment.production());
     }
 
     /**
      * @param starredState the starred artists with the outcome of their load
      * @param forcedRefresh a forced sync of the starred data; the callback gets its outcome
      * @param reload the sync after a reconnect, with no outcome
-     * @param prepare the step before a reporting pull ({@code ManualRefresh.prepareThen})
+     * @param environment what the pull needs from the app
      */
     @VisibleForTesting
     ArtistListPageViewModel(@NonNull Application application,
@@ -90,13 +88,16 @@ public class ArtistListPageViewModel extends AndroidViewModel {
                             @NonNull Runnable reload,
                             @NonNull LiveData<Boolean> offline,
                             long reconnectsAtStart,
-                            @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                            @NonNull PullEnvironment environment) {
         super(application);
         this.starredState = starredState;
         this.forcedRefresh = forcedRefresh;
         this.reload = reload;
         this.offline = offline;
-        this.prepare = prepare;
+        // Only the starred list is the server's. The pull belongs to the list on screen.
+        this.pull = new PullController(Collections.singletonList(new PullPart(LIST,
+                ended -> this.forcedRefresh.accept(outcome -> ended.accept(PullControllerKt.pullEndOf(outcome))),
+                () -> Constants.ARTIST_STARRED.equals(openKey))), environment, () -> openKey);
         offlineForState.addSource(offline, value -> offlineForState.setValue(Boolean.TRUE.equals(value) && !localList));
         this.artistsSectionState = new SectionStateLiveData(shown, loadFailed, offlineForState, knownEmpty);
         this.reconnectGate = new ReconnectGate(reconnectsAtStart);
@@ -125,6 +126,7 @@ public class ArtistListPageViewModel extends AndroidViewModel {
         String key = title == null ? "" : title;
         if (key.equals(openKey)) return;
         openKey = key;
+        pull.checkScope();
         detachStarred();
         loadFailed.setValue(null); // before the list, so the new page starts loading and not failed
         shown.setValue(null);
@@ -163,53 +165,27 @@ public class ArtistListPageViewModel extends AndroidViewModel {
         offlineForState.setValue(Boolean.TRUE.equals(offline.getValue()) && !localList);
     }
 
-    /**
-     * The pull that reports: probes first when the server is marked unreachable
-     * ({@code ManualRefresh}; nothing is sent without a device network, the result is OFFLINE),
-     * then forces the sync of the starred data and tells {@code onResult}, exactly once, on the
-     * main thread: DONE, FAILED, or OFFLINE. The artists on screen stay whatever the result. The
-     * downloaded list has nothing to ask (DONE). A pull that arrives while one runs joins it and
-     * gets the same result. Main thread only. Offline, the result is OFFLINE (after the probe, at most 1.5 s, when the server is marked unreachable);
-     * if the probe that {@code ManualRefresh} keeps running then finds the server, the starred sync
-     * is forced once more, quietly (no result is told; nothing happens if the page on screen has
-     * changed or the model is cleared).
-     */
-    public void refresh(@NonNull Consumer<RefreshResult> onResult) {
-        waitingForResult.add(onResult);
-        if (waitingForResult.size() > 1) return;
-        String pulledOn = openKey;
-        prepare.accept(online -> {
-            if (!online) {
-                finishRefresh(RefreshResult.OFFLINE);
-            } else if (Constants.ARTIST_STARRED.equals(openKey)) {
-                forcedRefresh.accept(outcome -> finishRefresh(RefreshResult.of(outcome)));
-            } else {
-                finishRefresh(RefreshResult.DONE);
-            }
-        }, () -> {
-            if (cleared || pulledOn == null || !pulledOn.equals(openKey)) return;
-            if (Constants.ARTIST_STARRED.equals(openKey)) forcedRefresh.accept(outcome -> { });
-        });
+    /** The page's pull to refresh: a forced sync of the starred data. A list of the phone's own has nothing to ask. */
+    public PullController getPull() {
+        return pull;
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
-    }
-
-    private void finishRefresh(RefreshResult result) {
-        List<Consumer<RefreshResult>> toTell = new ArrayList<>(waitingForResult);
-        waitingForResult.clear();
-        for (Consumer<RefreshResult> consumer : toTell) consumer.accept(result);
+        pull.clear();
     }
 
     /**
      * Feed it every value of the offline mode reconnect count (`OfflineMode.reconnectsLiveData()`).
      * When the app leaves offline mode and the last load of the starred list failed, the sync runs
-     * again, with no message. A load that went well is left alone. Main thread only.
+     * again, with no message. A load that went well is left alone, and so is one that the pull asks
+     * for or has got since: its own answer can be what brought the app back online.
+     * Main thread only.
      */
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects)) return;
+        pull.forgetProblem();
+        if (pull.covers(LIST, reconnects)) return;
         if (Constants.ARTIST_STARRED.equals(openKey) && Boolean.TRUE.equals(loadFailed.getValue())) reload.run();
     }
 }

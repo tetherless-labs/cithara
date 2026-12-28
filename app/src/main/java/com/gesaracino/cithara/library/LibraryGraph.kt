@@ -63,6 +63,9 @@ object LibraryGraph {
     private const val TAG = "LibraryGraph"
     private const val NETWORK_ONLY = "network-only"
 
+    /** What holds back a refresh the user asked for; everything else waits for the offline mode. */
+    private val hasNoNetwork: () -> Boolean = { !NetworkGraph.offlineMode.isDeviceConnected() }
+
     val database: AppDatabase by lazy { AppDatabase.getInstance() }
     val syncPolicy: SyncPolicy by lazy { SyncPolicy() }
     val syncStateStore: SyncStateStore by lazy { SyncStateStore(database.librarySyncStateDao()) }
@@ -349,6 +352,7 @@ object LibraryGraph {
             playlistCatalogueStore, syncStateStore, syncPolicy, syncCoordinator, remoteFactory,
             transactionRunner, serverChangeCounter, playlistRevision,
             { NetworkGraph.offlineMode.current() },
+            hasNoNetwork = hasNoNetwork,
         )
     }
     @get:JvmStatic
@@ -411,6 +415,7 @@ object LibraryGraph {
             userItemStateDao = database.userItemStateDao(),
             reconnects = NetworkGraph.offlineMode.reconnects,
             isOffline = { NetworkGraph.offlineMode.current() },
+            hasNoNetwork = hasNoNetwork,
             downloadDao = database.downloadDao(),
         ).also { albumChanges = it }
     }
@@ -436,6 +441,7 @@ object LibraryGraph {
             userItemStateDao = database.userItemStateDao(),
             reconnects = NetworkGraph.offlineMode.reconnects,
             isOffline = { NetworkGraph.offlineMode.current() },
+            hasNoNetwork = hasNoNetwork,
         ).also { artistChanges = it }
     }
 
@@ -466,18 +472,22 @@ object LibraryGraph {
     }
 
     private val catalogueReconnect: ReconnectRevalidator by lazy {
-        ReconnectRevalidator(NetworkGraph.offlineMode.reconnects, AppCoroutines.applicationScope, syncStateStore::get)
+        ReconnectRevalidator(
+            NetworkGraph.offlineMode.reconnects, AppCoroutines.applicationScope, syncStateStore::get,
+            syncCoordinator::isForcedPassRunning,
+        )
     }
 
     val genreIndexSynchronizer: GenreIndexSynchronizer by lazy {
         GenreIndexSynchronizer(genreStore, syncStateStore, syncPolicy, syncCoordinator, remoteFactory,
-            transactionRunner, serverChangeCounter, { NetworkGraph.offlineMode.current() })
+            transactionRunner, serverChangeCounter, { NetworkGraph.offlineMode.current() },
+            hasNoNetwork = hasNoNetwork)
     }
 
     val bookmarkSynchronizer: com.gesaracino.cithara.library.bookmark.BookmarkSynchronizer by lazy {
         com.gesaracino.cithara.library.bookmark.BookmarkSynchronizer(syncStateStore, syncPolicy, syncCoordinator,
             remoteFactory, transactionRunner, serverChangeCounter, { NetworkGraph.offlineMode.current() },
-            hiddenIds = bookmarkDeletion::hiddenBookmarkIds)
+            hiddenIds = bookmarkDeletion::hiddenBookmarkIds, hasNoNetwork = hasNoNetwork)
     }
 
     @get:JvmStatic

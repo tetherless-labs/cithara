@@ -1358,6 +1358,11 @@
     <string name="offline_sheet_network_none">Bağlı değil</string>
     <string name="offline_sheet_last_reached_label">Son ulaşılan</string>
     <string name="offline_sheet_try_again">Tekrar dene</string>
+    <string name="pull_unreachable_title">Sunucuya ulaşılamıyor</string>
+    <string name="pull_slow_title">Sunucunun yanıtı her zamankinden uzun sürüyor</string>
+    <string name="pull_partial_title">Her şey yenilenmedi</string>
+    <string name="pull_scanning_title">Kütüphane değişiyor</string>
+    <string name="pull_scanning_body">Kütüphane sunucuda taranıyor veya değiştiriliyor, bu yüzden yenileme tamamlanmadı. Daha sonra tekrar deneyin.</string>
     <string name="offline_sheet_checking">Denetleniyor…</string>
     <string name="offline_sheet_still_offline">Hâlâ yanıt yok. Daha sonra tekrar deneyin.</string>
     <string name="offline_sheet_still_sign_in">Sunucu kayıtlı kullanıcı adını ve parolayı hâlâ kabul etmiyor.</string>

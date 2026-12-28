@@ -36,7 +36,8 @@ class ServerChangeWiringSourceTest {
             "ui/fragment/PlaylistCatalogueFragment.java" to "playlistCatalogueSwipeRefresh",
         )
         handlers.forEach { (path, view) ->
-            assertTrue(path, File(sourceRoot, path).readText().contains("$view.setOnRefreshListener("))
+            val source = File(sourceRoot, path).readText()
+            assertTrue(path, source.contains("PullBinding.bind(this, bind.$view,"))
         }
     }
 }

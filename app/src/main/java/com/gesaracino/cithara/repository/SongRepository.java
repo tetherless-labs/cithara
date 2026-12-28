@@ -532,7 +532,12 @@ public class SongRepository {
         request.enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (reporting && (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer))) {
-                    LoadOutcome.report(onOutcome, true);
+                    LoadOutcome.report(onOutcome, response, null, fromServer);
+                    return;
+                }
+                if (reporting && fromServer && response.body().getSubsonicResponse().getRandomSongs() == null) {
+                    // A pull takes an answer without its list for no list, as every screen does: the songs shown stay.
+                    ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
                     return;
                 }
                 List<Child> songs = new ArrayList<>();
@@ -584,7 +589,12 @@ public class SongRepository {
         request.enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (reporting && (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer))) {
-                    LoadOutcome.report(onOutcome, true);
+                    LoadOutcome.report(onOutcome, response, null, fromServer);
+                    return;
+                }
+                if (reporting && fromServer && response.body().getSubsonicResponse().getRandomSongs() == null) {
+                    // A pull takes an answer without its list for no list, as every screen does: the songs shown stay.
+                    ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
                     return;
                 }
                 List<Child> songs = new ArrayList<>();
@@ -598,7 +608,7 @@ public class SongRepository {
                 LoadOutcome.report(onOutcome, false);
             }
             @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                LoadOutcome.report(onOutcome, true);
+                LoadOutcome.report(onOutcome, null, t);
             }
         });
         return randomSongsSample;
@@ -663,7 +673,12 @@ public class SongRepository {
         songsByGenreCall(genre, number, fromServer).enqueue(new Callback<ApiResponse>() {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (reporting && (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer))) {
-                    LoadOutcome.report(onOutcome, true);
+                    LoadOutcome.report(onOutcome, response, null, fromServer);
+                    return;
+                }
+                if (reporting && fromServer && response.body().getSubsonicResponse().getSongsByGenre() == null) {
+                    // A pull takes an answer without its list for no list, as every screen does: the songs shown stay.
+                    ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
                     return;
                 }
                 List<Child> songs = new ArrayList<>();
@@ -678,7 +693,7 @@ public class SongRepository {
                 LoadOutcome.report(onOutcome, false);
             }
             @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                LoadOutcome.report(onOutcome, true);
+                LoadOutcome.report(onOutcome, null, t);
             }
         });
         return songsOfGenre;
@@ -735,7 +750,7 @@ public class SongRepository {
             @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (reporting) {
                     if (LoadOutcome.isFailure(response, null)) {
-                        LoadOutcome.report(onOutcome, true);
+                        LoadOutcome.report(onOutcome, response, null);
                         return;
                     }
                     List<Child> songs = new ArrayList<>();
@@ -752,7 +767,7 @@ public class SongRepository {
                 }
             }
             @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                LoadOutcome.report(onOutcome, true);
+                LoadOutcome.report(onOutcome, null, t);
             }
         });
         return songsByGenre;
@@ -789,6 +804,10 @@ public class SongRepository {
 
         List<List<Child>> answers = new ArrayList<>(Collections.nCopies(count, (List<Child>) null));
         boolean[] failed = {false};
+        boolean[] noList = {false};
+        // Why the first genre without an answer got none.
+        Response<?>[] failedResponse = {null};
+        Throwable[] failure = {null};
         int[] pending = {count};
         for (int i = 0; i < count; i++) {
             int index = i;
@@ -796,6 +815,9 @@ public class SongRepository {
                 @Override public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                     if (LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, fromServer)) {
                         failed[0] = true;
+                        if (failedResponse[0] == null) failedResponse[0] = response;
+                    } else if (fromServer && response.body().getSubsonicResponse().getSongsByGenre() == null) {
+                        noList[0] = true;
                     } else {
                         List<Child> songs = new ArrayList<>();
                         if (response.isSuccessful() && response.body() != null && response.body().getSubsonicResponse().getSongsByGenre() != null) {
@@ -808,13 +830,18 @@ public class SongRepository {
                 }
                 @Override public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
                     failed[0] = true;
+                    if (failure[0] == null) failure[0] = t;
                     oneEnded();
                 }
 
                 private void oneEnded() {
                     if (--pending[0] > 0) return;
                     if (failed[0]) {
-                        LoadOutcome.report(onOutcome, true);
+                        LoadOutcome.report(onOutcome, (Response<ApiResponse>) failedResponse[0], failure[0], fromServer);
+                        return;
+                    }
+                    if (noList[0]) {
+                        ListOutcome.report(onOutcome, ListAnswer.NO_LIST);
                         return;
                     }
                     List<Child> merged = new ArrayList<>();

@@ -20,6 +20,11 @@ import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import kotlin.Pair;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
+import com.gesaracino.cithara.ui.section.SectionState;
+import com.gesaracino.cithara.viewmodel.PullController;
 import com.gesaracino.cithara.ui.offline.ArtistHeaderChip;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import androidx.lifecycle.LiveData;
@@ -49,7 +54,6 @@ import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.adapter.AlbumCarouselAdapter;
 import com.gesaracino.cithara.ui.adapter.AlbumSectionsAdapter;
 import com.gesaracino.cithara.ui.adapter.ArtistCarouselAdapter;
@@ -78,6 +82,8 @@ public class ArtistPageFragment extends Fragment implements ClickCallback {
     private FragmentArtistPageBinding bind;
     private MainActivity activity;
     private ArtistPageViewModel artistPageViewModel;
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private PlaybackViewModel playbackViewModel;
 
     private SongHorizontalAdapter songHorizontalAdapter;
@@ -559,22 +565,43 @@ public class ArtistPageFragment extends Fragment implements ClickCallback {
 
     /**
      * Pull to refresh. The layout is around the whole page, so the gesture starts only when the
-     * header is fully expanded and the page is scrolled to its top. The refresh always asks the
-     * server; the spinner follows the view model, which outlives this fragment, so what it calls
-     * back must not touch a view that may be gone.
+     * header is fully expanded and the page is scrolled to its top. The pull is the view model's,
+     * which outlives this fragment.
      */
     private void initSwipeRefresh() {
         bind.artistPageSwipeRefresh.setScrollTargets(bind.appbar, bind.fragmentArtistPageNestedScrollView);
-        bind.artistPageSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            artistPageViewModel.refresh(() -> {
-                // The user may have left the screen meanwhile: then there is nothing to report.
-                if (bind != null) RefreshFeedback.failed(host);
-            });
-        });
+        PullController pull = artistPageViewModel.getPull();
+        ListRetry.onTap(bind.artistPagePullRetry, R.string.search_title_artist, pull::pullByTap);
+        // Observed after the sections' states, so the page says what happened over what they drew.
+        artistPageViewModel.getAlbumsSectionState().observe(getViewLifecycleOwner(), state -> showSections());
+        artistPageViewModel.getAppearsOnSectionState().observe(getViewLifecycleOwner(), state -> showSections());
+        artistPageViewModel.getTopSongsState().observe(getViewLifecycleOwner(), state -> showSections());
+        artistPageViewModel.getSimilarArtistsState().observe(getViewLifecycleOwner(), state -> showSections());
+        artistPageViewModel.getBiographyState().observe(getViewLifecycleOwner(), state -> showSections());
+        pull.getState().observe(getViewLifecycleOwner(), state -> showSections());
+        PullBinding.bind(this, bind.artistPageSwipeRefresh, pull, false, pageSpeaks);
+    }
 
-        artistPageViewModel.getRefreshing().observe(getViewLifecycleOwner(), refreshing ->
-                bind.artistPageSwipeRefresh.setRefreshing(Boolean.TRUE.equals(refreshing)));
+    private void showSections() {
+        if (bind == null) return;
+        SectionState albums = artistPageViewModel.getAlbumsSectionState().getValue();
+        SectionState appearsOn = artistPageViewModel.getAppearsOnSectionState().getValue();
+        SectionState topSongs = artistPageViewModel.getTopSongsState().getValue();
+        SectionState similar = artistPageViewModel.getSimilarArtistsState().getValue();
+        SectionState biography = artistPageViewModel.getBiographyState().getValue();
+        if (albums != null) ArtistAlbumsViews.apply(albums, bind.artistPageAllAlbumsSectors, bind.artistAlbumsTitleRow,
+                bind.allAlbumsRecyclerView, bind.artistAlbumsNotice);
+        if (appearsOn != null) SectionViews.apply(appearsOn, bind.artistPageAppearsOnSector, bind.appearsOnRecyclerView, bind.artistAppearsOnNotice);
+        if (topSongs != null) SectionViews.apply(topSongs, bind.artistPageTopSongsSector, bind.artistTopSongsContent, bind.artistTopSongsUnavailableTextView);
+        if (similar != null) SectionViews.apply(similar, bind.similarArtistSector, bind.similarArtistsRecyclerView, bind.artistSimilarArtistsUnavailableTextView);
+        if (biography != null) SectionViews.apply(biography, bind.artistPageBioSector, bind.artistBioContent, bind.artistBioUnavailableTextView);
+        pageSpeaks.setValue(PullPage.applySections(java.util.Arrays.asList(
+                        new Pair<>(albums, bind.artistAlbumsNotice),
+                        new Pair<>(appearsOn, bind.artistAppearsOnNotice),
+                        new Pair<>(topSongs, bind.artistTopSongsUnavailableTextView),
+                        new Pair<>(similar, bind.artistSimilarArtistsUnavailableTextView),
+                        new Pair<>(biography, bind.artistBioUnavailableTextView)),
+                artistPageViewModel.getPull().getState().getValue(), bind.artistPagePullNotice, bind.artistPagePullRetry));
     }
 
     private void initializeMediaBrowser() {

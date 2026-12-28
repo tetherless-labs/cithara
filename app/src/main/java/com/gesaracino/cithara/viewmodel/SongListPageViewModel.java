@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.viewmodel;
 
+import com.gesaracino.cithara.repository.NoListReason;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.ListAnswer;
+import java.util.Collections;
 import android.app.Application;
 import android.text.TextUtils;
 
@@ -83,8 +87,8 @@ public class SongListPageViewModel extends AndroidViewModel {
     private ServerChangeGate serverChangeGate = new ServerChangeGate(null, java.util.Collections.emptyMap());
     private final ServerChangeLoadQueue serverChangeQueue = new ServerChangeLoadQueue();
 
-    // True while a pull-to-refresh runs.
-    private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(false);
+    private static final String LIST = "list";
+    private final PullController pull;
 
     // The saved starred songs with their sync state, while the page shows the starred list.
     @Nullable
@@ -96,15 +100,13 @@ public class SongListPageViewModel extends AndroidViewModel {
     private String openKey;
     private int page;
 
-    // The step before a pull (ManualRefresh.prepareThen), and whether the model was cleared: the
-    // quiet refresh after a background probe does nothing then.
-    private final java.util.function.BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
-
     // Counts the loads of the first page of the list (opening, pull, reload after a reconnect): only
     // the newest one may deliver. Counts the later pages the same way.
     private int firstSequence;
     private int moreSequence;
+    // The load of the first page whose answer is shown, and the oldest one whose answer may still be.
+    private int shownSequence;
+    private int firstWanted;
 
     // The outcome of the last load of the first page: null until it ended.
     @Nullable
@@ -136,17 +138,17 @@ public class SongListPageViewModel extends AndroidViewModel {
     @VisibleForTesting
     SongListPageViewModel(@NonNull Application application, @NonNull SongRepository songRepository, @NonNull ArtistRepository artistRepository,
                           @NonNull LiveData<Boolean> offline, long reconnectsAtStart, @NonNull SavedSongsSource savedSongsSource) {
-        this(application, songRepository, artistRepository, offline, reconnectsAtStart, savedSongsSource,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+        this(application, songRepository, artistRepository, offline, reconnectsAtStart, savedSongsSource, PullEnvironment.production());
     }
 
-    /** @param prepare the step before a pull ({@code ManualRefresh.prepareThen}) */
     @VisibleForTesting
     SongListPageViewModel(@NonNull Application application, @NonNull SongRepository songRepository, @NonNull ArtistRepository artistRepository,
                           @NonNull LiveData<Boolean> offline, long reconnectsAtStart, @NonNull SavedSongsSource savedSongsSource,
-                          @NonNull java.util.function.BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                          @NonNull PullEnvironment environment) {
         super(application);
-        this.prepare = prepare;
+        // The pull belongs to the list on screen and its music folder.
+        this.pull = new PullController(Collections.singletonList(new PullPart(LIST, ended -> forceRefresh(ended::accept), this::asksTheServer)),
+                environment, () -> java.util.Arrays.asList(page, musicFolder));
 
         this.offline = offline;
         this.songRepository = songRepository;
@@ -252,11 +254,6 @@ public class SongListPageViewModel extends AndroidViewModel {
         return shownState;
     }
 
-    /** True from the start of a pull-to-refresh until it ended. Drives the spinner. */
-    public LiveData<Boolean> getRefreshing() {
-        return refreshing;
-    }
-
     /**
      * The list the fields describe (title, genre, artist, filters, year), as an identity: opening the
      * same list again is not a new page.
@@ -291,14 +288,14 @@ public class SongListPageViewModel extends AndroidViewModel {
         if (!key.equals(openKey)) {
             page++;
             openKey = key;
-            firstSequence++;
+            firstWanted = ++firstSequence + 1;
             moreSequence++;
             firstLoadFailed = null;
             loadingMore = false;
             laterPageFailed = false;
             noMorePages = false;
             detachStarred();
-            refreshing.setValue(false);
+            pull.checkScope();
             clearSaved();
             loadFailed.setValue(null); // before the list, so the new page starts loading and not failed
             songs.setValue(null);
@@ -311,8 +308,8 @@ public class SongListPageViewModel extends AndroidViewModel {
         } else if (folderChangedBeforeOpen && Boolean.TRUE.equals(offline.getValue()) && folderDependent()) {
             firstLoadFailed = true;
             loadSaved();
-        } else {
-            loadFirstPage(false, false, null);
+        } else if (!pull.isRunning(LIST)) {
+            loadFirstPage(false, null);
         }
         folderChangedBeforeOpen = false;
     }
@@ -346,10 +343,10 @@ public class SongListPageViewModel extends AndroidViewModel {
     /**
      * Starts a load of the first page of the list on screen with the repository's reporting overload
      * for its mode: the outcome comes with it. A genre keeps loading more pages as the user scrolls
-     * ({@link #getSongsByPage()}), the other lists have one. {@code fromServer} is true for a pull and for its
-     * quiet repeat: only an answer of the server counts. {@code pull} is true for the pull with a spinner.
+     * ({@link #getSongsByPage()}), the other lists have one. {@code fromServer} is true for a pull: only an answer of
+     * the server counts. {@code onEnded}, when not null, gets how this load ended.
      */
-    private void loadFirstPage(boolean fromServer, boolean pull, @Nullable Runnable onFailed) {
+    private void loadFirstPage(boolean fromServer, @Nullable Consumer<PullEnd> onEnded) {
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token = serverChangeQueue.started();
         int startedOn = page;
         int sequence = ++firstSequence;
@@ -360,12 +357,17 @@ public class SongListPageViewModel extends AndroidViewModel {
         Function<Consumer<Boolean>, LiveData<List<Child>>> start = firstPageCall(fromServer);
         // Set after the call returns: the repository answers later, from a callback.
         LiveData<List<Child>>[] live = newHolder();
-        Boolean[] early = {null};
-        Consumer<Boolean> onOutcome = failed -> {
-            if (live[0] == null) early[0] = failed; else firstPageEnded(startedOn, sequence, live[0], failed, pull, onFailed, token);
-        };
+        PullEnd[] early = {null};
+        NoListReason[] why = {null};
+        Consumer<Boolean> onOutcome = new ListOutcome(reason -> why[0] = reason, answer -> {
+            PullEnd end = PullControllerKt.pullEndOf(answer, why[0]);
+            if (live[0] == null) early[0] = end;
+            else firstPageEnded(startedOn, sequence, live[0], answer != ListAnswer.LIST, end, onEnded, token);
+        });
         live[0] = start.apply(onOutcome);
-        if (early[0] != null) firstPageEnded(startedOn, sequence, live[0], early[0], pull, onFailed, token);
+        if (early[0] != null) {
+            firstPageEnded(startedOn, sequence, live[0], early[0] != PullEnd.Success.INSTANCE, early[0], onEnded, token);
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -402,30 +404,33 @@ public class SongListPageViewModel extends AndroidViewModel {
     /**
      * Gives the page the outcome of a load of its first page, after the songs it carried were
      * delivered (a repository sets the list before it reports). A load for a list the page has left
-     * says nothing. A pull always ends its spinner and says that it failed, but only the newest
-     * load of the list may change what is on screen.
+     * says nothing. A pull is always told how its load ended; what is on screen is changed by an answer unless a newer
+     * one was shown, and by a failure of the newest load only.
      */
-    private void firstPageEnded(int startedOn, int sequence, LiveData<List<Child>> live, boolean failed, boolean pull, @Nullable Runnable onFailed, com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token) {
+    private void firstPageEnded(int startedOn, int sequence, LiveData<List<Child>> live, boolean failed, PullEnd end,
+                                @Nullable Consumer<PullEnd> onEnded, com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token) {
         boolean reload = serverChangeQueue.finished(token);
         if (startedOn != page) {
+            if (onEnded != null) onEnded.accept(end);
             if (reload) reloadAfterServerChange();
             return;
         }
 
-        if (pull) refreshing.setValue(false);
-        if (sequence == firstSequence) {
+        if (sequence >= firstWanted && sequence >= shownSequence && (!failed || sequence == firstSequence)) {
             List<Child> answered = live.getValue();
-            firstLoadFailed = failed;
+            if (sequence == firstSequence) firstLoadFailed = failed;
             if (!failed) {
+                shownSequence = sequence;
                 laterPageFailed = false;
                 noMorePages = false;
                 clearSaved();
                 if (answered != null) songs.setValue(answered);
             }
-            loadFailed.setValue(failed);
+            // An older answer leaves what the newest load said.
+            if (sequence == firstSequence || loadFailed.getValue() == null) loadFailed.setValue(failed);
             if (failed) loadSaved();
         }
-        if (pull && sequence == firstSequence && failed && onFailed != null) onFailed.run();
+        if (onEnded != null) onEnded.accept(end);
         if (reload) reloadAfterServerChange();
     }
 
@@ -475,6 +480,8 @@ public class SongListPageViewModel extends AndroidViewModel {
         }
 
         loadingMore = false;
+        // A first page asked for before this one is not put over it.
+        if (!failed) shownSequence = firstSequence;
         if (failed) {
             laterPageFailed = true;
             loadFailed.setValue(true);
@@ -503,79 +510,50 @@ public class SongListPageViewModel extends AndroidViewModel {
     // ---- the pull and the reconnect
 
     /**
-     * Pull-to-refresh: asks the server for the list again, whatever the app thinks of its
-     * connection, through the same guards as the opening load. Never serves a saved copy. An answer
-     * says "not failed" and replaces the songs; a failure keeps them and says "failed". Does nothing
-     * while a refresh runs. Main thread only.
-     *
-     * <ul>
-     *   <li>{@link #getRefreshing()} is true until the call ended, in any way.</li>
-     *   <li>No usable answer: {@code onFailed} runs once, on the main thread, after the spinner
-     *   went off.</li>
-     *   <li>A refresh that ends after the page moved to another list does nothing there.</li>
-     *   <li>Starred: the saved copy is asked to bring itself up to date; the list and its outcome
-     *   follow it, and only a failure of that call reaches {@code onFailed}.</li>
-     * </ul>
-     *
-     * @param onFailed what to do when the refresh failed; it may outlive the screen, so it must not
-     *                 touch a view that can be gone. May be null.
+     * The page's pull to refresh: asks the server for the list again, whatever the app thinks of its connection,
+     * through the same guards as the opening load, and never serves a saved copy. An answer replaces the songs; a
+     * failure keeps them. Starred: the saved copy is asked to bring itself up to date; the list follows it.
      */
-    public void refresh(@Nullable Runnable onFailed) {
-        if (openKey == null || Boolean.TRUE.equals(refreshing.getValue())) return;
-
-        refreshing.setValue(true);
-        int pulledOn = page;
-        // ManualRefresh waits up to 1.5 s for the probe when the server is marked unreachable. Not online: the pull ends here with the offline message
-        // (onFailed reads the offline state) and the probe it keeps running asks again, quietly,
-        // if the server answers.
-        prepare.accept(online -> {
-            if (pulledOn != page) return;
-
-            if (!online) {
-                refreshing.setValue(false);
-                if (onFailed != null) onFailed.run();
-            } else {
-                forceRefresh(true, onFailed);
-            }
-        }, () -> {
-            if (cleared || pulledOn != page || openKey == null) return;
-            forceRefresh(false, null);
-        });
+    public PullController getPull() {
+        return pull;
     }
 
-    /** The pull's request. Quiet ({@code loud} false): no spinner to end and no message. */
-    private void forceRefresh(boolean loud, @Nullable Runnable onFailed) {
+    /** Whether the list on screen is one the server has: a list of the phone's own asks nothing. */
+    private boolean asksTheServer() {
+        return openKey != null && (Constants.MEDIA_STARRED.equals(title) || Constants.MEDIA_BY_GENRE.equals(title)
+                || Constants.MEDIA_BY_ARTIST.equals(title) || Constants.MEDIA_BY_GENRES.equals(title)
+                || Constants.MEDIA_BY_YEAR.equals(title));
+    }
+
+    private void forceRefresh(Consumer<PullEnd> ended) {
         if (Constants.MEDIA_STARRED.equals(title)) {
-            int startedOn = page;
             com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token = serverChangeQueue.started();
             songRepository.refreshStarredSongs(outcome -> {
-                if (startedOn == page && loud) {
-                    refreshing.setValue(false);
-                    if (onFailed != null && PageRefresh.isAnnouncedFailure(outcome)) onFailed.run();
-                }
+                ended.accept(PullControllerKt.pullEndOf(outcome));
                 if (serverChangeQueue.finished(token)) reloadAfterServerChange();
             });
             return;
         }
-        loadFirstPage(true, loud, loud ? onFailed : null);
+        loadFirstPage(true, ended);
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
+        pull.clear();
     }
 
     /**
      * Feed it every value of the offline mode reconnect count (`OfflineMode.reconnectsLiveData()`).
      * When the app leaves offline mode and the last load of the first page failed, it is asked
      * again, for the list on screen, with no spinner and no message: an answer replaces the songs, a
-     * failure keeps them. A load that went well is left alone, and so is a page with a pull out. A
+     * failure keeps them. A load that went well is left alone, and so is one that the pull asks for or has got since. A
      * later page of the genre that failed is asked for again instead (the first page is fine).
      * Starred: the saved copy is asked to bring itself up to date. Main thread only.
      */
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects) || openKey == null) return;
-        if (Boolean.TRUE.equals(refreshing.getValue())) return;
+        pull.forgetProblem();
+        if (pull.covers(LIST, reconnects)) return;
 
         if (Constants.MEDIA_STARRED.equals(title)) {
             if (Boolean.TRUE.equals(loadFailed.getValue())) songRepository.reloadStarredSongs();
@@ -583,7 +561,7 @@ public class SongListPageViewModel extends AndroidViewModel {
         }
         if (Boolean.TRUE.equals(firstLoadFailed)) {
             if (!hasSongs()) loadFailed.setValue(null);
-            loadFirstPage(false, false, null);
+            loadFirstPage(false, null);
         } else if (laterPageFailed) {
             laterPageFailed = false;
             getSongsByPage();
@@ -609,17 +587,17 @@ public class SongListPageViewModel extends AndroidViewModel {
         musicFolder = folder;
         if (openKey == null || !folderDependent()) return;
         invalidateFolderPage();
-        if (!Boolean.TRUE.equals(offline.getValue())) loadFirstPage(false, false, null);
+        if (!Boolean.TRUE.equals(offline.getValue())) loadFirstPage(false, null);
     }
 
     private void invalidateFolderPage() {
         if (openKey == null || !folderDependent()) return;
-        firstSequence++;
+        firstWanted = ++firstSequence + 1;
         moreSequence++;
         loadingMore = false;
         laterPageFailed = false;
         noMorePages = false;
-        refreshing.setValue(false);
+        pull.checkScope();
         firstLoadFailed = true;
         loadFailed.setValue(null);
         songs.setValue(null);
@@ -637,7 +615,7 @@ public class SongListPageViewModel extends AndroidViewModel {
         if (!changed && !selectionChanged) return;
         if (openKey == null || Constants.MEDIA_STARRED.equals(title)) return;
         // Any old page must not be appended or published after the change was detected.
-        firstSequence++;
+        firstWanted = ++firstSequence + 1;
         moreSequence++;
         loadingMore = false;
         if (changed && serverChangeQueue.request()) reloadAfterServerChange();
@@ -645,7 +623,7 @@ public class SongListPageViewModel extends AndroidViewModel {
 
     private void reloadAfterServerChange() {
         if (openKey == null) return;
-        if (!Constants.MEDIA_STARRED.equals(title)) loadFirstPage(false, false, null);
+        if (!Constants.MEDIA_STARRED.equals(title)) loadFirstPage(false, null);
     }
 
     public String getFiltersTitle() {

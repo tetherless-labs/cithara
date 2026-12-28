@@ -2,6 +2,7 @@ package com.gesaracino.cithara.repository;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.gesaracino.cithara.App;
@@ -9,10 +10,13 @@ import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.Directory;
 import com.gesaracino.cithara.subsonic.models.Indexes;
 import com.gesaracino.cithara.subsonic.models.MusicFolder;
+import com.gesaracino.cithara.subsonic.models.MusicFolders;
+import com.gesaracino.cithara.subsonic.models.SubsonicResponse;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -32,7 +36,8 @@ public class DirectoryRepository {
      *
      * @param onOutcome called once, on the main thread, when the call ends: true if it failed
      *                  (transport, non-2xx, no body, no envelope, status other than ok), false if
-     *                  the server answered (also with an empty list). May be null.
+     *                  the server answered (also with an empty list). A {@link ListOutcome} also hears
+     *                  why no answer came. May be null.
      */
     public MutableLiveData<List<MusicFolder>> getMusicFolders(@Nullable Consumer<Boolean> onOutcome) {
         return getMusicFolders(false, onOutcome);
@@ -40,7 +45,8 @@ public class DirectoryRepository {
 
     /**
      * As {@link #getMusicFolders(Consumer)}; with {@code fromServer} (a pull) only an answer of the server counts,
-     * one of the HTTP cache is a failure.
+     * one of the HTTP cache is a failure, and so is an
+     * ok answer without the folder list, which posts nothing.
      */
     public MutableLiveData<List<MusicFolder>> getMusicFolders(boolean fromServer, @Nullable Consumer<Boolean> onOutcome) {
         return loadMusicFolders(fromServer, onOutcome, true);
@@ -56,7 +62,20 @@ public class DirectoryRepository {
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (LoadOutcome.missedServer(response, fromServer)) {
                             // nothing is posted: the caller keeps what it has
-                            LoadOutcome.report(onOutcome, true);
+                            ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
+                            return;
+                        }
+                        if (fromServer) {
+                            // A pull: an answer without the list is not a success, and nothing is posted.
+                            MusicFolders folders = LoadOutcome.isFailure(response, null)
+                                    ? null : response.body().getSubsonicResponse().getMusicFolders();
+                            if (folders == null) {
+                                ListOutcome.report(onOutcome, ListAnswer.NO_LIST);
+                                return;
+                            }
+                            List<MusicFolder> list = folders.getMusicFolders();
+                            liveMusicFolders.setValue(list != null ? list : new ArrayList<>());
+                            ListOutcome.report(onOutcome, ListAnswer.LIST);
                             return;
                         }
                         if (reporting && LoadOutcome.isFailure(response, null)) {
@@ -71,7 +90,7 @@ public class DirectoryRepository {
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        LoadOutcome.report(onOutcome, null, t);
+                        ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.of(t));
                     }
                 });
 
@@ -162,6 +181,45 @@ public class DirectoryRepository {
                 });
 
         return liveMusicDirectory;
+    }
+
+    /**
+     * A pull's read of {@code getIndexes}: only an answer of the server counts. Its indexes are posted, then
+     * {@code onOutcome} hears how it ended; anything else posts nothing.
+     */
+    public LiveData<Indexes> getIndexesFromServer(String musicFolderId, @Nullable Consumer<Boolean> onOutcome) {
+        return fromServer(App.getSubsonicClientInstance(false).getBrowsingClient().getIndexesForRefresh(musicFolderId, null),
+                SubsonicResponse::getIndexes, onOutcome);
+    }
+
+    /** As {@link #getIndexesFromServer}, for one directory. Error 70 says that the server no longer has it. */
+    public LiveData<Directory> getMusicDirectoryFromServer(String id, @Nullable Consumer<Boolean> onOutcome) {
+        return fromServer(App.getSubsonicClientInstance(false).getBrowsingClient().getMusicDirectoryForRefresh(id),
+                SubsonicResponse::getDirectory, onOutcome);
+    }
+
+    private <T> LiveData<T> fromServer(Call<ApiResponse> call, Function<SubsonicResponse, T> content,
+                                       @Nullable Consumer<Boolean> onOutcome) {
+        MutableLiveData<T> live = new MutableLiveData<>();
+        call.enqueue(new Callback<ApiResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                T found = LoadOutcome.isFailure(response, null) || LoadOutcome.missedServer(response, true)
+                        ? null : content.apply(response.body().getSubsonicResponse());
+                if (found == null) {
+                    LoadOutcome.reportNoItem(onOutcome, response);
+                    return;
+                }
+                live.setValue(found);
+                ListOutcome.report(onOutcome, ListAnswer.LIST);
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
+                ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.of(t));
+            }
+        });
+        return live;
     }
 
     /**

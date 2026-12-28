@@ -61,7 +61,7 @@ class AlbumPageTracksStateTest {
 
     private val viewModel = AlbumPageViewModel(
         mock(Application::class.java), albums, mock(ArtistRepository::class.java), mock(FavoriteRepository::class.java),
-        { library }, { albumExtrasStore(FakeAlbumExtrasDao()) }, offline, 0L, PullPrepare.online,
+        { library }, { albumExtrasStore(FakeAlbumExtrasDao()) }, offline, 0L, pullEnvironment(),
     )
 
     private val owner: LifecycleOwner by lazy {
@@ -278,7 +278,7 @@ class AlbumPageTracksStateTest {
     fun aFailedPullKeepsTheSavedTracksAndSaysCouldntUpdate() {
         open()
         push(TracksState.AVAILABLE, songs("t1"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         refreshes[0].second.accept(network)
 
@@ -289,7 +289,7 @@ class AlbumPageTracksStateTest {
     fun aFailedPullWhoseFailureTheRepositoryRecordedShowsTheNoticeOnce() {
         open()
         push(TracksState.AVAILABLE, songs("t1"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         // The forced refresh records its failure in the album's sync state, so the detail says so first.
         push(TracksState.AVAILABLE, songs("t1"), failed = true)
 
@@ -302,7 +302,7 @@ class AlbumPageTracksStateTest {
     fun aPullThatAnswersReplacesTheTracksAndClearsTheNotice() {
         open()
         push(TracksState.AVAILABLE, songs("t1"), failed = true)
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         push(TracksState.AVAILABLE, songs("t1", "t2"))
         refreshes[0].second.accept(SyncOutcome.Success)
@@ -314,11 +314,11 @@ class AlbumPageTracksStateTest {
     fun aPullSuccessClearsAFailureOfAnEarlierPullEvenBeforeTheDetailSaysSo() {
         open()
         push(TracksState.AVAILABLE, songs("t1"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[0].second.accept(network)
         assertEquals(SectionState.DATA_WITH_NOTICE, current)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[1].second.accept(SyncOutcome.Success)
 
         assertEquals(SectionState.DATA, current)
@@ -328,7 +328,7 @@ class AlbumPageTracksStateTest {
     fun theFailureOfAPullEndsWhenTheDetailLaterSaysTheAlbumIsFine() {
         open()
         push(TracksState.AVAILABLE, songs("t1"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[0].second.accept(network)
         assertEquals(SectionState.DATA_WITH_NOTICE, current)
 
@@ -343,11 +343,11 @@ class AlbumPageTracksStateTest {
         open()
         push(TracksState.AVAILABLE, songs("t1"))
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[0].second.accept(SyncOutcome.Skipped("network-only"))
         assertEquals(SectionState.DATA, current)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[1].second.accept(SyncOutcome.Failed(RemoteError.Subsonic(70)))
         assertEquals(SectionState.DATA, current)
     }
@@ -356,7 +356,7 @@ class AlbumPageTracksStateTest {
     fun aFailedPullWithNothingSavedOnlineIsCouldntUpdateAlone() {
         open()
         push(TracksState.UNAVAILABLE)
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         refreshes[0].second.accept(network)
 
@@ -368,7 +368,7 @@ class AlbumPageTracksStateTest {
         offline.value = true
         open()
         push(TracksState.AVAILABLE, songs("t1"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         refreshes[0].second.accept(network)
 
@@ -381,7 +381,7 @@ class AlbumPageTracksStateTest {
     fun aPullThatEndsAfterTheNextAlbumWasShownDoesNotTouchItsList() {
         open("a1")
         push(TracksState.AVAILABLE, songs("t1"), id = "a1")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         open("a2")
         push(TracksState.AVAILABLE, songs("u1"), id = "a2")
@@ -405,7 +405,7 @@ class AlbumPageTracksStateTest {
     fun theFailureOfAPullDoesNotFollowTheViewModelToTheNextAlbum() {
         open("a1")
         push(TracksState.AVAILABLE, songs("t1"), id = "a1")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[0].second.accept(network)
 
         open("a2")

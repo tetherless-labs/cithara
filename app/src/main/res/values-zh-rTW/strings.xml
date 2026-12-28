@@ -1298,6 +1298,11 @@
     <string name="offline_sheet_network_none">未連線</string>
     <string name="offline_sheet_last_reached_label">上次連上</string>
     <string name="offline_sheet_try_again">再試一次</string>
+    <string name="pull_unreachable_title">無法連上伺服器</string>
+    <string name="pull_slow_title">伺服器回應時間比平常久</string>
+    <string name="pull_partial_title">未全部重新整理</string>
+    <string name="pull_scanning_title">曲庫正在變更</string>
+    <string name="pull_scanning_body">伺服器正在掃描或變更曲庫，因此重新整理尚未完整。請稍後再試。</string>
     <string name="offline_sheet_checking">正在檢查…</string>
     <string name="offline_sheet_still_offline">仍然沒有回應。請稍後再試。</string>
     <string name="offline_sheet_still_sign_in">伺服器仍然不接受已儲存的使用者名稱和密碼。</string>

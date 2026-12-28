@@ -1,5 +1,8 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Bundle;
@@ -33,7 +36,6 @@ import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.AlbumHorizontalAdapter;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
 import com.gesaracino.cithara.ui.section.ScreenViews;
@@ -50,6 +52,7 @@ public class AlbumListPageFragment extends Fragment implements ClickCallback {
     private MainActivity activity;
     private AlbumListPageViewModel albumListPageViewModel;
     private AlbumHorizontalAdapter albumHorizontalAdapter;
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     // null until the user picks one (starred albums only): the list is in the server's order.
     private String sortOrder = null;
     // True while the page shows the albums saved on the phone and not the list itself: it counts none.
@@ -167,7 +170,10 @@ public class AlbumListPageFragment extends Fragment implements ClickCallback {
                 savedOnlyShown = savedOnly;
                 showHeader(albumListPageViewModel.getAlbumList().getValue());
             }
+            showNothingSaved();
         });
+        albumListPageViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
+        ListRetry.onTap(bind.albumListEmptyRetry, R.string.album_list_page_title, albumListPageViewModel.getPull()::pullByTap);
 
         // Loads the list again once the app leaves offline mode, if the load failed.
         com.gesaracino.cithara.library.server.ActiveServer.serverIdLiveData().observe(getViewLifecycleOwner(), server ->
@@ -187,18 +193,20 @@ public class AlbumListPageFragment extends Fragment implements ClickCallback {
         bind.albumListSortImageView.setOnClickListener(view -> showPopupMenu(view, R.menu.sort_horizontal_album_popup_menu));
 
         // Pull to refresh: the layout's direct child is not the list (the empty state shares it),
-        // so the gesture starts only when the list is at its top. The spinner stays until the
-        // pull's one result arrives; that result says what happened.
+        // so the gesture starts only when the list is at its top.
         bind.albumListSwipeRefresh.setOnChildScrollUpCallback((parent, child) ->
                 bind.albumListRecyclerView.canScrollVertically(-1));
-        bind.albumListSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            albumListPageViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.albumListSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
+        // After the views' own observers: the bar is silent while the page speaks.
+        PullBinding.bind(this, bind.albumListSwipeRefresh, albumListPageViewModel.getPull(), false, pageSpeaks);
+    }
+
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = albumListPageViewModel.getAlbumsSectionState().getValue();
+        PullState pull = albumListPageViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.albumListEmptyLayout, bind.albumListMessageTextView,
+                bind.albumListEmptyRetry, R.string.section_empty));
     }
 
     @Override

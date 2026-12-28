@@ -337,4 +337,8 @@ public class FastScrollbar extends LinearLayout {
         });
         currentAnimator.start();
     }
+    /** True while the user holds the handle: a pull to refresh must not take that drag. */
+    public boolean isDragging() {
+        return handle != null && handle.isSelected();
+    }
 }

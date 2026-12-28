@@ -26,7 +26,7 @@ import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.server.ServerIdObserver
 import com.gesaracino.cithara.library.shares.PendingShareEdit
-import com.gesaracino.cithara.library.sync.RefreshResult
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.model.HomeSector
 import com.gesaracino.cithara.repository.AlbumRepository
@@ -71,6 +71,7 @@ import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 
 /**
@@ -87,8 +88,14 @@ import java.util.function.Consumer
 class PullAsksTheServerTest {
     private val mock = MockWebServer()
 
+    /**
+     * Its own for each test: what a test saves (the Discovery pick, the catalogue's freshness) stays in the process's
+     * database, and a test of the same server would be answered by it, or find its pass not due.
+     */
+    private val serverId = "pull-asks-server-${servers.incrementAndGet()}"
+
     @get:Rule
-    val subsonic = SubsonicClientRule.forMockServer(mock, serverId = SERVER)
+    val subsonic = SubsonicClientRule.forMockServer(mock, serverId = serverId)
 
     @get:Rule
     val instantTaskExecutor = InstantTaskExecutorRule()
@@ -141,7 +148,7 @@ class PullAsksTheServerTest {
         subsonic.signIn()
         offlineMode.establish(online = true)
         activeServerBefore = activeServerPreferences.getString(Preferences.SERVER_ID, null)
-        activeServerPreferences.edit().putString(Preferences.SERVER_ID, SERVER).commit()
+        activeServerPreferences.edit().putString(Preferences.SERVER_ID, serverId).commit()
         sharingBefore = Preferences.isSharingEnabled()
         App.getInstance().preferences.edit().putBoolean("share", true).commit()
         network = connectivity().getNetworkCapabilities(connectivity().activeNetwork)!!
@@ -345,7 +352,7 @@ class PullAsksTheServerTest {
 
     @Test
     fun theTopSongsReadByArtistIdAsksTheServer() {
-        ServerProfileStore().put(SERVER, ServerProfile(openSubsonic = true, extensions = mapOf("topSongsByArtistId" to listOf(1))))
+        ServerProfileStore().put(serverId, ServerProfile(openSubsonic = true, extensions = mapOf("topSongsByArtistId" to listOf(1))))
         assertPullAsksTheServer(
             plain = { delivered(ArtistRepository().getTopSongs("ar1", "Lumen", 5)) { it.firstOrNull()?.id } },
             pull = { reported({ ArtistRepository().getTopSongs("ar1", "Lumen", 5, it) }) { it.firstOrNull()?.id } },
@@ -413,23 +420,23 @@ class PullAsksTheServerTest {
         Preferences.setHomeSectorList(listOf(HomeSector(section, section, true, 1),
             HomeSector(Constants.HOME_SECTOR_CONTINUE_LISTENING, "off", false, 2)))
         val playlists = org.mockito.Mockito.mock(PlaylistRepository::class.java)
-        val snapshot = MutableLiveData(CatalogueState<Playlist>(SERVER, emptyList(), false, false, false, null, null))
-        return HomeViewModel(application, playlists, snapshot, { }, { done, _ -> done.accept(true) }, { _, _ -> })
+        val snapshot = MutableLiveData(CatalogueState<Playlist>(serverId, emptyList(), false, false, false, null, null))
+        return HomeViewModel(application, playlists, snapshot, { }, { _, _, _ -> }, pullEnvironment())
     }
 
     private fun pullHome(model: HomeViewModel): Boolean {
-        var result: RefreshResult? = null
+        var result: PullResult? = null
         model.refreshAll(owner) { result = it }
         await("the pull of Home ends") { result != null }
-        assertNotEquals("no other ending is expected here", RefreshResult.NO_LIST, result)
-        return result != RefreshResult.DONE
+        assertNotEquals("no other ending is expected here", PullResult.NO_LIST, result)
+        return result != PullResult.DONE
     }
 
     @Test
     fun thePullOfFlashbackAsksTheServer() {
         // The pass an empty catalogue starts has run already, so the section does not start it beside its questions.
         var pass: SyncOutcome? = null
-        LibraryGraph.albumRepository.refreshCatalogueAsync(false) { pass = it }
+        LibraryGraph.albumRepository.refreshCatalogueAsync(false, RefreshOrigin.AUTOMATIC) { pass = it }
         await("the catalogue pass") { pass != null }
         assertEquals(SyncOutcome.Success, pass)
         val model = home(Constants.HOME_SECTOR_FLASHBACK)
@@ -455,6 +462,9 @@ class PullAsksTheServerTest {
     fun thePullOfSharesOnHomeAsksTheServer() {
         val model = home(Constants.HOME_SECTOR_SHARED)
         val shares = model.getShares(owner).also { it.observe(owner) { } }
+        // Home's own read asks for the same list: while its answer is being stored, another one of the same address is
+        // not stored, and the control would ask the server again. It is waited for first.
+        await("Home's own read") { shares.value?.singleOrNull()?.id == "sh-a" }
         assertPullAsksTheServer(
             plain = { delivered(SharingRepository().getShares { }) { it.single().id } },
             pull = { Pulled(pullHome(model), shares.value?.singleOrNull()?.id) },
@@ -515,7 +525,7 @@ class PullAsksTheServerTest {
         val albums = object : AlbumRepository() {
             override fun getSavedAlbumList(type: String?): LiveData<AlbumListState> = MutableLiveData()
         }
-        val model = AlbumListPageViewModel(application, albums, { error("no artist here") }, MutableLiveData(false), 0L) { done, _ -> done.accept(true) }
+        val model = AlbumListPageViewModel(application, albums, { error("no artist here") }, MutableLiveData(false), 0L, pullEnvironment())
         model.title = Constants.ALBUM_RECENTLY_PLAYED
         var emissions = 0
         model.albumList.observe(owner) { if (it != null) emissions++ }
@@ -528,10 +538,10 @@ class PullAsksTheServerTest {
                 shown()
             },
             pull = {
-                var result: RefreshResult? = null
-                model.refresh { result = it }
+                var result: PullResult? = null
+                model.pull.pullAndReport { result = it }
                 await("the pull ends") { result != null }
-                Pulled(result != RefreshResult.DONE, shown())
+                Pulled(result != PullResult.DONE, shown())
             },
             asked = operation("getAlbumList2"), a = "a", b = "b", keptOnFailure = "a",
         )
@@ -551,11 +561,10 @@ class PullAsksTheServerTest {
         requestsPerPull: Int = 1,
     ) {
         val model = SongListPageViewModel(application, SongRepository(), ArtistRepository(), MutableLiveData(false), 0L, NothingSaved,
-            { done, _ -> done.accept(true) })
+            pullEnvironment())
         model.fields()
         var emissions = 0
         model.songList.observe(owner) { if (it != null) emissions++ }
-        model.refreshing.observe(owner) { }
         fun shown() = model.songList.value?.map { it.id }?.sorted()?.joinToString(",")
         assertPullAsksTheServer(
             plain = {
@@ -565,10 +574,10 @@ class PullAsksTheServerTest {
                 shown()
             },
             pull = {
-                var failed = false
-                model.refresh { failed = true }
-                await("the pull ends") { model.refreshing.value == false }
-                Pulled(failed, shown())
+                var result: PullResult? = null
+                model.pull.pullAndReport { result = it }
+                await("the pull ends") { result != null }
+                Pulled(result != PullResult.DONE, shown())
             },
             asked = asked, a = a, b = b, keptOnFailure = a, requestsPerPull = requestsPerPull,
         )
@@ -587,7 +596,7 @@ class PullAsksTheServerTest {
 
     @Test
     fun thePullOfAGenresSongsOnAServerThatNeedsSongsByGenreAsksTheServer() {
-        ServerProfileStore().put(SERVER, ServerProfile(type = "lms"))
+        ServerProfileStore().put(serverId, ServerProfile(type = "lms"))
         assertPullOfASongListPageAsksTheServer(
             { title = Constants.MEDIA_BY_GENRE; genre = Genre("Rock") }, operation("getSongsByGenre"), "Rock-a", "Rock-b",
         )
@@ -639,7 +648,7 @@ class PullAsksTheServerTest {
     }
 
     private companion object {
-        const val SERVER = "pull-asks-server"
+        val servers = AtomicInteger()
         const val PAGE = 499
     }
 }

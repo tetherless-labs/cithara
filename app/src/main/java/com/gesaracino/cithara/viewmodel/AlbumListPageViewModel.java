@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.viewmodel;
 
+import com.gesaracino.cithara.repository.NoListReason;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.ListAnswer;
+import java.util.Collections;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
@@ -16,7 +20,6 @@ import com.gesaracino.cithara.library.album.AlbumListSynchronizer;
 import com.gesaracino.cithara.library.artist.ArtistDetail;
 import com.gesaracino.cithara.library.artist.ArtistLibraryRepository;
 import com.gesaracino.cithara.library.starred.StarredState;
-import com.gesaracino.cithara.library.sync.RefreshResult;
 import com.gesaracino.cithara.repository.AlbumRepository;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
 import com.gesaracino.cithara.subsonic.models.ArtistID3;
@@ -32,7 +35,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -67,9 +69,8 @@ import java.util.function.Supplier;
 public class AlbumListPageViewModel extends AndroidViewModel {
     private final AlbumRepository albumRepository;
     private final Supplier<ArtistLibraryRepository> artistLibrary;
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
-    private final List<Consumer<RefreshResult>> waitingForResult = new ArrayList<>();
+    private static final String LIST = "list";
+    private final PullController pull;
 
     public String title;
     public ArtistID3 artist;
@@ -120,6 +121,9 @@ public class AlbumListPageViewModel extends AndroidViewModel {
     // Counts the loads of the list (opening, reload after a reconnect): only the newest one may
     // deliver.
     private int sequence;
+    // The load whose answer is shown, and the oldest load whose answer may still be.
+    private int shownSequence;
+    private int firstWanted;
 
     // The outcome of the last load of the server's list: null until it ended. Only for the lists
     // the server is asked for.
@@ -139,17 +143,17 @@ public class AlbumListPageViewModel extends AndroidViewModel {
     @VisibleForTesting
     AlbumListPageViewModel(@NonNull Application application, @NonNull AlbumRepository albumRepository,
                            @NonNull Supplier<ArtistLibraryRepository> artistLibrary, @NonNull LiveData<Boolean> offline, long reconnectsAtStart) {
-        this(application, albumRepository, artistLibrary, offline, reconnectsAtStart,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+        this(application, albumRepository, artistLibrary, offline, reconnectsAtStart, PullEnvironment.production());
     }
 
-    /** @param prepare the step before a reporting pull ({@code ManualRefresh.prepareThen}) */
     @VisibleForTesting
     AlbumListPageViewModel(@NonNull Application application, @NonNull AlbumRepository albumRepository,
                            @NonNull Supplier<ArtistLibraryRepository> artistLibrary, @NonNull LiveData<Boolean> offline, long reconnectsAtStart,
-                           @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                           @NonNull PullEnvironment environment) {
         super(application);
-        this.prepare = prepare;
+        // A list that is only on the phone has no part. The pull belongs to the list on screen.
+        this.pull = new PullController(Collections.singletonList(new PullPart(LIST, ended -> forceList(ended::accept), this::asksTheServer)),
+                environment, () -> page);
 
         this.albumRepository = albumRepository;
         this.artistLibrary = artistLibrary;
@@ -257,7 +261,8 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         if (!key.equals(openKey)) {
             page++;
             openKey = key;
-            sequence++;
+            pull.checkScope();
+            firstWanted = ++sequence + 1;
             listLoadFailed = null;
             answered = false;
             savedArtistAlbums.setValue(false);
@@ -278,7 +283,7 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         } else if (type != null) {
             setLocalList(false);
             if (!answered) attachSnapshot(type);
-            loadList();
+            loadUnlessPulled();
         } else if (Constants.ALBUM_STARRED.equals(title)) {
             setLocalList(false);
             attachStarred();
@@ -286,7 +291,7 @@ public class AlbumListPageViewModel extends AndroidViewModel {
             // Home's New releases: the saved list at once, like the three above, then this year's albums.
             setLocalList(false);
             if (!answered) attachSnapshot(AlbumListSynchronizer.NEW_RELEASES);
-            loadList();
+            loadUnlessPulled();
         } else if (Constants.ALBUM_FROM_ARTIST.equals(title) && artist != null) {
             setLocalList(false);
             attachArtist(artist.getId());
@@ -396,11 +401,16 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         loadList(false, null);
     }
 
+    /** The load the page makes by itself when it is opened: none while the pull asks for the list. */
+    private void loadUnlessPulled() {
+        if (!pull.isRunning(LIST)) loadList();
+    }
+
     /**
      * {@code fromServer} is true for a pull: only an answer of the server counts. {@code onEnded}, when not null,
-     * gets whether this load failed, once, even if a newer load superseded it.
+     * gets how this load ended, once, even if a newer load superseded it.
      */
-    private void loadList(boolean fromServer, @Nullable Consumer<Boolean> onEnded) {
+    private void loadList(boolean fromServer, @Nullable Consumer<PullEnd> onEnded) {
         int startedOn = page;
         int mine = ++sequence;
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token = serverChangeQueue.started();
@@ -408,18 +418,21 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         Function<Consumer<Boolean>, LiveData<List<AlbumID3>>> start = listCall(fromServer);
         // Set after the call returns: the repository answers later, from a callback.
         LiveData<List<AlbumID3>>[] live = newHolder();
-        Boolean[] early = {null};
-        Consumer<Boolean> onOutcome = failed -> {
-            if (live[0] == null) early[0] = failed; else finishListLoad(startedOn, mine, live[0], failed, token, onEnded);
-        };
+        PullEnd[] early = {null};
+        NoListReason[] why = {null};
+        Consumer<Boolean> onOutcome = new ListOutcome(reason -> why[0] = reason, answer -> {
+            PullEnd end = PullControllerKt.pullEndOf(answer, why[0]);
+            if (live[0] == null) early[0] = end;
+            else finishListLoad(startedOn, mine, live[0], answer != ListAnswer.LIST, end, token, onEnded);
+        });
         live[0] = start.apply(onOutcome);
-        if (early[0] != null) finishListLoad(startedOn, mine, live[0], early[0], token, onEnded);
+        if (early[0] != null) finishListLoad(startedOn, mine, live[0], early[0] != PullEnd.Success.INSTANCE, early[0], token, onEnded);
     }
 
-    private void finishListLoad(int startedOn, int mine, LiveData<List<AlbumID3>> live, boolean failed,
-                                com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token, @Nullable Consumer<Boolean> onEnded) {
+    private void finishListLoad(int startedOn, int mine, LiveData<List<AlbumID3>> live, boolean failed, PullEnd end,
+                                com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token token, @Nullable Consumer<PullEnd> onEnded) {
         listEnded(startedOn, mine, live, failed);
-        if (onEnded != null) onEnded.accept(failed);
+        if (onEnded != null) onEnded.accept(end);
         if (serverChangeQueue.finished(token) && openKey != null && isServerList()) loadList();
     }
 
@@ -440,22 +453,24 @@ public class AlbumListPageViewModel extends AndroidViewModel {
 
     /**
      * Gives the page the outcome of a load, after the albums it carried were delivered (a
-     * repository sets the list before it reports). A load for a list the page has left, or an
-     * older one than the newest, says nothing. An answer replaces the albums, the saved snapshot
-     * included, and a failure keeps them.
+     * repository sets the list before it reports). A load for a list the page has left says nothing,
+     * and so does one an answer of a newer load has overtaken. An answer replaces the albums, the saved
+     * snapshot included, and a failure keeps them; only the newest load says that the list failed.
      */
     private void listEnded(int startedOn, int mine, LiveData<List<AlbumID3>> live, boolean failed) {
-        if (startedOn != page || mine != sequence) return;
+        if (startedOn != page || mine < firstWanted || mine < shownSequence || failed && mine != sequence) return;
 
-        listLoadFailed = failed;
+        if (mine == sequence) listLoadFailed = failed;
         if (!failed) {
+            shownSequence = mine;
             answered = true;
             // The answer is the list now: the saved snapshot is not followed any more.
             detachSources();
             List<AlbumID3> answer = live.getValue();
             if (answer != null) shown.setValue(prepared(answer));
         }
-        loadFailed.setValue(failed);
+        // An older answer leaves what the newest load said; while that one runs, the list is shown as it is.
+        if (mine == sequence || loadFailed.getValue() == null) loadFailed.setValue(failed);
     }
 
     /**
@@ -475,56 +490,31 @@ public class AlbumListPageViewModel extends AndroidViewModel {
     // ---- the user's refresh
 
     /**
-     * The pull that reports: probes first when the server is marked unreachable
-     * ({@code ManualRefresh}; nothing is sent without a device network, the result is OFFLINE),
-     * then asks the server for the list on screen again and tells {@code onResult}, exactly once,
-     * on the main thread: DONE, FAILED, or OFFLINE. The albums on screen stay whatever the result.
-     * Home's four lists load again; Starred and an artist's albums force the sync of their saved
-     * copy; a list given in the arguments and the downloaded albums have nothing to ask (DONE).
-     * A pull that arrives while one runs joins it and gets the same result. Main thread only.
-     * Offline, the result is OFFLINE (after the probe, at most 1.5 s, when the server is marked unreachable); if the probe that {@code ManualRefresh}
-     * keeps running then finds the server, the same forced load runs once more, quietly: no result
-     * is told, and nothing happens if the page on screen has changed or the model is cleared.
+     * The page's pull to refresh. Home's four lists load again, only an answer of the server counting; Starred and an
+     * artist's albums force the sync of their saved copy.
      */
-    public void refresh(@NonNull Consumer<RefreshResult> onResult) {
-        waitingForResult.add(onResult);
-        if (waitingForResult.size() > 1) return;
-        String pulledOn = openKey;
-        prepare.accept(online -> {
-            if (!online) {
-                finishRefresh(RefreshResult.OFFLINE);
-            } else {
-                forceList(this::finishRefresh);
-            }
-        }, () -> {
-            if (cleared || pulledOn == null || !pulledOn.equals(openKey)) return;
-            forceList(result -> { });
-        });
+    public PullController getPull() {
+        return pull;
     }
 
-    private void forceList(Consumer<RefreshResult> done) {
-        if (openKey == null || albums != null) {
-            done.accept(RefreshResult.DONE);
-        } else if (isServerList()) {
-            loadList(true, failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE));
+    private boolean asksTheServer() {
+        return openKey != null && albums == null && (isServerList() || Constants.ALBUM_STARRED.equals(title)
+                || Constants.ALBUM_FROM_ARTIST.equals(title) && artist != null);
+    }
+
+    private void forceList(Consumer<PullEnd> done) {
+        if (isServerList()) {
+            loadList(true, done);
         } else if (Constants.ALBUM_STARRED.equals(title)) {
-            albumRepository.reloadStarredAlbums(outcome -> done.accept(RefreshResult.of(outcome)));
-        } else if (Constants.ALBUM_FROM_ARTIST.equals(title) && artist != null) {
-            artistLibrary.get().refreshArtistForcedAsync(artist.getId(), outcome -> done.accept(RefreshResult.of(outcome)));
+            albumRepository.reloadStarredAlbums(outcome -> done.accept(PullControllerKt.pullEndOf(outcome)));
         } else {
-            done.accept(RefreshResult.DONE);
+            artistLibrary.get().refreshArtistForcedAsync(artist.getId(), outcome -> done.accept(PullControllerKt.pullEndOfItem(outcome)));
         }
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
-    }
-
-    private void finishRefresh(RefreshResult result) {
-        List<Consumer<RefreshResult>> toTell = new ArrayList<>(waitingForResult);
-        waitingForResult.clear();
-        for (Consumer<RefreshResult> consumer : toTell) consumer.accept(result);
+        pull.clear();
     }
 
     // ---- the reconnect
@@ -533,8 +523,8 @@ public class AlbumListPageViewModel extends AndroidViewModel {
      * Feed it every value of the offline mode reconnect count (`OfflineMode.reconnectsLiveData()`).
      * When the app leaves offline mode and the last load failed, it is made again, for the list on
      * screen, with no message: an answer replaces the albums, a failure keeps them. A load that
-     * went well is left alone, and so is one that is still running. Starred and an artist's
-     * albums: the saved copy is asked to bring itself up to date. Main thread only.
+     * went well is left alone, and so is one that is still running, or that the pull asks for or
+     * has got since. Starred and an artist's albums: the saved copy is asked to bring itself up to date. Main thread only.
      */
     public void onServerChanges(java.util.Map<String, Long> counts) {
         onServerChanges(ActiveServer.current(), counts);
@@ -547,20 +537,22 @@ public class AlbumListPageViewModel extends AndroidViewModel {
         boolean changed = serverChangeGate.changed(serverId, counts);
         if (!changed && !selectionChanged) return;
         if (openKey == null || !isServerList()) return;
-        sequence++;
+        firstWanted = ++sequence + 1;
         if (changed && serverChangeQueue.request()) loadList();
     }
 
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects) || openKey == null) return;
 
+        pull.forgetProblem();
+        boolean pulled = pull.covers(LIST, reconnects);
         if (Constants.ALBUM_STARRED.equals(title) && albums == null) {
-            if (Boolean.TRUE.equals(loadFailed.getValue())) albumRepository.reloadStarredAlbums();
+            if (!pulled && Boolean.TRUE.equals(loadFailed.getValue())) albumRepository.reloadStarredAlbums();
         } else if (Constants.ALBUM_FROM_ARTIST.equals(title) && albums == null) {
-            if (Boolean.TRUE.equals(loadFailed.getValue()) && artist != null) {
+            if (!pulled && Boolean.TRUE.equals(loadFailed.getValue()) && artist != null) {
                 artistLibrary.get().refreshArtistForcedAsync(artist.getId(), outcome -> { });
             }
-        } else if (isServerList() && Boolean.TRUE.equals(listLoadFailed)) {
+        } else if (!pulled && isServerList() && Boolean.TRUE.equals(listLoadFailed)) {
             if (!hasAlbums()) loadFailed.setValue(null);
             loadList();
         }

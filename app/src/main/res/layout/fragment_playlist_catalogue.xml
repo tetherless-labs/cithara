@@ -76,6 +76,10 @@
                     android:id="@+id/playlist_catalogue_message_text_view"
                     style="@style/EmptyStateText"
                     android:text="@string/section_offline_nothing_saved" />
+
+                <Button
+                    android:id="@+id/playlist_catalogue_empty_retry"
+                    style="@style/ListRetry" />
             </LinearLayout>
         </FrameLayout>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

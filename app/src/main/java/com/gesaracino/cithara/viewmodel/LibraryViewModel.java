@@ -9,17 +9,20 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Observer;
 import androidx.lifecycle.Transformations;
 
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.album.AlbumSample;
 import com.gesaracino.cithara.library.artist.ArtistSample;
+import com.gesaracino.cithara.library.sync.RefreshOrigin;
 import com.gesaracino.cithara.repository.DirectoryRepository;
+import com.gesaracino.cithara.repository.ListAnswer;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.NoListReason;
 import com.gesaracino.cithara.library.catalogue.CatalogueState;
-import com.gesaracino.cithara.library.sync.RefreshResult;
 import com.gesaracino.cithara.library.sync.SyncOutcome;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
@@ -33,6 +36,7 @@ import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionStateLiveData;
 import com.gesaracino.cithara.util.Preferences;
 
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -41,6 +45,11 @@ import java.util.function.Function;
 
 public class LibraryViewModel extends AndroidViewModel {
     private static final String TAG = "LibraryViewModel";
+    private static final String ALBUMS = "albums";
+    private static final String ARTISTS = "artists";
+    private static final String GENRES = "genres";
+    private static final String PLAYLISTS = "playlists";
+    private static final String FOLDERS = "folders";
 
     private static final int ALBUM_SAMPLE_SIZE = 10;
     private static final int ARTIST_SAMPLE_SIZE = 10;
@@ -54,8 +63,10 @@ public class LibraryViewModel extends AndroidViewModel {
     private final DirectoryRepository directoryRepository;
     private final Consumer<Consumer<SyncOutcome>> genreRefresh;
     private final Consumer<Consumer<SyncOutcome>> playlistRefresh;
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
+    private final PullController pull;
+    // The order of the folder reads: an older answer never replaces a newer list, and only the newest says whether it failed.
+    private int folderRequest;
+    private int folderShown;
 
     private final MutableLiveData<List<MusicFolder>> musicFolders = new MutableLiveData<>(null);
     private final MutableLiveData<Indexes> indexes = new MutableLiveData<>(null);
@@ -106,14 +117,17 @@ public class LibraryViewModel extends AndroidViewModel {
                 seed -> LibraryGraph.getAlbumRepository().catalogueSampleLiveData(ALBUM_SAMPLE_SIZE, seed),
                 seed -> LibraryGraph.getArtistRepository().indexSampleLiveData(ARTIST_SAMPLE_SIZE, seed),
                 LibraryGraph.getGenreCatalogueRepository().stateLiveData(),
-                callback -> LibraryGraph.getGenreCatalogueRepository().refreshAsync(callback),
+                callback -> LibraryGraph.getGenreCatalogueRepository().refreshAsync(RefreshOrigin.USER, callback),
                 LibraryGraph.getPlaylistCatalogueRepository().stateLiveData(),
-                callback -> LibraryGraph.getPlaylistCatalogueRepository().refreshAsync(callback));
+                callback -> LibraryGraph.getPlaylistCatalogueRepository().refreshAsync(RefreshOrigin.USER, callback),
+                Preferences::isMusicDirectorySectionVisible, PullEnvironment.production());
     }
 
     /**
      * @param albumSamples the album sample for a seed, from the library cache
      * @param artistSamples the artist sample for a seed, from the library cache
+     * @param musicFoldersVisible whether the "Show music directories" setting is on, read each time it matters
+     * @param environment what the pull needs from the app
      */
     @VisibleForTesting
     LibraryViewModel(@NonNull Application application, @NonNull DirectoryRepository directoryRepository,
@@ -123,42 +137,10 @@ public class LibraryViewModel extends AndroidViewModel {
                      @NonNull LiveData<CatalogueState<Genre>> genreCatalogue,
                      @NonNull Consumer<Consumer<SyncOutcome>> genreRefresh,
                      @NonNull LiveData<CatalogueState<Playlist>> playlistCatalogue,
-                     @NonNull Consumer<Consumer<SyncOutcome>> playlistRefresh) {
-        this(application, directoryRepository, isOffline, reconnectsAtStart, albumSamples, artistSamples,
-                genreCatalogue, genreRefresh, playlistCatalogue, playlistRefresh,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
-    }
-
-    /** @param prepare the step before a reporting pull ({@code ManualRefresh.prepareThen}) */
-    @VisibleForTesting
-    LibraryViewModel(@NonNull Application application, @NonNull DirectoryRepository directoryRepository,
-                     @NonNull LiveData<Boolean> isOffline, long reconnectsAtStart,
-                     @NonNull Function<Long, LiveData<AlbumSample>> albumSamples,
-                     @NonNull Function<Long, LiveData<ArtistSample>> artistSamples,
-                     @NonNull LiveData<CatalogueState<Genre>> genreCatalogue,
-                     @NonNull Consumer<Consumer<SyncOutcome>> genreRefresh,
-                     @NonNull LiveData<CatalogueState<Playlist>> playlistCatalogue,
                      @NonNull Consumer<Consumer<SyncOutcome>> playlistRefresh,
-                     @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare) {
-        this(application, directoryRepository, isOffline, reconnectsAtStart, albumSamples, artistSamples,
-                genreCatalogue, genreRefresh, playlistCatalogue, playlistRefresh, prepare,
-                Preferences::isMusicDirectorySectionVisible);
-    }
-
-    /** @param musicFoldersVisible whether the "Show music directories" setting is on, read each time it matters */
-    @VisibleForTesting
-    LibraryViewModel(@NonNull Application application, @NonNull DirectoryRepository directoryRepository,
-                     @NonNull LiveData<Boolean> isOffline, long reconnectsAtStart,
-                     @NonNull Function<Long, LiveData<AlbumSample>> albumSamples,
-                     @NonNull Function<Long, LiveData<ArtistSample>> artistSamples,
-                     @NonNull LiveData<CatalogueState<Genre>> genreCatalogue,
-                     @NonNull Consumer<Consumer<SyncOutcome>> genreRefresh,
-                     @NonNull LiveData<CatalogueState<Playlist>> playlistCatalogue,
-                     @NonNull Consumer<Consumer<SyncOutcome>> playlistRefresh,
-                     @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare,
-                     @NonNull BooleanSupplier musicFoldersVisible) {
+                     @NonNull BooleanSupplier musicFoldersVisible,
+                     @NonNull PullEnvironment environment) {
         super(application);
-        this.prepare = prepare;
         this.musicFoldersVisible = musicFoldersVisible;
 
         this.isOffline = isOffline;
@@ -190,6 +172,21 @@ public class LibraryViewModel extends AndroidViewModel {
                 Transformations.map(savedGenres, all -> SavedSample.pick(all, seed, GENRE_SAMPLE_SIZE, null)));
         genreState = SectionStateLiveData.catalogue(genreCatalogue, isOffline);
 
+        pull = new PullController(Arrays.asList(
+                new PullPart(ALBUMS, ended -> LibraryGraph.getAlbumRepository().refreshCatalogueAsync(true, RefreshOrigin.USER,
+                        outcome -> ended.accept(PullControllerKt.pullEndOf(outcome)))),
+                new PullPart(ARTISTS, ended -> LibraryGraph.getArtistRepository().refreshArtistIndexAsync(true, RefreshOrigin.USER,
+                        outcome -> ended.accept(PullControllerKt.pullEndOf(outcome)))),
+                new PullPart(GENRES, ended -> genreRefresh.accept(outcome -> ended.accept(PullControllerKt.pullEndOf(outcome)))),
+                new PullPart(PLAYLISTS, ended -> playlistRefresh.accept(outcome -> ended.accept(PullControllerKt.pullEndOf(outcome)))),
+                // A hidden section is neither asked nor counted.
+                new PullPart(FOLDERS, ended -> loadMusicFolders(true, ended), musicFoldersVisible)),
+                environment, () -> cachedMusicFolderId);
+    }
+
+    /** The tab's pull to refresh: the five sections, the music folders only while they are shown. */
+    public PullController getPull() {
+        return pull;
     }
 
     /**
@@ -201,6 +198,7 @@ public class LibraryViewModel extends AndroidViewModel {
         if (Objects.equals(activeMusicFolderId, cachedMusicFolderId)) return false;
 
         cachedMusicFolderId = activeMusicFolderId;
+        pull.checkScope();
 
         // Not cleared: the album and artist samples read the new folder's own snapshot once
         // re-subscribed.
@@ -241,18 +239,21 @@ public class LibraryViewModel extends AndroidViewModel {
     public void onReconnects(LifecycleOwner owner, long reconnects) {
         if (!reconnectGate.backOnline(reconnects)) return;
 
+        pull.forgetProblem();
         boolean refreshedFolder = folderRefreshPending;
         if (refreshedFolder) refreshFolderSections();
+        // A section that the pull asks for, or has got since that reconnect, is not loaded a second time.
         // A hidden Music folders section is never loaded (Settings > Home & lists).
-        if (Boolean.TRUE.equals(musicFoldersFailed.getValue()) && musicFoldersVisible.getAsBoolean()) {
+        if (Boolean.TRUE.equals(musicFoldersFailed.getValue()) && musicFoldersVisible.getAsBoolean()
+                && !pull.covers(FOLDERS, reconnects)) {
             musicFoldersFailed.setValue(null);
-            loadMusicFolders(owner);
+            loadMusicFolders(false, null);
         }
-        if (!refreshedFolder && Boolean.TRUE.equals(albumSampleFailed.getValue())) {
+        if (!refreshedFolder && Boolean.TRUE.equals(albumSampleFailed.getValue()) && !pull.covers(ALBUMS, reconnects)) {
             albumSampleSeed.setValue(albumSampleSeed.getValue());
             LibraryGraph.getAlbumRepository().refreshCatalogueAsync(true);
         }
-        if (!refreshedFolder && Boolean.TRUE.equals(artistSampleFailed.getValue())) {
+        if (!refreshedFolder && Boolean.TRUE.equals(artistSampleFailed.getValue()) && !pull.covers(ARTISTS, reconnects)) {
             artistSampleSeed.setValue(artistSampleSeed.getValue());
             LibraryGraph.getArtistRepository().refreshArtistIndexAsync(true);
         }
@@ -260,25 +261,38 @@ public class LibraryViewModel extends AndroidViewModel {
 
     public LiveData<List<MusicFolder>> getMusicFolders(LifecycleOwner owner) {
         if (musicFolders.getValue() == null) {
-            loadMusicFolders(owner);
+            loadMusicFolders(false, null);
         }
 
         return musicFolders;
     }
 
-    private void loadMusicFolders(LifecycleOwner owner) {
-        loadMusicFolders(owner, false, null);
-    }
-
     /**
-     * Reporting load: the list on screen is kept on a failure; {@code onEnded} gets whether it failed.
-     * {@code fromServer} is true for a pull: the HTTP cache's answer is then a failure.
+     * Reads the music folders; the list on screen is kept on a failure and when a newer read has delivered.
+     * {@code fromServer} is true for a pull: the HTTP cache's answer is then a failure. {@code onEnded} is the pull's.
      */
-    private void loadMusicFolders(LifecycleOwner owner, boolean fromServer, @Nullable Consumer<Boolean> onEnded) {
-        directoryRepository.getMusicFolders(fromServer, failed -> {
-            musicFoldersFailed.setValue(failed);
-            if (onEnded != null) onEnded.accept(failed);
-        }).observe(owner, musicFolders::postValue);
+    private void loadMusicFolders(boolean fromServer, @Nullable Consumer<PullEnd> onEnded) {
+        int number = ++folderRequest;
+        NoListReason[] why = new NoListReason[1];
+        LiveData<List<MusicFolder>> answer = directoryRepository.getMusicFolders(fromServer,
+                new ListOutcome(reason -> why[0] = reason, ended -> {
+                    if (number == folderRequest) musicFoldersFailed.setValue(ended != ListAnswer.LIST);
+                    // A folder read that brought no list is a failed part, whatever the server said.
+                    if (onEnded != null) {
+                        onEnded.accept(ended == ListAnswer.NO_LIST
+                                ? PullEnd.Error.INSTANCE : PullControllerKt.pullEndOf(ended, why[0]));
+                    }
+                }));
+        answer.observeForever(new Observer<List<MusicFolder>>() {
+            @Override
+            public void onChanged(List<MusicFolder> list) {
+                if (list == null) return;
+                answer.removeObserver(this);
+                if (number < folderShown) return;
+                folderShown = number;
+                musicFolders.setValue(list);
+            }
+        });
     }
 
     public LiveData<Indexes> getIndexes(LifecycleOwner owner) {
@@ -330,16 +344,6 @@ public class LibraryViewModel extends AndroidViewModel {
         return playlistSample;
     }
 
-    /** Picks another random sample of the cached catalogue; the subscription also revalidates it per the sync policy. */
-    public void refreshAlbumSample(LifecycleOwner owner) {
-        albumSampleSeed.setValue(new Random().nextLong());
-    }
-
-    /** Same, for the artists. */
-    public void refreshArtistSample(LifecycleOwner owner) {
-        artistSampleSeed.setValue(new Random().nextLong());
-    }
-
     /** Forces the active server and folder's album catalogue and artist index to refresh. */
     public void refreshCatalogueAndArtistIndex() {
         LibraryGraph.getAlbumRepository().refreshCatalogueAsync(true);
@@ -347,55 +351,30 @@ public class LibraryViewModel extends AndroidViewModel {
     }
 
     /**
-     * The pull to refresh that reports: picks another random sample of every section from the saved
-     * data at once, then (after {@code ManualRefresh}: a probe first when the server is marked
-     * unreachable, nothing sent without a device network) forces the album catalogue, the artist
-     * index, the genres, the playlists and the Music folders, and tells {@code onResult} the
-     * combined result (FAILED over OFFLINE over DONE), exactly once, on the main thread.
-     * The Music folders are a part only when "Show music directories" is on at the moment the
-     * pull starts: when it is off they are not requested and do not count in the result, so a
-     * hidden section can neither fail the pull nor cost a request. Offline,
-     * the result is OFFLINE (after the probe, at most 1.5 s, when the server is marked unreachable); if the probe that {@code ManualRefresh} keeps
-     * running then finds the server, the same forcing runs once more, quietly (no result is told;
-     * nothing happens once the model is cleared).
+     * The gesture: another random sample of every section from the saved data at once, then {@link #getPull()} asks the
+     * server.
      */
-    public void refreshAll(LifecycleOwner owner, @NonNull Consumer<RefreshResult> onResult) {
+    public void refreshAll() {
+        shuffle();
+        pull.pull();
+    }
+
+    /** The same, asked with the Retry of the empty tab. */
+    public void retryAll() {
+        shuffle();
+        pull.pullByTap();
+    }
+
+    private void shuffle() {
         albumSampleSeed.setValue(new Random().nextLong());
         artistSampleSeed.setValue(new Random().nextLong());
         genreSampleSeed.setValue(new Random().nextLong());
         playlistSampleSeed.setValue(new Random().nextLong());
-        prepare.accept(online -> {
-            if (!online) {
-                onResult.accept(RefreshResult.OFFLINE);
-                return;
-            }
-            forceAll(owner, onResult);
-        }, () -> {
-            if (!cleared) forceAll(owner, result -> { });
-        });
-    }
-
-    private void forceAll(LifecycleOwner owner, Consumer<RefreshResult> onResult) {
-        // Read once: the part count must equal the number of parts started.
-        boolean withFolders = musicFoldersVisible.getAsBoolean();
-        RefreshResult.Collector parts = new RefreshResult.Collector(withFolders ? 5 : 4, onResult);
-        Consumer<RefreshResult> albums = parts.part("albums");
-        Consumer<RefreshResult> artists = parts.part("artists");
-        Consumer<RefreshResult> genres = parts.part("genres");
-        Consumer<RefreshResult> playlists = parts.part("playlists");
-        Consumer<RefreshResult> folders = withFolders ? parts.part("folders") : null;
-        LibraryGraph.getAlbumRepository().refreshCatalogueAsync(true, outcome -> albums.accept(RefreshResult.of(outcome)));
-        LibraryGraph.getArtistRepository().refreshArtistIndexAsync(true, outcome -> artists.accept(RefreshResult.of(outcome)));
-        genreRefresh.accept(outcome -> genres.accept(RefreshResult.of(outcome)));
-        playlistRefresh.accept(outcome -> playlists.accept(RefreshResult.of(outcome)));
-        if (withFolders) {
-            loadMusicFolders(owner, true, failed -> folders.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE));
-        }
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
+        pull.clear();
     }
 
     /** The pull to refresh: picks another random sample of the saved genres and asks the server to refresh them. */

@@ -1102,6 +1102,11 @@
     <string name="offline_sheet_network_none">Non connesso</string>
     <string name="offline_sheet_last_reached_label">Ultimo contatto</string>
     <string name="offline_sheet_try_again">Riprova</string>
+    <string name="pull_unreachable_title">Impossibile raggiungere il server</string>
+    <string name="pull_slow_title">Il server impiega più del solito</string>
+    <string name="pull_partial_title">Non è stato aggiornato tutto</string>
+    <string name="pull_scanning_title">La libreria sta cambiando</string>
+    <string name="pull_scanning_body">È in corso una scansione o una modifica della libreria sul server, quindi l\'aggiornamento non è completo. Riprova più tardi.</string>
     <string name="offline_sheet_checking">Verifica in corso…</string>
     <string name="offline_sheet_still_offline">Ancora nessuna risposta. Riprova più tardi.</string>
     <string name="offline_sheet_still_sign_in">Il server continua a non accettare nome utente e password salvati.</string>

@@ -121,12 +121,20 @@ class SongListPageViewModelTest {
 
     private val saved = FakeSaved()
 
-    // Online unless a test says otherwise: the pull goes on at once.
-    private val prepare = PullPrepare.Controlled()
+    // With a network unless a test says otherwise.
+    private var online = true
+
+    /** Whether a part of the pull still runs. */
+    private val pulling get() = viewModel.pull.state.value!!.running
+
+    /** A pull that tells [onFailed] when it got no list. */
+    private fun pullTelling(onFailed: () -> Unit) = viewModel.pull.pullAndReport {
+        if (it == PullResult.FAILED || it == PullResult.OFFLINE) onFailed()
+    }
 
     // Built on first use: the constructor needs the instant executor rule.
     private val viewModel: SongListPageViewModel by lazy {
-        SongListPageViewModel(mock(Application::class.java), songRepository, artistRepository, offline, reconnectsAtStart, saved, prepare)
+        SongListPageViewModel(mock(Application::class.java), songRepository, artistRepository, offline, reconnectsAtStart, saved, pullEnvironment({ online }))
     }
 
     private val states = mutableListOf<SectionState?>()
@@ -139,7 +147,6 @@ class SongListPageViewModelTest {
     private fun observe() {
         viewModel.songsSectionState.observeForever { states += it }
         viewModel.songList.observeForever { }
-        viewModel.refreshing.observeForever { }
     }
 
     /** The page of the genre [name], opened as the fragment does: the fields, then the load. */
@@ -289,13 +296,13 @@ class SongListPageViewModelTest {
         genreCalls.single().answer(songs("a", "b"))
         var failed = 0
 
-        viewModel.refresh { failed++ }
-        assertEquals("the spinner is on", true, viewModel.refreshing.value)
+        pullTelling { failed++ }
+        assertEquals("the spinner is on", true, pulling)
         assertEquals("the list stays while it runs", listOf("a", "b"), shown)
         assertEquals(2, genreCalls.size)
         genreCalls[1].answer(songs("c"))
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals(listOf("c"), shown)
         assertEquals(SectionState.DATA, state)
         assertEquals("no message for an answer", 0, failed)
@@ -308,10 +315,10 @@ class SongListPageViewModelTest {
         genreCalls.single().answer(songs("a", "b"))
         var failed = 0
 
-        viewModel.refresh { failed++ }
+        pullTelling { failed++ }
         genreCalls[1].fail()
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals(listOf("a", "b"), shown)
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
         assertEquals("the failure is told once", 1, failed)
@@ -324,7 +331,7 @@ class SongListPageViewModelTest {
         offline.value = true
         var failed = 0
 
-        viewModel.refresh { failed++ }
+        pullTelling { failed++ }
         assertEquals("a pull asks the server although the app thinks it is offline", 2, genreCalls.size)
         genreCalls[1].fail()
 
@@ -338,7 +345,7 @@ class SongListPageViewModelTest {
         openGenre()
         genreCalls.single().answer(songs("a"))
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genreCalls[1].answer(emptyList())
 
         assertEquals(SectionState.EMPTY, state)
@@ -349,7 +356,7 @@ class SongListPageViewModelTest {
         openGenre()
         genreCalls.single().fail()
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genreCalls[1].answer(songs("a"))
 
         assertEquals(SectionState.DATA, state)
@@ -361,120 +368,50 @@ class SongListPageViewModelTest {
         openGenre()
         genreCalls.single().answer(songs("a"))
 
-        viewModel.refresh(null)
-        viewModel.refresh(null)
+        viewModel.pull.pull()
+        viewModel.pull.pull()
 
         assertEquals(2, genreCalls.size)
     }
 
-    // ---- the pull when the server is away (ManualRefresh answers at once)
+    // ---- the pull without a device network
 
     @Test
-    fun anUnreachablePullEndsAtOnceWithTheOfflineMessageOnceAndAsksNothing() {
+    fun aRefusedPullEndsAtOnceWithTheOfflineMessageOnceAndAsksNothing() {
         openGenre()
         genreCalls.single().answer(songs("a"))
-        prepare.answer = false
+        online = false
         var messages = 0
 
-        viewModel.refresh { messages++ }
+        pullTelling { messages++ }
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals(1, messages)
         assertEquals(1, genreCalls.size)
         assertEquals(listOf("a"), shown)
     }
 
     @Test
-    fun anUnreachablePullOfTheStarredSongsAsksNothing() {
+    fun aRefusedPullOfTheStarredSongsAsksNothing() {
         viewModel.title = Constants.MEDIA_STARRED
         viewModel.openList()
         observe()
-        prepare.answer = false
+        online = false
         var messages = 0
 
-        viewModel.refresh { messages++ }
+        pullTelling { messages++ }
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals(1, messages)
         assertEquals(0, starredPulls.size)
     }
 
     @Test
-    fun whenTheServerAnswersLaterTheListIsAskedAgainQuietly() {
-        openGenre()
-        genreCalls.single().answer(songs("a"))
-        prepare.answer = false
-        var messages = 0
-        viewModel.refresh { messages++ }
-        val spinner = mutableListOf<Boolean?>()
-        viewModel.refreshing.observeForever { spinner += it }
-
-        prepare.backOnline.single().run()
-        assertEquals(2, genreCalls.size)
-        assertEquals("the quiet repeat is the pull: only the server's answer counts", true, genreCalls[1].fromServer)
-        genreCalls[1].answer(songs("b"))
-
-        assertEquals(listOf<Boolean?>(false), spinner)
-        assertEquals(listOf("b"), shown)
-        assertEquals(1, messages)
-    }
-
-    @Test
-    fun whenTheServerAnswersLaterTheStarredSongsAreAskedAgainQuietly() {
-        viewModel.title = Constants.MEDIA_STARRED
-        viewModel.openList()
-        observe()
-        prepare.answer = false
-        var messages = 0
-        viewModel.refresh { messages++ }
-
-        prepare.backOnline.single().run()
-        assertEquals(1, starredPulls.size)
-        starredPulls.single().accept(SyncOutcome.Failed(RemoteError.Malformed))
-
-        assertEquals(false, viewModel.refreshing.value)
-        assertEquals(1, messages)
-    }
-
-    @Test
-    fun theQuietRefreshDoesNothingAfterTheModelIsClearedOrTheListChanged() {
-        openGenre()
-        genreCalls.single().answer(songs("a"))
-        prepare.answer = false
-        viewModel.refresh(null)
-        openGenre("Jazz")
-        val callsAfterOpening = genreCalls.size
-        prepare.backOnline[0].run()
-        assertEquals(callsAfterOpening, genreCalls.size)
-
-        viewModel.refresh(null)
-        viewModel.onCleared()
-        prepare.backOnline[1].run()
-        assertEquals(callsAfterOpening, genreCalls.size)
-    }
-
-    @Test
-    fun anOnlinePullAnswerAfterTheListChangedTouchesNothing() {
-        openGenre()
-        genreCalls.single().answer(songs("a"))
-        prepare.answer = null
-        var messages = 0
-        viewModel.refresh { messages++ }
-        openGenre("Jazz")
-        val callsAfterOpening = genreCalls.size
-
-        prepare.ready.single().accept(true)
-
-        assertEquals(callsAfterOpening, genreCalls.size)
-        assertEquals(0, messages)
-    }
-
-    @Test
     fun aPullBeforeAnyListIsOpenedDoesNothing() {
-        viewModel.refresh(null)
+        viewModel.pull.pull()
 
         assertEquals(0, genreCalls.size)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
     }
 
     // ---- the genre: the reload after a reconnect
@@ -497,14 +434,14 @@ class SongListPageViewModelTest {
     fun aReconnectReloadsAFailedPullAndAnswerReplacesTheList() {
         openGenre()
         genreCalls.single().answer(songs("a"))
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genreCalls[1].fail()
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
 
         viewModel.onReconnects(1)
         assertEquals(3, genreCalls.size)
         assertEquals("the list stays while it reloads", listOf("a"), shown)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         genreCalls[2].answer(songs("z"))
 
         assertEquals(listOf("z"), shown)
@@ -559,7 +496,7 @@ class SongListPageViewModelTest {
     fun aReconnectWhileAPullRunsReloadsNothing() {
         openGenre()
         genreCalls.single().fail()
-        viewModel.refresh(null)
+        viewModel.pull.pull()
 
         viewModel.onReconnects(1)
 
@@ -718,7 +655,7 @@ class SongListPageViewModelTest {
         onFirstPageOfTwo()
         viewModel.getSongsByPage()
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genreCalls[1].answer(songs("x", "y"))
         pageCalls.single().answer(songs("late1", "late2"))
 
@@ -762,7 +699,7 @@ class SongListPageViewModelTest {
     fun aNewGenreClearsTheSongsAndTheFailureOfTheOneBefore() {
         openGenre("Rock")
         genreCalls.single().answer(songs("r1"))
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genreCalls[1].fail()
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
 
@@ -777,16 +714,16 @@ class SongListPageViewModelTest {
         openGenre("Rock")
         genreCalls.single().answer(songs("r1"))
         var failed = 0
-        viewModel.refresh { failed++ }
-        assertEquals(true, viewModel.refreshing.value)
+        pullTelling { failed++ }
+        assertEquals(true, pulling)
 
         openGenre("Jazz")
-        assertEquals("the new page has no pull running", false, viewModel.refreshing.value)
-        viewModel.refresh(null) // a pull on the new page
-        assertEquals(true, viewModel.refreshing.value)
+        assertEquals("the new page has no pull running", false, pulling)
+        viewModel.pull.pull() // a pull on the new page
+        assertEquals(true, pulling)
         genreCalls[1].fail() // Rock's pull ends late, with a failure
 
-        assertEquals("the new page's pull is still running", true, viewModel.refreshing.value)
+        assertEquals("the new page's pull is still running", true, pulling)
         assertEquals("no message for a pull the user has left", 0, failed)
     }
 
@@ -840,9 +777,22 @@ class SongListPageViewModelTest {
         val older = genreCalls.single()
         viewModel.openList()
 
-        older.answer(songs("old"))
-        assertNull("the newer load is the one that counts", viewModel.songList.value)
+        assertNull(viewModel.songList.value)
         assertEquals(SectionState.LOADING, state)
+
+        genreCalls[1].answer(songs("new"))
+        older.answer(songs("old"))
+        assertEquals("the newer load is the one that counts", listOf("new"), shown)
+    }
+
+    @Test
+    fun theOlderLoadsAnswerIsShownUntilTheNewerOneComes() {
+        openGenre()
+        val older = genreCalls.single()
+        viewModel.openList()
+
+        older.answer(songs("old"))
+        assertEquals(listOf("old"), shown)
 
         genreCalls[1].answer(songs("new"))
         assertEquals(listOf("new"), shown)
@@ -863,7 +813,7 @@ class SongListPageViewModelTest {
     fun theSameGenreOpenedAgainAfterAFailedPullKeepsTheNoticeUntilTheAnswer() {
         openGenre()
         genreCalls.single().answer(songs("a"))
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genreCalls[1].fail()
 
         viewModel.openList()
@@ -887,11 +837,11 @@ class SongListPageViewModelTest {
         yearCalls.single().fail()
         assertEquals(SectionState.NOTICE_ONLY, state)
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         yearCalls[1].answer(songs("a"))
         assertEquals(SectionState.DATA, state)
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         yearCalls[2].answer(emptyList())
         assertEquals(SectionState.EMPTY, state)
         assertEquals(listOf(false, true, true), yearCalls.map { it.fromServer })
@@ -924,12 +874,12 @@ class SongListPageViewModelTest {
         genresCalls.single().fail()
         assertEquals(SectionState.NOTICE_ONLY, state)
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genresCalls[1].answer(songs("a", "b"))
         assertEquals(SectionState.DATA, state)
         assertEquals(listOf("a", "b"), shown)
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         genresCalls[2].fail()
         assertEquals("the list stays", SectionState.DATA_WITH_NOTICE, state)
         assertEquals(listOf("a", "b"), shown)
@@ -959,12 +909,12 @@ class SongListPageViewModelTest {
         topCalls.single().answer(songs("a"))
         assertEquals(SectionState.DATA, state)
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         topCalls[1].fail()
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
         assertEquals(listOf("a"), shown)
 
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         topCalls[2].answer(emptyList())
         assertEquals("an artist with no top songs: No content", SectionState.EMPTY, state)
     }
@@ -1095,12 +1045,12 @@ class SongListPageViewModelTest {
         starred.value = starredState(failed = false, settled = true, "s1")
         var failed = 0
 
-        viewModel.refresh { failed++ }
-        assertEquals(true, viewModel.refreshing.value)
+        pullTelling { failed++ }
+        assertEquals(true, pulling)
         assertEquals(1, starredPulls.size)
         starredPulls.single().accept(SyncOutcome.Success)
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals("no message for an answer", 0, failed)
     }
 
@@ -1110,12 +1060,12 @@ class SongListPageViewModelTest {
         starred.value = starredState(failed = false, settled = true, "s1")
         var failed = 0
 
-        viewModel.refresh { failed++ }
+        pullTelling { failed++ }
         // The repository records the failure in the sync state, which the list follows.
         starred.value = starredState(failed = true, settled = true, "s1")
         starredPulls.single().accept(SyncOutcome.Failed(RemoteError.Malformed))
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals(1, failed)
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
         assertEquals(listOf("s1"), shown)
@@ -1126,10 +1076,10 @@ class SongListPageViewModelTest {
         openStarred()
         var failed = 0
 
-        viewModel.refresh { failed++ }
+        pullTelling { failed++ }
         starredPulls.single().accept(SyncOutcome.Skipped("network-only"))
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, pulling)
         assertEquals(0, failed)
     }
 
@@ -1137,16 +1087,16 @@ class SongListPageViewModelTest {
     fun aStarredPullThatEndsAfterTheListChangedEndsNothing() {
         openStarred()
         var failed = 0
-        viewModel.refresh { failed++ }
+        pullTelling { failed++ }
         val pull = starredPulls.single()
 
         viewModel.title = Constants.MEDIA_BY_YEAR
         viewModel.year = 1990
         viewModel.openList()
-        viewModel.refresh(null)
+        viewModel.pull.pull()
         pull.accept(SyncOutcome.Failed(RemoteError.Malformed))
 
-        assertEquals("the pull of the new list runs on", true, viewModel.refreshing.value)
+        assertEquals("the pull of the new list runs on", true, pulling)
         assertEquals(0, failed)
     }
 

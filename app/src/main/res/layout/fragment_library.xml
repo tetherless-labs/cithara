@@ -31,6 +31,17 @@
                 android:paddingTop="@dimen/section_first_margin_top"
                 android:paddingBottom="@dimen/global_padding_bottom">
 
+                <!-- What a pull says when no section has anything saved -->
+                <TextView
+                    android:id="@+id/library_pull_notice"
+                    style="@style/SectionNotice"
+                    android:visibility="gone"
+                    tools:text="@string/pull_unreachable_title" />
+
+                <Button
+                    android:id="@+id/library_pull_retry"
+                    style="@style/ListRetry" />
+
                 <!-- Music Folder -->
                 <LinearLayout
                     android:id="@+id/library_music_folder_sector"

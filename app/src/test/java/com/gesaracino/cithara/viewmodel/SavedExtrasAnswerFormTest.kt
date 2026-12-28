@@ -262,7 +262,7 @@ class SavedExtrasAnswerFormTest(private val extra: Extra, private val form: Form
         if (extra == Extra.ALBUM_NOTES) {
             val library = albumLibrary()
             val viewModel = AlbumPageViewModel(
-                application, albums, artists, FavoriteRepository(), { library }, { albumStore }, offline, 0L, PullPrepare.online,
+                application, albums, artists, FavoriteRepository(), { library }, { albumStore }, offline, 0L, pullEnvironment(),
             )
             // An owner that is never started: the page's track list is not observed, so it asks for nothing.
             viewModel.setAlbum(createdOwner(), AlbumID3(id = ALBUM, name = "Album"))
@@ -270,7 +270,7 @@ class SavedExtrasAnswerFormTest(private val extra: Extra, private val form: Form
         } else {
             val viewModel = ArtistPageViewModel(
                 application, albums, artists, FavoriteRepository(), { error("the albums of the artist are not loaded here") },
-                { artistStore }, offline, 0L, PullPrepare.online,
+                { artistStore }, offline, 0L, pullEnvironment(),
             )
             viewModel.setArtist(ArtistID3(id = ARTIST, name = ARTIST_NAME))
             if (extra == Extra.ARTIST_INFO) {

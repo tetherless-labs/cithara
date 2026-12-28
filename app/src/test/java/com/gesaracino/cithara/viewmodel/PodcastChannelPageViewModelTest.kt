@@ -56,7 +56,7 @@ class PodcastChannelPageViewModelTest {
         return mockStatic(App::class.java).use { app ->
             app.`when`<Subsonic> { App.getSubsonicClientInstance(false) }.thenReturn(subsonic)
             val capabilities = ServerOperations.forServer("srv", ServerProfileStore(FakeSharedPreferences()))
-            val viewModel = PodcastChannelPageViewModel(mock(Application::class.java), PodcastRepository(capabilities), offline, 0L)
+            val viewModel = PodcastChannelPageViewModel(mock(Application::class.java), PodcastRepository(capabilities), offline, 0L, pullEnvironment())
             viewModel.podcastChannel = channel
             block(viewModel)
         }

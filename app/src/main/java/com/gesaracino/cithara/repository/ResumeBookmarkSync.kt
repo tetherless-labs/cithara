@@ -7,6 +7,7 @@ import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSource
 import com.gesaracino.cithara.library.remote.RemoteResult
 import com.gesaracino.cithara.library.server.ActiveServer
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.util.Preferences
 import kotlinx.coroutines.CoroutineScope
@@ -144,21 +145,23 @@ internal object ResumeBookmarkSync {
     fun syncReporting(onDone: java.util.function.Consumer<Boolean>?) = syncReporting(false, onDone)
 
     /**
-     * [syncReporting] that a person asked for when [force] is true: it ignores the freshness window and
-     * the failure cool-down, but never goes out while the app is offline.
+     * [syncReporting] that, when [force] is true, ignores the freshness window and the failure
+     * cool-down. It is the app's own read: it never goes out while the app is offline.
      */
     @Synchronized
     fun syncReporting(force: Boolean, onDone: java.util.function.Consumer<Boolean>?) {
-        syncOutcome(force, if (onDone == null) null else java.util.function.Consumer { onDone.accept(it == SyncOutcome.Success) })
+        syncOutcome(force, RefreshOrigin.AUTOMATIC,
+            if (onDone == null) null else java.util.function.Consumer { onDone.accept(it == SyncOutcome.Success) })
     }
 
     /**
      * Like [syncReporting], and [onDone] gets the [SyncOutcome] of the bookmark read, on the main
      * thread, exactly once. With no active server it is `Skipped("no-server")`; a pass that could
-     * not finish is a `Failed` outcome.
+     * not finish is a `Failed` outcome. [origin] says who asked: a read the user asked for goes out
+     * whenever the device has a network.
      */
     @Synchronized
-    fun syncOutcome(force: Boolean, onDone: java.util.function.Consumer<SyncOutcome>?) {
+    fun syncOutcome(force: Boolean, origin: RefreshOrigin, onDone: java.util.function.Consumer<SyncOutcome>?) {
         val server = ActiveServer.current()
         if (server == null) {
             if (onDone != null) Handler(Looper.getMainLooper()).post { onDone.accept(SyncOutcome.Skipped("no-server")) }
@@ -168,7 +171,7 @@ internal object ResumeBookmarkSync {
             var outcome: SyncOutcome = SyncOutcome.Failed(com.gesaracino.cithara.library.remote.RemoteError.Network)
             try {
                 // The request is sent outside the commit lock; only the commit takes it.
-                val pass = LibraryGraph.bookmarkSynchronizer.syncForUpload(server, force)
+                val pass = LibraryGraph.bookmarkSynchronizer.syncForUpload(server, force, origin)
                 outcome = pass.outcome
                 if (pass.pending.any { Preferences.isPendingResumePoint(server, it) }) {
                     // Local recovery, in the local order with saves and completions (it never waits for the network).

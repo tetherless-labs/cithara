@@ -203,10 +203,12 @@ class EmptySectionsTest {
     @Test
     fun libraryAppliesThePlaylistStateAndOpensTheCatalogueFromSeeAll() {
         val text = source("LibraryFragment.java")
-        assertTrue(
-            Regex("""getPlaylistState\(\)\.observe\([^;]*?SectionViews\.apply\(state,\s*bind\.libraryPlaylistSector,\s*bind\.playlistRecyclerView,\s*bind\.playlistNotice\)""",
-                RegexOption.DOT_MATCHES_ALL).containsMatchIn(text)
-        )
+        // The five sections are drawn together, by LibraryViews, on every change of one of their states.
+        assertTrue(text.contains("getPlaylistState().observe(getViewLifecycleOwner(), state -> showSections())"))
+        assertTrue(text.contains("libraryViewModel.getPlaylistState().getValue()"))
+        assertTrue(source("LibraryViews.kt").contains(
+            "Section(playlists, bind.libraryPlaylistSector, bind.playlistRecyclerView, bind.playlistNotice)",
+        ))
         assertTrue(text.contains("bind.playlistCatalogueTextViewClickable.setOnClickListener"))
         assertTrue(text.contains("R.id.action_libraryFragment_to_playlistCatalogueFragment"))
     }

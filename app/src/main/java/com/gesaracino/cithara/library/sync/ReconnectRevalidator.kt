@@ -33,6 +33,10 @@ import kotlin.coroutines.cancellation.CancellationException
  *   the 30 s failure cool-down that would otherwise skip a reconnect that comes quickly
  * - otherwise `force = false`: TTL and change tokens decide, usually nothing happens
  *
+ * A key whose forced pass is running when the reconnect arrives is left out: that pass is reading it, and its own first
+ * answer is often the reconnect (a pull). Deciding later from the recorded state would read it again if the pass ended
+ * in between; a pass that ended before is recorded, so the rule above sees its result.
+ *
  * Every refresh still runs through [SyncCoordinator] single-flight, so a ViewModel hook that
  * forces the same key at the same moment joins the same request. The user is told nothing more
  * than "Offline mode" (M-1, M-2): this class has no UI.
@@ -40,11 +44,13 @@ import kotlin.coroutines.cancellation.CancellationException
  * @param reconnects `NetworkGraph.offlineMode.reconnects` (counts every end of offline mode, where
  *   offline is: no connectivity OR server unreachable)
  * @param stateOf reads the sync state of a key (`SyncStateStore::get`)
+ * @param isBeingRead `SyncCoordinator::isForcedPassRunning`
  */
 class ReconnectRevalidator(
     reconnects: StateFlow<Long>,
     private val scope: CoroutineScope,
     private val stateOf: suspend (SyncKey) -> LibrarySyncStateEntity?,
+    private val isBeingRead: (SyncKey) -> Boolean = { false },
 ) {
     private class Entry(var count: Int, var refresh: suspend (force: Boolean) -> Any?)
 
@@ -123,7 +129,9 @@ class ReconnectRevalidator(
     }
 
     private fun onBackOnline() {
+        // Asked at once, not in the coroutine below: what runs now may have ended by then.
         val targets = synchronized(lock) { entries.map { (key, entry) -> key to entry.refresh } }
+            .filterNot { (key, _) -> isBeingRead(key) }
         if (targets.isEmpty()) return
         scope.launch {
             val plan = targets.map { (key, refresh) -> Triple(key, refresh, shouldForce(key)) }

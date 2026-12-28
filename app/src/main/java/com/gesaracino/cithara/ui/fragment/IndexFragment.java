@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaBrowser;
@@ -36,7 +37,11 @@ import com.gesaracino.cithara.ui.adapter.MusicDirectoryAdapter;
 import com.gesaracino.cithara.ui.adapter.MusicIndexAdapter;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
+import com.gesaracino.cithara.ui.section.SectionState;
+import com.gesaracino.cithara.viewmodel.PullController;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.FolderCollection;
 import com.gesaracino.cithara.util.IndexUtil;
@@ -45,6 +50,9 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 @UnstableApi
 public class IndexFragment extends Fragment implements ClickCallback {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
+
     private static final String TAG = "IndexFragment";
 
     private FragmentIndexBinding bind;
@@ -138,13 +146,34 @@ public class IndexFragment extends Fragment implements ClickCallback {
             if (bind != null) {
                 ScreenViews.apply(state, bind.indexContent, bind.indexEmptyLayout, bind.indexMessageTextView,
                         bind.indexNoticeTextView, R.string.section_empty);
+                showNothingSaved(folderId);
             }
         });
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), indexViewModel::onReconnects);
         indexViewModel.load(folderId);
+        initPull(folderId);
 
         bind.fastScrollbar.setRecyclerView(bind.indexRecyclerView);
         bind.fastScrollbar.setViewsToUse(R.layout.layout_fast_scrollbar, R.id.fastscroller_bubble, R.id.fastscroller_handle);
+    }
+
+    /** Pull to refresh. The layout holds the empty state too, so the gesture starts only at the top of the list. */
+    private void initPull(String folderId) {
+        PullController pull = indexViewModel.getPull(folderId);
+        pull.getState().observe(getViewLifecycleOwner(), state -> showNothingSaved(folderId));
+        ListRetry.onTap(bind.indexEmptyRetry, R.string.library_title_music_folder, pull::pullByTap);
+        bind.indexSwipeRefresh.setOnChildScrollUpCallback((parent, child) ->
+                bind != null && (bind.indexRecyclerView.canScrollVertically(-1) || bind.fastScrollbar.isDragging()));
+        PullBinding.bind(this, bind.indexSwipeRefresh, pull, false, pageSpeaks);
+    }
+
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved(String folderId) {
+        SectionState state = indexViewModel.state(folderId).getValue();
+        PullState pull = indexViewModel.getPull(folderId).getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.indexEmptyLayout, bind.indexMessageTextView,
+                bind.indexEmptyRetry, R.string.section_empty, false, indexViewModel.isLoading(folderId)));
     }
 
     /** The songs stored directly in the folder (the answer's "child" entries), folders left out. */

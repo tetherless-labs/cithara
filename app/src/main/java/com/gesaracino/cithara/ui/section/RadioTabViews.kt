@@ -1,5 +1,8 @@
 package com.gesaracino.cithara.ui.section
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.viewmodel.PullMessage;
+import com.gesaracino.cithara.ui.fragment.PullPage;
 import android.view.View
 import android.widget.TextView
 import com.gesaracino.cithara.R
@@ -62,6 +65,23 @@ object RadioTabViews {
             state == SectionState.DATA || state == SectionState.DATA_WITH_NOTICE || state == SectionState.DATA_SAVED_ONLY,
         )
     }
+
+    /**
+     * [PullPage] for the tab's message place, after [apply]: with no station to show and nothing saved. A server that
+     * answered without its list keeps the radio's own line.
+     *
+     * @return true when the tab says what happened
+     */
+    @JvmStatic
+    fun applyPull(state: SectionState, pull: PullState, messageState: View, message: TextView, retry: View): Boolean =
+        PullPage.apply(
+            // The state [apply] draws for a list that could not be had.
+            if (state == SectionState.NOTICE_ONLY) SectionState.EMPTY else state, pull, messageState, message, retry,
+            emptyText = if (state == SectionState.NOTICE_ONLY) R.string.radio_list_unavailable_nothing_saved else 0,
+            nothingSaved = state == SectionState.NOTICE_ONLY || state == SectionState.UNAVAILABLE_OFFLINE ||
+                state == SectionState.LOADING,
+            ownWords = state == SectionState.NOTICE_ONLY && pull.problem == PullMessage.FAILED,
+        )
 
     private fun setVisible(view: View, visible: Boolean) {
         val wanted = if (visible) View.VISIBLE else View.GONE

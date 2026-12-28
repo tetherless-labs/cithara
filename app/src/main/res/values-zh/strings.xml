@@ -1307,6 +1307,11 @@
     <string name="offline_sheet_network_none">未连接</string>
     <string name="offline_sheet_last_reached_label">上次连接</string>
     <string name="offline_sheet_try_again">重试</string>
+    <string name="pull_unreachable_title">无法连接服务器</string>
+    <string name="pull_slow_title">服务器响应时间比平时长</string>
+    <string name="pull_partial_title">未全部刷新</string>
+    <string name="pull_scanning_title">曲库正在变化</string>
+    <string name="pull_scanning_body">服务器正在扫描或更改曲库，因此刷新尚不完整。请稍后重试。</string>
     <string name="offline_sheet_checking">正在检查…</string>
     <string name="offline_sheet_still_offline">仍然没有响应。请稍后重试。</string>
     <string name="offline_sheet_still_sign_in">服务器仍不接受已保存的用户名和密码。</string>

@@ -137,7 +137,7 @@ class PlaylistPageSongsStateTest {
 
     // Built on first use: the constructor observes a LiveData, which needs the instant executor rule.
     private val viewModel: PlaylistPageViewModel by lazy {
-        PlaylistPageViewModel(mock(Application::class.java), repository, offline, reconnectsAtStart, PullPrepare.online)
+        PlaylistPageViewModel(mock(Application::class.java), repository, offline, reconnectsAtStart, pullEnvironment())
     }
 
     private val states = mutableListOf<SectionState?>()
@@ -409,7 +409,7 @@ class PlaylistPageSongsStateTest {
     fun aPullThatAnswersReplacesTheSavedSongsAndConfirmsThem() {
         open()
         opens[0].saved(songs("c1"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         pulls[0].answer(songs("a", "b"))
 
@@ -443,7 +443,7 @@ class PlaylistPageSongsStateTest {
     @Test
     fun aSavedCopyThatArrivesAfterAPullAnsweredIsDropped() {
         open()
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(songs("a", "b"))
 
         opens[0].saved(songs("old"))
@@ -527,7 +527,7 @@ class PlaylistPageSongsStateTest {
     @Test
     fun theSavedCopyOfAnOpeningThatAPullSupersededIsStillShown() {
         open()
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         opens[0].saved(songs("c1"))
 
@@ -622,7 +622,7 @@ class PlaylistPageSongsStateTest {
     fun aRemoveAfterAPullAnsweredOnTheSavedCopyWorks() {
         open()
         opens[0].failedWithSaved(songs("c1", "c2"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(songs("a", "b"))
         val write = RecordedWrite()
 
@@ -692,7 +692,7 @@ class PlaylistPageSongsStateTest {
         opens[0].failedWithSaved(songs("c1"))
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(songs("a", "b"))
 
         assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
@@ -705,7 +705,7 @@ class PlaylistPageSongsStateTest {
         opens[0].answer(songs("a"))
         assertEquals(SectionState.DATA, state)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].fail()
 
         assertEquals(listOf("a"), ids(viewModel.songs().value))
@@ -720,7 +720,7 @@ class PlaylistPageSongsStateTest {
         assertEquals(SectionState.UNAVAILABLE_OFFLINE, state)
 
         offline.value = false
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].fail()
 
         assertEquals(SectionState.NOTICE_ONLY, state)
@@ -731,7 +731,7 @@ class PlaylistPageSongsStateTest {
         open()
         opens[0].failedWithNothing()
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].answer(emptyList())
 
         assertEquals(SectionState.EMPTY, state)
@@ -742,7 +742,7 @@ class PlaylistPageSongsStateTest {
         open()
         opens[0].answer(songs("a"))
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].gone()
 
         assertTrue(missingEvent)
@@ -757,13 +757,13 @@ class PlaylistPageSongsStateTest {
         opens[0].failedWithSaved(songs("c1"))
         var failures = 0
         val spinner = mutableListOf<Boolean?>()
-        viewModel.refreshing.observeForever { spinner += it }
+        viewModel.pull.spinnerChanges().observeForever { spinner += it }
 
         viewModel.onReconnects(1)
 
         assertEquals("one reload, for the playlist on screen", listOf("p1"), pulls.map { it.id })
         assertEquals(listOf<Boolean?>(false), spinner)
-        assertEquals("no spinner", false, viewModel.refreshing.value)
+        assertEquals("no spinner", false, viewModel.pull.spinning)
         assertEquals("the saved songs stay while it runs", listOf("c1"), ids(viewModel.songs().value))
         pulls[0].answer(songs("a", "b"))
         assertEquals(listOf("a", "b"), ids(viewModel.songs().value))
@@ -845,7 +845,7 @@ class PlaylistPageSongsStateTest {
     fun aReconnectWhileAPullRunsReloadsNothing() {
         open()
         opens[0].failedWithNothing()
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         viewModel.onReconnects(1)
 
@@ -865,7 +865,7 @@ class PlaylistPageSongsStateTest {
     fun anAnswerDroppedBecauseAWriteIsOutDoesNotChangeTheOutcome() {
         open()
         opens[0].answer(songs("a", "b"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].fail()
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
         viewModel.refreshSongs()
@@ -886,7 +886,7 @@ class PlaylistPageSongsStateTest {
     @Test
     fun aFailureOfAFetchThatANewerOneSupersededSaysNothing() {
         open()
-        viewModel.refresh(null) // newer than the opening fetch
+        viewModel.pull.refresh(null) // newer than the opening fetch
 
         opens[0].failedWithNothing()
 
@@ -898,7 +898,7 @@ class PlaylistPageSongsStateTest {
     @Test
     fun aSavedListOfAnOpeningThatAPullSupersededIsStillShownButItsFailureSaysNothing() {
         open()
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         opens[0].failedWithSaved(songs("c1")) // a list beats none until the newest lands
 
@@ -927,7 +927,7 @@ class PlaylistPageSongsStateTest {
     fun aPullOfAnotherPlaylistThatEndsLateTouchesNothingEither() {
         open("p1")
         opens[0].answer(songs("a"))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         viewModel.setPlaylist(Playlist("p2", "Name of p2", 60, null))
         viewModel.playlistSongLiveList.observeForever { }
 
@@ -1022,7 +1022,7 @@ class PlaylistPageSongsStateTest {
     private fun answeredListWithAFailedLoad(vararg ids: String) {
         open()
         opens[0].answer(songs(*ids))
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         pulls[0].fail()
         assertEquals(SectionState.DATA_WITH_NOTICE, state)
     }

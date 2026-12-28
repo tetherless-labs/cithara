@@ -1456,6 +1456,11 @@
     <string name="offline_sheet_network_none">Не подключено</string>
     <string name="offline_sheet_last_reached_label">Последний ответ</string>
     <string name="offline_sheet_try_again">Повторить</string>
+    <string name="pull_unreachable_title">Не удаётся связаться с сервером</string>
+    <string name="pull_slow_title">Сервер отвечает дольше обычного</string>
+    <string name="pull_partial_title">Обновлено не всё</string>
+    <string name="pull_scanning_title">Библиотека изменяется</string>
+    <string name="pull_scanning_body">Библиотека на сервере сканируется или изменяется, поэтому обновление неполное. Повторите попытку позже.</string>
     <string name="offline_sheet_checking">Проверка…</string>
     <string name="offline_sheet_still_offline">Ответа по-прежнему нет. Повторите попытку позже.</string>
     <string name="offline_sheet_still_sign_in">Сервер по-прежнему не принимает сохранённые имя пользователя и пароль.</string>

@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.viewmodel
 
+import java.util.function.Supplier;
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -24,7 +25,7 @@ import com.gesaracino.cithara.ui.section.SectionStateLiveData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import com.gesaracino.cithara.library.sync.RefreshResult
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import java.util.function.Consumer
 
 /**
@@ -40,7 +41,7 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
     serverIdAtStart: String? = ActiveServer.current(),
     serverCountsAtStart: Map<String, Long> = LibraryGraph.serverChangeCounter.counts.value,
     folderAtStart: String? = Preferences.getActiveMusicFolderId(),
-    private val prepareManualRefresh: suspend (onBackOnline: () -> Unit) -> Boolean = { NetworkGraph.manualRefresh.prepare(it) },
+    pullEnvironment: PullEnvironment = PullEnvironment.production(),
 ) : AndroidViewModel(application) {
     private val serverChangeGate = ServerChangeGate(serverIdAtStart, serverCountsAtStart)
 
@@ -55,6 +56,7 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
         folderGeneration++
         catalogue.switchFolder()
         pendingFolderRefresh = isOffline.value
+        pull.checkScope()
         if (!isOffline.value) refreshFolder(folderGeneration)
         return true
     }
@@ -76,6 +78,7 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
     fun onServerChanges(counts: Map<String, Long>) = onServerChanges(ActiveServer.current(), counts)
 
     internal fun onServerChanges(serverId: String?, counts: Map<String, Long>) {
+        pull.checkScope()
         if (serverChangeGate.changed(serverId, counts) && currentState.mode == CatalogueMode.NETWORK_ONLY) {
             catalogue.reload()
         }
@@ -87,8 +90,19 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
 
     private val reconnectGate = ReconnectGate(reconnectsAtStart)
 
-    /** True from a pull-to-refresh until it ends. Main thread only. */
-    private var manualRefresh = false
+    /**
+     * The screen's pull to refresh: one read of the artists of the server and music folder in use. It ends silently when
+     * either changes.
+     */
+    val pull = PullController(
+        listOf(PullPart(ARTISTS, Consumer { ended -> pullArtists(ended) })),
+        pullEnvironment,
+        Supplier { folderGeneration },
+    )
+
+    /** Whether the spinner is the pull's: from a pull until its read ended. */
+    private var pullOwnsSpinner = false
+    private var seenPull = 0
 
     private val artistListLiveData: LiveData<List<ArtistID3>> =
         uiStateLiveData.map { it.artists }.distinctUntilChanged()
@@ -105,17 +119,25 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
     )
 
     /**
-     * Drives the pull-to-refresh spinner, which is also this screen's loading indicator (there is
-     * no separate loader): a manual refresh in flight, or any sync in flight. the repository debounces, so a quick sync can leave no visible change; the
-     * value is therefore set explicitly (no de-duplication) when a manual refresh starts and ends,
-     * which guarantees the spinner stops.
+     * Drives the pull-to-refresh spinner, which is also this screen's loading indicator (there is no separate loader).
+     * From a pull until its read ended it is the pull's (which stops it after three seconds at most); otherwise it shows
+     * a sync in flight.
      */
     private val swipeRefreshingLiveData = MediatorLiveData<Boolean>().apply {
-        addSource(uiStateLiveData) { updateSwipeRefreshing() }
+        // A change of the catalogue is told only if it changes the spinner, else it can drop a pull. Pull states always are.
+        addSource(uiStateLiveData) { spinning().let { if (it != value) value = it } }
+        addSource(pull.state) { value = spinning() }
     }
 
-    private fun updateSwipeRefreshing() {
-        swipeRefreshingLiveData.value = manualRefresh || currentState.isRefreshing
+    private fun spinning(): Boolean {
+        val current = currentState
+        val pulled = pull.state.value ?: PullState()
+        if (pulled.running || pulled.pull != seenPull) {
+            pullOwnsSpinner = true
+            seenPull = pulled.pull
+        }
+        if (!pulled.running && !current.isRefreshing) pullOwnsSpinner = false
+        return if (pullOwnsSpinner) pulled.spinner else current.isRefreshing
     }
 
     private var randomSeed = RandomOrder.newSeed()
@@ -143,77 +165,34 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
         catalogue.reload()
     }
 
-    private val waitingForResult = mutableListOf<Consumer<RefreshResult>>()
-
-    /**
-     * The pull that reports: when the server is marked unreachable it ends with OFFLINE
-     * (`ManualRefresh` checks the server first, at most 1.5 s, then in the background); otherwise it forces the sync and
-     * tells [onResult] how it ended, exactly once, on the main thread. If the background check
-     * then finds the server, the same forcing runs once more quietly (no spinner, no result;
-     * dropped when the model is cleared or the folder changed). A pull that arrives while one
-     * runs joins it and gets the same result. The saved artists stay whatever the result. In
-     * network-only mode it re-runs the in-memory fetch and reports DONE.
-     */
-    fun refresh(onResult: Consumer<RefreshResult>) {
-        waitingForResult += onResult
-        if (waitingForResult.size > 1) return
-        manualRefresh = true
-        updateSwipeRefreshing()
-        val pulledOnFolder = folderGeneration
+    private fun pullArtists(ended: Consumer<PullEnd>) {
         viewModelScope.launch {
-            var result = RefreshResult.FAILED
-            try {
-                result = if (!prepareManualRefresh { backOnlineQuietRefresh(pulledOnFolder) }) {
-                    RefreshResult.OFFLINE
-                } else {
-                    forceNow()
-                }
+            val end = try {
+                pullEndOf(source.pullArtistIndex())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.d(TAG, "refresh failed: ${e.javaClass.simpleName}")
+                PullEnd.Error
             }
-            manualRefresh = false
-            updateSwipeRefreshing()
-            val toTell = waitingForResult.toList()
-            waitingForResult.clear()
-            toTell.forEach { it.accept(result) }
-        }
-    }
-
-    private suspend fun forceNow(): RefreshResult = when (currentState.mode) {
-        CatalogueMode.CACHED -> RefreshResult.of(source.refreshArtistIndex(force = true))
-        CatalogueMode.NETWORK_ONLY -> { catalogue.reload(); RefreshResult.DONE }
-        CatalogueMode.NO_SESSION -> RefreshResult.DONE
-    }
-
-    /** The background check of a pull found the server: force the sync, with no spinner and no message. */
-    private fun backOnlineQuietRefresh(pulledOnFolder: Long) {
-        if (pulledOnFolder != folderGeneration) return
-        viewModelScope.launch {
-            try {
-                forceNow()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.d(TAG, "quiet refresh failed: ${e.javaClass.simpleName}")
-            }
+            ended.accept(end)
         }
     }
 
     /**
      * Feed it every value of the offline mode reconnect count. When the app leaves offline mode and the last load
      * ended with an error, the artists are refreshed once; a screen that loaded fine is left
-     * alone. The spinner follows the sync state, not [manualRefresh]. Main thread only.
+     * alone, and so is one that the pull asks for or has got since. Main thread only.
      */
     fun onReconnects(reconnects: Long) {
         if (!reconnectGate.backOnline(reconnects)) return
+        pull.forgetProblem()
         if (pendingFolderRefresh) {
             pendingFolderRefresh = false
-            refreshFolder(folderGeneration)
+            if (!pull.covers(ARTISTS, reconnects)) refreshFolder(folderGeneration)
             return
         }
-        if (currentState.lastErrorCode == null) return
+        if (currentState.lastErrorCode == null || pull.covers(ARTISTS, reconnects)) return
 
         viewModelScope.launch {
             try {
@@ -234,7 +213,12 @@ class ArtistCatalogueViewModel @JvmOverloads constructor(
         }
     }
 
+    override fun onCleared() {
+        pull.clear()
+    }
+
     private companion object {
+        const val ARTISTS = "artists"
         const val TAG = "ArtistCatalogueVM"
     }
 }

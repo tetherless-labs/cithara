@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.ui.section.SectionState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
@@ -38,7 +42,6 @@ import com.gesaracino.cithara.service.MediaService;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.SongHorizontalAdapter;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
 import com.gesaracino.cithara.ui.section.ScreenViews;
@@ -61,6 +64,7 @@ public class SongListPageFragment extends Fragment implements ClickCallback {
     private PlaybackViewModel playbackViewModel;
 
     private SongHorizontalAdapter songHorizontalAdapter;
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
 
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
 
@@ -218,17 +222,6 @@ public class SongListPageFragment extends Fragment implements ClickCallback {
             songHorizontalAdapter.setItems(songs);
             reapplyPlayback();
             showHeader(songs);
-        });
-
-        // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show.
-        songListPageViewModel.getSongsSectionState().observe(getViewLifecycleOwner(), state -> {
-            if (bind == null || state == null) return;
-
-            // The artist's saved top songs were saved by the artist page; the others are the phone's downloads.
-            int savedOnlyText = Constants.MEDIA_BY_ARTIST.equals(songListPageViewModel.title)
-                    ? R.string.section_saved_only_songs : R.string.section_saved_only_downloaded_songs;
-            ScreenViews.apply(state, bind.songListRecyclerView, bind.songListEmptyLayout,
-                    bind.songListMessageTextView, bind.songListNoticeTextView, R.string.section_empty, false, savedOnlyText);
         });
 
         // Loads the list again once the app leaves offline mode, if the load failed.
@@ -395,24 +388,35 @@ public class SongListPageFragment extends Fragment implements ClickCallback {
     }
 
     /**
-     * Pull to refresh. The layout's direct child is not the list (the notice and the empty state
-     * share it), so the gesture starts only when the list is at its top. The refresh always asks
-     * the server; the spinner follows the view model, which outlives this fragment, so what it
-     * calls back must not touch a view that may be gone.
+     * The state of the page and its pull to refresh. The layout's direct child is not the list (the notice and the
+     * empty state share it), so the gesture starts only when the list is at its top.
      */
     public void initSwipeToRefresh() {
         RecyclerView list = bind.songListRecyclerView;
-        bind.swipeSongListToRefresh.setOnChildScrollUpCallback((parent, child) -> list.canScrollVertically(-1));
-        bind.swipeSongListToRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            songListPageViewModel.refresh(() -> {
-                // The user may have left the screen meanwhile: then there is nothing to report.
-                if (bind != null) RefreshFeedback.failed(host);
-            });
-        });
+        // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show.
+        songListPageViewModel.getSongsSectionState().observe(getViewLifecycleOwner(), state -> {
+            if (bind == null || state == null) return;
 
-        songListPageViewModel.getRefreshing().observe(getViewLifecycleOwner(), refreshing -> {
-            if (bind != null) bind.swipeSongListToRefresh.setRefreshing(Boolean.TRUE.equals(refreshing));
+            // The artist's saved top songs were saved by the artist page; the others are the phone's downloads.
+            int savedOnlyText = Constants.MEDIA_BY_ARTIST.equals(songListPageViewModel.title)
+                    ? R.string.section_saved_only_songs : R.string.section_saved_only_downloaded_songs;
+            ScreenViews.apply(state, bind.songListRecyclerView, bind.songListEmptyLayout,
+                    bind.songListMessageTextView, bind.songListNoticeTextView, R.string.section_empty, false, savedOnlyText);
+            showNothingSaved();
         });
+        songListPageViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
+        ListRetry.onTap(bind.songListEmptyRetry, R.string.search_title_song, songListPageViewModel.getPull()::pullByTap);
+        bind.swipeSongListToRefresh.setOnChildScrollUpCallback((parent, child) -> list.canScrollVertically(-1));
+        // After the views' own observers: the bar is silent while the page speaks.
+        PullBinding.bind(this, bind.swipeSongListToRefresh, songListPageViewModel.getPull(), false, pageSpeaks);
+    }
+
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = songListPageViewModel.getSongsSectionState().getValue();
+        PullState pull = songListPageViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.songListEmptyLayout, bind.songListMessageTextView,
+                bind.songListEmptyRetry, R.string.section_empty));
     }
 }

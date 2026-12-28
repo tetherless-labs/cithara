@@ -352,7 +352,7 @@ public class RadioRepository {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         if (changes.current(serverId) != count) {
-                            postToMain(() -> onOutcome.accept(true));
+                            postToMain(() -> reportVoid(onOutcome));
                             return;
                         }
                         final AtomicReference<List<InternetRadioStation>> usable = new AtomicReference<>();
@@ -360,24 +360,36 @@ public class RadioRepository {
                             usable.set(usableStations(response, serverId));
                             if (manual && usable.get() != null) releaseRadioRetries(serverId);
                         })) {
-                            postToMain(() -> onOutcome.accept(true));
+                            postToMain(() -> reportVoid(onOutcome));
                             return;
                         }
                         List<InternetRadioStation> stations = usable.get();
                         if (stations == null) {
-                            postToMain(() -> onOutcome.accept(true));
+                            // Only the HTTP cache answered, or the server answered without a list.
+                            boolean cacheOnly = LoadOutcome.missedServer(response, manual);
+                            postToMain(() -> {
+                                if (cacheOnly) ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
+                                else ListOutcome.report(onOutcome, ListAnswer.NO_LIST);
+                            });
                         } else {
                             dropBlankHomePages(stations);
                             cacheAndMerge(serverId, stations, count, rev, retried ? null : () -> load(manual, onAnswered, onOutcome, true),
-                                    merged -> deliver(serverId, merged, count, onAnswered, onOutcome), () -> postToMain(() -> onOutcome.accept(true)));
+                                    merged -> deliver(serverId, merged, count, onAnswered, onOutcome), () -> postToMain(() -> reportVoid(onOutcome)));
                         }
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        postToMain(() -> onOutcome.accept(true));
+                        postToMain(() -> ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.of(t)));
                     }
                 });
+    }
+
+    /**
+     * The library in use changed meanwhile: the answer is not shown, and a pull says nothing.
+     */
+    private static void reportVoid(Consumer<Boolean> onOutcome) {
+        ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.Void.INSTANCE);
     }
 
     /**

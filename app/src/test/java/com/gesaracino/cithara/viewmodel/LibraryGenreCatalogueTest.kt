@@ -37,7 +37,7 @@ class LibraryGenreCatalogueTest {
                 MutableLiveData(false), 0,
                 Function<Long, LiveData<AlbumSample>> { MutableLiveData() },
                 Function<Long, LiveData<ArtistSample>> { MutableLiveData() },
-                catalogue, Consumer<Consumer<SyncOutcome>> { forces++ }, playlists, Consumer { })
+                catalogue, Consumer<Consumer<SyncOutcome>> { forces++ }, playlists, Consumer { }, java.util.function.BooleanSupplier { true }, pullEnvironment())
         }
         val owner = mock(LifecycleOwner::class.java)
         var sample = emptyList<Genre>()

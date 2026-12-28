@@ -4,12 +4,14 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.core.coroutines.AppCoroutines
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
+import com.gesaracino.cithara.core.network.FailureCause
 import com.gesaracino.cithara.library.LibraryGraph
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.repository.ListAnswer
 import com.gesaracino.cithara.repository.ListOutcome
+import com.gesaracino.cithara.repository.NoListReason
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidence
 import com.gesaracino.cithara.subsonic.capability.AnswerEvidenceClassifier
@@ -22,6 +24,7 @@ import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.function.Consumer
 import retrofit2.Call
 import kotlin.coroutines.cancellation.CancellationException
@@ -69,11 +72,15 @@ class PodcastRefresher(
         list: (SubsonicResponse) -> List<T>?,
     ): LiveData<List<T>> {
         val result = MutableLiveData<List<T>>()
-        val server = activeServer() ?: run { ListOutcome.report(onOutcome, ListAnswer.NONE); return result }
+        val server = activeServer() ?: run {
+            ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.Void)
+            return result
+        }
         val epoch = changes.current(server)
         AppCoroutines.applicationScope.launch(DefaultDispatcherProvider.io) {
             var delivery: List<T>? = null
             var ended = ListAnswer.NONE
+            var reason: NoListReason? = null
             run read@{
                 if (!capabilities(server).allows(operation)) {
                     delivery = emptyList()
@@ -81,14 +88,27 @@ class PodcastRefresher(
                     return@read
                 }
                 val response = try {
+                    // The call timeout: no answer came in the time a list may take.
+                    reason = NoListReason.NoAnswer(FailureCause.MID_EXCHANGE)
                     kotlinx.coroutines.withTimeoutOrNull(110_000) {
-                        clientFor(server)?.let { request(it).awaitResponse() }
+                        val client = clientFor(server)
+                        if (client == null) reason = NoListReason.Void
+                        client?.let { request(it).awaitResponse() }
                     }
-                } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return@read
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
+                    reason = NoListReason.of(e)
+                    null
+                } catch (_: Exception) {
+                    reason = NoListReason.Unreadable
+                    null
+                } ?: return@read
                 val usable = if (ApiOutcomeClassifier.DEFAULT.classify(response) is ApiOutcome.Ok &&
                     response.raw().networkResponse != null && response.raw().cacheResponse == null)
                     response.body()?.subsonicResponse?.let(list) else null
                 delivery = usable
+                reason = NoListReason.CacheOnly
                 ended = when {
                     usable != null -> ListAnswer.LIST
                     AnswerEvidenceClassifier.classify(response) is AnswerEvidence.CacheOnly -> ListAnswer.NONE
@@ -102,7 +122,11 @@ class PodcastRefresher(
                     delivery?.let { result.value = it }
                 })
                 // An answer for a server or an epoch that is no longer current is not an answer for the screen.
-                ListOutcome.report(onOutcome, if (delivered) ended else ListAnswer.NONE)
+                ListOutcome.report(
+                    onOutcome,
+                    if (delivered) ended else ListAnswer.NONE,
+                    if (delivered) reason else NoListReason.Void,
+                )
             }
         }
         return result

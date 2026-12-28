@@ -81,7 +81,7 @@ public class PodcastRepository {
 
         if (!capabilities.allows(OP_GET_PODCASTS)) {
             livePodcastChannel.setValue(new ArrayList<>());
-            LoadOutcome.report(onOutcome, false);
+            ListOutcome.report(onOutcome, ListAnswer.LIST, NoListReason.NotAsked.INSTANCE);
             return livePodcastChannel;
         }
 
@@ -160,7 +160,7 @@ public class PodcastRepository {
 
         if (!capabilities.allows(OP_GET_NEWEST_PODCASTS)) {
             liveNewestPodcastEpisodes.setValue(new ArrayList<>());
-            LoadOutcome.report(onOutcome, false);
+            ListOutcome.report(onOutcome, ListAnswer.LIST, NoListReason.NotAsked.INSTANCE);
             return liveNewestPodcastEpisodes;
         }
 

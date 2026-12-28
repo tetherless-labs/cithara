@@ -12,7 +12,7 @@ Look here before you plan a change of behaviour or structure. Usually one to thr
 | [002](ADR-002-outgoing-changes.md) | A change is saved with an outbox entry, then sent | outbox, save, lock, transaction, retry, backoff, order, worker, share link, library scan, now playing | Accepted |
 | [003](ADR-003-outcomes-and-answers.md) | Unknown outcomes are never repeated blindly; refusals are kept; late answers change nothing newer | lost answer, timeout, 502, duplicate, refused, 403, sign-in, conflict, scrobble, stale read, convergence, deterministic | Accepted |
 | [004](ADR-004-server-and-account-isolation.md) | Servers and accounts are kept apart | server switch, account, epoch, purge, headers, credentials, logs, cache key | Accepted |
-| [005](ADR-005-refresh.md) | A pull asks the server; an automatic refresh stays quiet | pull to refresh, spinner, dialog, freshness, 304 | Accepted |
+| [005](ADR-005-refresh.md) | A pull asks the server; an automatic refresh stays quiet | pull to refresh, spinner, message bar, freshness, 304 | Accepted |
 | [006](ADR-006-no-circuit-breaker.md) | No circuit breaker, no stored availability | breaker, cooldown, reachability, probe, failure counter | Accepted |
 | [007](ADR-007-servers-and-capabilities.md) | Subsonic 1.16.1, five servers, support decided on evidence | protocol version, OpenSubsonic, extension, not supported, Navidrome, Gonic, LMS, Ampache, Nextcloud Music | Accepted |
 | [008](ADR-008-documented-behaviour.md) | Correctness rests on documented behaviour only | Media3, upgrade, listener order, delay, workaround, upstream defect | Accepted |
@@ -47,8 +47,9 @@ stateDiagram-v2
 ```
 
 - **Only the maintainer** accepts, rejects or supersedes a decision. A Proposed ADR is not binding by itself.
-- **To change a decision,** write a new ADR and say what it replaces. The old one keeps its text and gets one line: "Superseded by ADR-NNN".
-- **Edited in place:** links, class names, mechanisms and limitations.
+- **To replace a decision,** write a new ADR and say what it replaces. The old one keeps its text and gets one line: "Superseded by ADR-NNN".
+- **To refine a decision whose core stays,** the ADR may be edited in place, only with a text the maintainer has approved. Its "Decided" line gets the date and the subject of the change.
+- **Edited in place without a new decision:** links, class names, mechanisms and limitations.
 - **Write an ADR** for a choice that is hard to reverse, binds several components, or was made against a reasonable alternative. A bug fix, a value or a class layout needs none.
 
 ## How compliance is checked

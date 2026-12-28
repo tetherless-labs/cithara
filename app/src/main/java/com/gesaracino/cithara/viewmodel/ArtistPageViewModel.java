@@ -28,6 +28,9 @@ import com.gesaracino.cithara.library.artist.ArtistPlayOrder;
 import com.gesaracino.cithara.repository.AlbumRepository;
 import com.gesaracino.cithara.repository.ArtistRepository;
 import com.gesaracino.cithara.repository.FavoriteRepository;
+import com.gesaracino.cithara.repository.ListAnswer;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.NoListReason;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
 import com.gesaracino.cithara.subsonic.models.ArtistID3;
 import com.gesaracino.cithara.subsonic.models.ArtistInfo2;
@@ -51,7 +54,6 @@ import java.util.Map;
 import java.util.Iterator;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -122,19 +124,18 @@ public class ArtistPageViewModel extends AndroidViewModel {
     private int serverChangeEpoch;
     private final ServerChangeLoadQueue songsChangeQueue = new ServerChangeLoadQueue();
     private int songsSequence;
+    // For each of the two: the request whose answer is shown, and the oldest one whose answer may still be.
+    private int shownInfoSequence;
+    private int firstWantedInfo;
+    private int shownSongsSequence;
+    private int firstWantedSongs;
+    private String topSongsArtistId;
 
 
-    // True while a pull-to-refresh runs.
-    private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(false);
-
-    // Counts the pages shown (setArtist). A refresh that ends after the page moved on, to another
-    // artist or to a new view of the same one, must not touch the page that is shown now.
+    // Counts the pages shown (setArtist): a saved copy read for an earlier page is dropped.
     private int page;
 
-    // The step before a pull (ManualRefresh.prepareThen), and whether the model was cleared: the
-    // quiet refresh after a background probe does nothing then.
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
+    private final PullController pull;
 
     public ArtistPageViewModel(@NonNull Application application) {
         this(application, new AlbumRepository(), new ArtistRepository(), new FavoriteRepository(), LibraryGraph::getArtistRepository,
@@ -149,17 +150,20 @@ public class ArtistPageViewModel extends AndroidViewModel {
                         @NonNull FavoriteRepository favoriteRepository, @NonNull Supplier<ArtistLibraryRepository> libraryRepository,
                         @NonNull Supplier<ArtistExtrasStore> extrasStore, @NonNull LiveData<Boolean> offline, long reconnectsAtStart) {
         this(application, albumRepository, artistRepository, favoriteRepository, libraryRepository, extrasStore, offline, reconnectsAtStart,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+                PullEnvironment.production());
     }
 
-    /** @param prepare the step before a pull ({@code ManualRefresh.prepareThen}) */
     @VisibleForTesting
     ArtistPageViewModel(@NonNull Application application, @NonNull AlbumRepository albumRepository, @NonNull ArtistRepository artistRepository,
                         @NonNull FavoriteRepository favoriteRepository, @NonNull Supplier<ArtistLibraryRepository> libraryRepository,
                         @NonNull Supplier<ArtistExtrasStore> extrasStore, @NonNull LiveData<Boolean> offline, long reconnectsAtStart,
-                        @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                        @NonNull PullEnvironment pullEnvironment) {
         super(application);
-        this.prepare = prepare;
+        this.pull = new PullController(java.util.Arrays.asList(
+                new PullPart("artist", this::pullArtist, () -> artist != null),
+                new PullPart("info", this::pullInfo, () -> artistInfo != null),
+                new PullPart("top songs", this::pullTopSongs, () -> topSongs != null)),
+                pullEnvironment, () -> artist != null ? artist.getId() : null);
 
         this.albumRepository = albumRepository;
         this.artistRepository = artistRepository;
@@ -364,7 +368,7 @@ public class ArtistPageViewModel extends AndroidViewModel {
             ArtistExtrasStore store = extrasStore.get();
             String serverId = store.serverIdForRequest();
             showSavedInfo(store, serverId, id, info);
-            askArtistInfo(store, serverId, id, info, failed);
+            askArtistInfo(store, serverId, id, info, failed, null);
         }
         return artistInfo;
     }
@@ -386,18 +390,27 @@ public class ArtistPageViewModel extends AndroidViewModel {
      * artist, under the server the request was sent for.
      */
     private void askArtistInfo(ArtistExtrasStore store, @Nullable String serverId, String artistId,
-                               MutableLiveData<ArtistInfo2> target, MutableLiveData<Boolean> failed) {
+                               MutableLiveData<ArtistInfo2> target, MutableLiveData<Boolean> failed,
+                               @Nullable Consumer<PullEnd> pullEnded) {
         int sequence = ++infoSequence;
         int epoch = serverChangeEpoch;
         long count = serverId == null ? 0L : store.changeCount(serverId);
         infoChangeQueue.select(serverId);
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token infoChangeQueueToken = infoChangeQueue.started();
-        MutableLiveData<ArtistInfo2> fresh = artistRepository.getArtistFullInfo(artistId, outcome -> {
-            store.deliverIfCurrent(serverId, count, () -> { if (artistInfo == target && sequence == infoSequence) failed.setValue(outcome); });
+        NoListReason[] why = {null};
+        MutableLiveData<ArtistInfo2> fresh = artistRepository.getArtistFullInfo(artistId, new ListOutcome(reason -> why[0] = reason, answer -> {
+            store.deliverIfCurrent(serverId, count, () -> { if (artistInfo == target && sequence == infoSequence) failed.setValue(answer != ListAnswer.LIST); });
             if (infoChangeQueue.finished(infoChangeQueueToken) && artist != null) reloadArtistInfo(artist.getId());
-        });
-        PageRefresh.forwardAnswer(fresh, target, () -> store.isCurrent(serverId, count) && artistInfo == target && sequence == infoSequence, answer -> {
-            if (serverId != null && store.isCurrent(serverId, count) && epoch == serverChangeEpoch && (sequence == infoSequence || artistInfo != target)) store.saveInfoAsync(serverId, artistId, answer, count);
+            if (pullEnded != null) pullEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));
+        }));
+        // Shown unless a change asked for it anew or a newer answer is on screen.
+        java.util.function.BooleanSupplier current = () -> sequence >= firstWantedInfo && sequence >= shownInfoSequence;
+        PageRefresh.forwardAnswer(fresh, target, () -> {
+            boolean show = store.isCurrent(serverId, count) && artistInfo == target && current.getAsBoolean();
+            if (show) shownInfoSequence = sequence;
+            return show;
+        }, answer -> {
+            if (serverId != null && store.isCurrent(serverId, count) && epoch == serverChangeEpoch && (current.getAsBoolean() || artistInfo != target)) store.saveInfoAsync(serverId, artistId, answer, count);
         }, work -> store.deliverIfCurrent(serverId, count, work));
     }
 
@@ -436,6 +449,9 @@ public class ArtistPageViewModel extends AndroidViewModel {
      * arrives after the answer, or after the page moved on, is dropped. Asks the server on each call.
      */
     public LiveData<List<Child>> getArtistTopSongList() {
+        // While the pull asks for the top songs of this artist, a new view follows the same ones: no second request.
+        if (topSongs != null && pull.isRunning("top songs") && Objects.equals(topSongsArtistId, artist.getId())) return topSongs;
+        topSongsArtistId = artist.getId();
         MutableLiveData<Boolean> failed = new MutableLiveData<>(null);
         topSongsFailed = failed;
         topSongsState = null;
@@ -446,7 +462,7 @@ public class ArtistPageViewModel extends AndroidViewModel {
         ArtistExtrasStore store = extrasStore.get();
         String serverId = store.serverIdForRequest();
         showSavedTopSongs(store, serverId, artist.getId(), songs);
-        askTopSongs(store, serverId, artist.getId(), songs, failed);
+        askTopSongs(store, serverId, artist.getId(), songs, failed, null);
         return songs;
     }
 
@@ -462,19 +478,28 @@ public class ArtistPageViewModel extends AndroidViewModel {
 
     /** As {@link #askArtistInfo}, for the top songs. */
     private void askTopSongs(ArtistExtrasStore store, @Nullable String serverId, String artistId,
-                             MutableLiveData<List<Child>> target, MutableLiveData<Boolean> failed) {
+                             MutableLiveData<List<Child>> target, MutableLiveData<Boolean> failed,
+                             @Nullable Consumer<PullEnd> pullEnded) {
         int sequence = ++songsSequence;
         int epoch = serverChangeEpoch;
         long count = serverId == null ? 0L : store.changeCount(serverId);
         songsChangeQueue.select(serverId);
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token songsChangeQueueToken = songsChangeQueue.started();
         // The reporting overload: a failed call posts nothing and reports it.
-        MutableLiveData<List<Child>> fresh = artistRepository.getTopSongs(artistId, artist.getName(), 20, outcome -> {
-            store.deliverIfCurrent(serverId, count, () -> { if (topSongs == target && sequence == songsSequence) failed.setValue(outcome); });
+        NoListReason[] why = {null};
+        MutableLiveData<List<Child>> fresh = artistRepository.getTopSongs(artistId, artist.getName(), 20, new ListOutcome(reason -> why[0] = reason, answer -> {
+            store.deliverIfCurrent(serverId, count, () -> { if (topSongs == target && sequence == songsSequence) failed.setValue(answer != ListAnswer.LIST); });
             if (songsChangeQueue.finished(songsChangeQueueToken) && artist != null) reloadTopSongs(artist.getId());
-        });
-        PageRefresh.forwardAnswer(fresh, target, () -> store.isCurrent(serverId, count) && topSongs == target && sequence == songsSequence, answer -> {
-            if (serverId != null && store.isCurrent(serverId, count) && epoch == serverChangeEpoch && (sequence == songsSequence || topSongs != target)) store.saveTopSongsAsync(serverId, artistId, answer, count);
+            if (pullEnded != null) pullEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));
+        }));
+        // Shown unless a change asked for it anew or a newer answer is on screen.
+        java.util.function.BooleanSupplier current = () -> sequence >= firstWantedSongs && sequence >= shownSongsSequence;
+        PageRefresh.forwardAnswer(fresh, target, () -> {
+            boolean show = store.isCurrent(serverId, count) && topSongs == target && current.getAsBoolean();
+            if (show) shownSongsSequence = sequence;
+            return show;
+        }, answer -> {
+            if (serverId != null && store.isCurrent(serverId, count) && epoch == serverChangeEpoch && (current.getAsBoolean() || topSongs != target)) store.saveTopSongsAsync(serverId, artistId, answer, count);
         }, work -> store.deliverIfCurrent(serverId, count, work));
     }
 
@@ -513,11 +538,11 @@ public class ArtistPageViewModel extends AndroidViewModel {
         serverChangeEpoch++;
         if (artist == null) return;
         if (artistInfo != null) {
-            infoSequence++;
+            firstWantedInfo = ++infoSequence + 1;
             if (changed && infoChangeQueue.request()) reloadArtistInfo(artist.getId());
         }
         if (topSongs != null) {
-            songsSequence++;
+            firstWantedSongs = ++songsSequence + 1;
             if (changed && songsChangeQueue.request()) reloadTopSongs(artist.getId());
         }
     }
@@ -525,95 +550,41 @@ public class ArtistPageViewModel extends AndroidViewModel {
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects) || artist == null) return;
 
+        pull.forgetProblem();
         String artistId = artist.getId();
-        if (topSongs != null && Boolean.TRUE.equals(topSongsFailed.getValue())) {
+        if (topSongs != null && Boolean.TRUE.equals(topSongsFailed.getValue()) && !pull.covers("top songs", reconnects)) {
             topSongsFailed.setValue(null);
             reloadTopSongs(artistId);
         }
-        if (artistInfo != null && Boolean.TRUE.equals(artistInfoFailed.getValue())) {
+        if (artistInfo != null && Boolean.TRUE.equals(artistInfoFailed.getValue()) && !pull.covers("info", reconnects)) {
             artistInfoFailed.setValue(null);
             reloadArtistInfo(artistId);
         }
     }
 
-    /**
-     * Pull-to-refresh: asks the server for the artist again, whatever its age and the failure
-     * cool-down. The albums update by themselves through the flow the page observes; a failed call
-     * keeps what is shown (the repository keeps its rows). Does nothing while a refresh runs. Main
-     * thread only.
-     *
-     * <p>The biography and similar artists, and the top songs, are asked again too, and the
-     * LiveData the page observes get the new values. An extra whose call fails keeps its content
-     * and its section reports the failure (see {@link SectionAvailability}: "Couldn't update" when
-     * online, nothing more offline); one that answers replaces its content and clears the failure.
-     * The message bar of {@code onFailed} is the artist refresh's alone.
-     *
-     * <ul>
-     *   <li>{@link #getRefreshing()} is true until the artist refresh ended. The extras do not hold it.</li>
-     *   <li>{@code onFailed} runs once, on the main thread, after the spinner went off, when the
-     *   artist refresh failed. Not for an artist the server says is gone (the page closes itself on
-     *   {@link AlbumsState#REMOVED}), and not for a refresh that was skipped.</li>
-     *   <li>A refresh that ends after the page moved to another artist does nothing.</li>
-     * </ul>
-     *
-     * @param onFailed what to do when the refresh failed; it may outlive the screen, so it must not
-     *                 touch a view that can be gone. May be null.
-     */
-    public void refresh(@Nullable Runnable onFailed) {
-        if (artist == null || Boolean.TRUE.equals(refreshing.getValue())) return;
-
-        refreshing.setValue(true);
-        int startedOn = page;
-        String artistId = artist.getId();
-
-        // ManualRefresh waits up to 1.5 s for the probe when the server is marked unreachable. Not online: the pull ends here with the offline message
-        // (onFailed reads the offline state) and the probe it keeps running asks again, quietly,
-        // if the server answers.
-        prepare.accept(online -> {
-            if (startedOn != page) return;
-
-            if (!online) {
-                refreshing.setValue(false);
-                if (onFailed != null) onFailed.run();
-            } else {
-                forceRefresh(startedOn, artistId, onFailed, true);
-            }
-        }, () -> {
-            if (cleared || startedOn != page) return;
-            forceRefresh(startedOn, artistId, null, false);
-        });
+    /** The artist page's pull: the artist, whatever its age and the failure cool-down, its info and its top songs. */
+    public PullController getPull() {
+        return pull;
     }
 
-    /** The pull's request: the extras and the artist, whatever their age. Quiet: no spinner to end and no message. */
-    private void forceRefresh(int startedOn, String artistId, @Nullable Runnable onFailed, boolean loud) {
-        reloadExtras(artistId);
-        libraryRepository.get().refreshArtistForcedAsync(artistId, outcome -> {
-            if (startedOn != page) return;
+    private void pullArtist(Consumer<PullEnd> ended) {
+        libraryRepository.get().refreshArtistForcedAsync(artist.getId(),
+                outcome -> ended.accept(PullControllerKt.pullEndOfItem(outcome)));
+    }
 
-            if (!loud) return;
-            refreshing.setValue(false);
-            if (onFailed != null && PageRefresh.isAnnouncedFailure(outcome)) onFailed.run();
-        });
+    private void pullInfo(Consumer<PullEnd> ended) {
+        ArtistExtrasStore store = extrasStore.get();
+        askArtistInfo(store, store.serverIdForRequest(), artist.getId(), artistInfo, artistInfoFailed, ended);
+    }
+
+    private void pullTopSongs(Consumer<PullEnd> ended) {
+        ArtistExtrasStore store = extrasStore.get();
+        askTopSongs(store, store.serverIdForRequest(), artist.getId(), topSongs, topSongsFailed, ended);
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
-    }
-
-    /** True from the start of a pull-to-refresh until the artist refresh ended. Drives the spinner. */
-    public LiveData<Boolean> getRefreshing() {
-        return refreshing;
-    }
-
-    /**
-     * Asks the extras the page has asked for again and gives each answer to the LiveData the page
-     * observes. A failed call posts nothing, so the section on screen stays; an answer for a page
-     * that is gone is dropped.
-     */
-    private void reloadExtras(String artistId) {
-        if (artistInfo != null) reloadArtistInfo(artistId);
-        if (topSongs != null) reloadTopSongs(artistId);
+        pull.clear();
     }
 
     /**
@@ -623,13 +594,13 @@ public class ArtistPageViewModel extends AndroidViewModel {
      */
     private void reloadArtistInfo(String artistId) {
         ArtistExtrasStore store = extrasStore.get();
-        askArtistInfo(store, store.serverIdForRequest(), artistId, artistInfo, artistInfoFailed);
+        askArtistInfo(store, store.serverIdForRequest(), artistId, artistInfo, artistInfoFailed, null);
     }
 
     /** The top songs again, as {@link #reloadArtistInfo}. */
     private void reloadTopSongs(String artistId) {
         ArtistExtrasStore store = extrasStore.get();
-        askTopSongs(store, store.serverIdForRequest(), artistId, topSongs, topSongsFailed);
+        askTopSongs(store, store.serverIdForRequest(), artistId, topSongs, topSongsFailed, null);
     }
 
     /** A random sample of the artist's songs, in reporting mode: {@code onOutcome} says whether there was nothing to play because the songs could not be had. */
@@ -671,20 +642,25 @@ public class ArtistPageViewModel extends AndroidViewModel {
 
     public void setArtist(ArtistID3 artist) {
         this.artist = artist;
-        // A new page view starts with a fresh request, so a failed one is not kept for good.
-        this.artistInfo = null;
-        this.artistInfoId = null;
-        this.artistInfoFailed = null;
-        this.similarArtists = null;
-        this.biography = null;
-        this.topSongs = null;
-        this.topSongsFailed = null;
-        this.topSongsState = null;
-        this.biographyState = null;
-        this.similarArtistsState = null;
-        // A new page:a refresh of the earlier one has nothing left to end here.
         page++;
-        refreshing.setValue(false);
+        // Another artist: the pull of the earlier one has nothing to say here. A new view of the same one keeps it.
+        pull.checkScope();
+        // A new page view starts with a fresh request, so a failed one is not kept for good. What the pull is asking
+        // for is not asked a second time.
+        if (!pull.isRunning("info")) {
+            this.artistInfo = null;
+            this.artistInfoId = null;
+            this.artistInfoFailed = null;
+            this.similarArtists = null;
+            this.biography = null;
+            this.biographyState = null;
+            this.similarArtistsState = null;
+        }
+        if (!pull.isRunning("top songs")) {
+            this.topSongs = null;
+            this.topSongsFailed = null;
+            this.topSongsState = null;
+        }
     }
 
     public void setFavorite(Context context) {

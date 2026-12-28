@@ -109,7 +109,7 @@ class PodcastPendingOverlayTest {
         }.`when`(repo).getNewestPodcastEpisodesFresh(any<Consumer<Boolean>>())
     }
     private val offline = MutableLiveData(false)
-    private val viewModel by lazy { PodcastViewModel(mock(Application::class.java), repository, offline, 0L) { done, _ -> done.accept(true) } }
+    private val viewModel by lazy { PodcastViewModel(mock(Application::class.java), repository, offline, 0L, pullEnvironment()) }
 
     private fun shown(): List<String?>? {
         var seen: List<PodcastChannel>? = null
@@ -138,7 +138,7 @@ class PodcastPendingOverlayTest {
         viewModel.setPendingChanges(listOf(removeChannel("a")))
         answerChannels("a", "b") // the answer, which still lists the channel, arrives after the intent
         assertEquals(listOf("b"), shown())
-        viewModel.refresh { }
+        viewModel.pull.pull()
         answerChannels("a", "b") // the manual refresh answers with the server's unchanged list
         assertEquals(listOf("b"), shown())
     }

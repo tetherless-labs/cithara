@@ -36,16 +36,17 @@ class PlaylistCatalogueSynchronizer(
     private val isOffline: () -> Boolean,
     private val activeServerId: () -> String? = ActiveServer::current,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val hasNoNetwork: () -> Boolean = isOffline,
 ) {
     private val startedRevisions = ConcurrentHashMap<String, Long>()
     private val completedRevisions = ConcurrentHashMap<String, Long>()
 
-    suspend fun sync(serverId: String, force: Boolean): SyncOutcome {
+    suspend fun sync(serverId: String, force: Boolean, origin: RefreshOrigin = RefreshOrigin.AUTOMATIC): SyncOutcome {
         val key = SyncKey(serverId, SyncResource.PLAYLIST_CATALOGUE, SyncScopes.ALL)
-        return coordinator.run(key, force) {
+        return coordinator.run(key, force, origin) {
             val revision = revisions.current(serverId)
             startedRevisions[serverId] = revision
-            runPass(key, force, revision)
+            runPass(key, force, revision, origin)
         }
     }
 
@@ -58,7 +59,7 @@ class PlaylistCatalogueSynchronizer(
         }
     }
 
-    private suspend fun runPass(key: SyncKey, force: Boolean, revision: Long): SyncOutcome {
+    private suspend fun runPass(key: SyncKey, force: Boolean, revision: Long, origin: RefreshOrigin): SyncOutcome {
         val id = key.serverId
         if (activeServerId() != id) return SyncOutcome.Skipped("server-changed")
         val epoch = changes.current(id)
@@ -68,10 +69,10 @@ class PlaylistCatalogueSynchronizer(
             val noPendingMutation = revision == 0L || (completedRevisions[id] ?: -1L) >= revision
             if (noPendingMutation && policy.freshness(state, clock()) == Freshness.FRESH) return SyncOutcome.Skipped("fresh")
         }
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (activeServerId() != id || changes.current(id) != epoch) return SyncOutcome.Skipped("server-changed")
         val remote = remoteFactory.forServer(id) ?: return SyncOutcome.Skipped("no-server")
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (activeServerId() != id || changes.current(id) != epoch) return SyncOutcome.Skipped("server-changed")
         val result = remote.getPlaylists()
         var applied = false
@@ -99,7 +100,7 @@ class PlaylistCatalogueSynchronizer(
         if (!applied) return SyncOutcome.Skipped("server-changed")
         return when (result) {
             is RemoteResult.Success -> SyncOutcome.Success
-            is RemoteResult.Failure -> SyncOutcome.Failed(result.error)
+            is RemoteResult.Failure -> SyncOutcome.Failed(result.error, result.noAnswer)
         }
     }
 }

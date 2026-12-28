@@ -7,6 +7,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.lifecycle.MutableLiveData;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -29,7 +30,6 @@ import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.PodcastChannelHorizontalAdapter;
 import com.gesaracino.cithara.ui.adapter.PodcastEpisodeAdapter;
 import com.gesaracino.cithara.ui.dialog.PodcastChannelEditorDialog;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.SectionHeaders;
 import com.gesaracino.cithara.ui.section.SectionState;
@@ -38,10 +38,13 @@ import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.Preferences;
 import com.gesaracino.cithara.util.UIUtil;
 import com.gesaracino.cithara.viewmodel.PodcastViewModel;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.google.common.util.concurrent.ListenableFuture;
 
 @UnstableApi
 public class HomeTabPodcastFragment extends Fragment implements ClickCallback, PodcastCallback, ScrollToTop {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private static final String TAG = "HomeTabPodcastFragment";
 
     private FragmentHomeTabPodcastBinding bind;
@@ -75,6 +78,8 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         init();
         initPodcastChannelsView();
         initNewestPodcastsView();
+        // After the views' own observers: the bar is silent while the page speaks.
+        PullBinding.bind(this, bind.homePodcastSwipeRefresh, podcastViewModel.getPull(), true, pageSpeaks);
         // The tab's state is the state of the channels, and the newest episodes follow it: the view model asks
         // for both lists once, and asks again for a list that failed when the app leaves offline mode.
         podcastViewModel.getChannelsState().observe(getViewLifecycleOwner(), state -> showPodcasts());
@@ -82,6 +87,10 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         // A later request can end the other way while the state stays the same.
         podcastViewModel.getChannelsAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showPodcasts());
         podcastViewModel.getNewestAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showPodcasts());
+        // Nothing saved: what the empty place says follows the last outcome and the pull's result.
+        podcastViewModel.getChannelsFailed().observe(getViewLifecycleOwner(), failed -> showPodcasts());
+        podcastViewModel.getNewestFailed().observe(getViewLifecycleOwner(), failed -> showPodcasts());
+        podcastViewModel.getPull().getState().observe(getViewLifecycleOwner(), state -> showPodcasts());
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), podcastViewModel::onReconnects);
         podcastViewModel.loadPodcasts();
         // Each refusal is announced once per revision for the session of the activity, not on every visit to the tab.
@@ -138,14 +147,6 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         // gesture starts only when they are at the top.
         bind.homePodcastSwipeRefresh.setOnChildScrollUpCallback((parent, child) ->
                 bind.homePodcastSector.canScrollVertically(-1));
-        bind.homePodcastSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            podcastViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.homePodcastSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
 
         bind.podcastChannelsPreTextView.setOnClickListener(v -> {
             PodcastChannelEditorDialog dialog = new PodcastChannelEditorDialog(this);
@@ -196,9 +197,13 @@ public class HomeTabPodcastFragment extends Fragment implements ClickCallback, P
         if (channelsState == null) channelsState = SectionState.LOADING;
         if (newestState == null) newestState = SectionState.LOADING;
 
-        PodcastTabViews.apply(bind, channelsState, newestState,
+        PullState pull = podcastViewModel.getPull().getState().getValue();
+        pageSpeaks.setValue(PodcastTabViews.apply(bind, channelsState, newestState,
                 Boolean.TRUE.equals(podcastViewModel.getChannelsAnsweredWithoutList().getValue()),
-                Boolean.TRUE.equals(podcastViewModel.getNewestAnsweredWithoutList().getValue()));
+                Boolean.TRUE.equals(podcastViewModel.getNewestAnsweredWithoutList().getValue()),
+                Boolean.TRUE.equals(podcastViewModel.getChannelsFailed().getValue()),
+                Boolean.TRUE.equals(podcastViewModel.getNewestFailed().getValue()),
+                pull == null ? new PullState() : pull));
     }
 
     private void initializeMediaBrowser() {

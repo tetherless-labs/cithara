@@ -108,12 +108,12 @@ class HomeViewModelPinnedPlaylistsTest {
     private fun home(): HomeViewModel {
         subsonic.signIn()
         Preferences.setHomeSectorList(listOf(HomeSector(Constants.HOME_SECTOR_PINNED_PLAYLISTS, "Playlists", true, 14)))
-        // The server is reachable: a pull goes straight to the passes (the probe has its own tests).
+        // The step before a pull answers at once: the pull goes straight to the passes (the step has its own tests).
         return HomeViewModel(
             application, playlistRepository, playlistSnapshot,
             { forcedPlaylistRefreshes++ },
-            { done, _ -> done.accept(true) },
-            { _, done -> done.accept(com.gesaracino.cithara.library.sync.SyncOutcome.Success) },
+            { _, _, done -> done.accept(com.gesaracino.cithara.library.sync.SyncOutcome.Success) },
+            pullEnvironment(),
         )
     }
 

@@ -194,7 +194,10 @@ class CatalogueScreensSectionRuleTest {
             assertFalse(text.contains("getShowOfflineEmpty"))
             assertFalse(text.contains("DateUtils"))
             // Kept: pull to refresh, the sort button and the search filter.
-            assertTrue(text.contains("setOnRefreshListener"))
+            // The pull is connected through the one shared entry, with this screen's own view and controller.
+            assertTrue("${screen.name} keeps pull to refresh", Regex(
+                """PullBinding\.bind\(this,\s*bind\.${kind}CatalogueSwipeRefresh,\s*${kind}CatalogueViewModel\.getPull\(\)""")
+                .containsMatchIn(text))
             assertTrue(text.contains("getSwipeRefreshing()"))
             assertTrue(text.contains("${kind}ListSortImageView"))
             assertTrue(text.contains("getFilter()") || text.contains("filter${screen.name}("))

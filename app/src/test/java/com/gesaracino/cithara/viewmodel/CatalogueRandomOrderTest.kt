@@ -8,6 +8,7 @@ import com.gesaracino.cithara.library.album.AlbumCatalogueUiState
 import com.gesaracino.cithara.library.artist.ArtistCatalogueSource
 import com.gesaracino.cithara.library.artist.ArtistCatalogueUiState
 import com.gesaracino.cithara.library.catalogue.CatalogueState
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.ArtistID3
@@ -37,15 +38,15 @@ class CatalogueRandomOrderTest {
 
     private val albumSource = object : AlbumCatalogueSource {
         override fun observeCatalogue(reload: Flow<Unit>): Flow<AlbumCatalogueUiState> = emptyFlow()
-        override suspend fun refreshCatalogue(force: Boolean): SyncOutcome = SyncOutcome.Success
+        override suspend fun refreshCatalogue(force: Boolean, origin: RefreshOrigin): SyncOutcome = SyncOutcome.Success
     }
     private val artistSource = object : ArtistCatalogueSource {
         override fun observeArtistIndex(reload: Flow<Unit>): Flow<ArtistCatalogueUiState> = emptyFlow()
-        override suspend fun refreshArtistIndex(force: Boolean): SyncOutcome = SyncOutcome.Success
+        override suspend fun refreshArtistIndex(force: Boolean, origin: RefreshOrigin): SyncOutcome = SyncOutcome.Success
     }
 
-    private fun albumModel() = AlbumCatalogueViewModel(application, albumSource, MutableStateFlow(false), "a", mapOf("a" to 1L), null, 0L) { true }
-    private fun artistModel() = ArtistCatalogueViewModel(application, artistSource, MutableStateFlow(false), 0L, "a", mapOf("a" to 1L), null) { true }
+    private fun albumModel() = AlbumCatalogueViewModel(application, albumSource, MutableStateFlow(false), "a", mapOf("a" to 1L), null, 0L, pullEnvironment())
+    private fun artistModel() = ArtistCatalogueViewModel(application, artistSource, MutableStateFlow(false), 0L, "a", mapOf("a" to 1L), null, pullEnvironment())
     private fun genreModel() = GenreCatalogueViewModel(
         application,
         MutableLiveData<CatalogueState<Genre>>(),

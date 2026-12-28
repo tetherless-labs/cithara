@@ -5,7 +5,6 @@ import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.database.library.entity.LibrarySavedSongListEntity
 import com.gesaracino.cithara.library.album.LibraryJson
 import com.gesaracino.cithara.library.songlist.SavedSongListStore
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.testutil.FakeSavedSongListDao
 import com.gesaracino.cithara.testutil.savedSongListStore
@@ -330,6 +329,35 @@ class DiscoverySectionTest {
         assertEquals(listOf("n1"), shown)
     }
 
+    // The pull's own answers are what end the offline mode, so the reconnect arrives while its request runs.
+    @Test
+    fun aReconnectWhileThePullsRequestRunsAsksNothingAndThePullsAnswerIsShown() {
+        observe()
+        section.load()
+        requests.single().fail()
+        val results = mutableListOf<PullResult>()
+
+        section.refresh(Consumer { results += said(it) })
+        section.reloadIfFailed()
+
+        assertEquals("the failed load and the pull, no reload", 2, requests.size)
+        requests.last().answer("n1")
+        assertEquals(listOf("n1"), shown)
+        assertFalse(section.hasFailed())
+        assertEquals(listOf(PullResult.DONE), results)
+    }
+
+    @Test
+    fun aReconnectAfterAPullThatFailedAsksAgain() {
+        observe()
+        section.refresh(Consumer { })
+        requests.single().fail()
+
+        section.reloadIfFailed()
+
+        assertEquals(2, requests.size)
+    }
+
     @Test
     fun aReconnectBeforeAnyLoadAsksNothing() {
         section.reloadIfFailed()
@@ -579,25 +607,25 @@ class DiscoverySectionTest {
     fun aReportingPullAsksOnceAndReportsOneResultPerPull() {
         seed("saved")
         observe()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        section.refresh { results += it }
+        section.refresh { results += said(it) }
         assertEquals(1, requests.size)
         assertTrue(results.isEmpty())
         requests[0].answer("fresh")
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         assertEquals(listOf("fresh"), shown)
 
-        section.refresh { results += it }
+        section.refresh { results += said(it) }
         requests[1].fail()
-        assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.DONE, PullResult.FAILED), results)
         assertEquals(listOf("fresh"), shown)
     }
 
     @Test
     fun aReportingPullThatEndsAtOnceReportsOnce() {
         observe()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
         val instant = DiscoverySection(
             Function { onOutcome -> MutableLiveData<List<Child>>().also { onOutcome.accept(true) } },
             Supplier { store },
@@ -606,12 +634,95 @@ class DiscoverySectionTest {
             { now },
         )
 
-        instant.refresh { results += it }
+        instant.refresh { results += said(it) }
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.FAILED), results)
+    }
+
+    // ---- the view is made again while a pull runs: that load sends nothing, so the state stays the request's
+
+    private fun pull() = section.refresh(Consumer<PullEnd> { })
+
+    @Test
+    fun anOpeningAndAPullThatFailAreSaidAfterTheViewWasMadeAgain() {
+        observe()
+        section.loadIfEmpty()
+        pull()
+        section.loadIfEmpty()
+        requests.toList().forEach { it.fail() }
+        assertEquals(2, requests.size)
+        assertTrue(section.hasFailed())
+    }
+
+    @Test
+    fun aPullThatFailsIsSaidAfterTheViewWasMadeAgain() {
+        observe()
+        pull()
+        section.loadIfEmpty()
+        requests.toList().forEach { it.fail() }
+        assertTrue(section.hasFailed())
+    }
+
+    @Test
+    fun anEmptyAnswerEndsTheLoadingAfterTheViewWasMadeAgain() {
+        observe()
+        pull()
+        section.loadIfEmpty()
+        requests.toList().forEach { it.answer() }
+        assertEquals(SectionState.EMPTY, state)
+    }
+
+    @Test
+    fun aPullThatFailsOverASavedPickIsSaidAfterTheViewWasMadeAgain() {
+        seed("s1", agoMillis = 2 * hour)
+        observe()
+        pull()
+        section.loadIfEmpty()
+        requests.toList().forEach { it.fail() }
+        assertEquals(listOf("s1"), shown)
+        assertTrue(section.hasFailed())
+    }
+
+    @Test
+    fun aPullThatSucceedsTakesAnEarlierFailureAwayAfterTheViewWasMadeAgain() {
+        observe()
+        section.loadIfEmpty()
+        requests[0].fail()
+        pull()
+        section.loadIfEmpty()
+        requests[1].answer("new")
+        assertFalse(section.hasFailed())
+        assertEquals(listOf("new"), shown)
+    }
+
+    @Test
+    fun aFolderChangedDuringThePullShowsWhatTheNewFoldersRequestSays() {
+        observe()
+        pull()
+        folder = "7"
+        section.clear()
+        section.loadForFolderSwitch()
+        requests[0].answer("old")
+        assertNull(shown)
+        requests[1].fail()
+        assertTrue(section.hasFailed())
+    }
+
+    @Test
+    fun ofTwoPullsTheOneSentLastSaysWhetherItFailed() {
+        observe()
+        pull()
+        pull()
+        section.loadIfEmpty()
+        requests[1].fail()
+        requests[0].answer("first")
+        assertTrue(section.hasFailed())
+        assertEquals(listOf("first"), shown)
     }
 
     private companion object {
+        fun said(end: PullEnd) = if (end == PullEnd.Success) PullResult.DONE else PullResult.FAILED
+
         fun songs(vararg ids: String): List<Child> = ids.map { Child(id = it, title = "Song $it") }
     }
 }

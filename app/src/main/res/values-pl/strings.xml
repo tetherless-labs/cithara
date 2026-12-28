@@ -1469,6 +1469,11 @@
     <string name="offline_sheet_network_none">Brak połączenia</string>
     <string name="offline_sheet_last_reached_label">Ostatnie połączenie</string>
     <string name="offline_sheet_try_again">Spróbuj ponownie</string>
+    <string name="pull_unreachable_title">Nie można połączyć się z serwerem</string>
+    <string name="pull_slow_title">Serwer odpowiada dłużej niż zwykle</string>
+    <string name="pull_partial_title">Nie wszystko odświeżono</string>
+    <string name="pull_scanning_title">Biblioteka się zmienia</string>
+    <string name="pull_scanning_body">Biblioteka jest skanowana lub zmieniana na serwerze, więc odświeżenie nie jest pełne. Spróbuj ponownie później.</string>
     <string name="offline_sheet_checking">Sprawdzanie…</string>
     <string name="offline_sheet_still_offline">Nadal brak odpowiedzi. Spróbuj ponownie później.</string>
     <string name="offline_sheet_still_sign_in">Serwer nadal nie akceptuje zapisanej nazwy użytkownika i hasła.</string>

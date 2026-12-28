@@ -9,6 +9,7 @@ import android.widget.PopupMenu;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaBrowser;
@@ -24,6 +25,7 @@ import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
 import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
 import com.gesaracino.cithara.ui.section.SectionState;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.gesaracino.cithara.library.podcast.PendingPodcastAction;
 import com.gesaracino.cithara.library.podcast.PodcastOutboxBridge;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
@@ -44,6 +46,9 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 @UnstableApi
 public class PodcastChannelPageFragment extends Fragment implements ClickCallback {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
+
     private FragmentPodcastChannelPageBinding bind;
     private MainActivity activity;
     private PodcastChannelPageViewModel podcastChannelPageViewModel;
@@ -154,6 +159,14 @@ public class PodcastChannelPageFragment extends Fragment implements ClickCallbac
         });
 
         podcastChannelPageViewModel.load();
+        initSwipeRefresh();
+    }
+
+    /** Pull to refresh, bound after the views' own observers: the bar is silent while the page speaks. */
+    private void initSwipeRefresh() {
+        podcastChannelPageViewModel.getPull().getState().observe(getViewLifecycleOwner(), state -> showState());
+        bind.podcastChannelPageSwipeRefresh.setScrollTargets(bind.appBarLayout, bind.podcastEpisodesRecyclerView);
+        PullBinding.bind(this, bind.podcastChannelPageSwipeRefresh, podcastChannelPageViewModel.getPull(), false, pageSpeaks);
     }
 
     private void showState() {
@@ -163,9 +176,15 @@ public class PodcastChannelPageFragment extends Fragment implements ClickCallbac
         ScreenViews.apply(state, bind.podcastEpisodesRecyclerView, bind.podcastEpisodesEmptyLayout,
                 bind.podcastEpisodesMessageTextView, bind.podcastEpisodesNoticeTextView,
                 R.string.podcast_channel_page_title_no_episode_available);
-        ListRetry.apply(state, bind.podcastEpisodesMessageTextView, bind.podcastEpisodesRetryButton,
-                Boolean.TRUE.equals(podcastChannelPageViewModel.getAnsweredWithoutList().getValue()),
-                R.string.podcast_episode_list_missing);
+        PullState pull = podcastChannelPageViewModel.getPull().getState().getValue();
+        if (pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.podcastEpisodesEmptyLayout, bind.podcastEpisodesMessageTextView,
+                bind.podcastEpisodesRetryButton, R.string.podcast_channel_page_title_no_episode_available, false, podcastChannelPageViewModel.isLoading()));
+        // The server answered without a list: the page says that, not only that nothing could be updated.
+        if (state == SectionState.NOTICE_ONLY && !pull.getRunning()
+                && Boolean.TRUE.equals(podcastChannelPageViewModel.getAnsweredWithoutList().getValue())) {
+            bind.podcastEpisodesMessageTextView.setText(R.string.podcast_episode_list_missing);
+        }
     }
 
     private void initializeMediaBrowser() {

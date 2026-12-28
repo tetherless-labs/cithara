@@ -16,6 +16,7 @@ import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.Directory;
 import com.gesaracino.cithara.ui.section.SectionState;
 
+import java.util.function.Consumer;
 import java.util.Collections;
 
 /**
@@ -25,6 +26,8 @@ import java.util.Collections;
  */
 public class DirectoryViewModel extends AndroidViewModel {
     private final FolderPages<Directory> pages;
+    private final DirectoryRepository repository;
+    private PullEnvironment environment;
 
     public DirectoryViewModel(@NonNull Application application) {
         this(application, new DirectoryRepository(), NetworkGraph.getOfflineMode().isOfflineLiveData(),
@@ -37,16 +40,35 @@ public class DirectoryViewModel extends AndroidViewModel {
         super(application);
         pages = new FolderPages<>(isOffline, reconnectsAtStart,
                 directory -> directory.getChildren() != null ? directory.getChildren() : Collections.<Child>emptyList(),
-                (id, onAnswer, onOutcome) -> {
-                    MutableLiveData<Directory> live = repository.getMusicDirectory(id, onOutcome);
-                    live.observeForever(new Observer<Directory>() {
-                        @Override
-                        public void onChanged(Directory directory) {
-                            live.removeObserver(this);
-                            onAnswer.accept(directory);
-                        }
-                    });
-                });
+                (id, onAnswer, onOutcome) -> observeOnce(repository.getMusicDirectory(id, onOutcome), onAnswer));
+        this.repository = repository;
+    }
+
+    private static <T> void observeOnce(LiveData<T> live, Consumer<T> onAnswer) {
+        live.observeForever(new Observer<T>() {
+            @Override
+            public void onChanged(T answer) {
+                live.removeObserver(this);
+                onAnswer.accept(answer);
+            }
+        });
+    }
+
+    /** The pull to refresh of this folder's page: one read of the server. */
+    public PullController getPull(@Nullable String id) {
+        if (environment == null) environment = PullEnvironment.production();
+        return pages.puller(id, environment,
+                (directoryId, onAnswer, onOutcome) -> observeOnce(repository.getMusicDirectoryFromServer(directoryId, onOutcome), onAnswer));
+    }
+
+    /** True while a request for this folder is on its way. */
+    public boolean isLoading(@Nullable String id) {
+        return pages.isLoading(id);
+    }
+
+    @Override
+    protected void onCleared() {
+        pages.clear();
     }
 
     /** The directory of the folder, once loaded; it stays while a later request runs or fails. */

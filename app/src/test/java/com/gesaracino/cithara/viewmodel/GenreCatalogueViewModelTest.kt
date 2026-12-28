@@ -5,7 +5,6 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.library.catalogue.CatalogueState
 import com.gesaracino.cithara.library.remote.RemoteError
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.subsonic.models.Genre
 import com.gesaracino.cithara.ui.section.SectionState
@@ -54,83 +53,44 @@ class GenreCatalogueViewModelTest {
         assertEquals(SectionState.EMPTY, states.last())
     }
 
-    private val prepares = mutableListOf<Consumer<Boolean>>()
-    private val backOnlines = mutableListOf<Runnable>()
-    private val reporting = GenreCatalogueViewModel(
-        mock(Application::class.java), catalogue, offline, { callbacks += it },
-        { done, backOnline -> prepares += done; backOnlines += backOnline },
-    )
+    private var online = true
+    private val reporting by lazy {
+        GenreCatalogueViewModel(
+            mock(Application::class.java), catalogue, offline, { callbacks += it }, pullEnvironment({ online }),
+        )
+    }
 
-    @Test fun anOfflinePullEndsAtOnceAndRefreshesQuietlyWhenTheServerAnswers() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(false)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(false, reporting.refreshing.value)
+    @Test fun aPullWithoutNetworkSendsNothing() {
+        online = false
+        val results = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { results += it }
+        assertEquals(listOf(PullResult.OFFLINE), results)
+        assertEquals(false, reporting.pull.state.value!!.spinner)
         assertEquals(0, callbacks.size)
+    }
 
-        backOnlines.single().run()
-        assertEquals(1, callbacks.size)
-        assertEquals(false, reporting.refreshing.value)
+    @Test fun aPullReportsTheOutcomeOfItsOneRead() {
+        val results = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { results += it }
+        assertEquals(true, reporting.pull.state.value!!.spinner)
         callbacks.removeAt(0).accept(SyncOutcome.Failed(RemoteError.Http(500)))
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(false, reporting.refreshing.value)
-    }
+        assertEquals(listOf(PullResult.FAILED), results)
+        assertEquals(false, reporting.pull.state.value!!.spinner)
 
-    @Test fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() {
-        reporting.refresh { }
-        prepares.removeAt(0).accept(false)
-        reporting.onCleared()
-        backOnlines.single().run()
-        assertEquals(0, callbacks.size)
-    }
-
-    @Test fun aReportingPullProbesFirstThenReportsOneResult() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refresh { results += it }
-        assertEquals(true, reporting.refreshing.value)
-        assertEquals(0, callbacks.size)
-        prepares.removeAt(0).accept(true)
-        assertEquals(1, callbacks.size)
-        callbacks.removeAt(0).accept(SyncOutcome.Failed(RemoteError.Http(500)))
-        assertEquals(listOf(RefreshResult.FAILED), results)
-        assertEquals(false, reporting.refreshing.value)
-
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
-        callbacks.removeAt(0).accept(SyncOutcome.Failed(RemoteError.Http(501)))
-        assertEquals(RefreshResult.FAILED, results.last())
-        assertEquals(2, results.size)
-    }
-
-    @Test fun anOfflineSkipOrNoNetworkIsOfflineNotFailedAndAServerChangeSkipIsDone() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(false)
-        assertEquals(0, callbacks.size)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
+        reporting.pull.pullAndReport { results += it }
         callbacks.removeAt(0).accept(SyncOutcome.Skipped("offline"))
-        assertEquals(RefreshResult.OFFLINE, results.last())
-
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
-        callbacks.removeAt(0).accept(SyncOutcome.Skipped("server-changed"))
-        assertEquals(RefreshResult.DONE, results.last())
+        assertEquals(PullResult.OFFLINE, results.last())
     }
 
     @Test fun aPullDuringAPullJoinsItAndEveryCallerGetsTheSameResultOnce() {
-        val first = mutableListOf<RefreshResult>()
-        val second = mutableListOf<RefreshResult>()
-        reporting.refresh { first += it }
-        reporting.refresh { second += it }
-        assertEquals(1, prepares.size)
-        prepares.removeAt(0).accept(true)
+        val first = mutableListOf<PullResult>()
+        val second = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { first += it }
+        reporting.pull.pullAndReport { second += it }
+        assertEquals(1, callbacks.size)
         callbacks.removeAt(0).accept(SyncOutcome.Success)
-        assertEquals(listOf(RefreshResult.DONE), first)
-        assertEquals(listOf(RefreshResult.DONE), second)
+        assertEquals(listOf(PullResult.DONE), first)
+        assertEquals(listOf(PullResult.DONE), second)
     }
 
     private fun snapshot(rows: List<Genre>, settled: Boolean, failed: Boolean = false, success: Long? = null) =

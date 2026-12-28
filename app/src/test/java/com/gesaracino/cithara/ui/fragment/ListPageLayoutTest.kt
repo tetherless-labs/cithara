@@ -164,6 +164,16 @@ class ListPageLayoutTest {
 
     @Test
     fun aWholeEmptyScreenIsAnIllustrationAndALine() {
+        // Each also offers Retry under the line, when nothing is saved and a pull failed; it starts hidden.
+        val withRetry = mapOf(
+            R.id.album_catalogue_empty_layout to R.id.album_catalogue_empty_retry,
+            R.id.artist_catalogue_empty_layout to R.id.artist_catalogue_empty_retry,
+            R.id.genre_catalogue_empty_layout to R.id.genre_catalogue_empty_retry,
+            R.id.playlist_catalogue_empty_layout to R.id.playlist_catalogue_empty_retry,
+            R.id.album_list_empty_layout to R.id.album_list_empty_retry,
+            R.id.artist_list_empty_layout to R.id.artist_list_empty_retry,
+            R.id.song_list_empty_layout to R.id.song_list_empty_retry,
+        )
         val emptyStates = mapOf(
             R.layout.fragment_album_catalogue to R.id.album_catalogue_empty_layout,
             R.layout.fragment_artist_catalogue to R.id.artist_catalogue_empty_layout,
@@ -175,9 +185,14 @@ class ListPageLayoutTest {
             val where = name(id)
 
             assertEquals("$where starts hidden", View.GONE, empty.visibility)
-            assertEquals("$where is an illustration then a line", 2, empty.childCount)
+            val retry = withRetry[id]
+            assertEquals("$where is an illustration then a line", if (retry == null) 2 else 3, empty.childCount)
+            if (retry != null) {
+                assertEquals("$where offers Retry last", retry, empty.getChildAt(2).id)
+                assertEquals("$where's Retry starts hidden", View.GONE, empty.getChildAt(2).visibility)
+            }
             assertTrue("$where starts with the illustration", empty.getChildAt(0) is ImageView)
-            assertTrue("$where ends with the line", empty.getChildAt(1) is TextView)
+            assertTrue("$where's second child is the line", empty.getChildAt(1) is TextView)
             assertNotNull("$where's illustration is a drawable", (empty.getChildAt(0) as ImageView).drawable)
         }
     }

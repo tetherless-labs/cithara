@@ -11,7 +11,7 @@ class FolderSwitchDispatchSourceTest {
 
     @Test fun homeDispatchesOnlyEnabledFolderSectionsAndDefersOffline() {
         val model = source("HomeViewModel")
-        val change = model.substringAfter("public boolean clearCacheIfMusicFolderChanged()").substringBefore("/** Asks the server")
+        val change = model.substringAfter("public boolean clearCacheIfMusicFolderChanged()").substringBefore("public void refreshYearList(")
         assertTrue(change.contains("if (Objects.equals(activeMusicFolderId, cachedMusicFolderId)) return false"))
         assertTrue(change.contains("if (!clearCacheIfMusicFolderChanged()) return"))
         assertTrue(change.contains("if (Boolean.TRUE.equals(isOffline.getValue()))"))
@@ -23,9 +23,6 @@ class FolderSwitchDispatchSourceTest {
         }
         assertTrue(change.contains("if (isHomeSectorEnabled(Constants.HOME_SECTOR_FLASHBACK)) refreshYearList(owner)"))
         assertFalse(change.contains("refreshAll("))
-        val methods = model.substringAfter("public void refreshMostPlayedAlbums(").substringBefore("public void refreshYearList(")
-        assertTrue(methods.split("refreshAlbumListAsync(").size - 1 == 4)
-        assertTrue(methods.split(", true)").size - 1 == 4)
         assertTrue(model.contains("if (refreshedFolder) refreshFolderSections(owner)"))
     }
 

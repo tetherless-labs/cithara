@@ -74,7 +74,7 @@ class ArtistPageSavedExtrasTest {
     private fun newViewModel(enabled: Boolean = true) = ArtistPageViewModel(
         ApplicationProvider.getApplicationContext<Application>(), mock(AlbumRepository::class.java), artists,
         mock(FavoriteRepository::class.java), { library },
-        { artistExtrasStore(dao, activeServer = { activeServer }, enabled = enabled) }, offline, 0L, PullPrepare.online,
+        { artistExtrasStore(dao, activeServer = { activeServer }, enabled = enabled) }, offline, 0L, pullEnvironment(),
     )
 
     private val viewModel = newViewModel()
@@ -566,7 +566,7 @@ class ArtistPageSavedExtrasTest {
         answerInfo(0, info("First"))
         answerTopSongs(0, listOf(song("first")))
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         assertEquals("the page's request, then the reload", 2, infoRequests.size)
         answerInfo(1, info("Refreshed", "Alike"))
         answerTopSongs(1, listOf(song("r1"), song("r2")))
@@ -582,7 +582,7 @@ class ArtistPageSavedExtrasTest {
         saved("r1", info("Saved bio"), listOf(song("saved")))
         val page = open("r1")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         failInfo(1)
         failTopSongs(1)
 

@@ -5,7 +5,6 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.library.catalogue.CatalogueState
 import com.gesaracino.cithara.library.remote.RemoteError
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.repository.PlaylistRepository
 import com.gesaracino.cithara.subsonic.models.Playlist
@@ -22,7 +21,6 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import java.util.function.BiConsumer
 import java.util.function.Consumer
 
 /** Playlist catalogue UI observes coherent saved state; pull refresh has its own force callback. */
@@ -128,13 +126,12 @@ class PlaylistCatalogueViewModelTest {
         val rows = listOf(playlist("p1"))
         snapshot.value = answered(rows)
         reporting.sortedPlaylistList.observeForever { }
-        reporting.refresh { }
-        prepares.removeAt(0).accept(true)
+        reporting.pull.pull()
 
         assertEquals(1, refreshes.size)
-        assertEquals(true, reporting.refreshing.value)
+        assertEquals(true, reporting.pull.state.value!!.running)
         refreshes.single().succeed()
-        assertEquals(false, reporting.refreshing.value)
+        assertEquals(false, reporting.pull.state.value!!.running)
         assertEquals(rows, reporting.sortedPlaylistList.value)
         assertEquals(SectionState.DATA, state())
     }
@@ -143,101 +140,46 @@ class PlaylistCatalogueViewModelTest {
     fun failedRefreshStopsTheSpinnerAndRetainsRows() {
         val rows = listOf(playlist("p1"), playlist("p2"))
         snapshot.value = answered(rows)
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
         reporting.sortedPlaylistList.observeForever { }
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
+        reporting.pull.pullAndReport { results += it }
         refreshes.single().fail()
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
-        assertEquals(false, reporting.refreshing.value)
+        assertEquals(listOf(PullResult.FAILED), results)
+        assertEquals(false, reporting.pull.state.value!!.spinner)
         assertEquals(rows, reporting.sortedPlaylistList.value)
     }
 
-    private val prepares = mutableListOf<Consumer<Boolean>>()
-    private val backOnlines = mutableListOf<Runnable>()
+    private var online = true
     private val reporting: PlaylistCatalogueViewModel by lazy {
         mockStatic(Preferences::class.java).use { prefs ->
             prefs.`when`<String> { Preferences.getHomeSortPlaylists() }.thenReturn(Constants.PLAYLIST_ORDER_BY_NAME)
             PlaylistCatalogueViewModel(
-                mock(Application::class.java), repository, snapshot, offline, delay,
-                BiConsumer { done, backOnline -> prepares += done; backOnlines += backOnline },
+                mock(Application::class.java), repository, snapshot, offline, delay, pullEnvironment({ online }),
             )
         }
     }
 
     @Test
-    fun anOfflinePullEndsAtOnceAndRefreshesQuietlyWhenTheServerAnswers() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(false)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(false, reporting.refreshing.value)
+    fun aPullWithoutNetworkSendsNothing() {
+        online = false
+        val results = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { results += it }
+        assertEquals(listOf(PullResult.OFFLINE), results)
+        assertEquals(false, reporting.pull.state.value!!.spinner)
         assertTrue(refreshes.isEmpty())
-
-        backOnlines.single().run()
-        assertEquals(1, refreshes.size)
-        assertEquals(false, reporting.refreshing.value)
-        refreshes.removeAt(0).fail()
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(false, reporting.refreshing.value)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() {
-        reporting.refresh { }
-        prepares.removeAt(0).accept(false)
-        reporting.onCleared()
-        backOnlines.single().run()
-        assertTrue(refreshes.isEmpty())
-    }
-
-    @Test
-    fun aReportingPullProbesFirstAndReportsOneResultPerPull() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refresh { results += it }
-        assertEquals(true, reporting.refreshing.value)
-        assertTrue(refreshes.isEmpty())
-        prepares.removeAt(0).accept(true)
-        refreshes.removeAt(0).fail()
-        assertEquals(listOf(RefreshResult.FAILED), results)
-        assertEquals(false, reporting.refreshing.value)
-
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
-        refreshes.removeAt(0).succeed()
-        assertEquals(listOf(RefreshResult.FAILED, RefreshResult.DONE), results)
-    }
-
-    @Test
-    fun anOfflineSkipOrNoNetworkIsOfflineAndAServerChangeSkipIsDone() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(false)
-        assertTrue(refreshes.isEmpty())
-
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
-        refreshes.removeAt(0).callback.accept(SyncOutcome.Skipped("offline"))
-
-        reporting.refresh { results += it }
-        prepares.removeAt(0).accept(true)
-        refreshes.removeAt(0).callback.accept(SyncOutcome.Skipped("server-changed"))
-        assertEquals(listOf(RefreshResult.OFFLINE, RefreshResult.OFFLINE, RefreshResult.DONE), results)
     }
 
     @Test
     fun aPullDuringAPullJoinsItAndEveryCallerGetsTheSameResultOnce() {
-        val first = mutableListOf<RefreshResult>()
-        val second = mutableListOf<RefreshResult>()
-        reporting.refresh { first += it }
-        reporting.refresh { second += it }
-        assertEquals(1, prepares.size)
-        prepares.removeAt(0).accept(true)
+        val first = mutableListOf<PullResult>()
+        val second = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { first += it }
+        reporting.pull.pullAndReport { second += it }
         assertEquals(1, refreshes.size)
         refreshes.removeAt(0).succeed()
-        assertEquals(listOf(RefreshResult.DONE), first)
-        assertEquals(listOf(RefreshResult.DONE), second)
+        assertEquals(listOf(PullResult.DONE), first)
+        assertEquals(listOf(PullResult.DONE), second)
     }
 
     @Test

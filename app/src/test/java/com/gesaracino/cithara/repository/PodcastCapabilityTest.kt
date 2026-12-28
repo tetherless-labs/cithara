@@ -227,6 +227,9 @@ class PodcastCapabilityTest {
     @Test
     fun aNetworkFailureRecordsNothing() {
         val offline = OfflineModeState()
+        // Nor may the ping of an earlier cut connection count here.
+        offline.awaitConfirmingProbe()
+        offline.forgetServer()
         for (op in reads + actions) {
             val before = mock.requestCount
             // OkHttp may retry a connection that failed, so more than one disconnect is queued.
@@ -234,6 +237,7 @@ class PodcastCapabilityTest {
             assertTrue(op.name, end(op).failed)
             assertTrue("${op.name} reached the server", mock.requestCount > before)
             // The failed connection marks the server unreachable for the process: the next operation starts afresh.
+            offline.awaitConfirmingProbe()
             offline.forgetServer()
         }
         nothingRecorded()

@@ -16,6 +16,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.PopupMenu;
 import android.widget.SearchView;
 
+import androidx.lifecycle.MutableLiveData;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
@@ -34,14 +35,17 @@ import com.gesaracino.cithara.helper.recyclerview.GridItemDecoration;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.AlbumCatalogueAdapter;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
+import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.Preferences;
 import com.gesaracino.cithara.util.TileSizeManager;
 import com.gesaracino.cithara.viewmodel.AlbumCatalogueViewModel;
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.library.album.AlbumCatalogueUiState;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,6 +53,8 @@ import java.util.List;
 
 @OptIn(markerClass = UnstableApi.class)
 public class AlbumCatalogueFragment extends Fragment implements ClickCallback {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private static final String TAG = "AlbumCatalogueFragment";
 
     private FragmentAlbumCatalogueBinding bind;
@@ -216,24 +222,30 @@ public class AlbumCatalogueFragment extends Fragment implements ClickCallback {
 
     private void initCatalogueState() {
         // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show.
-        albumCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                ScreenViews.apply(state, bind.albumCatalogueRecyclerView, bind.albumCatalogueEmptyLayout,
-                        bind.albumCatalogueEmptyTextView, bind.albumCatalogueNoticeTextView, R.string.section_empty,
-                        true)); // the catalogue has its own progress view
+        albumCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state -> {
+            ScreenViews.apply(state, bind.albumCatalogueRecyclerView, bind.albumCatalogueEmptyLayout,
+                    bind.albumCatalogueEmptyTextView, bind.albumCatalogueNoticeTextView, R.string.section_empty,
+                    true); // the catalogue has its own progress view
+            showNothingSaved();
+        });
+        // With nothing saved the empty state also says what happened and offers Retry.
+        albumCatalogueViewModel.getUiState().observe(getViewLifecycleOwner(), state -> showNothingSaved());
+        albumCatalogueViewModel.getPull().getState().observe(getViewLifecycleOwner(), state -> showNothingSaved());
+        ListRetry.onTap(bind.albumCatalogueEmptyRetry, R.string.album_catalogue_title, albumCatalogueViewModel.getPull()::pullByTap);
+    }
+
+    private void showNothingSaved() {
+        SectionState state = albumCatalogueViewModel.getState().getValue();
+        AlbumCatalogueUiState albums = albumCatalogueViewModel.getUiState().getValue();
+        PullState pull = albumCatalogueViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || albums == null || pull == null) return;
+        pageSpeaks.setValue(AlbumCatalogueViews.apply(bind, state, albums, pull));
     }
 
     private void initSwipeRefresh() {
-        bind.albumCatalogueSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            albumCatalogueViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.albumCatalogueSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
-        // The spinner is also driven from the view model, which guarantees that it stops.
-        albumCatalogueViewModel.getSwipeRefreshing().observe(getViewLifecycleOwner(), refreshing ->
-                bind.albumCatalogueSwipeRefresh.setRefreshing(refreshing));
+        // The spinner is also the loading sign of this screen, so the view model gives it.
+        PullBinding.bind(this, bind.albumCatalogueSwipeRefresh, albumCatalogueViewModel.getPull(), false, pageSpeaks,
+                albumCatalogueViewModel.getPull()::pull, albumCatalogueViewModel.getSwipeRefreshing());
     }
 
     private void updateSortIndicator() {

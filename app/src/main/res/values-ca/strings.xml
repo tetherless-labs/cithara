@@ -1411,6 +1411,11 @@
     <string name="offline_sheet_network_none">No connectat</string>
     <string name="offline_sheet_last_reached_label">Darrer accés</string>
     <string name="offline_sheet_try_again">Torna-ho a provar</string>
+    <string name="pull_unreachable_title">No es pot connectar amb el servidor</string>
+    <string name="pull_slow_title">El servidor triga més del que és habitual</string>
+    <string name="pull_partial_title">No s’ha actualitzat tot</string>
+    <string name="pull_scanning_title">La biblioteca està canviant</string>
+    <string name="pull_scanning_body">La biblioteca s’està analitzant o modificant al servidor, de manera que l’actualització no és completa. Torneu-ho a provar més tard.</string>
     <string name="offline_sheet_checking">S’està comprovant…</string>
     <string name="offline_sheet_still_offline">Encara no hi ha resposta. Torneu-ho a provar més tard.</string>
     <string name="offline_sheet_still_sign_in">El servidor continua sense acceptar el nom d’usuari i la contrasenya desats.</string>

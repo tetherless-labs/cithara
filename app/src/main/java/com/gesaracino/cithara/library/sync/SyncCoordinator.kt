@@ -46,6 +46,10 @@ class SyncCoordinator(
     private val serverCancelEpoch = HashMap<String, Long>()
     private val _running = MutableStateFlow<Set<SyncKey>>(emptySet())
 
+    /** Whether a forced pass of [key] is in flight right now. */
+    fun isForcedPassRunning(key: SyncKey): Boolean =
+        synchronized(lock) { jobs[key]?.let { it.forced && !it.job.isCompleted } == true }
+
     /** Keys of the jobs in flight right now. */
     val running: StateFlow<Set<SyncKey>> = _running
 
@@ -61,10 +65,11 @@ class SyncCoordinator(
      *   and the job keeps running for other callers.
      */
     suspend fun run(key: SyncKey, block: suspend () -> SyncOutcome): SyncOutcome =
-        run(key, force = false, block)
+        run(key, force = false, block = block)
 
     /**
-     * Like [run], for a caller that asks for a forced pass ([force] true, the user's refresh).
+     * Like [run], for a caller that asks for a forced pass ([force] true) and says who asked
+     * ([origin]).
      *
      * A forced call must never be satisfied by a pass that skipped because the data was fresh or in
      * cool-down. When it joins a running pass that was **not** forced and that pass ends as
@@ -75,9 +80,18 @@ class SyncCoordinator(
      * A forced caller cancelled by a successfully committed server change retries after that
      * change's fence; a cancellation caused by purge, or by an aborted change, remains terminal.
      * With [force] false this is exactly the single-flight [run].
+     *
+     * A caller that the user asked for ([RefreshOrigin.USER]) is also not satisfied by an automatic
+     * pass, forced or not, that ended `Skipped("offline")`: that gate is not the user's (ADR-006 006-2), so
+     * the caller runs its own [block] in the same way.
      */
-    suspend fun run(key: SyncKey, force: Boolean, block: suspend () -> SyncOutcome): SyncOutcome {
-        // The non-forced pass this caller already joined and saw skipped.
+    suspend fun run(
+        key: SyncKey,
+        force: Boolean,
+        origin: RefreshOrigin = RefreshOrigin.AUTOMATIC,
+        block: suspend () -> SyncOutcome,
+    ): SyncOutcome {
+        // The pass this caller already joined and whose skip does not answer it.
         var skippedPass: Pass? = null
         val initialCancelEpoch = synchronized(lock) { serverCancelEpoch[key.serverId] ?: 0L }
         while (true) {
@@ -86,7 +100,7 @@ class SyncCoordinator(
                     skippedPass?.terminalCancellation == true) return SyncOutcome.Skipped(CANCELLED)
                 val fence = changeFences[key.serverId]
                 fence to if (fence == null) {
-                    jobs[key]?.takeUnless { it === skippedPass || it.job.isCompleted } ?: start(key, force, block)
+                    jobs[key]?.takeUnless { it === skippedPass || it.job.isCompleted } ?: start(key, force, origin, block)
                 } else null
             }
             if (fence != null) {
@@ -110,9 +124,14 @@ class SyncCoordinator(
                     continue
                 }
             }
-            if (force && !activePass.forced && outcome is SyncOutcome.Skipped && outcome.reason != CANCELLED) {
-                skippedPass = activePass
-                continue
+            if (outcome is SyncOutcome.Skipped && outcome.reason != CANCELLED) {
+                val notForced = force && !activePass.forced
+                val heldBackForTheApp = origin == RefreshOrigin.USER && activePass.origin != RefreshOrigin.USER &&
+                    outcome.reason == OFFLINE_REASON
+                if (notForced || heldBackForTheApp) {
+                    skippedPass = activePass
+                    continue
+                }
             }
             return outcome
         }
@@ -157,9 +176,9 @@ class SyncCoordinator(
     }
 
     /** Creates and starts the pass of [key]. Must be called with [lock] held. */
-    private fun start(key: SyncKey, force: Boolean, block: suspend () -> SyncOutcome): Pass {
+    private fun start(key: SyncKey, force: Boolean, origin: RefreshOrigin, block: suspend () -> SyncOutcome): Pass {
         val job = scope.async(start = CoroutineStart.LAZY) { execute(key, block) }
-        val pass = Pass(job, force)
+        val pass = Pass(job, force, origin)
         jobs[key] = pass
         _running.value = jobs.keys.toSet()
         job.invokeOnCompletion { remove(key, pass) }
@@ -225,8 +244,8 @@ class SyncCoordinator(
         }
     }
 
-    /** A running pass of one key, and whether it was started by a forced call. */
-    private class Pass(val job: Deferred<SyncOutcome>, val forced: Boolean) {
+    /** A running pass of one key, whether it was started by a forced call, and who asked for it. */
+    private class Pass(val job: Deferred<SyncOutcome>, val forced: Boolean, val origin: RefreshOrigin) {
         // Set only while holding lock, before a change fence cancels this pass.
         var changeFence: Deferred<Boolean>? = null
         var terminalCancellation = false
@@ -235,5 +254,6 @@ class SyncCoordinator(
     private companion object {
         const val TAG = "SyncCoordinator"
         const val CANCELLED = "cancelled"
+        const val OFFLINE_REASON = "offline"
     }
 }

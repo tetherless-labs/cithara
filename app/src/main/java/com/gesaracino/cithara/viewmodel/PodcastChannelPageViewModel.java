@@ -22,6 +22,7 @@ import com.gesaracino.cithara.ui.section.ReconnectGate;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionStateLiveData;
 
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -35,8 +36,10 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
     private static final String TAG = "PodcastChannelPageViewModel";
     private final PodcastRepository podcastRepository;
     private final ReconnectGate reconnectGate;
-    private final PodcastFeed<PodcastEpisode> episodes = new PodcastFeed<>(list -> PodcastOverlay.channelEpisodes(this.podcastChannel == null ? null : this.podcastChannel.getId(), list, this.pending));
+    private final PodcastFeed<PodcastEpisode> episodes;
     private final SectionStateLiveData state;
+    private final PullController pull;
+    private static final String PART = "episodes";
 
     private PodcastChannel podcastChannel;
     private List<PendingPodcastAction> pending = java.util.Collections.emptyList();
@@ -49,10 +52,22 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
     @VisibleForTesting
     PodcastChannelPageViewModel(@NonNull Application application, @NonNull PodcastRepository podcastRepository,
                                 @NonNull LiveData<Boolean> isOffline, long reconnectsAtStart) {
+        this(application, podcastRepository, isOffline, reconnectsAtStart, PullEnvironment.production());
+    }
+
+    @VisibleForTesting
+    PodcastChannelPageViewModel(@NonNull Application application, @NonNull PodcastRepository podcastRepository,
+                                @NonNull LiveData<Boolean> isOffline, long reconnectsAtStart, @NonNull PullEnvironment environment) {
         super(application);
         this.podcastRepository = podcastRepository;
         this.reconnectGate = new ReconnectGate(reconnectsAtStart);
+        // An answer that was asked for under another account is not shown.
+        this.episodes = new PodcastFeed<>(list -> PodcastOverlay.channelEpisodes(this.podcastChannel == null ? null : this.podcastChannel.getId(), list, this.pending),
+                () -> environment.getAccount().get());
         this.state = episodes.state(isOffline);
+        this.pull = new PullController(Collections.singletonList(new PullPart(PART,
+                ended -> episodes.pull(done -> Transformations.map(
+                        podcastRepository.getPodcastChannelWithEpisodesFresh(podcastChannel.getId(), done), PodcastChannelPageViewModel::episodesOf), ended))), environment);
     }
 
     /** The episodes of the channel; null until the server answered. */
@@ -101,21 +116,37 @@ public class PodcastChannelPageViewModel extends AndroidViewModel {
         return episodes.answeredWithoutList();
     }
 
-    /** The user's Retry: asks the server once. Main thread only. */
+    /** The screen's pull to refresh: one read of the server, asked by the user. */
+    public PullController getPull() {
+        return pull;
+    }
+
+    /** The user's Retry: the same pull, asked with a button. Main thread only. */
     public void retry() {
-        episodes.retry(done -> Transformations.map(
-                podcastRepository.getPodcastChannelWithEpisodesFresh(podcastChannel.getId(), done), PodcastChannelPageViewModel::episodesOf));
+        pull.pullByTap();
+    }
+
+    /** True while a request is on its way. */
+    public boolean isLoading() {
+        return episodes.busy();
+    }
+
+    @Override
+    protected void onCleared() {
+        pull.clear();
     }
 
     /** A queued change was confirmed: asks the server again, network only. Main thread only. */
     public void refreshAfterWrite() {
-        episodes.request(done -> Transformations.map(
-                podcastRepository.getPodcastChannelWithEpisodesFresh(podcastChannel.getId(), done), PodcastChannelPageViewModel::episodesOf), null);
+        episodes.fresh(done -> Transformations.map(
+                podcastRepository.getPodcastChannelWithEpisodesFresh(podcastChannel.getId(), done), PodcastChannelPageViewModel::episodesOf));
     }
 
     /** Feed it every value of the offline mode reconnect count; a request that failed is sent again. Main thread only. */
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects)) return;
+        pull.forgetProblem();
+        if (pull.covers(PART, reconnects)) return;
         String id = podcastChannel.getId();
         episodes.retryIfFailed(done -> Transformations.map(
                 podcastRepository.getPodcastChannels(true, id, done), PodcastChannelPageViewModel::episodesOf));

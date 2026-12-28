@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.repository.ListAnswer
 import com.gesaracino.cithara.repository.ListOutcome
 import com.gesaracino.cithara.repository.PodcastRepository
@@ -68,12 +67,8 @@ class PodcastViewModelTest {
     private val offline = MutableLiveData(false)
     private var deviceOnline = true
     private val viewModel by lazy {
-        PodcastViewModel(mock(Application::class.java), repository, offline, 0L) { done, backOnline ->
-            backOnlines += backOnline
-            done.accept(deviceOnline)
-        }
+        PodcastViewModel(mock(Application::class.java), repository, offline, 0L, pullEnvironment(hasNetwork = { deviceOnline }))
     }
-    private val backOnlines = mutableListOf<Runnable>()
 
     private fun channelsState(): SectionState {
         var seen: SectionState? = null
@@ -91,9 +86,9 @@ class PodcastViewModelTest {
 
     private fun episode(id: String, status: String) = PodcastEpisode(id = id, status = status)
 
-    private fun pull(): List<RefreshResult> {
-        val results = mutableListOf<RefreshResult>()
-        viewModel.refresh { results += it }
+    private fun pull(): List<PullResult> {
+        val results = mutableListOf<PullResult>()
+        viewModel.pull.pullAndReport { results += it }
         return results
     }
 
@@ -270,12 +265,12 @@ class PodcastViewModelTest {
         newestRequests[0].answer(emptyList())
 
         val results = pull()
-        assertEquals("nothing is reported before both answered", emptyList<RefreshResult>(), results)
+        assertEquals("nothing is reported before both answered", emptyList<PullResult>(), results)
         freshChannelRequests.single().answer(channels("c1", "c2"))
-        assertEquals(emptyList<RefreshResult>(), results)
+        assertEquals(emptyList<PullResult>(), results)
         freshNewestRequests.single().answer(emptyList())
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         var shown: List<PodcastChannel>? = null
         viewModel.podcastChannels.observeForever { shown = it }
         assertEquals(listOf("c1", "c2"), shown!!.map { it.id })
@@ -291,7 +286,7 @@ class PodcastViewModelTest {
         freshChannelRequests.single().fail()
         freshNewestRequests.single().answer(emptyList())
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.FAILED), results)
         var shown: List<PodcastChannel>? = null
         viewModel.podcastChannels.observeForever { shown = it }
         assertEquals(listOf("c1"), shown!!.map { it.id })
@@ -308,7 +303,7 @@ class PodcastViewModelTest {
         freshChannelRequests.single().notSupported()
         freshNewestRequests.single().notSupported()
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         assertEquals(SectionState.EMPTY, channelsState())
     }
 
@@ -323,7 +318,7 @@ class PodcastViewModelTest {
         freshChannelRequests.single().noList()
         freshNewestRequests.single().answer(emptyList())
 
-        assertEquals(listOf(RefreshResult.NO_LIST), results)
+        assertEquals(listOf(PullResult.NO_LIST), results)
         assertEquals(true, withoutList())
         assertEquals(SectionState.DATA_WITH_NOTICE, channelsState())
 
@@ -331,7 +326,7 @@ class PodcastViewModelTest {
         freshChannelRequests[1].fail()
         freshNewestRequests[1].noList()
 
-        assertEquals("no answer outweighs an answer without a list", listOf(RefreshResult.FAILED), again)
+        assertEquals("no answer outweighs an answer without a list", listOf(PullResult.FAILED), again)
         assertEquals("no answer is not an answer without a list", false, withoutList())
     }
 
@@ -347,34 +342,7 @@ class PodcastViewModelTest {
 
         val results = pull()
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(0, freshChannelRequests.size)
-        assertEquals(0, freshNewestRequests.size)
-    }
-
-    @Test
-    fun anOfflinePullEndsAtOnceAndAsksBothListsQuietlyWhenTheServerAnswers() {
-        deviceOnline = false
-        val results = pull()
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(0, freshChannelRequests.size)
-
-        backOnlines.single().run()
-        assertEquals(1, freshChannelRequests.size)
-        assertEquals(1, freshNewestRequests.size)
-        freshChannelRequests[0].fail()
-        freshNewestRequests[0].fail()
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() {
-        deviceOnline = false
-        pull()
-        viewModel.onCleared()
-
-        backOnlines.single().run()
-
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertEquals(0, freshChannelRequests.size)
         assertEquals(0, freshNewestRequests.size)
     }
@@ -382,15 +350,15 @@ class PodcastViewModelTest {
     @Test
     fun aPullThatArrivesWhileOneRunsJoinsIt() {
         val first = pull()
-        val second = mutableListOf<RefreshResult>()
-        viewModel.refresh { second += it }
+        val second = mutableListOf<PullResult>()
+        viewModel.pull.pullAndReport { second += it }
 
         assertEquals(1, freshChannelRequests.size)
         freshChannelRequests[0].answer(channels("c1"))
         freshNewestRequests[0].answer(emptyList())
 
-        assertEquals(listOf(RefreshResult.DONE), first)
-        assertEquals(listOf(RefreshResult.DONE), second)
+        assertEquals(listOf(PullResult.DONE), first)
+        assertEquals(listOf(PullResult.DONE), second)
     }
 
     @Test
@@ -403,7 +371,7 @@ class PodcastViewModelTest {
         freshChannelRequests.single().fail()
         freshNewestRequests.single().fail()
 
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.FAILED), results)
         assertEquals(SectionState.NOTICE_ONLY, channelsState())
         assertNull(viewModel.podcastChannels.value)
     }

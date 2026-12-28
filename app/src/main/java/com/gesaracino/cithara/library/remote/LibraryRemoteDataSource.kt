@@ -17,7 +17,9 @@ import com.gesaracino.cithara.subsonic.models.SubsonicResponse
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import com.gesaracino.cithara.subsonic.utils.JsonMembersAware
+import com.google.gson.stream.MalformedJsonException
 import java.io.IOException
+import com.gesaracino.cithara.core.network.FailureCause
 import kotlin.coroutines.cancellation.CancellationException
 import retrofit2.Call
 import retrofit2.awaitResponse
@@ -285,7 +287,7 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
     /**
      * Classification order, the first match wins:
      * 1. `CancellationException`: rethrown.
-     * 2. `IOException` from the request: [RemoteError.Network].
+     * 2. `IOException` from the request: [RemoteError.Network]; but Gson's `MalformedJsonException`: [RemoteError.Malformed].
      * 3. Any other exception from the request (for example a Gson parse error): [RemoteError.Malformed].
      * 4. `raw().networkResponse == null`: [RemoteError.NotNetworkFresh].
      * 5. Non-2xx status: [RemoteError.Http]; but under 401 and 403 a Subsonic code with a documented meaning in the
@@ -306,9 +308,13 @@ class LibraryRemoteDataSource(private val api: LibraryApi) {
             createCall().awaitResponse()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: MalformedJsonException) {
+            // An IOException by its type, but an answer of the server that cannot be read.
+            Log.d(TAG, "request failed: malformed (${e.javaClass.simpleName})")
+            return RemoteResult.Failure(RemoteError.Malformed)
         } catch (e: IOException) {
             Log.d(TAG, "request failed: network (${e.javaClass.simpleName})")
-            return RemoteResult.Failure(RemoteError.Network)
+            return RemoteResult.Failure(RemoteError.Network, FailureCause.of(e))
         } catch (e: Exception) {
             Log.d(TAG, "request failed: malformed (${e.javaClass.simpleName})")
             return RemoteResult.Failure(RemoteError.Malformed)

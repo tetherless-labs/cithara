@@ -21,6 +21,17 @@
         android:paddingTop="@dimen/section_first_margin_top"
         android:paddingBottom="@dimen/global_padding_bottom">
 
+        <!-- What the pull says when no section has anything saved. -->
+        <TextView
+            android:id="@+id/home_music_pull_notice"
+            style="@style/SectionNotice"
+            android:visibility="gone"
+            tools:text="@string/pull_unreachable_title" />
+
+        <Button
+            android:id="@+id/home_music_pull_retry"
+            style="@style/ListRetry" />
+
         <!--  Starred music that is not downloaded yet  -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/home_download_row"

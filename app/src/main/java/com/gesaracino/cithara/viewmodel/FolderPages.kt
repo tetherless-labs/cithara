@@ -2,6 +2,9 @@ package com.gesaracino.cithara.viewmodel
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import com.gesaracino.cithara.repository.ListAnswer
+import com.gesaracino.cithara.repository.ListOutcome
+import com.gesaracino.cithara.repository.NoListReason
 import com.gesaracino.cithara.ui.section.ReconnectGate
 import com.gesaracino.cithara.ui.section.SectionState
 import com.gesaracino.cithara.ui.section.SectionStateLiveData
@@ -38,9 +41,16 @@ class FolderPages<T : Any> @JvmOverloads constructor(
         private val items = MutableLiveData<Collection<*>?>(null)
         val failed = MutableLiveData<Boolean?>(null)
         val state = SectionStateLiveData(items, failed, isOffline)
-        var running = false
+        /** The number of the request sent last, of the one whose answer is shown, and how many have not ended. */
+        var sent = 0
+        var shown = 0
+        var running = 0
+        var pull: PullController? = null
 
-        fun show(answer: T, list: Collection<*>) {
+        /** An older answer never takes the place of a newer one. */
+        fun show(number: Int, answer: T, list: Collection<*>) {
+            if (number < shown) return
+            shown = number
             data.value = answer
             items.value = list
         }
@@ -57,7 +67,7 @@ class FolderPages<T : Any> @JvmOverloads constructor(
         val iterator = pages.entries.iterator()
         while (pages.size > capacity && iterator.hasNext()) {
             val page = iterator.next().value
-            if (!page.running && !page.state.hasActiveObservers()) iterator.remove()
+            if (page.running == 0 && !page.state.hasActiveObservers()) iterator.remove()
         }
     }
 
@@ -78,34 +88,74 @@ class FolderPages<T : Any> @JvmOverloads constructor(
      */
     fun load(id: String?) {
         val page = page(id)
-        if (page.running) return
-        page.running = true
-        requester.request(
-            id,
-            { answer -> page.show(answer, itemsOf.apply(answer)) },
-            { failed ->
-                page.running = false
-                page.failed.value = failed
-                trim()
-            },
-        )
+        if (page.running > 0) return
+        send(page, id, requester) { number -> Consumer { failed -> ended(page, number, failed) } }
+    }
+
+    /** True while a request of this page is on its way. */
+    fun isLoading(id: String?): Boolean = page(id).running > 0
+
+    /**
+     * The pull to refresh of this page: one read that [from] sends, whatever else runs. It reports to the
+     * [ListOutcome] it gets.
+     */
+    fun puller(id: String?, environment: PullEnvironment, from: Requester<T>): PullController {
+        val page = page(id)
+        return page.pull ?: PullController(
+            listOf(PullPart(PULL_PART, { onEnded -> pull(id, from, onEnded) })),
+            environment,
+        ).also { page.pull = it }
+    }
+
+    private fun pull(id: String?, from: Requester<T>, onEnded: Consumer<PullEnd>) {
+        val page = page(id)
+        var why: NoListReason? = null
+        send(page, id, from) { number ->
+            ListOutcome({ why = it }) { answer ->
+                ended(page, number, answer != ListAnswer.LIST)
+                onEnded.accept(pullEndOf(answer, why))
+            }
+        }
+    }
+
+    private fun send(page: Page<T>, id: String?, from: Requester<T>, outcome: (Int) -> Consumer<Boolean>) {
+        val number = ++page.sent
+        page.running++
+        from.request(id, { answer -> page.show(number, answer, itemsOf.apply(answer)) }, outcome(number))
+    }
+
+    /** Only the request sent last says whether the page's load failed. */
+    private fun ended(page: Page<T>, number: Int, failed: Boolean) {
+        page.running--
+        if (number == page.sent) page.failed.value = failed
+        trim()
     }
 
     /**
      * Feed it every value of `OfflineMode.reconnectsLiveData()`. When the app comes back online, a page
-     * on the screen whose last request failed is asked again, once; a page that loaded is left alone.
+     * on the screen whose last request failed is asked again, once; a page that loaded is left alone, and
+     * so is one that its pull is asking.
      */
     fun onReconnects(reconnects: Long) {
         if (!gate.backOnline(reconnects)) return
         for ((id, page) in pages.entries.toList()) {
-            if (page.failed.value == true && !page.running && page.state.hasActiveObservers()) {
+            page.pull?.forgetProblem()
+            if (page.failed.value == true && page.running == 0 && page.state.hasActiveObservers() &&
+                page.pull?.covers(PULL_PART, reconnects) != true
+            ) {
                 page.failed.value = null
                 load(id.ifEmpty { null })
             }
         }
     }
 
+    /** The view model is cleared. */
+    fun clear() {
+        pages.values.forEach { it.pull?.clear() }
+    }
+
     companion object {
         const val DEFAULT_CAPACITY = 32
+        private const val PULL_PART = "folder"
     }
 }

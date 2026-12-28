@@ -61,10 +61,16 @@ object NetworkGraph {
     @JvmStatic
     fun isOfflineModeBuilt(): Boolean = offlineModeLazy.isInitialized()
 
-    /** The step before every user-forced refresh: probes first when the server is marked unreachable. */
+    /** The step before every user-forced refresh: it asks only whether the device has a network. */
     @JvmStatic
     val manualRefresh: ManualRefresh by lazy {
-        ManualRefresh(offlineMode, serverReachability, AppCoroutines.applicationScope, DefaultDispatcherProvider)
+        ManualRefresh(offlineMode)
+    }
+
+    /** The check before a play request while the server is marked unreachable. */
+    @JvmStatic
+    val playServerCheck: PlayServerCheck by lazy {
+        PlayServerCheck(offlineMode, serverReachability, AppCoroutines.applicationScope, DefaultDispatcherProvider)
     }
 
     /**

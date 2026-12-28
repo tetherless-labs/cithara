@@ -1409,6 +1409,11 @@
     <string name="offline_sheet_network_none">Non connecté</string>
     <string name="offline_sheet_last_reached_label">Dernière réponse</string>
     <string name="offline_sheet_try_again">Réessayer</string>
+    <string name="pull_unreachable_title">Impossible de joindre le serveur</string>
+    <string name="pull_slow_title">Le serveur met plus de temps que d’habitude</string>
+    <string name="pull_partial_title">Tout n’a pas été actualisé</string>
+    <string name="pull_scanning_title">La bibliothèque est en cours de modification</string>
+    <string name="pull_scanning_body">La bibliothèque est en cours d’analyse ou de modification sur le serveur, l’actualisation n’est donc pas complète. Réessayez plus tard.</string>
     <string name="offline_sheet_checking">Vérification…</string>
     <string name="offline_sheet_still_offline">Toujours pas de réponse. Réessayez plus tard.</string>
     <string name="offline_sheet_still_sign_in">Le serveur n’accepte toujours pas le nom d’utilisateur et le mot de passe enregistrés.</string>

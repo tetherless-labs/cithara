@@ -30,7 +30,7 @@ class LibraryViewModelPlaylistDeleteTest {
             LibraryViewModel(mock(Application::class.java), mock(DirectoryRepository::class.java),
                 MutableLiveData(false), 0, Function<Long, LiveData<AlbumSample>> { MutableLiveData() },
                 Function<Long, LiveData<ArtistSample>> { MutableLiveData() },
-                MutableLiveData(CatalogueState<Genre>("s", emptyList(), false, true, false, null, 1L)), {}, source, { refreshes++ })
+                MutableLiveData(CatalogueState<Genre>("s", emptyList(), false, true, false, null, 1L)), {}, source, { refreshes++ }, java.util.function.BooleanSupplier { true }, pullEnvironment())
         }
         var ids = emptyList<String>()
         model.getPlaylistSample(mock(androidx.lifecycle.LifecycleOwner::class.java)).observeForever { ids = it.map(Playlist::id) }

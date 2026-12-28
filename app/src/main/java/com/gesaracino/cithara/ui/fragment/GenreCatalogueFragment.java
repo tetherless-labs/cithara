@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.ui.section.SectionState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -34,7 +38,6 @@ import com.gesaracino.cithara.helper.recyclerview.GridItemDecoration;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.GenreCatalogueAdapter;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
 import com.gesaracino.cithara.ui.section.ScreenViews;
@@ -50,6 +53,7 @@ public class GenreCatalogueFragment extends Fragment implements ClickCallback {
     private GenreCatalogueViewModel genreCatalogueViewModel;
 
     private GenreCatalogueAdapter genreCatalogueAdapter;
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
 
     private int spanCount = 2;
     private int tileSpacing = 20;
@@ -132,9 +136,14 @@ public class GenreCatalogueFragment extends Fragment implements ClickCallback {
         });
 
         // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show.
-        genreCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                ScreenViews.apply(state, bind.genreCatalogueRecyclerView, bind.genreCatalogueEmptyLayout,
-                        bind.genreCatalogueMessageTextView, bind.genreCatalogueNoticeTextView, R.string.section_empty));
+        genreCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state -> {
+            ScreenViews.apply(state, bind.genreCatalogueRecyclerView, bind.genreCatalogueEmptyLayout,
+                    bind.genreCatalogueMessageTextView, bind.genreCatalogueNoticeTextView, R.string.section_empty);
+            showNothingSaved();
+        });
+        genreCatalogueViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
+        ListRetry.onTap(bind.genreCatalogueEmptyRetry, R.string.genre_catalogue_title, genreCatalogueViewModel.getPull()::pullByTap);
+        NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), genreCatalogueViewModel::onReconnects);
 
         initSwipeRefresh();
 
@@ -147,26 +156,23 @@ public class GenreCatalogueFragment extends Fragment implements ClickCallback {
         showSortLabel();
     }
 
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = genreCatalogueViewModel.getState().getValue();
+        PullState pull = genreCatalogueViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.genreCatalogueEmptyLayout, bind.genreCatalogueMessageTextView,
+                bind.genreCatalogueEmptyRetry, R.string.section_empty));
+    }
+
     /**
      * Pull to refresh. The layout's direct child is not the list (the empty state shares it), so
-     * the gesture starts only when the grid is at its top. The refresh always asks the server; the
-     * spinner follows the view model, which outlives this fragment, so what it calls back must not
-     * touch a view that may be gone.
+     * the gesture starts only when the grid is at its top.
      */
     private void initSwipeRefresh() {
         RecyclerView grid = bind.genreCatalogueRecyclerView;
         bind.genreCatalogueSwipeRefresh.setOnChildScrollUpCallback((parent, child) -> grid.canScrollVertically(-1));
-        bind.genreCatalogueSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            genreCatalogueViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.genreCatalogueSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
-
-        genreCatalogueViewModel.getRefreshing().observe(getViewLifecycleOwner(), refreshing ->
-                bind.genreCatalogueSwipeRefresh.setRefreshing(Boolean.TRUE.equals(refreshing)));
+        PullBinding.bind(this, bind.genreCatalogueSwipeRefresh, genreCatalogueViewModel.getPull(), false, pageSpeaks);
     }
 
     /** "Sort" until the user picks an order: the server's order is not one of the choices. */

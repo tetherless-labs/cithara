@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-19 |
+| **Decided** | 2026-12-19 (a pull asks the server), 2026-12-27 (message bar in place of a dialog; no message for a slow server; partial failure) |
 | **Related** | [ADR-001](ADR-001-offline-first.md), [ADR-006](ADR-006-no-circuit-breaker.md) |
 | **Compliance** | **Not met everywhere today:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-005). A screen that does not meet it has a defect, not an exception |
 
@@ -21,25 +21,26 @@ An explicit pull to refresh always tries to get new content from the server, and
 | --- | --- | --- |
 | **005-1** | One pull starts one refresh. It sends the content request, or each of the requests the screen needs, to the server whenever the device has a network. Without one it sends nothing and says so at once | The user asked for it. A known limitation of the code never weakens this rule |
 | **005-2** | The spinner of a pull stops after at most 3 seconds. Saved content stays visible and usable, and the user learns the result. A slow server is never called offline | Nobody should watch a network timeout |
-| **005-3** | An automatic refresh reports quietly and never opens a dialog because a server cannot be reached | The user did not ask for it |
+| **005-3** | An automatic refresh reports quietly and never interrupts the user because a server cannot be reached | The user did not ask for it |
 
 ### 005-1 in detail
 
 - **Screens:** every screen with server content that can be refreshed, including folders, the podcast catalogue and podcast channel pages. Not the sign-in screen: its refresh checks the server, not content.
 - **Freshness:** a pull ignores the app's freshness times and waiting times, and the HTTP cache where necessary. Asking the server "has this changed?" and getting a 304 is fine. Accepting a cached answer without asking is not.
 - **A check is not a refresh.** Asking whether the server is there never replaces the content request. When the check answers, the content request follows by itself.
-- **No duplicates:** a screen that needs several endpoints may ask each of them, once. One pull causes no duplicate content request and at most one dialog.
+- **No duplicates:** a screen that needs several endpoints may ask each of them, once. One pull causes no duplicate content request and at most one message at a time.
 
 ### 005-2 in detail
 
 | Case | Spinner | Content | Message |
 | --- | --- | --- | --- |
 | Success within 3 s | Stops | Updated | None |
-| The connection definitely failed | Stops at once | Saved content stays | Dialog: the server cannot be reached |
-| No answer yet after 3 s | Stops | Saved content stays. The request goes on where that is useful, and a valid late answer is applied | Dialog: the server is taking longer than expected |
-| Nothing saved | Stops as above | Empty state that says what happened | With a retry action |
+| The connection definitely failed | Stops at once | Saved content stays | Message bar: the server cannot be reached |
+| No answer yet after 3 s | Stops | Saved content stays. The request goes on where that is useful, and a valid late answer is applied | None. If the request fails later: message bar, the server is not answering |
+| Some of the requests failed, others succeeded | Stops when all have ended, at the latest after 3 s | What arrived is updated, saved content stays for the rest | Message bar: not everything was updated. Its retry asks only for what failed |
+| Nothing saved | Stops as above | Empty state that says what happened, or that the server is taking longer while the request goes on | With a retry action once it has ended |
 
-- Dialogs can be dismissed and offer a retry where it helps.
+- A message interrupts nothing and offers a retry where it helps.
 - **A late answer** is applied only if it is still valid: for the same server and account ([ADR-004](ADR-004-server-and-account-isolation.md)), not older than what is already saved, and never over a waiting local change ([ADR-003](ADR-003-outcomes-and-answers.md)).
 - **The 3 seconds concern only how the screen responds.** They never set, shorten or replace a network timeout.
 
@@ -55,6 +56,7 @@ An explicit pull to refresh always tries to get new content from the server, and
 | Alternative | Reason |
 | --- | --- |
 | Let cached content satisfy a pull | The user could not tell whether the server was asked (2026-12-19) |
+| A dialog for each failure and for a slow server | It interrupts the user, and with a server that is often slow it comes at almost every pull (2026-12-27) |
 
 ## Where it applies
 

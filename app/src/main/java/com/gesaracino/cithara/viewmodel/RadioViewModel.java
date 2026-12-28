@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.viewmodel;
 
+import com.gesaracino.cithara.repository.NoListReason;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.ListAnswer;
+import java.util.Collections;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
@@ -10,7 +14,6 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.gesaracino.cithara.core.network.NetworkGraph;
-import com.gesaracino.cithara.library.sync.RefreshResult;
 import com.gesaracino.cithara.repository.RadioRepository;
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation;
 import com.gesaracino.cithara.ui.section.ReconnectGate;
@@ -21,9 +24,7 @@ import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.ui.section.SectionStateLiveData;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -40,9 +41,8 @@ import java.util.function.Consumer;
  */
 public class RadioViewModel extends AndroidViewModel {
     private final RadioRepository radioRepository;
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
-    private final List<Consumer<RefreshResult>> waitingForResult = new ArrayList<>();
+    private static final String STATIONS = "stations";
+    private final PullController pull;
 
     // The stations shown: saved, on the device and answered. Null until something was delivered.
     private final MutableLiveData<List<InternetRadioStation>> internetRadioStations = new MutableLiveData<>(null);
@@ -74,16 +74,15 @@ public class RadioViewModel extends AndroidViewModel {
 
     @VisibleForTesting
     RadioViewModel(@NonNull Application application, @NonNull RadioRepository radioRepository, @NonNull LiveData<Boolean> isOffline, long reconnectsAtStart) {
-        this(application, radioRepository, isOffline, reconnectsAtStart,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+        this(application, radioRepository, isOffline, reconnectsAtStart, PullEnvironment.production());
     }
 
-    /** @param prepare the step before a reporting pull ({@code ManualRefresh.prepareThen}) */
     @VisibleForTesting
     RadioViewModel(@NonNull Application application, @NonNull RadioRepository radioRepository, @NonNull LiveData<Boolean> isOffline, long reconnectsAtStart,
-                   @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                   @NonNull PullEnvironment environment) {
         super(application);
-        this.prepare = prepare;
+        this.pull = new PullController(Collections.singletonList(new PullPart(STATIONS,
+                ended -> request(end -> ended.accept(end), true))), environment);
 
         this.radioRepository = radioRepository;
         this.reconnectGate = new ReconnectGate(reconnectsAtStart);
@@ -120,38 +119,14 @@ public class RadioViewModel extends AndroidViewModel {
         request(null, true);
     }
 
-    /**
-     * The pull that reports: probes first when the server is marked unreachable
-     * ({@code ManualRefresh}; nothing is sent without a device network, the result is OFFLINE),
-     * then asks the server again and tells {@code onResult}, exactly once, on the main thread:
-     * DONE, FAILED, or OFFLINE. The stations shown stay whatever the result. A pull that arrives
-     * while one runs joins it and gets the same result. Main thread only. Offline, the result is
-     * OFFLINE (after the probe, at most 1.5 s, when the server is marked unreachable); if the probe that {@code ManualRefresh} keeps running then finds the server,
-     * the request is sent once more, quietly (no result is told; nothing happens once the model is cleared).
-     */
-    public void refreshInternetRadioStations(@NonNull Consumer<RefreshResult> onResult) {
-        waitingForResult.add(onResult);
-        if (waitingForResult.size() > 1) return;
-        prepare.accept(online -> {
-            if (!online) {
-                finishRefresh(RefreshResult.OFFLINE);
-            } else {
-                request(failed -> finishRefresh(failed ? RefreshResult.FAILED : RefreshResult.DONE), true);
-            }
-        }, () -> {
-            if (!cleared) request(failed -> { });
-        });
+    /** The tab's pull to refresh: the station list, asked even if the server is known not to have it. */
+    public PullController getPull() {
+        return pull;
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
-    }
-
-    private void finishRefresh(RefreshResult result) {
-        List<Consumer<RefreshResult>> toTell = new ArrayList<>(waitingForResult);
-        waitingForResult.clear();
-        for (Consumer<RefreshResult> consumer : toTell) consumer.accept(result);
+        pull.clear();
     }
 
     /**
@@ -179,6 +154,7 @@ public class RadioViewModel extends AndroidViewModel {
         serverChangeQueue.select(serverId);
         boolean changed = serverChangeGate.changed(serverId, counts);
         if (!changed && !selectionChanged) return;
+        pull.checkScope();
         requestNumber++;
         shownRequest = requestNumber;
         savedReadNumber++;
@@ -192,7 +168,8 @@ public class RadioViewModel extends AndroidViewModel {
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects)) return;
 
-        if (Boolean.TRUE.equals(loadFailed.getValue())) {
+        pull.forgetProblem();
+        if (Boolean.TRUE.equals(loadFailed.getValue()) && !pull.covers(STATIONS, reconnects)) {
             loadFailed.setValue(null);
             request();
         }
@@ -209,16 +186,14 @@ public class RadioViewModel extends AndroidViewModel {
     }
 
     private void request() {
-        request(null);
+        request(null, false);
     }
 
-    /** {@code onEnded}, when not null, gets whether this request failed, once, when it ends. */
-    private void request(@Nullable Consumer<Boolean> onEnded) {
-        request(onEnded, false);
-    }
-
-    /** {@code manual}: the person asked (pull, long press), so the server is asked even if the list is known not to be supported. */
-    private void request(@Nullable Consumer<Boolean> onEnded, boolean manual) {
+    /**
+     * {@code onEnded}, when not null, gets how this request ended, once. {@code manual}: the person asked (pull, long
+     * press), so the server is asked even if the list is known not to be supported.
+     */
+    private void request(@Nullable Consumer<PullEnd> onEnded, boolean manual) {
         int number = ++requestNumber;
         requestsRunning++;
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token serverChangeQueueToken = serverChangeQueue.started();
@@ -229,13 +204,13 @@ public class RadioViewModel extends AndroidViewModel {
                     shownRequest = number;
                     internetRadioStations.setValue(answered);
                 };
-        Consumer<Boolean> onOutcome =
-                failed -> {
-                    requestsRunning--;
-                    if (number == requestNumber) loadFailed.setValue(failed);
-                    if (onEnded != null) onEnded.accept(failed);
-                    if (serverChangeQueue.finished(serverChangeQueueToken)) request();
-                };
+        NoListReason[] why = {null};
+        Consumer<Boolean> onOutcome = new ListOutcome(reason -> why[0] = reason, answer -> {
+            requestsRunning--;
+            if (number == requestNumber) loadFailed.setValue(answer != ListAnswer.LIST);
+            if (onEnded != null) onEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));
+            if (serverChangeQueue.finished(serverChangeQueueToken)) request();
+        });
         if (manual) radioRepository.refreshInternetRadioStations(onAnswered, onOutcome);
         else radioRepository.getInternetRadioStations(onAnswered, onOutcome);
     }

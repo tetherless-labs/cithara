@@ -47,7 +47,7 @@ class ArtistPageBiographyStateTest {
 
     private val viewModel = ArtistPageViewModel(
         ApplicationProvider.getApplicationContext<Application>(), mock(AlbumRepository::class.java), artists,
-        mock(FavoriteRepository::class.java), { mock(ArtistLibraryRepository::class.java) }, { noSavedArtistExtras() }, offline, 0L, PullPrepare.online,
+        mock(FavoriteRepository::class.java), { mock(ArtistLibraryRepository::class.java) }, { noSavedArtistExtras() }, offline, 0L, pullEnvironment(),
     ).also { it.setArtist(ArtistID3(id = "r1", name = "Artist r1")) }
 
     private val seen = mutableListOf<SectionState>().also { list ->
@@ -85,7 +85,7 @@ class ArtistPageBiographyStateTest {
     fun aBiographyWithTextThatCouldNotBeRefreshedOnlineKeepsItWithCouldntUpdate() {
         answerWith("A band from Oslo.")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         outcome?.accept(true) // the pull's call failed: nothing is posted
 
         assertEquals(SectionState.DATA_WITH_NOTICE, seen.last())

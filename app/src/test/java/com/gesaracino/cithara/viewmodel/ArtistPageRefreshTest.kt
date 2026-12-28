@@ -84,12 +84,9 @@ class ArtistPageRefreshTest {
     /** The reconnect count the view model was created with. */
     private val reconnectsAtStart = 0L
 
-    // Online unless a test says otherwise: the pull goes on at once.
-    private val prepare = PullPrepare.Controlled()
-
     private val viewModel = ArtistPageViewModel(
         mock(Application::class.java), mock(AlbumRepository::class.java), artists,
-        mock(FavoriteRepository::class.java), { library }, { noSavedArtistExtras() }, offline, reconnectsAtStart, prepare,
+        mock(FavoriteRepository::class.java), { library }, { noSavedArtistExtras() }, offline, reconnectsAtStart, pullEnvironment(),
     )
 
     /** The server answers a request, the way the repository does: the data first, then the outcome (not failed). */
@@ -116,76 +113,13 @@ class ArtistPageRefreshTest {
 
     private val network = SyncOutcome.Failed(RemoteError.Network)
 
-    // ---- the pull when the server is away (ManualRefresh answers at once)
-
-    @Test
-    fun anUnreachablePullEndsAtOnceWithTheOfflineMessageOnceAndAsksNothing() {
-        showArtist("r1")
-        prepare.answer = false
-        var messages = 0
-        val requestsBefore = topSongsRequests.size + infoRequests.size
-
-        viewModel.refresh { messages++ }
-
-        assertEquals(false, viewModel.refreshing.value)
-        assertEquals(1, messages)
-        assertEquals(emptyList<String>(), refreshes.map { it.artistId })
-        assertEquals(requestsBefore, topSongsRequests.size + infoRequests.size)
-    }
-
-    @Test
-    fun whenTheServerAnswersLaterTheArtistIsAskedAgainQuietly() {
-        showArtist("r1")
-        prepare.answer = false
-        var messages = 0
-        viewModel.refresh { messages++ }
-        val spinner = mutableListOf<Boolean?>()
-        viewModel.refreshing.observeForever { spinner += it }
-
-        prepare.backOnline.single().run()
-        assertEquals(listOf("r1"), refreshes.map { it.artistId })
-        refreshes[0].end(network)
-
-        assertEquals(listOf<Boolean?>(false), spinner)
-        assertEquals(1, messages)
-    }
-
-    @Test
-    fun theQuietRefreshDoesNothingAfterTheModelIsClearedOrThePageMoved() {
-        showArtist("r1")
-        prepare.answer = false
-        viewModel.refresh(null)
-        showArtist("r2")
-        prepare.backOnline[0].run()
-        assertEquals(emptyList<String>(), refreshes.map { it.artistId })
-
-        viewModel.refresh(null)
-        viewModel.onCleared()
-        prepare.backOnline[1].run()
-        assertEquals(emptyList<String>(), refreshes.map { it.artistId })
-    }
-
-    @Test
-    fun anOnlinePullAnswerAfterThePageMovedTouchesNothing() {
-        showArtist("r1")
-        prepare.answer = null
-        var messages = 0
-        viewModel.refresh { messages++ }
-        showArtist("r2")
-
-        prepare.ready.single().accept(true)
-
-        assertEquals(emptyList<String>(), refreshes.map { it.artistId })
-        assertEquals(0, messages)
-    }
-
     // ---- the refresh and the spinner
 
     @Test
     fun aRefreshAsksTheServerForTheShownArtistWithTheForcedBridge() {
         showArtist("r1")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(listOf("r1"), refreshes.map { it.artistId })
     }
@@ -194,11 +128,11 @@ class ArtistPageRefreshTest {
     fun theSpinnerIsOnFromTheStartOfARefreshUntilItsOutcome() {
         showArtist("r1")
         val seen = mutableListOf<Boolean?>()
-        viewModel.refreshing.observeForever { seen += it }
+        viewModel.pull.spinnerChanges().observeForever { seen += it }
         assertEquals(listOf<Boolean?>(false), seen)
 
-        viewModel.refresh(null)
-        assertEquals(true, viewModel.refreshing.value)
+        viewModel.pull.refresh(null)
+        assertEquals(true, viewModel.pull.spinning)
 
         refreshes[0].end(SyncOutcome.Success)
         assertEquals(listOf<Boolean?>(false, true, false), seen)
@@ -209,11 +143,11 @@ class ArtistPageRefreshTest {
         showArtist("r1")
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         refreshes[0].end(SyncOutcome.Success)
 
         assertEquals(0, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
@@ -222,7 +156,7 @@ class ArtistPageRefreshTest {
         var failures = 0
         var spinnerInOnFailed: Boolean? = null
 
-        viewModel.refresh { failures++; spinnerInOnFailed = viewModel.refreshing.value }
+        viewModel.pull.refresh { failures++; spinnerInOnFailed = viewModel.pull.spinning }
         refreshes[0].end(network)
 
         assertEquals(1, failures)
@@ -234,7 +168,7 @@ class ArtistPageRefreshTest {
         showArtist("r1")
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         refreshes[0].end(SyncOutcome.Failed(RemoteError.Subsonic(40)))
 
         assertEquals(1, failures)
@@ -245,12 +179,12 @@ class ArtistPageRefreshTest {
         showArtist("r1")
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         refreshes[0].end(SyncOutcome.Failed(RemoteError.Subsonic(70)))
 
         // The repository flagged the artist as removed and the page closes itself on AlbumsState.REMOVED.
         assertEquals(0, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
@@ -259,10 +193,10 @@ class ArtistPageRefreshTest {
         var failures = 0
 
         for (reason in listOf("network-only", "no-session", "no-server", "cancelled")) {
-            viewModel.refresh { failures++ }
-            assertEquals(true, viewModel.refreshing.value)
+            viewModel.pull.refresh { failures++ }
+            assertEquals(true, viewModel.pull.spinning)
             refreshes.last().end(SyncOutcome.Skipped(reason))
-            assertEquals("the spinner stays on after Skipped($reason)", false, viewModel.refreshing.value)
+            assertEquals("the spinner stays on after Skipped($reason)", false, viewModel.pull.spinning)
         }
 
         assertEquals(0, failures)
@@ -274,12 +208,13 @@ class ArtistPageRefreshTest {
         viewModel.artistTopSongList
         var failures = 0
 
-        viewModel.refresh { failures++ }
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
 
         assertEquals(1, refreshes.size)
         assertEquals("the extras are not asked a second time: the page's request and one reload", 2, topSongsRequests.size)
         refreshes[0].end(network)
+        failTopSongs(1)
         // Only the refresh that ran reports.
         assertEquals(1, failures)
     }
@@ -287,21 +222,21 @@ class ArtistPageRefreshTest {
     @Test
     fun aRefreshCanStartAgainOnceTheLastOneEnded() {
         showArtist("r1")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         refreshes[0].end(network)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(2, refreshes.size)
-        assertEquals(true, viewModel.refreshing.value)
+        assertEquals(true, viewModel.pull.spinning)
     }
 
     @Test
     fun aRefreshBeforeAnArtistIsShownDoesNothing() {
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(emptyList<PendingRefresh>(), refreshes)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
@@ -314,9 +249,9 @@ class ArtistPageRefreshTest {
         }
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
 
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
         assertEquals(1, failures)
     }
 
@@ -326,42 +261,43 @@ class ArtistPageRefreshTest {
     fun aRefreshThatEndsAfterTheNextArtistWasShownDoesNothing() {
         showArtist("r1")
         var failures = 0
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
 
         showArtist("r2")
-        assertEquals("the new page starts without a spinner", false, viewModel.refreshing.value)
+        assertEquals("the new page starts without a spinner", false, viewModel.pull.spinning)
         refreshes[0].end(network)
 
         assertEquals("no message for the page that is gone", 0, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
     fun aRefreshOfThePreviousArtistDoesNotEndTheSpinnerOfTheNewOne() {
         showArtist("r1")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         showArtist("r2")
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         assertEquals(listOf("r1", "r2"), refreshes.map { it.artistId })
 
         refreshes[0].end(SyncOutcome.Success)
-        assertEquals("the second artist's refresh is still running", true, viewModel.refreshing.value)
+        assertEquals("the second artist's refresh is still running", true, viewModel.pull.spinning)
 
         refreshes[1].end(SyncOutcome.Success)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     @Test
-    fun theSameArtistInANewViewIsANewPageToo() {
+    fun aNewViewOfTheSameArtistKeepsThePull() {
         showArtist("r1")
         var failures = 0
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
 
         showArtist("r1") // the fragment's view was created again
+        assertEquals(true, viewModel.pull.spinning)
         refreshes[0].end(network)
 
-        assertEquals(0, failures)
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals(1, failures)
+        assertEquals(false, viewModel.pull.spinning)
     }
 
     // ---- the extras
@@ -372,7 +308,7 @@ class ArtistPageRefreshTest {
         viewModel.getArtistInfo("r1")
         viewModel.artistTopSongList
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(listOf("r1", "r1"), infoRequests.map { it.first })
         assertEquals(listOf("r1", "r1"), topSongsRequests.map { it.first }) // the page's request, then the reload
@@ -389,7 +325,7 @@ class ArtistPageRefreshTest {
         val seen = mutableListOf<String?>()
         shown.observeForever { seen += it?.biography }
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         infoRequests[1].second.value = info("new")
 
         assertEquals(listOf<String?>("old", "new"), seen)
@@ -401,7 +337,7 @@ class ArtistPageRefreshTest {
         val shown = viewModel.getArtistInfo("r1")
         infoRequests[0].second.value = info("old")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         // The request failed: the repository posts nothing, and its LiveData keeps the null it starts with.
 
         assertEquals("old", shown.value!!.biography)
@@ -413,7 +349,7 @@ class ArtistPageRefreshTest {
         val shown = viewModel.getArtistInfo("r1")
         assertNull(shown.value)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         infoRequests[1].second.value = info("now there is one")
 
         assertEquals("now there is one", shown.value!!.biography)
@@ -427,7 +363,7 @@ class ArtistPageRefreshTest {
         val seen = mutableListOf<List<String?>>()
         shown.observeForever { seen += it.map { s -> s.id } }
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         topSongsRequests[1].second.value = listOf(song("s2"), song("s3"))
 
         assertEquals(listOf(listOf<String?>("s1"), listOf<String?>("s2", "s3")), seen)
@@ -439,7 +375,7 @@ class ArtistPageRefreshTest {
         val shown = viewModel.artistTopSongList
         topSongsRequests[0].second.value = listOf(song("s1"))
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         // The request failed: the reporting overload posts nothing, so its LiveData has no value.
 
         assertEquals(listOf("s1"), shown.value!!.map { it.id })
@@ -452,7 +388,7 @@ class ArtistPageRefreshTest {
         topSongsRequests[0].second.value = emptyList() // the server answered: no top songs
         assertEquals(emptyList<Child>(), shown.value)
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         topSongsRequests[1].second.value = listOf(song("s1"))
 
         assertEquals(listOf("s1"), shown.value!!.map { it.id })
@@ -464,25 +400,29 @@ class ArtistPageRefreshTest {
         val shown = viewModel.artistTopSongList
         topSongsRequests[0].second.value = listOf(song("s1"))
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         topSongsRequests[1].second.value = emptyList() // the server answered: no top songs
 
         assertEquals(emptyList<Child>(), shown.value)
     }
 
     @Test
-    fun theExtrasDoNotHoldTheSpinnerAndTheirFailureIsSilent() {
+    fun theExtrasArePartsOfThePullAndTheirFailureIsSaid() {
         showArtist("r1")
         viewModel.getArtistInfo("r1")
         viewModel.artistTopSongList
         var failures = 0
 
-        viewModel.refresh { failures++ }
+        viewModel.pull.refresh { failures++ }
         refreshes[0].end(SyncOutcome.Success)
 
-        // Neither extra answered: the spinner follows the artist refresh only, and nothing is announced.
-        assertEquals(false, viewModel.refreshing.value)
+        assertEquals("neither extra has answered", true, viewModel.pull.spinning)
         assertEquals(0, failures)
+        failTopSongs(1)
+        failInfo(1)
+
+        assertEquals(false, viewModel.pull.spinning)
+        assertEquals(1, failures)
     }
 
     @Test
@@ -490,7 +430,7 @@ class ArtistPageRefreshTest {
         showArtist("r1")
         viewModel.getArtistInfo("r1")
         viewModel.artistTopSongList
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         showArtist("r2")
         val nextInfo = viewModel.getArtistInfo("r2")
@@ -507,7 +447,7 @@ class ArtistPageRefreshTest {
     fun aRefreshDoesNotAskTheExtrasThePageNeverAskedFor() {
         showArtist("r1")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
 
         assertEquals(emptyList<Any>(), infoRequests)
         verify(artists, never()).getTopSongs(anyOrNull(), any(), eq(20), anyOrNull())
@@ -780,7 +720,7 @@ class ArtistPageRefreshTest {
         states()
         failTopSongs(0)
         val spinner = mutableListOf<Boolean?>()
-        viewModel.refreshing.observeForever { spinner += it }
+        viewModel.pull.spinnerChanges().observeForever { spinner += it }
 
         viewModel.onReconnects(1)
 
@@ -837,7 +777,7 @@ class ArtistPageRefreshTest {
         answerTopSongs(0, listOf(song("s1")))
         answerInfo(0, withSimilar())
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         failTopSongs(1)
         failInfo(1)
 
@@ -854,7 +794,7 @@ class ArtistPageRefreshTest {
         answerInfo(0, withSimilar())
         offline.value = true
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         failTopSongs(1)
         failInfo(1)
 
@@ -870,7 +810,7 @@ class ArtistPageRefreshTest {
         failInfo(0)
         assertEquals(SectionState.NOTICE_ONLY, seen.top.last())
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         answerTopSongs(1, listOf(song("s1")))
         answerInfo(1, withSimilar())
 
@@ -885,7 +825,7 @@ class ArtistPageRefreshTest {
         answerTopSongs(0, listOf(song("s1")))
         answerInfo(0, withSimilar())
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         answerTopSongs(1, emptyList())
         answerInfo(1, ArtistInfo2())
 
@@ -894,19 +834,20 @@ class ArtistPageRefreshTest {
     }
 
     @Test
-    fun theSpinnerAndTheMessageStayThoseOfTheArtistRefresh() {
+    fun aPullWhoseExtrasFailedAndWhoseArtistCameIsAPartialFailure() {
         showArtist("r1")
         states()
         var messages = 0
 
-        viewModel.refresh { messages++ }
+        viewModel.pull.refresh { messages++ }
         failTopSongs(1)
         failInfo(1)
-        assertEquals("the extras do not hold the spinner", true, viewModel.refreshing.value)
+        assertEquals("the artist has not come yet", true, viewModel.pull.spinning)
         refreshes[0].end(SyncOutcome.Success)
 
-        assertEquals(false, viewModel.refreshing.value)
-        assertEquals("a failed extra says nothing in the message bar", 0, messages)
+        assertEquals(false, viewModel.pull.spinning)
+        assertEquals("a failed extra is said once", 1, messages)
+        assertEquals(PullMessage.PARTLY, viewModel.pull.state.value?.message)
     }
 
     // ---- the next artist

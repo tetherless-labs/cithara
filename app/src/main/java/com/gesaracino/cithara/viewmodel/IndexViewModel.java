@@ -17,6 +17,7 @@ import com.gesaracino.cithara.subsonic.models.MusicFolder;
 import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.util.IndexUtil;
 
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +27,8 @@ import java.util.List;
  */
 public class IndexViewModel extends AndroidViewModel {
     private final FolderPages<Indexes> pages;
+    private final DirectoryRepository repository;
+    private PullEnvironment environment;
 
     private MusicFolder musicFolder;
 
@@ -40,16 +43,35 @@ public class IndexViewModel extends AndroidViewModel {
         super(application);
         pages = new FolderPages<>(isOffline, reconnectsAtStart,
                 IndexViewModel::itemsOf,
-                (id, onAnswer, onOutcome) -> {
-                    MutableLiveData<Indexes> live = repository.getIndexes(id, null, onOutcome);
-                    live.observeForever(new Observer<Indexes>() {
-                        @Override
-                        public void onChanged(Indexes indexes) {
-                            live.removeObserver(this);
-                            onAnswer.accept(indexes);
-                        }
-                    });
-                });
+                (id, onAnswer, onOutcome) -> observeOnce(repository.getIndexes(id, null, onOutcome), onAnswer));
+        this.repository = repository;
+    }
+
+    private static <T> void observeOnce(LiveData<T> live, Consumer<T> onAnswer) {
+        live.observeForever(new Observer<T>() {
+            @Override
+            public void onChanged(T answer) {
+                live.removeObserver(this);
+                onAnswer.accept(answer);
+            }
+        });
+    }
+
+    /** The pull to refresh of this folder's page: one read of the server. */
+    public PullController getPull(@Nullable String musicFolderId) {
+        if (environment == null) environment = PullEnvironment.production();
+        return pages.puller(musicFolderId, environment,
+                (folderId, onAnswer, onOutcome) -> observeOnce(repository.getIndexesFromServer(folderId, onOutcome), onAnswer));
+    }
+
+    /** True while a request for this folder is on its way. */
+    public boolean isLoading(@Nullable String musicFolderId) {
+        return pages.isLoading(musicFolderId);
+    }
+
+    @Override
+    protected void onCleared() {
+        pages.clear();
     }
 
     /** What the folder holds: its artists and its own songs. Empty means "No content". */

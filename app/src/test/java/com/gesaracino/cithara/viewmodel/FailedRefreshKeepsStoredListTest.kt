@@ -19,7 +19,6 @@ import com.gesaracino.cithara.library.catalogue.CatalogueState
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.server.ServerIdObserver
 import com.gesaracino.cithara.library.shares.PendingShareEdit
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.model.HomeSector
 import com.gesaracino.cithara.repository.PlaylistRepository
 import com.gesaracino.cithara.repository.PodcastRepository
@@ -215,7 +214,7 @@ class FailedRefreshKeepsStoredListTest {
     // ---- the screens
 
     private fun tab(offline: Boolean = false) =
-        PodcastViewModel(application, PodcastRepository(), MutableLiveData(offline), 0L) { done, _ -> done.accept(true) }
+        PodcastViewModel(application, PodcastRepository(), MutableLiveData(offline), 0L, pullEnvironment())
 
     private fun channelPage(offline: Boolean = false) =
         PodcastChannelPageViewModel(application, PodcastRepository(), MutableLiveData(offline), 0L)
@@ -226,7 +225,7 @@ class FailedRefreshKeepsStoredListTest {
             HomeSector(Constants.HOME_SECTOR_CONTINUE_LISTENING, "off", false, 2)))
         val snapshot = MutableLiveData(CatalogueState<Playlist>(serverId, emptyList(), false, false, false, null, null))
         return HomeViewModel(application, org.mockito.Mockito.mock(PlaylistRepository::class.java), snapshot, { },
-            { done, _ -> done.accept(true) }, { _, _ -> })
+            { _, _, _ -> }, pullEnvironment())
             .apply { confirmShares = java.util.function.BiConsumer { _, _ -> } }
     }
 
@@ -270,10 +269,10 @@ class FailedRefreshKeepsStoredListTest {
         assertEquals(left.mapValues { true to expected }, left)
 
     private fun pullTab(model: PodcastViewModel): Boolean {
-        var result: RefreshResult? = null
-        model.refresh { result = it }
+        var result: PullResult? = null
+        model.pull.pullAndReport { result = it }
         await("the pull") { result != null }
-        return result != RefreshResult.DONE
+        return result != PullResult.DONE
     }
 
     private fun openTab(): PodcastViewModel = tab().also { model ->
@@ -346,10 +345,10 @@ class FailedRefreshKeepsStoredListTest {
     fun aFailedPullOfHomeLeavesTheStoredShares() {
         lateinit var model: HomeViewModel
         val left = whatIsLeft("getShares", failures, { model = openShares() }, ::storedShares) {
-            var result: RefreshResult? = null
+            var result: PullResult? = null
             model.refreshAll(owner) { result = it }
             await("the pull") { result != null }
-            result != RefreshResult.DONE
+            result != PullResult.DONE
         }
         assertKept(listOf("sh-a"), left)
     }
@@ -382,14 +381,13 @@ class FailedRefreshKeepsStoredListTest {
     }
 
     /**
-     * An `ok` without the list is reported as a success with no folders by the reader of the pull, as before; the stored
-     * copy is kept all the same.
+     * An `ok` without the list is a failure for the reader of the pull; the stored copy is kept.
      */
     @Test
     fun aFailedPullOfTheMusicFoldersLeavesTheStoredFolders() {
         val left = whatIsLeft("getMusicFolders", failures, { assertEquals(listOf("a"), folders(false).second) },
             { folders(false).second }) { folders(true).first }
-        assertEquals(failures.keys.associateWith { (it != "ok without the list") to listOf("a") }, left)
+        assertEquals(failures.keys.associateWith { true to listOf("a") }, left)
     }
 
     // ---- through the client: which answers replace the copy, and what reaches the caller

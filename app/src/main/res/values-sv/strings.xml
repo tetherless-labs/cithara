@@ -1345,6 +1345,11 @@
     <string name="offline_sheet_network_none">Inte ansluten</string>
     <string name="offline_sheet_last_reached_label">Senast nådd</string>
     <string name="offline_sheet_try_again">Försök igen</string>
+    <string name="pull_unreachable_title">Kan inte nå servern</string>
+    <string name="pull_slow_title">Servern tar längre tid än vanligt</string>
+    <string name="pull_partial_title">Allt uppdaterades inte</string>
+    <string name="pull_scanning_title">Biblioteket ändras</string>
+    <string name="pull_scanning_body">Biblioteket genomsöks eller ändras på servern, så uppdateringen är inte fullständig. Försök igen senare.</string>
     <string name="offline_sheet_checking">Kontrollerar…</string>
     <string name="offline_sheet_still_offline">Fortfarande inget svar. Försök igen senare.</string>
     <string name="offline_sheet_still_sign_in">Servern godtar fortfarande inte det sparade användarnamnet och lösenordet.</string>

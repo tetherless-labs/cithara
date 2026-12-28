@@ -1,5 +1,9 @@
 package com.gesaracino.cithara.ui.fragment;
 
+import com.gesaracino.cithara.viewmodel.PullState;
+import com.gesaracino.cithara.ui.section.SectionState;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -36,7 +40,6 @@ import com.gesaracino.cithara.helper.recyclerview.GridItemDecoration;
 import com.gesaracino.cithara.interfaces.ClickCallback;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.adapter.ArtistCatalogueAdapter;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.section.ChoiceMenu;
 import com.gesaracino.cithara.ui.section.ListPageHeader;
 import com.gesaracino.cithara.ui.section.ScreenViews;
@@ -58,6 +61,7 @@ public class ArtistCatalogueFragment extends Fragment implements ClickCallback {
     private ArtistCatalogueViewModel artistCatalogueViewModel;
 
     private ArtistCatalogueAdapter artistAdapter;
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
 
     private int spanCount = 2;
     private int tileSpacing = 20;
@@ -157,25 +161,20 @@ public class ArtistCatalogueFragment extends Fragment implements ClickCallback {
         });
 
         // The list, a notice over it, or the empty state (illustration and line) when there is nothing to show.
-        artistCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state ->
-                ScreenViews.apply(state, bind.artistCatalogueRecyclerView, bind.artistCatalogueEmptyLayout,
-                        bind.artistCatalogueEmptyTextView, bind.artistCatalogueNoticeTextView, R.string.section_empty));
-
-        bind.artistCatalogueSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            artistCatalogueViewModel.refresh(result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.artistCatalogueSwipeRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
+        artistCatalogueViewModel.getState().observe(getViewLifecycleOwner(), state -> {
+            ScreenViews.apply(state, bind.artistCatalogueRecyclerView, bind.artistCatalogueEmptyLayout,
+                    bind.artistCatalogueEmptyTextView, bind.artistCatalogueNoticeTextView, R.string.section_empty);
+            showNothingSaved();
         });
-        // The spinner is also driven from the view model, which guarantees that it stops. It is
-        // also the loading indicator of this screen.
-        artistCatalogueViewModel.getSwipeRefreshing().observe(getViewLifecycleOwner(), refreshing ->
-                bind.artistCatalogueSwipeRefresh.setRefreshing(refreshing));
-
+        artistCatalogueViewModel.getPull().getState().observe(getViewLifecycleOwner(), pull -> showNothingSaved());
+        ListRetry.onTap(bind.artistCatalogueEmptyRetry, R.string.artist_catalogue_title, artistCatalogueViewModel.getPull()::pullByTap);
         // Refreshes once when the app leaves offline mode after a load that failed.
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), artistCatalogueViewModel::onReconnects);
+
+        // After the views' own observers: the bar is silent while the page speaks. The spinner is also the loading
+        // sign of this screen, so the view model gives it.
+        PullBinding.bind(this, bind.artistCatalogueSwipeRefresh, artistCatalogueViewModel.getPull(), false, pageSpeaks,
+                artistCatalogueViewModel.getPull()::pull, artistCatalogueViewModel.getSwipeRefreshing());
 
         bind.artistCatalogueRecyclerView.setOnTouchListener((v, event) -> {
             hideKeyboard(v);
@@ -184,6 +183,15 @@ public class ArtistCatalogueFragment extends Fragment implements ClickCallback {
 
         bind.artistListSortImageView.setOnClickListener(view -> showPopupMenu(view, R.menu.sort_artist_popup_menu));
         showSortLabel();
+    }
+
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved() {
+        SectionState state = artistCatalogueViewModel.getState().getValue();
+        PullState pull = artistCatalogueViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.artistCatalogueEmptyLayout, bind.artistCatalogueEmptyTextView,
+                bind.artistCatalogueEmptyRetry, R.string.section_empty));
     }
 
     private void showSortLabel() {

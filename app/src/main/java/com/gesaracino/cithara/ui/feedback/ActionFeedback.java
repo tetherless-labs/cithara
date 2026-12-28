@@ -87,9 +87,10 @@ public final class ActionFeedback {
     @StringRes
     public static final int OPEN_OFFLINE_LABEL = R.string.open_offline_action;
 
-    /** The duration of a snackbar whose action is {@code actionLabel} (0 for none): 5 s for Undo, Open offline and Retry (playback failure), long for the rest. */
+    /** The duration of a snackbar whose action is {@code actionLabel} (0 for none): 5 s for Undo, Open offline, Retry (playback failure) and Try again (pull to refresh), long for the rest. */
     public static int durationFor(@StringRes int actionLabel) {
         return actionLabel == UNDO_LABEL || actionLabel == OPEN_OFFLINE_LABEL || actionLabel == R.string.player_error_retry
+                || actionLabel == R.string.offline_sheet_try_again
                 ? UNDO_DURATION_MS : Snackbar.LENGTH_LONG;
     }
 
@@ -359,6 +360,34 @@ public final class ActionFeedback {
                                         @Nullable Runnable action) {
         if (activity == null) return NO_HANDLE;
         return showOnMain(activity, text, actionLabel, action, null);
+    }
+
+    /**
+     * As {@link #showWithHandle(Activity, CharSequence, int, Runnable)}, and runs {@code onGone} once the message is gone:
+     * tapped, timed out, replaced or dismissed. A message that cannot be followed (the Up next sheet's bar, a toast) runs
+     * it at once. Main thread.
+     */
+    @NonNull
+    public static Handle showWithHandle(@NonNull Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
+                                        @Nullable Runnable action, @NonNull Runnable onGone) {
+        boolean overlaid = activity instanceof OverlayOwner && ((OverlayOwner) activity).getFeedbackOverlay() != null;
+        boolean followed = !overlaid && canShowSnackbar(activity);
+        Handle handle = showOnMain(activity, text, actionLabel, action, followed ? new UndoBarWatcher() {
+            @Override
+            public void onPending() {
+            }
+
+            @Override
+            public void onShown(long durationMillis) {
+            }
+
+            @Override
+            public void onGone() {
+                onGone.run();
+            }
+        } : null);
+        if (!followed) onGone.run();
+        return handle;
     }
 
     private static void dispatch(@Nullable Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,

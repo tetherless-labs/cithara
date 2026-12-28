@@ -3,7 +3,6 @@ package com.gesaracino.cithara.viewmodel
 import android.app.Application
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.repository.RadioRepository
 import com.gesaracino.cithara.subsonic.models.InternetRadioStation
 import com.gesaracino.cithara.ui.section.SectionState
@@ -14,7 +13,6 @@ import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
-import java.util.function.BiConsumer
 import java.util.function.Consumer
 
 /**
@@ -469,52 +467,22 @@ class RadioViewModelTest {
 
     // ---- the pull that reports (OUX-1.04)
 
-    private val prepares = mutableListOf<Consumer<Boolean>>()
-    private val backOnlines = mutableListOf<Runnable>()
+    private var online = true
     private val reporting by lazy {
-        RadioViewModel(
-            mock(Application::class.java), repository, offline, reconnectsAtStart,
-            BiConsumer { done, backOnline -> prepares += done; backOnlines += backOnline },
-        )
+        RadioViewModel(mock(Application::class.java), repository, offline, reconnectsAtStart, pullEnvironment({ online }))
     }
 
     @Test
-    fun anOfflinePullEndsAtOnceAndAsksQuietlyWhenTheServerAnswers() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refreshInternetRadioStations { results += it }
-        prepares.removeAt(0).accept(false)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(0, requests.size)
-
-        backOnlines.single().run()
-        assertEquals(1, requests.size)
-        requests[0].fail()
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() {
-        reporting.refreshInternetRadioStations { }
-        prepares.removeAt(0).accept(false)
-        reporting.onCleared()
-        backOnlines.single().run()
-        assertEquals(0, requests.size)
-    }
-
-    @Test
-    fun aReportingPullProbesFirstAsksOnceAndReportsOneResultPerPull() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refreshInternetRadioStations { results += it }
-        assertEquals(0, requests.size)
-        prepares.removeAt(0).accept(true)
+    fun aPullAsksOnceAndReportsOneResultPerPull() {
+        val results = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { results += it }
         assertEquals(1, requests.size)
         requests[0].answer("a")
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
 
-        reporting.refreshInternetRadioStations { results += it }
-        prepares.removeAt(0).accept(true)
+        reporting.pull.pullAndReport { results += it }
         requests[1].fail()
-        assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.DONE, PullResult.FAILED), results)
     }
 
     @Test
@@ -523,7 +491,7 @@ class RadioViewModelTest {
         assertEquals(listOf(false), requests.map { it.manual })
         requests[0].answer("a")
 
-        // The long press (and the pull without a result): manual.
+        // The long press: manual.
         viewModel.refreshInternetRadioStations()
         // The reload after an edit is automatic.
         viewModel.reloadInternetRadioStations()
@@ -531,34 +499,31 @@ class RadioViewModelTest {
         requests[2].answer("a")
         assertEquals(listOf(false, true, false), requests.map { it.manual })
 
-        // The pull that reports: manual too.
-        reporting.refreshInternetRadioStations { }
-        prepares.removeAt(0).accept(true)
+        // The pull: manual too.
+        reporting.pull.pull()
         assertEquals(true, requests.last().manual)
     }
 
     @Test
-    fun aReportingPullThatIsNotOnlineSendsNothingAndReportsOffline() {
-        val results = mutableListOf<RefreshResult>()
-        reporting.refreshInternetRadioStations { results += it }
-        prepares.removeAt(0).accept(false)
+    fun aPullWithoutNetworkSendsNothingAndReportsOffline() {
+        online = false
+        val results = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { results += it }
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertEquals(0, requests.size)
     }
 
     @Test
-    fun aReportingPullDuringAPullJoinsItAndEachCallerGetsOneResult() {
-        val first = mutableListOf<RefreshResult>()
-        val second = mutableListOf<RefreshResult>()
-        reporting.refreshInternetRadioStations { first += it }
-        reporting.refreshInternetRadioStations { second += it }
-        assertEquals(1, prepares.size)
-        prepares.removeAt(0).accept(true)
+    fun aPullDuringAPullJoinsItAndEachCallerGetsOneResult() {
+        val first = mutableListOf<PullResult>()
+        val second = mutableListOf<PullResult>()
+        reporting.pull.pullAndReport { first += it }
+        reporting.pull.pullAndReport { second += it }
         requests.single().fail()
 
-        assertEquals(listOf(RefreshResult.FAILED), first)
-        assertEquals(listOf(RefreshResult.FAILED), second)
+        assertEquals(listOf(PullResult.FAILED), first)
+        assertEquals(listOf(PullResult.FAILED), second)
     }
 
     private companion object {

@@ -18,6 +18,11 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import com.gesaracino.cithara.ui.section.ListRetry;
+import com.gesaracino.cithara.ui.section.SectionState;
+import com.gesaracino.cithara.viewmodel.PullController;
+import com.gesaracino.cithara.viewmodel.PullState;
+import androidx.lifecycle.MutableLiveData;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
 import androidx.lifecycle.LiveData;
@@ -43,7 +48,6 @@ import com.gesaracino.cithara.service.MediaService;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.adapter.SongHorizontalAdapter;
 import com.gesaracino.cithara.ui.fragment.bottomsheetdialog.AlbumBottomSheetDialog;
 import com.gesaracino.cithara.ui.itemmenu.PageTray;
@@ -70,6 +74,8 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
     private FragmentAlbumPageBinding bind;
     private MainActivity activity;
     private AlbumPageViewModel albumPageViewModel;
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private PlaybackViewModel playbackViewModel;
     private SongHorizontalAdapter songHorizontalAdapter;
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
@@ -505,36 +511,33 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
     /**
      * Pull to refresh. The layout is around the whole content under the toolbar, so the gesture
      * starts only when the app bar is expanded and the tracks (and, in landscape, the info pane)
-     * are at their top. The refresh always asks the server; the spinner follows the view model,
-     * which outlives this fragment, so what it calls back must not touch a view that may be gone.
+     * are at their top. The pull is the view model's, which outlives this fragment.
      */
     private void initSwipeRefresh() {
         // album_info_scroll_view exists in landscape only.
         bind.albumPageSwipeRefresh.setScrollTargets(bind.appBarLayout, bind.songRecyclerView,
                 bind.getRoot().findViewById(R.id.album_info_scroll_view));
-        bind.albumPageSwipeRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            albumPageViewModel.refresh(() -> {
-                // The user may have left the screen meanwhile: then there is nothing to report.
-                if (bind != null) RefreshFeedback.failed(host);
-            });
-        });
+        PullController pull = albumPageViewModel.getPull();
+        ListRetry.onTap(bind.albumTracksRetry, R.string.search_title_album, pull::pullByTap);
+        // Observed after the tracks' state, so the page says what happened over what that state drew.
+        albumPageViewModel.getTracksSectionState().observe(getViewLifecycleOwner(), state -> showNothingSaved());
+        pull.getState().observe(getViewLifecycleOwner(), state -> showNothingSaved());
+        PullBinding.bind(this, bind.albumPageSwipeRefresh, pull, false, pageSpeaks);
+    }
 
-        albumPageViewModel.getRefreshing().observe(getViewLifecycleOwner(), refreshing ->
-                bind.albumPageSwipeRefresh.setRefreshing(Boolean.TRUE.equals(refreshing)));
+    private void showNothingSaved() {
+        SectionState state = albumPageViewModel.getTracksSectionState().getValue();
+        PullState pull = albumPageViewModel.getPull().getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+
+        ScreenViews.apply(state, bind.songRecyclerView, bind.albumTracksEmptyLayout,
+                bind.albumTracksMessageTextView, bind.albumTracksNoticeTextView, R.string.section_empty,
+                false, R.string.section_saved_only_songs);
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.albumTracksEmptyLayout,
+                bind.albumTracksMessageTextView, bind.albumTracksRetry, R.string.section_empty));
     }
 
     private void initTracksState() {
-        // The tracks, a notice over them, or one line under the header when there is nothing to
-        // show: "Loading…" keeps the (empty) list, the offline message, "Couldn't update" or "No content".
-        albumPageViewModel.getTracksSectionState().observe(getViewLifecycleOwner(), state -> {
-            if (bind == null || state == null) return;
-
-            ScreenViews.apply(state, bind.songRecyclerView, bind.albumTracksEmptyLayout,
-                    bind.albumTracksMessageTextView, bind.albumTracksNoticeTextView, R.string.section_empty,
-                    false, R.string.section_saved_only_songs);
-        });
-
         // "N of M songs saved" under the title while only the songs of this phone are shown.
         albumPageViewModel.getSavedOnlyCount().observe(getViewLifecycleOwner(), count -> {
             savedOnlyCount = count;

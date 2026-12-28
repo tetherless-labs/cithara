@@ -7,8 +7,6 @@ import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.Looper;
-import android.os.SystemClock;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -35,6 +33,10 @@ import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.SnapHelper;
 import androidx.viewpager2.widget.ViewPager2;
 
+import kotlin.Pair;
+import androidx.lifecycle.MutableLiveData;
+import com.gesaracino.cithara.viewmodel.PullController;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.gesaracino.cithara.R;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.databinding.FragmentHomeTabMusicBinding;
@@ -54,7 +56,6 @@ import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.Share;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.ui.adapter.AlbumAdapter;
 import com.gesaracino.cithara.ui.adapter.AlbumHorizontalAdapter;
 import com.gesaracino.cithara.ui.adapter.ArtistAdapter;
@@ -103,8 +104,10 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
     private FragmentHomeTabMusicBinding bind;
     private MainActivity activity;
     private HomeViewModel homeViewModel;
-    /** What the pull-to-refresh spinner does and says; one per view. */
-    private MusicPullRefresh musicPull;
+    /** The sections this view set up, each with its views: what the pull's empty page is drawn over. */
+    private final List<HomeSection> pageSections = new ArrayList<>();
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private MainViewModel mainViewModel;
     private PlaybackViewModel playbackViewModel;
     /** The period of "Your top songs": the label its button shows, ticked in the menu that changes it. The view model keeps the period, so a new view shows the one chosen. */
@@ -174,6 +177,7 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
         initHomeReorganizer();
         initMusicFolderChangeListener();
         initOfflineModeListener();
+        initPull();
 
         reorder();
     }
@@ -210,30 +214,12 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
 
     @Override
     public void onDestroyView() {
-        if (musicPull != null) musicPull.onViewDestroyed();
         super.onDestroyView();
+        pageSections.clear();
         bind = null;
     }
 
     private void init() {
-        // Pull to refresh, as in Library. The spinner stays until the pull's one result arrives, unless
-        // the app goes offline meanwhile or a probe on an unreachable server takes too long (MusicPullRefresh).
-        MainActivity host = activity;
-        musicPull = new MusicPullRefresh(
-                new Handler(Looper.getMainLooper()),
-                SystemClock::uptimeMillis,
-                NetworkGraph.getOfflineMode().isOfflineLiveData(),
-                () -> NetworkGraph.getManualRefresh().willProbeFirst(),
-                (waitMillis, onForcing, onResult) -> homeViewModel.refreshAll(getViewLifecycleOwner(), waitMillis, onForcing, onResult),
-                // The user may have left the screen meanwhile: then only the message is left.
-                () -> {
-                    if (bind != null) bind.homeMusicSwipeRefresh.setRefreshing(false);
-                },
-                result -> RefreshFeedback.report(host, result));
-        bind.homeMusicSwipeRefresh.setOnRefreshListener(() -> {
-            musicPull.onRefresh();
-        });
-
         bind.discoveryTextViewClickable.setOnClickListener(v -> {
             // Songs from the server only: offline it says so at once and sends nothing; a failure says why.
             ServerActions.withServerSongs(activity, null, homeViewModel::getRandomShuffleSample, loaded -> {
@@ -864,8 +850,8 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
                 }
             });
             // With sharing off in the settings the section is not shown at all, so no state.
-            homeViewModel.getSharesState().observe(getViewLifecycleOwner(), state -> showSharesState());
-            homeViewModel.getSharesAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showSharesState());
+            observeSectionState(homeViewModel.getSharesState(), bind.sharesSector, bind.sharesRecyclerView, bind.sharesNotice);
+            homeViewModel.getSharesAnsweredWithoutList().observe(getViewLifecycleOwner(), noList -> showSections());
             ListRetry.onTap(bind.sharesRetry, R.string.home_title_shares,
                     () -> homeViewModel.retryShares(getViewLifecycleOwner()));
             final java.util.Set<String> requestedShareEdits = new java.util.HashSet<>();
@@ -945,23 +931,60 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
                 homeViewModel.onReconnects(getViewLifecycleOwner(), reconnects));
     }
 
+    /** After the sections' own observers: the page says what happened over what they drew. */
+    private void initPull() {
+        homeViewModel.setPullOwner(getViewLifecycleOwner());
+        PullController pull = homeViewModel.getPull();
+        ListRetry.onTap(bind.homeMusicPullRetry, R.string.home_section_music, pull::pullByTap);
+        pull.getState().observe(getViewLifecycleOwner(), state -> showSections());
+        PullBinding.bind(this, bind.homeMusicSwipeRefresh, pull, true, pageSpeaks,
+                () -> homeViewModel.refreshAll(getViewLifecycleOwner()));
+    }
+
+    /** Draws every section by its state, then the page's own line when no section has anything saved. */
+    private void showSections() {
+        if (bind == null) return;
+
+        List<Pair<SectionState, View>> notices = new ArrayList<>();
+        for (HomeSection section : pageSections) {
+            SectionState state = section.state.getValue();
+            if (state != null) SectionViews.apply(state, section.sector, section.content, section.notice);
+            if (section.sector == bind.sharesSector) showSharesState();
+            notices.add(new Pair<>(state, section.notice));
+        }
+        PullState pull = homeViewModel.getPull().getState().getValue();
+        pageSpeaks.setValue(PullPage.applySections(notices, pull, bind.homeMusicPullNotice, bind.homeMusicPullRetry));
+        // One thing is asked again at a time: the page's Retry stands for the shares' own.
+        if (bind.homeMusicPullNotice.getVisibility() == View.VISIBLE) bind.sharesRetry.setVisibility(View.GONE);
+    }
+
     /** The Shares section: as the others, plus what a list only the server has says, and its Retry. */
     private void showSharesState() {
         SectionState state = homeViewModel.getSharesState().getValue();
         if (bind == null || state == null) return;
 
-        SectionViews.apply(state, bind.sharesSector, bind.sharesRecyclerView, bind.sharesNotice);
         ListRetry.apply(state, bind.sharesNotice, bind.sharesRetry,
                 Boolean.TRUE.equals(homeViewModel.getSharesAnsweredWithoutList().getValue()), R.string.share_list_missing);
     }
 
-    /** Shows a section as its state says (see SectionViews). */
+    /** Shows a section as its state says (see SectionViews), and keeps it for the pull's page. */
     private void observeSectionState(LiveData<SectionState> state, View sector, View content, TextView notice) {
-        state.observe(getViewLifecycleOwner(), sectionState -> {
-            if (bind == null) return;
+        pageSections.add(new HomeSection(state, sector, content, notice));
+        state.observe(getViewLifecycleOwner(), sectionState -> showSections());
+    }
 
-            SectionViews.apply(sectionState, sector, content, notice);
-        });
+    private static final class HomeSection {
+        final LiveData<SectionState> state;
+        final View sector;
+        final View content;
+        final TextView notice;
+
+        HomeSection(LiveData<SectionState> state, View sector, View content, TextView notice) {
+            this.state = state;
+            this.sector = sector;
+            this.content = content;
+            this.notice = notice;
+        }
     }
 
     private void initMusicFolderChangeListener() {
@@ -987,7 +1010,7 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
         final Runnable runnable = () -> {
             if (getView() != null && bind != null && Preferences.isSharingEnabled()
                     && homeViewModel.isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED)) {
-                homeViewModel.refreshShares(getViewLifecycleOwner());
+                homeViewModel.refreshSharesOnReturn(getViewLifecycleOwner());
             }
         };
         handler.postDelayed(runnable, 100);
@@ -1060,6 +1083,8 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback, Scr
 
     private ArrayList<View> buildDesiredOrder() {
         ArrayList<View> desired = new ArrayList<>();
+        desired.add(bind.homeMusicPullNotice);
+        desired.add(bind.homeMusicPullRetry);
 
         if (bind.homeDownloadRow.getVisibility() == View.VISIBLE) {
             desired.add(bind.homeDownloadRow);

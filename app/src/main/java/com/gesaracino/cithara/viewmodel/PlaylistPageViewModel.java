@@ -15,6 +15,9 @@ import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.server.ActiveServer;
 import com.gesaracino.cithara.ui.section.ServerChangeGate;
 import com.gesaracino.cithara.ui.section.ServerChangeLoadQueue;
+import com.gesaracino.cithara.repository.ListAnswer;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.NoListReason;
 import com.gesaracino.cithara.repository.PlaylistRepository;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.Playlist;
@@ -41,6 +44,11 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     @Nullable private String pendingTrackRevision;
     @Nullable private String pendingMetadataRevision;
 
+    /** Whether an edit of the songs was still waiting when the page last looked; it outlives the page's view. */
+    public boolean hasPendingTracks() {
+        return tracksPending;
+    }
+
     public void setPendingTracks(@Nullable List<Child> tracks, boolean pending) {
         setPendingTracks(tracks, pending, null);
     }
@@ -52,6 +60,8 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             resolvedServerSongs = null;
             resolvedServerPlaylist = null;
         }
+        // No read sent before the edit ended may put its answer on the page: the server may have read before the edit.
+        if (tracksPending && !pending) publishedSequence = editEndedSequence = ++fetchSequence;
         tracksPending = pending;
         pendingTrackRevision = revision;
         pendingTracks = tracks == null ? null : new ArrayList<>(tracks);
@@ -85,6 +95,8 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     private String reportedGonePlaylistId;
     private int fetchSequence;
     private int publishedSequence;
+    // A read numbered below this was sent while an edit of the songs that has since ended, delivered or given up, waited.
+    private int editEndedSequence;
 
     // The sequence of the opening fetch (refreshSongs) that has not ended yet, or 0: the page asks
     // for its list from several places while it is built, and one fetch is enough.
@@ -117,17 +129,13 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     @Nullable private com.gesaracino.cithara.library.sync.ServerChangeCounter changeCounter;
     @Nullable private java.util.function.Supplier<String> activeServer;
 
-    // True while a pull-to-refresh runs.
-    private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(false);
-
     // Counts the playlists shown (setPlaylist with another playlist). A refresh that ends after the
     // page moved to another playlist must not touch the page that is shown now.
     private int page;
 
-    // The step before a pull (ManualRefresh.prepareThen), and whether the model was cleared: the
-    // quiet refresh after a background probe does nothing then.
-    private final java.util.function.BiConsumer<java.util.function.Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
+    private final PullController pull;
+
+    private static final String PULL_PART = "playlist";
 
     public PlaylistPageViewModel(@NonNull Application application) {
         this(application, new PlaylistRepository(), NetworkGraph.getOfflineMode().isOfflineLiveData(),
@@ -141,17 +149,16 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     @VisibleForTesting
     PlaylistPageViewModel(@NonNull Application application, @NonNull PlaylistRepository playlistRepository,
                           @NonNull LiveData<Boolean> offline, long reconnectsAtStart) {
-        this(application, playlistRepository, offline, reconnectsAtStart,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+        this(application, playlistRepository, offline, reconnectsAtStart, PullEnvironment.production());
     }
 
-    /** @param prepare the step before a pull ({@code ManualRefresh.prepareThen}) */
     @VisibleForTesting
     PlaylistPageViewModel(@NonNull Application application, @NonNull PlaylistRepository playlistRepository,
-                          @NonNull LiveData<Boolean> offline, long reconnectsAtStart,
-                          @NonNull java.util.function.BiConsumer<java.util.function.Consumer<Boolean>, Runnable> prepare) {
+                          @NonNull LiveData<Boolean> offline, long reconnectsAtStart, @NonNull PullEnvironment pullEnvironment) {
         super(application);
-        this.prepare = prepare;
+        this.pull = new PullController(java.util.Collections.singletonList(
+                new PullPart(PULL_PART, this::ask, () -> playlist != null)),
+                pullEnvironment, () -> playlist != null ? playlist.getId() : null);
 
         this.playlistRepository = playlistRepository;
         this.songsSectionState = new SectionStateLiveData(songLiveList, loadFailed, offline);
@@ -174,7 +181,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         super.onCleared();
-        cleared = true;
+        pull.clear();
         playlistRepository.getPlaylistUpdateTrigger().removeObserver(playlistUpdateObserver);
     }
 
@@ -190,7 +197,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
      * The songs, starting the opening fetch when the page has no list yet and none is out.
      */
     public LiveData<List<Child>> getPlaylistSongLiveList() {
-        if (songLiveList.getValue() == null && playlist != null && openingSequence == 0) {
+        if (songLiveList.getValue() == null && playlist != null && openingSequence == 0 && !pull.isRunning(PULL_PART)) {
             refreshSongs();
         }
         return songLiveList;
@@ -309,7 +316,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
                 // the newest fetch or the write's own answer lands. A null is the server saying the
                 // playlist is gone, which the repository's callback has already reported.
                 if (epoch != serverChangeEpoch || startedOn != page || playlist == null || !forPlaylist.equals(playlist.getId()) || songs == null) return;
-                boolean movedPast = forPlaylist.equals(writingPlaylistId) || sequence != fetchSequence;
+                boolean movedPast = forPlaylist.equals(writingPlaylistId) || sequence < publishedSequence;
                 if (movedPast && songLiveList.getValue() != null) return;
                 published[0] = publishRefreshed(forPlaylist, sequence, songs, answered[0], metadataAtStart);
             }
@@ -363,76 +370,39 @@ public class PlaylistPageViewModel extends AndroidViewModel {
         if (!changed && !selectionChanged) return;
         serverChangeEpoch++;
         ++fetchSequence;
-        if (changed && playlist != null && serverChangeQueue.request()) ask(false, null);
+        if (changed && playlist != null && serverChangeQueue.request()) ask(null);
     }
 
     private void finishServerChange(ServerChangeLoadQueue.Token token) {
-        if (serverChangeQueue.finished(token) && playlist != null) ask(false, null);
+        if (serverChangeQueue.finished(token) && playlist != null) ask(null);
     }
 
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects) || playlist == null) return;
+        pull.forgetProblem();
         if (!Boolean.TRUE.equals(loadFailed.getValue())) return;
-        if (Boolean.TRUE.equals(refreshing.getValue()) || writingPlaylistId != null) return;
+        if (pull.covers(PULL_PART, reconnects) || writingPlaylistId != null) return;
 
         loadFailed.setValue(null);
-        ask(false, null);
+        ask(null);
     }
 
     /**
-     * Pull-to-refresh: asks the server for the playlist, whatever the app thinks of its
-     * connection, through the same guards as {@link #refreshSongs()}: an answer is dropped when a
-     * write to the playlist is out or a newer fetch was issued, so the list on screen is never
-     * replaced by an older one. Never serves the saved copy. Does nothing while a refresh runs.
-     * Main thread only.
-     *
-     * <ul>
-     *   <li>{@link #getRefreshing()} is true until the call ended, in any way. A dropped answer
-     *   ends it too, with no message.</li>
-     *   <li>The server answered with the playlist: the songs are published as by
-     *   {@link #refreshSongs()}, and the name, song count and duration of the playlist the page
-     *   holds become the server's (the page shows them from the songs and from {@link #getPlaylist()}).</li>
-     *   <li>The server answered that the playlist is gone: the missing flow runs, as for
-     *   {@link #refreshSongs()}. That is not a failure.</li>
-     *   <li>No usable answer: the list stays, no dialog opens, and {@code onFailed} runs once, on
-     *   the main thread, after the spinner went off.</li>
-     *   <li>A refresh that ends after the page moved to another playlist does nothing there.</li>
-     * </ul>
-     *
-     * @param onFailed what to do when the refresh failed; it may outlive the screen, so it must not
-     *                 touch a view that can be gone. May be null.
+     * The playlist page's pull: the playlist, asked of the server whatever the app thinks of its connection, through
+     * the same guards as {@link #refreshSongs()}: an answer is dropped when a write to the playlist is out or a newer
+     * fetch was issued, so the list on screen is never replaced by an older one.
      */
-    public void refresh(@Nullable Runnable onFailed) {
-        if (playlist == null || Boolean.TRUE.equals(refreshing.getValue())) return;
-
-        refreshing.setValue(true);
-        int startedOn = page;
-        // ManualRefresh waits up to 1.5 s for the probe when the server is marked unreachable. Not online: the pull ends here with the offline message
-        // (onFailed reads the offline state) and the probe it keeps running asks again, quietly,
-        // if the server answers.
-        prepare.accept(online -> {
-            if (startedOn != page || playlist == null) return;
-
-            if (!online) {
-                refreshing.setValue(false);
-                if (onFailed != null) onFailed.run();
-            } else {
-                ask(true, onFailed);
-            }
-        }, () -> {
-            if (cleared || startedOn != page || playlist == null || writingPlaylistId != null) return;
-            ask(false, null);
-        });
+    public PullController getPull() {
+        return pull;
     }
 
     /**
      * Asks the server for the playlist, never serving the saved copy, through the guards of
      * {@link #refreshSongs()}. The outcome goes to {@link #getSongsSectionState()}: an answer says
      * "not failed" and replaces the list, a failure says "failed" and keeps it. Used by the pull
-     * ({@code spinner}, whose end it reports) and by the reload after a reconnect (no spinner, no
-     * message).
+     * ({@code ended}, told how it ended) and by the reloads after a reconnect or a change of the server's library.
      */
-    private void ask(boolean spinner, @Nullable Runnable onFailed) {
+    private void ask(@Nullable java.util.function.Consumer<PullEnd> ended) {
         int startedOn = page;
         long metadataAtStart = metadataGeneration;
         int sequence = ++fetchSequence;
@@ -451,25 +421,22 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             }
         };
         ServerChangeLoadQueue.Token token = serverChangeQueue.started();
+        NoListReason[] why = {null};
         remote[0] = playlistRepository.getPlaylistSongs(forPlaylist, () -> { if (epoch == serverChangeEpoch && startedOn == page) playlistMissing(forPlaylist); },
                 fresh -> answered[0] = fresh,
-                failed -> {
+                new ListOutcome(reason -> why[0] = reason, answer -> {
                     // A failure posts nothing, so the observer is still on the LiveData: it goes with it.
-                    if (startedOn == page) {
-                        if (spinner) refreshing.setValue(false);
-                        if (epoch == serverChangeEpoch) {
-                            settle(startedOn, forPlaylist, sequence, published[0], failed);
-                            if (failed && onFailed != null) onFailed.run();
-                        }
+                    if (startedOn == page && epoch == serverChangeEpoch) {
+                        settle(startedOn, forPlaylist, sequence, published[0], answer != ListAnswer.LIST);
                     }
                     finishServerChange(token);
-                });
+                    // The songs came but the user's own edit, on its way or ended since they were asked, keeps the page
+                    // as the user made it.
+                    boolean keptTheEdit = answer == ListAnswer.LIST && !published[0]
+                            && (forPlaylist.equals(writingPlaylistId) || sequence < editEndedSequence);
+                    if (ended != null) ended.accept(keptTheEdit ? PullEnd.NotApplied.INSTANCE : PullControllerKt.pullEndOf(answer, why[0]));
+                }));
         remote[0].observeForever(publisher);
-    }
-
-    /** True from the start of a pull-to-refresh until it ended. Drives the spinner. */
-    public LiveData<Boolean> getRefreshing() {
-        return refreshing;
     }
 
     /**
@@ -480,7 +447,7 @@ public class PlaylistPageViewModel extends AndroidViewModel {
      */
     private boolean publishRefreshed(String forPlaylist, int sequence, List<Child> songs, @Nullable Playlist fresh, long metadataAtStart) {
         if (playlist == null || !forPlaylist.equals(playlist.getId()) || songs == null) return false;
-        boolean movedPast = forPlaylist.equals(writingPlaylistId) || sequence != fetchSequence;
+        boolean movedPast = forPlaylist.equals(writingPlaylistId) || sequence < publishedSequence;
         if (movedPast && songLiveList.getValue() != null) return false;
         if (fresh != null) {
             if (metadataPending && pendingMetadataName != null) playlist.setName(pendingMetadataName);
@@ -754,20 +721,19 @@ public class PlaylistPageViewModel extends AndroidViewModel {
             resolvedServerName = null;
             setPendingMetadata(null, false);
             setPendingTracks(null, false);
-            // A new page: a refresh of the earlier playlist has nothing left to end here.
             page++;
-            refreshing.setValue(false);
+            // Another playlist: the pull of the earlier one has nothing to say here.
+            pull.checkScope();
             openingSequence = 0;
             savedCopy = null;
             loadFailed.setValue(null); // before the list, so the new page starts loading and not failed
             this.songLiveList.setValue(null); // Clear old data immediately
             playlistMissingEvent.setValue(false);
-        } else if (freshOpen && writingPlaylistId == null && !Boolean.TRUE.equals(refreshing.getValue())
+        } else if (freshOpen && writingPlaylistId == null && !pull.isRunning(PULL_PART)
                 && (openingSequence == 0 || changedSummary)) {
             // Treat a new navigation as a new page, even when a prior read is still in flight.
             // Re-read Room while the new network request runs; an earlier response cannot win.
             page++;
-            refreshing.setValue(false);
             openingSequence = 0;
             savedCopy = null;
             loadFailed.setValue(null);

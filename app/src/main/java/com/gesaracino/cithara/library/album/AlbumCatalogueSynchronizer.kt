@@ -4,6 +4,7 @@ import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import android.util.Log
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
+import com.gesaracino.cithara.core.network.FailureCause
 import com.gesaracino.cithara.database.dao.ServerDao
 import com.gesaracino.cithara.database.library.dao.LibraryAlbumDao
 import com.gesaracino.cithara.database.userstate.UserItemStateDao
@@ -132,7 +133,7 @@ class AlbumCatalogueSynchronizer(
         while (true) {
             val offset = pages.offset
             val page = when (val result = remote.getAlbumListPage(ORDER, pageSize, offset, folderId)) {
-                is RemoteResult.Failure -> return fail(key, result.error)
+                is RemoteResult.Failure -> return fail(key, result.error, result.noAnswer)
                 is RemoteResult.Success -> result.value
             }
             requests++
@@ -186,10 +187,10 @@ class AlbumCatalogueSynchronizer(
     private suspend fun serverExists(serverId: String): Boolean =
         withContext(dispatchers.io) { serverDao.getById(serverId) != null }
 
-    private suspend fun fail(key: SyncKey, error: RemoteError): SyncOutcome {
+    private suspend fun fail(key: SyncKey, error: RemoteError, noAnswer: FailureCause? = null): SyncOutcome {
         stateStore.markFailure(key, error)
         Log.d(TAG, "catalogue sync failed: ${error.code}")
-        return SyncOutcome.Failed(error)
+        return SyncOutcome.Failed(error, noAnswer)
     }
 
     private fun skipped(reason: String): SyncOutcome {

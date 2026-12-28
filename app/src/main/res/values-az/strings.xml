@@ -1377,6 +1377,11 @@
     <string name="offline_sheet_network_none">Qoşulmayıb</string>
     <string name="offline_sheet_last_reached_label">Son əlçatanlıq</string>
     <string name="offline_sheet_try_again">Yenidən cəhd et</string>
+    <string name="pull_unreachable_title">Serverə qoşulmaq mümkün deyil</string>
+    <string name="pull_slow_title">Server həmişəkindən gec cavab verir</string>
+    <string name="pull_partial_title">Hər şey yenilənmədi</string>
+    <string name="pull_scanning_title">Kitabxana dəyişir</string>
+    <string name="pull_scanning_body">Kitabxana serverdə taranır və ya dəyişdirilir, buna görə yeniləmə tamamlanmayıb. Bir az sonra yenidən cəhd edin.</string>
     <string name="offline_sheet_checking">Yoxlanılır…</string>
     <string name="offline_sheet_still_offline">Hələ də cavab yoxdur. Bir az sonra yenidən cəhd edin.</string>
     <string name="offline_sheet_still_sign_in">Server hələ də saxlanılmış istifadəçi adı və parolu qəbul etmir.</string>

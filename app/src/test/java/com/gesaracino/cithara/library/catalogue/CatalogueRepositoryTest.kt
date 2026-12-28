@@ -167,9 +167,9 @@ class CatalogueRepositoryTest {
                 rows.value[it].orEmpty()
             },
             state, coordinator, tx, changes, ReconnectRevalidator(reconnects, test.backgroundScope, state::get),
-            { offline }, { server, force ->
+            { offline }, { server, force, origin ->
                 val key = SyncKey(server, SyncResource.GENRE_INDEX, SyncScopes.ALL)
-                coordinator.run(key, force) {
+                coordinator.run(key, force, origin) {
                     if (offline) SyncOutcome.Skipped("offline") else {
                         calls++
                         forces += force

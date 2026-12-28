@@ -37,7 +37,7 @@ class CatalogueRepository<T>(
     private val changes: ServerChangeCounter,
     private val reconnect: ReconnectRevalidator,
     private val isOffline: () -> Boolean,
-    private val sync: suspend (String, Boolean) -> SyncOutcome,
+    private val sync: suspend (String, Boolean, RefreshOrigin) -> SyncOutcome,
     private val scope: CoroutineScope = AppCoroutines.applicationScope,
 ) {
     private data class Snapshot<T>(val rows: List<T>, val state: LibrarySyncStateEntity?)
@@ -78,11 +78,11 @@ class CatalogueRepository<T>(
                     }
                     if (!started) {
                         started = true
-                        scope.launch { sync(serverId, false) }
+                        scope.launch { sync(serverId, false, RefreshOrigin.AUTOMATIC) }
                     }
                 }
         }
-        return reconnect.track(key, upstream.conflate()) { force -> sync(serverId, force) }
+        return reconnect.track(key, upstream.conflate()) { force -> sync(serverId, force, RefreshOrigin.AUTOMATIC) }
             .filter { state ->
                 var valid = false
                 changes.deliverIfCurrent(serverId, state.epoch) { valid = activeServerId() == serverId }
@@ -90,19 +90,21 @@ class CatalogueRepository<T>(
             }
     }
 
-    suspend fun refresh(): SyncOutcome {
+    /** A forced pass; [origin] says who asked, and with it what holds it back. */
+    suspend fun refresh(origin: RefreshOrigin = RefreshOrigin.AUTOMATIC): SyncOutcome {
         val serverId = activeServerId() ?: return SyncOutcome.Skipped("no-server")
-        return sync(serverId, true)
+        return sync(serverId, true, origin)
     }
 
+    /** [refresh] in the application scope; [callback] is told how it ended, on the main thread. */
     @JvmOverloads
-    fun refreshAsync(callback: Consumer<SyncOutcome>? = null) {
+    fun refreshAsync(origin: RefreshOrigin, callback: Consumer<SyncOutcome>? = null) {
         val serverId = activeServerId()
         val epoch = serverId?.let(changes::current)
         scope.launch {
             val result = if (serverId == null) SyncOutcome.Skipped("no-server")
                 else if (activeServerId() != serverId || changes.current(serverId) != epoch) SyncOutcome.Skipped("server-changed")
-                else sync(serverId, true)
+                else sync(serverId, true, origin)
             if (callback != null) kotlinx.coroutines.withContext(DefaultDispatcherProvider.main) {
                 var delivered = false
                 if (serverId == null) {

@@ -90,6 +90,9 @@ class ListRetryViewModelTest {
     }
     private var activeServerBefore: String? = null
 
+    /** An earlier class can leave the process without a network, and then no Retry is sent. */
+    private val offlineMode = OfflineModeState()
+
     @Before
     fun setUp() {
         mock.dispatcher = object : Dispatcher() {
@@ -108,6 +111,7 @@ class ListRetryViewModelTest {
         activeServerPreferences.edit().putString(Preferences.SERVER_ID, "list-retry").commit()
         // The fresh reads take their client from the saved server entry.
         runBlocking(Dispatchers.IO) { LibraryGraph.database.serverDao().insert(subsonic.server()) }
+        offlineMode.establish(online = true)
         owner.registry.currentState = Lifecycle.State.STARTED
     }
 
@@ -116,7 +120,7 @@ class ListRetryViewModelTest {
         held?.countDown()
         activeServerPreferences.edit().putString(Preferences.SERVER_ID, activeServerBefore).commit()
         mock.shutdown()
-        OfflineModeState().forgetServer()
+        offlineMode.restore()
     }
 
     private fun await(what: String, condition: () -> Boolean) {
@@ -141,18 +145,25 @@ class ListRetryViewModelTest {
 
     private fun tab() = PodcastViewModel(application, PodcastRepository(), offline, 0L)
 
-    /** Retry, then a second tap while the answer is held back; returns once the answer was shown. */
-    private fun tapTwice(operation: String, state: () -> SectionState?, retry: () -> Unit) {
+    /**
+     * Retry, then a second tap while the answer is held back; returns once the answer was shown.
+     *
+     * @param pull the pull that the Retry is, on the Podcasts tab: the spinner is its sign and the section does not say
+     *   "Loading…". Without one the section does.
+     */
+    private fun tapTwice(operation: String, state: () -> SectionState?, retry: () -> Unit, pull: PullController? = null) {
+        fun loading() = if (pull != null) pull.state.value!!.running else state() == SectionState.LOADING
         val before = count(operation)
         val latch = CountDownLatch(1).also { held = it }
         retry()
         retry()
         await("the retry reaches the server") { count(operation) == before + 1 }
-        assertEquals(SectionState.LOADING, state())
+        assertTrue(loading())
+        if (pull != null) assertEquals(SectionState.NOTICE_ONLY, state())
         retry()
         latch.countDown()
         held = null
-        await("the retry ends") { state() != SectionState.LOADING }
+        await("the retry ends") { !loading() }
         assertEquals("one request per retry", before + 1, count(operation))
         assertEquals("the server is asked, and its answer stays for offline use", "no-cache", requests.last { it.first == operation }.second)
     }
@@ -169,7 +180,7 @@ class ListRetryViewModelTest {
         val newest = count("getNewestPodcasts")
 
         answers["getPodcasts"] = channels("one")
-        tapTwice("getPodcasts", state, model::retryChannels)
+        tapTwice("getPodcasts", state, model::retryChannels, model.pull)
 
         assertEquals(SectionState.DATA, state())
         assertEquals(false, noList())
@@ -200,7 +211,7 @@ class ListRetryViewModelTest {
         val channels = count("getPodcasts")
 
         answers["getNewestPodcasts"] = ""","newestPodcasts":{"episode":[{"id":"e1","title":"e1","status":"completed"}]}"""
-        tapTwice("getNewestPodcasts", state, model::retryNewest)
+        tapTwice("getNewestPodcasts", state, model::retryNewest, model.pull)
 
         assertEquals(SectionState.DATA, state())
         assertEquals(channels, count("getPodcasts"))
@@ -261,7 +272,7 @@ class ListRetryViewModelTest {
         assertEquals(true, noList())
 
         answers["getPodcasts"] = channels("one")
-        tapTwice("getPodcasts", state, model::retry)
+        tapTwice("getPodcasts", state, model::retry, model.pull)
 
         assertEquals(SectionState.DATA, state())
     }
@@ -277,7 +288,7 @@ class ListRetryViewModelTest {
         assertEquals(true, noList())
 
         answers["getPodcasts"] = channels("one")
-        tapTwice("getPodcasts", state, model::retry)
+        tapTwice("getPodcasts", state, model::retry, model.pull)
 
         assertEquals(SectionState.EMPTY, state())
     }
@@ -290,7 +301,7 @@ class ListRetryViewModelTest {
         val playlists = mock(PlaylistRepository::class.java).also {
             whenever(it.getSortedPlaylistsPreview(any(), any())).thenReturn(MutableLiveData(emptyList<Playlist>()))
         }
-        return HomeViewModel(application, playlists, snapshot, { }, { done, _ -> done.accept(true) }, { _, _ -> })
+        return HomeViewModel(application, playlists, snapshot, { }, { _, _, _ -> }, pullEnvironment())
     }
 
     private fun shares(vararg ids: String) =
@@ -306,7 +317,7 @@ class ListRetryViewModelTest {
         assertEquals(true, noList())
 
         answers["getShares"] = shares("s1")
-        tapTwice("getShares", state) { model.retryShares(owner) }
+        tapTwice("getShares", state, { model.retryShares(owner) })
 
         assertEquals(SectionState.DATA, state())
         assertEquals(false, noList())

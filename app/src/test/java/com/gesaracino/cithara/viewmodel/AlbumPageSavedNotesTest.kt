@@ -66,7 +66,7 @@ class AlbumPageSavedNotesTest {
 
     private fun newViewModel(enabled: Boolean = true, reconnectsAtStart: Long = 0L) = AlbumPageViewModel(
         mock(Application::class.java), albums, mock(ArtistRepository::class.java), mock(FavoriteRepository::class.java),
-        { library }, { albumExtrasStore(dao, activeServer = { activeServer }, enabled = enabled) }, offline, reconnectsAtStart, PullPrepare.online,
+        { library }, { albumExtrasStore(dao, activeServer = { activeServer }, enabled = enabled) }, offline, reconnectsAtStart, pullEnvironment(),
     )
 
     private val viewModel = newViewModel()
@@ -400,7 +400,7 @@ class AlbumPageSavedNotesTest {
         val page = open("a1")
         answer(0, info("First"))
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         assertEquals("the page's request, then the reload", 2, requests.size)
         answer(1, info("Refreshed"))
 
@@ -413,7 +413,7 @@ class AlbumPageSavedNotesTest {
         saved("a1", info("Saved notes"))
         val page = open("a1")
 
-        viewModel.refresh(null)
+        viewModel.pull.refresh(null)
         fail(1)
 
         assertEquals("Saved notes", page.info.value!!.notes)

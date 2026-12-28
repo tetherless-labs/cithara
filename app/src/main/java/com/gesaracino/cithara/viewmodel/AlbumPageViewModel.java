@@ -27,6 +27,9 @@ import com.gesaracino.cithara.repository.AlbumRepository;
 import com.gesaracino.cithara.repository.ArtistRepository;
 import com.gesaracino.cithara.repository.AssetLookup;
 import com.gesaracino.cithara.repository.FavoriteRepository;
+import com.gesaracino.cithara.repository.ListAnswer;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.NoListReason;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
 import com.gesaracino.cithara.subsonic.models.AlbumInfo;
 import com.gesaracino.cithara.subsonic.models.ArtistID3;
@@ -40,7 +43,6 @@ import com.gesaracino.cithara.util.MusicUtil;
 
 import java.util.Date;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -88,20 +90,16 @@ public class AlbumPageViewModel extends AndroidViewModel {
     private ServerChangeGate serverChangeGate = new ServerChangeGate(null, java.util.Collections.emptyMap());
     private final ServerChangeLoadQueue infoChangeQueue = new ServerChangeLoadQueue();
     private int infoSequence;
+    // The notes request whose answer is shown, and the oldest one whose answer may still be.
+    private int shownInfoSequence;
+    private int firstWantedInfo;
     private int serverChangeEpoch;
 
 
-    // True while a pull-to-refresh runs.
-    private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(false);
-
-    // Counts the pages shown (setAlbum). A refresh that ends after the page moved on, to another
-    // album or to a new view of the same one, must not touch the page that is shown now.
+    // Counts the pages shown (setAlbum): a saved copy read for an earlier page is dropped.
     private int page;
 
-    // The step before a pull (ManualRefresh.prepareThen), and whether the model was cleared: the
-    // quiet refresh after a background probe does nothing then.
-    private final BiConsumer<Consumer<Boolean>, Runnable> prepare;
-    private boolean cleared;
+    private final PullController pull;
 
     public AlbumPageViewModel(@NonNull Application application) {
         this(application, new AlbumRepository(), new ArtistRepository(), new FavoriteRepository(), LibraryGraph::getAlbumRepository,
@@ -115,17 +113,19 @@ public class AlbumPageViewModel extends AndroidViewModel {
                        @NonNull FavoriteRepository favoriteRepository, @NonNull Supplier<AlbumLibraryRepository> libraryRepository,
                        @NonNull Supplier<AlbumExtrasStore> extrasStore, @NonNull LiveData<Boolean> offline, long reconnectsAtStart) {
         this(application, albumRepository, artistRepository, favoriteRepository, libraryRepository, extrasStore, offline, reconnectsAtStart,
-                (done, backOnline) -> NetworkGraph.getManualRefresh().prepareThen(done, backOnline));
+                PullEnvironment.production());
     }
 
-    /** @param prepare the step before a pull ({@code ManualRefresh.prepareThen}) */
     @VisibleForTesting
     AlbumPageViewModel(@NonNull Application application, @NonNull AlbumRepository albumRepository, @NonNull ArtistRepository artistRepository,
                        @NonNull FavoriteRepository favoriteRepository, @NonNull Supplier<AlbumLibraryRepository> libraryRepository,
                        @NonNull Supplier<AlbumExtrasStore> extrasStore, @NonNull LiveData<Boolean> offline, long reconnectsAtStart,
-                       @NonNull BiConsumer<Consumer<Boolean>, Runnable> prepare) {
+                       @NonNull PullEnvironment pullEnvironment) {
         super(application);
-        this.prepare = prepare;
+        this.pull = new PullController(java.util.Arrays.asList(
+                new PullPart("album", this::pullAlbum, () -> albumId != null),
+                new PullPart("notes", this::pullNotes, () -> albumInfo != null)),
+                pullEnvironment, () -> albumId);
 
         this.albumRepository = albumRepository;
         this.artistRepository = artistRepository;
@@ -162,12 +162,15 @@ public class AlbumPageViewModel extends AndroidViewModel {
 
     public void setAlbum(LifecycleOwner owner, AlbumID3 album) {
         this.albumId = album.getId();
-        // A new page: a refresh of the earlier one has nothing left to end here.
         page++;
-        refreshing.setValue(false);
-        // A new page asks for its own notes and starts its track list with nothing and no outcome.
-        albumInfo = null;
-        albumInfoFailed = null;
+        // Another album: the pull of the earlier one has nothing to say here. A new view of the same one keeps it.
+        pull.checkScope();
+        // A new page asks for its own notes, unless the pull is asking for them, and starts its track list with nothing
+        // and no outcome.
+        if (!pull.isRunning("notes")) {
+            albumInfo = null;
+            albumInfoFailed = null;
+        }
         detailFailed = null;
         pullFailed = false;
         MutableLiveData<List<Child>> data = new MutableLiveData<>();
@@ -349,6 +352,8 @@ public class AlbumPageViewModel extends AndroidViewModel {
      * are hidden otherwise, with no notice.
      */
     public LiveData<AlbumInfo> getAlbumInfo() {
+        // While the pull asks for the notes of this album, a new view follows the same ones: no second request.
+        if (albumInfo != null && pull.isRunning("notes")) return albumInfo;
         MutableLiveData<Boolean> failed = new MutableLiveData<>(null);
         albumInfoFailed = failed;
         // What the page observes: no value until the saved copy or the answer. Not the repository's own LiveData.
@@ -358,7 +363,7 @@ public class AlbumPageViewModel extends AndroidViewModel {
         AlbumExtrasStore store = extrasStore.get();
         String serverId = store.serverIdForRequest();
         showSavedInfo(store, serverId, albumId, info);
-        askAlbumInfo(store, serverId, albumId, info, failed);
+        askAlbumInfo(store, serverId, albumId, info, failed, null);
         return info;
     }
 
@@ -385,19 +390,28 @@ public class AlbumPageViewModel extends AndroidViewModel {
      * album, under the server the request was sent for.
      */
     private void askAlbumInfo(AlbumExtrasStore store, @Nullable String serverId, String albumId,
-                              MutableLiveData<AlbumInfo> target, MutableLiveData<Boolean> failed) {
+                              MutableLiveData<AlbumInfo> target, MutableLiveData<Boolean> failed,
+                              @Nullable Consumer<PullEnd> pullEnded) {
         int sequence = ++infoSequence;
         int epoch = serverChangeEpoch;
         long count = serverId == null ? 0L : store.changeCount(serverId);
         infoChangeQueue.select(serverId);
         com.gesaracino.cithara.ui.section.ServerChangeLoadQueue.Token infoChangeQueueToken = infoChangeQueue.started();
         // The reporting overload: a failed call posts nothing and reports it.
-        MutableLiveData<AlbumInfo> fresh = albumRepository.getAlbumInfo(albumId, outcome -> {
-            store.deliverIfCurrent(serverId, count, () -> { if (albumInfo == target && sequence == infoSequence) failed.setValue(outcome); });
+        NoListReason[] why = {null};
+        MutableLiveData<AlbumInfo> fresh = albumRepository.getAlbumInfo(albumId, new ListOutcome(reason -> why[0] = reason, answer -> {
+            store.deliverIfCurrent(serverId, count, () -> { if (albumInfo == target && sequence == infoSequence) failed.setValue(answer != ListAnswer.LIST); });
             if (infoChangeQueue.finished(infoChangeQueueToken)) reloadAlbumInfo();
-        });
-        PageRefresh.forwardAnswer(fresh, target, () -> store.isCurrent(serverId, count) && albumInfo == target && sequence == infoSequence, answer -> {
-            if (serverId != null && store.isCurrent(serverId, count) && epoch == serverChangeEpoch && (sequence == infoSequence || albumInfo != target)) store.saveInfoAsync(serverId, albumId, answer, count);
+            if (pullEnded != null) pullEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));
+        }));
+        // Shown unless a change asked for it anew or a newer answer is on screen.
+        java.util.function.BooleanSupplier current = () -> sequence >= firstWantedInfo && sequence >= shownInfoSequence;
+        PageRefresh.forwardAnswer(fresh, target, () -> {
+            boolean show = store.isCurrent(serverId, count) && albumInfo == target && current.getAsBoolean();
+            if (show) shownInfoSequence = sequence;
+            return show;
+        }, answer -> {
+            if (serverId != null && store.isCurrent(serverId, count) && epoch == serverChangeEpoch && (current.getAsBoolean() || albumInfo != target)) store.saveInfoAsync(serverId, albumId, answer, count);
         }, work -> store.deliverIfCurrent(serverId, count, work));
     }
 
@@ -419,7 +433,7 @@ public class AlbumPageViewModel extends AndroidViewModel {
         if (!changed && !selectionChanged) return;
         serverChangeEpoch++;
         if (albumInfo != null) {
-            infoSequence++;
+            firstWantedInfo = ++infoSequence + 1;
             if (changed && infoChangeQueue.request()) reloadAlbumInfo();
         }
     }
@@ -427,69 +441,36 @@ public class AlbumPageViewModel extends AndroidViewModel {
     public void onReconnects(long reconnects) {
         if (!reconnectGate.backOnline(reconnects) || albumId == null) return;
 
-        if (albumInfo != null && Boolean.TRUE.equals(albumInfoFailed.getValue())) {
+        pull.forgetProblem();
+        if (albumInfo != null && Boolean.TRUE.equals(albumInfoFailed.getValue()) && !pull.covers("notes", reconnects)) {
             albumInfoFailed.setValue(null);
             reloadAlbumInfo();
         }
     }
 
-    /**
-     * Pull-to-refresh: asks the server for the album again, whatever its age and the failure
-     * cool-down, and for the notes too. The tracks update by themselves through the flow the page
-     * observes; a failed call keeps what is shown (the repository keeps its rows and the notes stay
-     * as they are), and the track list reports the failure ("Couldn't update" over the saved tracks
-     * when online). Does nothing while a refresh runs. Main thread only.
-     *
-     * <ul>
-     *   <li>{@link #getRefreshing()} is true until the album refresh ended. The notes do not hold it.</li>
-     *   <li>{@code onFailed} runs once, on the main thread, after the spinner went off, when the
-     *   refresh failed. Not for an album the server says is gone (the page closes itself on
-     *   {@link TracksState#REMOVED}), and not for a refresh that was skipped.</li>
-     *   <li>A refresh that ends after the page moved to another album does nothing.</li>
-     * </ul>
-     *
-     * @param onFailed what to do when the refresh failed; it may outlive the screen, so it must not
-     *                 touch a view that can be gone. May be null.
-     */
-    public void refresh(@Nullable Runnable onFailed) {
-        if (albumId == null || Boolean.TRUE.equals(refreshing.getValue())) return;
+    /** The album page's pull: the album, whatever its age and the failure cool-down, and its notes. */
+    public PullController getPull() {
+        return pull;
+    }
 
-        refreshing.setValue(true);
-        int startedOn = page;
-
-        // ManualRefresh waits up to 1.5 s for the probe when the server is marked unreachable. Not online: the pull ends here with the offline message
-        // (onFailed reads the offline state) and the probe it keeps running asks again, quietly,
-        // if the server answers.
-        prepare.accept(online -> {
-            if (startedOn != page) return;
-
-            if (!online) {
-                refreshing.setValue(false);
-                if (onFailed != null) onFailed.run();
-            } else {
-                forceRefresh(startedOn, onFailed, true);
-            }
-        }, () -> {
-            if (cleared || startedOn != page) return;
-            forceRefresh(startedOn, null, false);
+    private void pullAlbum(Consumer<PullEnd> ended) {
+        String asked = albumId;
+        libraryRepository.get().refreshAlbumForcedAsync(asked, outcome -> {
+            if (asked.equals(albumId)) reportPullOutcome(outcome);
+            ended.accept(PullControllerKt.pullEndOfItem(outcome));
         });
     }
 
-    /** The pull's request: the notes and the album, whatever their age. Quiet: no spinner to end and no message. */
-    private void forceRefresh(int startedOn, @Nullable Runnable onFailed, boolean loud) {
-        reloadAlbumInfo();
-        libraryRepository.get().refreshAlbumForcedAsync(albumId, outcome -> {
-            if (startedOn != page) return;
-
-            if (loud) refreshing.setValue(false);
-            reportPullOutcome(outcome);
-            if (loud && onFailed != null && PageRefresh.isAnnouncedFailure(outcome)) onFailed.run();
-        });
+    private void pullNotes(Consumer<PullEnd> ended) {
+        // The notes are being asked: the reconnect that an answer of this pull causes must not ask them again.
+        if (albumInfoFailed != null) albumInfoFailed.setValue(null);
+        AlbumExtrasStore store = extrasStore.get();
+        askAlbumInfo(store, store.serverIdForRequest(), albumId, albumInfo, albumInfoFailed, ended);
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
+        pull.clear();
     }
 
     /**
@@ -512,11 +493,6 @@ public class AlbumPageViewModel extends AndroidViewModel {
         tracksFailed.setValue(tracksOutcome());
     }
 
-    /** True from the start of a pull-to-refresh until the album refresh ended. Drives the spinner. */
-    public LiveData<Boolean> getRefreshing() {
-        return refreshing;
-    }
-
     /**
      * Asks the notes again and gives the answer to the LiveData the page observes and to the store.
      * A failed call posts and saves nothing, so the notes on screen stay (and it says "failed", for
@@ -527,6 +503,6 @@ public class AlbumPageViewModel extends AndroidViewModel {
         if (target == null) return; // the page has not asked for the notes
 
         AlbumExtrasStore store = extrasStore.get();
-        askAlbumInfo(store, store.serverIdForRequest(), albumId, target, albumInfoFailed);
+        askAlbumInfo(store, store.serverIdForRequest(), albumId, target, albumInfoFailed, null);
     }
 }

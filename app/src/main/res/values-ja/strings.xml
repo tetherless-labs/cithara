@@ -1299,6 +1299,11 @@
     <string name="offline_sheet_network_none">未接続</string>
     <string name="offline_sheet_last_reached_label">最後に接続した日時</string>
     <string name="offline_sheet_try_again">もう一度試す</string>
+    <string name="pull_unreachable_title">サーバーに接続できません</string>
+    <string name="pull_slow_title">サーバーの応答にいつもより時間がかかっています</string>
+    <string name="pull_partial_title">一部が更新されていません</string>
+    <string name="pull_scanning_title">ライブラリが変更されています</string>
+    <string name="pull_scanning_body">サーバーでライブラリがスキャン中または変更中のため、更新は完了していません。しばらくしてからもう一度お試しください。</string>
     <string name="offline_sheet_checking">確認中…</string>
     <string name="offline_sheet_still_offline">まだ応答がありません。しばらくしてからもう一度お試しください。</string>
     <string name="offline_sheet_still_sign_in">サーバーは、保存されているユーザー名とパスワードをまだ受け付けません。</string>

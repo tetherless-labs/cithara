@@ -9,7 +9,6 @@ import com.gesaracino.cithara.library.artist.ArtistDetail
 import com.gesaracino.cithara.library.artist.ArtistLibraryRepository
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.starred.StarredState
-import com.gesaracino.cithara.library.sync.RefreshResult
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.repository.AlbumRepository
 import com.gesaracino.cithara.subsonic.models.AlbumID3
@@ -29,7 +28,6 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.whenever
 import java.util.Calendar
 import java.util.Date
-import java.util.function.BiConsumer
 import java.util.function.Consumer
 
 /**
@@ -939,7 +937,7 @@ class AlbumListPageViewModelTest {
 
     // ---- the pull that reports (OUX-1.04)
 
-    private val prepares = mutableListOf<Consumer<Boolean>>()
+    private var online = true
     private val starredPulls = mutableListOf<Consumer<SyncOutcome>>()
     private val artistPulls = mutableListOf<Consumer<SyncOutcome>>()
 
@@ -949,79 +947,29 @@ class AlbumListPageViewModelTest {
         doAnswer { artistPulls += it.arguments[1] as Consumer<SyncOutcome>; null }
             .whenever(artistLibrary).refreshArtistForcedAsync(any(), any())
         return AlbumListPageViewModel(
-            mock(Application::class.java), albumRepository, { artistLibrary }, offline, 0L,
-            BiConsumer { done, backOnline -> prepares += done; backOnlines += backOnline },
+            mock(Application::class.java), albumRepository, { artistLibrary }, offline, 0L, pullEnvironment({ online }),
         )
     }
 
-    private val backOnlines = mutableListOf<Runnable>()
-
     @Test
-    fun anOfflinePullEndsAtOnceAndRequestsTheListQuietlyWhenTheServerAnswers() {
+    fun aHomeListPullRequestsTheListAgainAndReportsOnce() {
         val vm = reporting()
         vm.title = Constants.ALBUM_MOST_PLAYED
         vm.openList()
         vm.albumsSectionState.observeForever { }
         vm.albumList.observeForever { }
         calls.single().answer(albums("a"))
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
-        prepares.removeAt(0).accept(false)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(1, calls.size)
-
-        backOnlines.single().run()
+        vm.pull.pullAndReport { results += it }
         assertEquals(2, calls.size)
         calls[1].answer(albums("b"))
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(listOf("b"), ids(vm.albumList.value))
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedOrThePageChangedDoesNothing() {
-        val vm = reporting()
-        vm.title = Constants.ALBUM_MOST_PLAYED
-        vm.openList()
-        calls.single().answer(albums("a"))
-
-        vm.refresh { }
-        prepares.removeAt(0).accept(false)
-        vm.title = Constants.ALBUM_RECENTLY_ADDED
-        vm.openList()
-        val afterPageChange = calls.size
-        backOnlines.removeAt(0).run()
-        assertEquals(afterPageChange, calls.size)
-
-        vm.refresh { }
-        prepares.removeAt(0).accept(false)
-        vm.onCleared()
-        backOnlines.removeAt(0).run()
-        assertEquals(afterPageChange, calls.size)
-    }
-
-    @Test
-    fun aHomeListPullProbesFirstThenRequestsTheListAgainAndReportsOnce() {
-        val vm = reporting()
-        vm.title = Constants.ALBUM_MOST_PLAYED
-        vm.openList()
-        vm.albumsSectionState.observeForever { }
-        vm.albumList.observeForever { }
-        calls.single().answer(albums("a"))
-        val results = mutableListOf<RefreshResult>()
-
-        vm.refresh { results += it }
-        assertEquals(1, calls.size)
-        prepares.removeAt(0).accept(true)
-        assertEquals(2, calls.size)
-        calls[1].answer(albums("b"))
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         assertEquals(listOf("b"), ids(vm.albumList.value))
 
-        vm.refresh { results += it }
-        prepares.removeAt(0).accept(true)
+        vm.pull.pullAndReport { results += it }
         calls[2].fail()
-        assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.DONE, PullResult.FAILED), results)
         assertEquals(listOf("b"), ids(vm.albumList.value))
     }
 
@@ -1032,12 +980,12 @@ class AlbumListPageViewModelTest {
         vm.openList()
         vm.albumList.observeForever { }
         calls.single().answer(albums("a"))
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
-        prepares.removeAt(0).accept(false)
+        online = false
+        vm.pull.pullAndReport { results += it }
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertEquals(1, calls.size)
     }
 
@@ -1046,20 +994,38 @@ class AlbumListPageViewModelTest {
         val starredVm = reporting()
         starredVm.title = Constants.ALBUM_STARRED
         starredVm.openList()
-        val results = mutableListOf<RefreshResult>()
-        starredVm.refresh { results += it }
-        prepares.removeAt(0).accept(true)
+        val results = mutableListOf<PullResult>()
+        starredVm.pull.pullAndReport { results += it }
         starredPulls.single().accept(SyncOutcome.Failed(RemoteError.Network))
-        assertEquals(listOf(RefreshResult.FAILED), results)
+        assertEquals(listOf(PullResult.FAILED), results)
 
         val artistVm = reporting()
         artistVm.title = Constants.ALBUM_FROM_ARTIST
         artistVm.artist = ArtistID3(id = "ar", name = "Ar")
         artistVm.openList()
-        artistVm.refresh { results += it }
-        prepares.removeAt(0).accept(true)
+        artistVm.pull.pullAndReport { results += it }
         artistPulls.last().accept(SyncOutcome.Skipped("offline"))
-        assertEquals(listOf(RefreshResult.FAILED, RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.FAILED, PullResult.OFFLINE), results)
+    }
+
+    // The pull's own answer is what ends the offline mode, so the reconnect can arrive while the pull still runs.
+    @Test
+    fun aReconnectWhileAnArtistsPullRunsAsksNothingMore() {
+        val vm = reporting()
+        vm.artist = ArtistID3(id = "r1", name = "Artist r1")
+        vm.title = Constants.ALBUM_FROM_ARTIST
+        vm.openList()
+        vm.albumsSectionState.observeForever { }
+        vm.albumList.observeForever { }
+        details.getValue("r1").value = detail(AlbumsState.UNAVAILABLE)
+        vm.pull.pull()
+
+        vm.onReconnects(1)
+        assertEquals("the pull's request only", 1, artistPulls.size)
+
+        artistPulls.single().accept(SyncOutcome.Failed(RemoteError.Network))
+        vm.onReconnects(2)
+        assertEquals(2, artistPulls.size)
     }
 
     @Test
@@ -1068,12 +1034,11 @@ class AlbumListPageViewModelTest {
         vm.albums = albums("x")
         vm.title = "Singles"
         vm.openList()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
-        prepares.removeAt(0).accept(true)
+        vm.pull.pullAndReport { results += it }
 
-        assertEquals(listOf(RefreshResult.DONE), results)
+        assertEquals(listOf(PullResult.DONE), results)
         assertEquals(0, calls.size)
     }
 
@@ -1083,17 +1048,15 @@ class AlbumListPageViewModelTest {
         vm.title = Constants.ALBUM_MOST_PLAYED
         vm.openList()
         calls.single().answer(albums("a"))
-        val first = mutableListOf<RefreshResult>()
-        val second = mutableListOf<RefreshResult>()
+        val first = mutableListOf<PullResult>()
+        val second = mutableListOf<PullResult>()
 
-        vm.refresh { first += it }
-        vm.refresh { second += it }
-        assertEquals(1, prepares.size)
-        prepares.removeAt(0).accept(true)
+        vm.pull.pullAndReport { first += it }
+        vm.pull.pullAndReport { second += it }
         calls[1].fail()
 
-        assertEquals(listOf(RefreshResult.FAILED), first)
-        assertEquals(listOf(RefreshResult.FAILED), second)
+        assertEquals(listOf(PullResult.FAILED), first)
+        assertEquals(listOf(PullResult.FAILED), second)
     }
 
     @Test

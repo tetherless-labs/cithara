@@ -3,7 +3,9 @@ package com.gesaracino.cithara.viewmodel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.gesaracino.cithara.library.songlist.SavedSongListStore
-import com.gesaracino.cithara.library.sync.RefreshResult
+import com.gesaracino.cithara.repository.ListAnswer
+import com.gesaracino.cithara.repository.ListOutcome
+import com.gesaracino.cithara.repository.NoListReason
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.ui.section.SectionStateLiveData
 import java.util.concurrent.TimeUnit
@@ -53,6 +55,15 @@ class DiscoverySection @JvmOverloads constructor(
 
     // The number of the load that started last; a folder change takes a new one too.
     private var loadNumber = 0
+    // The number of the request sent last: only it says whether the section failed. A load that only reads the saved
+    // pick takes a number too, and sends nothing while a pull runs.
+    private var sentNumber = 0
+
+    // The number of the pull's load that has not ended, 0 when there is none.
+    // Pulls that have not ended; the request whose answer is shown, and the oldest one whose answer may still be.
+    private var pulls = 0
+    private var shownNumber = 0
+    private var floor = 0
 
     /** The pick on screen: null until one was delivered (saved or new). */
     val items: LiveData<List<Child>?> = shown
@@ -75,7 +86,12 @@ class DiscoverySection @JvmOverloads constructor(
     fun load() = loadSaved(force = false)
 
     /** Rebind the saved pick and request a fresh one for a changed folder. */
-    fun loadForFolderSwitch() = loadSaved(force = true)
+    fun loadForFolderSwitch() {
+        floor = loadNumber + 1
+        loadSaved(force = true)
+    }
+
+
 
     private fun loadSaved(force: Boolean) {
         val mine = ++loadNumber
@@ -87,26 +103,33 @@ class DiscoverySection @JvmOverloads constructor(
         }
 
         store.get().readAsync(serverId, SavedSongListStore.discoveryKey(scope)) { saved ->
-            // A newer load began, the folder changed or the server did while the copy was read: it is not for the page now.
-            if (mine != loadNumber || !stillActive(serverId)) return@readAsync
+            // The folder or the server changed while the copy was read, or an answer is shown: it is not for the page now.
+            if (mine < floor || mine < shownNumber || !stillActive(serverId)) return@readAsync
 
+            // A newer read is out, or a pull asks: this load sends nothing of its own.
+            val asks = mine == loadNumber && (force || pulls == 0)
             if (saved == null) {
-                send(mine, serverId, scope)
+                if (asks) send(mine, serverId, scope)
                 return@readAsync
             }
             shown.value = saved.songs
             val age = clock() - saved.savedAt
             if (force || age < 0 || age >= maxAgeMillis) {
-                send(mine, serverId, scope)
-            } else {
+                if (asks) send(mine, serverId, scope)
+            } else if (pulls == 0) {
                 // A pick that is young enough is the last answer: with no songs it is "No content", not "Loading".
                 failed.value = false
             }
         }
     }
 
-    /** The pull to refresh: always asks for a new pick, whatever is saved. */
+    /** The server's library changed: a new pick, whatever is saved, and none asked for before it is shown. */
     fun refresh() {
+        floor = loadNumber + 1
+        askAgain()
+    }
+
+    private fun askAgain() {
         val mine = ++loadNumber
         send(mine, store.get().serverIdForRequest(), folderScope.get())
     }
@@ -114,16 +137,18 @@ class DiscoverySection @JvmOverloads constructor(
     /**
      * The app is back online: asks again only when the last load failed, with no saved copy read
      * first (the pick on screen, if any, stays until the answer). A load that was answered is left alone.
+     * Nothing is asked while a pull's load runs: the pull's own answers can be what brought the app
+     * back online, and a new load would take the place of the one the person is waiting for.
      */
     fun reloadIfFailed() {
-        if (failed.value != true) return
+        if (failed.value != true || pulls > 0) return
         failed.value = null
-        refresh()
+        askAgain()
     }
 
     /** The music folder changed: the pick on screen and the outcome are of the old one. [load] shows the new folder's. */
     fun clear() {
-        loadNumber++
+        floor = ++loadNumber + 1
         shown.value = null
         failed.value = null
     }
@@ -132,40 +157,40 @@ class DiscoverySection @JvmOverloads constructor(
     private fun stillActive(serverId: String?): Boolean = serverId == null || store.get().serverIdForRequest() == serverId
 
     /**
-     * The pull to refresh that tells its outcome: like [refresh], and [onResult] is called exactly
-     * once with [RefreshResult.FAILED] or [RefreshResult.DONE] when the request ended. The caller
-     * runs `ManualRefresh` first and calls this only when the app is online: the section's own
-     * offline flag follows the state with a delay, so it is not consulted here, and a server that
-     * just came back is asked at once. Offline, the caller reports [RefreshResult.OFFLINE] itself.
+     * The pull to refresh that tells how it ended: like [refresh], and [onEnded] is called exactly once when the request
+     * ended. Called only with a device network: the section's own offline flag is not consulted, so a server marked
+     * unreachable is asked too.
      */
-    fun refresh(onResult: Consumer<RefreshResult>) {
+    fun refresh(onEnded: Consumer<PullEnd>) {
         val mine = ++loadNumber
-        send(mine, store.get().serverIdForRequest(), folderScope.get(), onResult)
+        pulls++
+        send(mine, store.get().serverIdForRequest(), folderScope.get()) { end ->
+            pulls--
+            onEnded.accept(end)
+        }
     }
 
-    private fun send(mine: Int, serverId: String?, scope: String, report: Consumer<RefreshResult>? = null) {
+    private fun send(mine: Int, serverId: String?, scope: String, report: Consumer<PullEnd>? = null) {
         if (report == null && isOffline.value == true) {
             failed.value = true
             return
         }
+        sentNumber = mine
         val count = if (serverId == null) 0L else store.get().changeCount(serverId)
         var live: LiveData<List<Child>>? = null
-        var early: Boolean? = null // the request ended before it returned
-        val onOutcome = Consumer<Boolean> { isFailure ->
+        var early: ListAnswer? = null // the request ended before it returned
+        var why: NoListReason? = null
+        val finish = { answer: ListAnswer, answered: LiveData<List<Child>> ->
+            ended(mine, serverId, count, scope, answered, answer != ListAnswer.LIST)
+            report?.accept(pullEndOf(answer, why))
+        }
+        val onOutcome = ListOutcome({ why = it }) { answer ->
             val answered = live
-            if (answered == null) {
-                early = isFailure
-            } else {
-                ended(mine, serverId, count, scope, answered, isFailure)
-                report?.accept(if (isFailure) RefreshResult.FAILED else RefreshResult.DONE)
-            }
+            if (answered == null) early = answer else finish(answer, answered)
         }
         val started = request.apply(onOutcome)
         live = started
-        early?.let {
-            ended(mine, serverId, count, scope, started, it)
-            report?.accept(if (it) RefreshResult.FAILED else RefreshResult.DONE)
-        }
+        early?.let { finish(it, started) }
     }
 
     /**
@@ -175,13 +200,15 @@ class DiscoverySection @JvmOverloads constructor(
      */
     private fun ended(mine: Int, serverId: String?, count: Long, scope: String, live: LiveData<List<Child>>, isFailure: Boolean) {
         store.get().deliverIfCurrent(serverId, count) {
-            if (mine != loadNumber || !stillActive(serverId)) return@deliverIfCurrent
+            if (mine < floor || mine < shownNumber || !stillActive(serverId)) return@deliverIfCurrent
             if (!isFailure) {
+                shownNumber = mine
                 val answer = live.value.orEmpty()
                 shown.value = ArrayList(answer)
                 if (serverId != null) store.get().saveAsync(serverId, SavedSongListStore.discoveryKey(scope), ArrayList(answer), count)
             }
-            failed.value = isFailure
+            // Only the request sent last says whether the load failed.
+            if (mine == sentNumber) failed.value = isFailure
         }
     }
 }

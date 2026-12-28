@@ -13,17 +13,18 @@ import androidx.lifecycle.Transformations;
 import androidx.media3.common.util.UnstableApi;
 
 import com.gesaracino.cithara.R;
-import com.gesaracino.cithara.core.network.ManualRefresh;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.library.LibraryGraph;
 import com.gesaracino.cithara.library.album.AlbumListState;
 import com.gesaracino.cithara.library.album.AlbumListSynchronizer;
 import com.gesaracino.cithara.library.artist.ArtistExtrasStore;
 import com.gesaracino.cithara.library.starred.StarredState;
-import com.gesaracino.cithara.library.sync.RefreshResult;
+import com.gesaracino.cithara.library.sync.RefreshOrigin;
 import com.gesaracino.cithara.library.sync.SyncOutcome;
 import com.gesaracino.cithara.library.sync.SyncScopes;
 import com.gesaracino.cithara.repository.ListAnswer;
+import com.gesaracino.cithara.repository.ListOutcome;
+import com.gesaracino.cithara.repository.NoListReason;
 import com.gesaracino.cithara.repository.QueueRepository;
 import com.gesaracino.cithara.model.Chronology;
 import com.gesaracino.cithara.model.HomeSector;
@@ -69,8 +70,6 @@ public class HomeViewModel extends AndroidViewModel {
     // This year's albums, newest first: not a getAlbumList2 type but a saved list like the others.
     private static final String ALBUM_LIST_NEW_RELEASES = AlbumListSynchronizer.NEW_RELEASES;
 
-    private final Prepare prepare;
-    private boolean cleared;
     private final BookmarkSync bookmarkSync;
 
     private final SongRepository songRepository;
@@ -150,53 +149,36 @@ public class HomeViewModel extends AndroidViewModel {
     private String cachedMusicFolderId = Preferences.getActiveMusicFolderId();
     private boolean folderRefreshPending;
 
+    private static final String PLAYLISTS_PART = "playlists";
+    private static final String DISCOVERY_PART = "discovery";
+    private static final String SHARES_PART = "shares";
+    private static final String FLASHBACK_PART = "flashback";
+    private static final String STARRED_PART = "starred";
+    private static final String BOOKMARKS_PART = "bookmarks";
+
+    private final PullController pull;
+    private LifecycleOwner pullOwner;
+
     @OptIn(markerClass = UnstableApi.class)
     public HomeViewModel(@NonNull Application application) {
         this(application, new PlaylistRepository(), LibraryGraph.getPlaylistCatalogueRepository().stateLiveData(),
-                callback -> LibraryGraph.getPlaylistCatalogueRepository().refreshAsync(callback));
-    }
-
-    @androidx.annotation.VisibleForTesting
-    @OptIn(markerClass = UnstableApi.class)
-    HomeViewModel(@NonNull Application application, @NonNull PlaylistRepository playlists,
-                  @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
-                  @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists) {
-        this(application, playlists, playlistSnapshot, refreshPlaylists,
-                (Prepare) (done, backOnline, waitMillis) ->
-                        NetworkGraph.getManualRefresh().prepareThen(done, backOnline, waitMillis),
-                (force, done) -> new QueueRepository().syncBookmarksFromServerOutcome(force, done));
+                callback -> LibraryGraph.getPlaylistCatalogueRepository().refreshAsync(RefreshOrigin.USER, callback),
+                (force, origin, done) -> new QueueRepository().syncBookmarksFromServerOutcome(force, origin, done),
+                PullEnvironment.production());
     }
 
     /**
      * One bookmark request. The synchronizer behind it decides whether it goes out (offline rule,
-     * freshness window, cool-down, single flight); {@code force} only asks it to ignore the window.
+     * freshness window, cool-down, single flight); {@code force} only asks it to ignore the window,
+     * and {@code origin} says who asked: a pull's read is held back only without a device network.
      */
     @androidx.annotation.VisibleForTesting
     interface BookmarkSync {
-        void run(boolean force, Consumer<SyncOutcome> onDone);
-    }
-
-    /** The step before a reporting pull, with the wait for the probe chosen for this call ({@code ManualRefresh.prepareThen}). */
-    @androidx.annotation.VisibleForTesting
-    interface Prepare {
-        void run(Consumer<Boolean> onReady, Runnable onBackOnline, long waitMillis);
-    }
-
-    @androidx.annotation.VisibleForTesting
-    @OptIn(markerClass = UnstableApi.class)
-    HomeViewModel(@NonNull Application application, @NonNull PlaylistRepository playlists,
-                  @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
-                  @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists,
-                  @NonNull java.util.function.BiConsumer<Consumer<Boolean>, Runnable> prepare,
-                  @NonNull BookmarkSync bookmarkSync) {
-        // A caller that injects only the two-argument step has no use for the wait.
-        this(application, playlists, playlistSnapshot, refreshPlaylists,
-                (Prepare) (done, backOnline, waitMillis) -> prepare.accept(done, backOnline), bookmarkSync);
+        void run(boolean force, RefreshOrigin origin, Consumer<SyncOutcome> onDone);
     }
 
     /**
      * @param refreshPlaylists a forced pass of the playlist catalogue; the callback, when not null, gets its outcome
-     * @param prepare the step before a reporting pull ({@code ManualRefresh.prepareThen})
      * @param bookmarkSync one bookmark request, forced or not; the callback gets the outcome of the read
      */
     @androidx.annotation.VisibleForTesting
@@ -204,10 +186,9 @@ public class HomeViewModel extends AndroidViewModel {
     HomeViewModel(@NonNull Application application, @NonNull PlaylistRepository playlists,
                   @NonNull LiveData<com.gesaracino.cithara.library.catalogue.CatalogueState<Playlist>> playlistSnapshot,
                   @NonNull Consumer<Consumer<SyncOutcome>> refreshPlaylists,
-                  @NonNull Prepare prepare,
-                  @NonNull BookmarkSync bookmarkSync) {
+                  @NonNull BookmarkSync bookmarkSync,
+                  @NonNull PullEnvironment pullEnvironment) {
         super(application);
-        this.prepare = prepare;
         this.bookmarkSync = bookmarkSync;
 
         setHomeSectorList();
@@ -252,6 +233,8 @@ public class HomeViewModel extends AndroidViewModel {
                 (artist, onOutcome) -> artistRepository.getTopSongs(artist.getId(), artist.getName(), HomeMixes.SAVED_COUNT, onOutcome),
                 HomeViewModel::readSavedTopSongs,
                 HomeViewModel::ratingFiltered);
+
+        pull = new PullController(pullParts(), pullEnvironment, Preferences::getActiveMusicFolderId);
     }
 
     /**
@@ -327,8 +310,9 @@ public class HomeViewModel extends AndroidViewModel {
     }
 
     public LiveData<List<Integer>> getYearList(LifecycleOwner owner) {
-        if (years.getValue() == null) {
-            refreshYearList(owner);
+        // Not while the pull asks for them.
+        if (years.getValue() == null && !pull.isRunning(FLASHBACK_PART)) {
+            yearLoad.load(albumRepository::getDecades, null, null, false);
         }
 
         return years;
@@ -493,7 +477,7 @@ public class HomeViewModel extends AndroidViewModel {
      * it to ignore the freshness window. Held here so it outlives the Home view. Main thread only.
      */
     public void syncBookmarks(boolean force, @Nullable Runnable onSynced) {
-        bookmarkSync.run(force, outcome -> {
+        bookmarkSync.run(force, RefreshOrigin.AUTOMATIC, outcome -> {
             if (serverAnswered(outcome)) bookmarksAnswered.setValue(true);
             if (onSynced != null) onSynced.run();
         });
@@ -553,7 +537,7 @@ public class HomeViewModel extends AndroidViewModel {
 
     public LiveData<List<Share>> getShares(LifecycleOwner owner) {
         if (shares.getValue() == null) {
-            refreshShares(owner);
+            refreshSharesOnReturn(owner);
         }
 
         return shares;
@@ -585,6 +569,7 @@ public class HomeViewModel extends AndroidViewModel {
         if (Objects.equals(activeMusicFolderId, cachedMusicFolderId)) return false;
 
         cachedMusicFolderId = activeMusicFolderId;
+        pull.checkScope();
 
         // A pick, or an answer on its way, of the old folder is dropped; the new folder's saved pick is read by the next load.
         discovery.clear();
@@ -622,35 +607,17 @@ public class HomeViewModel extends AndroidViewModel {
         if (isHomeSectorEnabled(Constants.HOME_SECTOR_FLASHBACK)) refreshYearList(owner);
     }
 
-    /** Asks the server for a new random pick now, whatever is saved (the pull to refresh). Main thread only. */
-    public void refreshDiscoverySongSample(LifecycleOwner owner) {
-        discovery.refresh();
-    }
-
-    // Forces a refresh of the cached list. The list on screen updates itself when Room changes.
-    public void refreshMostPlayedAlbums(LifecycleOwner owner) {
-        LibraryGraph.getAlbumRepository().refreshAlbumListAsync(ALBUM_LIST_MOST_PLAYED, true);
-    }
-
-    public void refreshMostRecentlyAddedAlbums(LifecycleOwner owner) {
-        LibraryGraph.getAlbumRepository().refreshAlbumListAsync(ALBUM_LIST_RECENTLY_ADDED, true);
-    }
-
-    public void refreshRecentlyPlayedAlbumList(LifecycleOwner owner) {
-        LibraryGraph.getAlbumRepository().refreshAlbumListAsync(ALBUM_LIST_RECENTLY_PLAYED, true);
-    }
-
-    public void refreshRecentlyReleasedAlbums(LifecycleOwner owner) {
-        LibraryGraph.getAlbumRepository().refreshAlbumListAsync(ALBUM_LIST_NEW_RELEASES, true);
-    }
-
     public void refreshYearList(LifecycleOwner owner) {
-        yearLoad.load(owner, albumRepository::getDecades);
+        yearLoad.load(albumRepository::getDecades);
     }
 
     /** The pull's load: the server is asked. */
-    private void refreshYearList(LifecycleOwner owner, Consumer<Boolean> onEnded) {
-        yearLoad.load(owner, onOutcome -> albumRepository.getDecades(true, onOutcome), null, onEnded);
+    private void pullYearList(LifecycleOwner owner, Consumer<PullEnd> onEnded) {
+        NoListReason[] why = {null};
+        yearLoad.load(onOutcome -> albumRepository.getDecades(true, new ListOutcome(reason -> why[0] = reason, answer -> {
+            onOutcome.accept(answer != ListAnswer.LIST);
+            onEnded.accept(PullControllerKt.pullEndOf(answer, why[0]));
+        })), null, null, false);
     }
 
     private java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> confirmedShareEdits = java.util.Collections.emptyList();
@@ -664,9 +631,14 @@ public class HomeViewModel extends AndroidViewModel {
         confirmedShareEdits = edits == null ? java.util.Collections.emptyList() : new java.util.ArrayList<>(edits);
     }
 
+    /** The read a screen makes by itself when it is shown again: none while the pull asks for the shares. */
+    public void refreshSharesOnReturn(LifecycleOwner owner) {
+        if (!pull.isRunning(SHARES_PART)) refreshShares(owner);
+    }
+
     public void refreshShares(LifecycleOwner owner) {
-        if (confirmedShareEdits.isEmpty()) sharesLoad.loadList(owner, sharingRepository::getShares, sharesWithoutList, null, null);
-        else refreshSharesAfterWrite(owner);
+        if (confirmedShareEdits.isEmpty()) sharesLoad.loadList(sharingRepository::getShares, sharesWithoutList, null, null);
+        else readShares(null, null);
     }
 
     /**
@@ -676,7 +648,7 @@ public class HomeViewModel extends AndroidViewModel {
     public void retryShares(LifecycleOwner owner) {
         if (sharesLoad.isBusy()) return;
         sharesFailed.setValue(null);
-        sharesLoad.loadList(owner, sharingRepository::getSharesForRefresh, sharesWithoutList, null, null);
+        sharesLoad.loadList(sharingRepository::getSharesForRefresh, sharesWithoutList, null, null);
     }
 
     /** True when the server answered the last share request, but without a usable list. */
@@ -686,13 +658,16 @@ public class HomeViewModel extends AndroidViewModel {
 
     /** A read that must come from the server: after a share was created, edited or removed. */
     public void refreshSharesAfterWrite(LifecycleOwner owner) {
-        refreshSharesAfterWrite(owner, null);
+        // An answer asked for before the change is not shown.
+        sharesLoad.invalidate();
+        readShares(null, null);
     }
 
-    private void refreshSharesAfterWrite(LifecycleOwner owner, @Nullable Consumer<ListAnswer> onEnded) {
+    /** One read from the server that also accounts for the confirmed share edits. */
+    private void readShares(@Nullable Consumer<ListAnswer> onEnded, @Nullable Consumer<NoListReason> why) {
         java.util.List<com.gesaracino.cithara.library.shares.PendingShareEdit> snapshot = new java.util.ArrayList<>(confirmedShareEdits);
-        sharesLoad.loadList(owner, sharingRepository::getSharesForRefresh, sharesWithoutList, freshShares ->
-                confirmShares.accept(snapshot, freshShares), onEnded);
+        sharesLoad.loadList(sharingRepository::getSharesForRefresh, sharesWithoutList, freshShares ->
+                confirmShares.accept(snapshot, freshShares), onEnded, why);
     }
 
     /**
@@ -715,37 +690,45 @@ public class HomeViewModel extends AndroidViewModel {
         bookmarksAnswered.setValue(false);
         if (isHomeSectorEnabled(Constants.HOME_SECTOR_DISCOVERY)) discovery.refresh();
         if (isHomeSectorEnabled(Constants.HOME_SECTOR_FLASHBACK)) refreshYearList(owner);
-        if (isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED) && Preferences.isSharingEnabled()) refreshShares(owner);
+        if (isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED) && Preferences.isSharingEnabled()) {
+            // An answer asked for before the change is not shown.
+            sharesLoad.invalidate();
+            refreshShares(owner);
+        }
         return isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING);
     }
 
     public void onReconnects(LifecycleOwner owner, long reconnects) {
         if (!reconnectGate.backOnline(reconnects)) return;
 
+        pull.forgetProblem();
         boolean refreshedFolder = folderRefreshPending;
         if (refreshedFolder) refreshFolderSections(owner);
         // Continue listening merges the server's bookmarks: one forced request per reconnect.
-        if (isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING)) syncBookmarks(true, this::reloadContinueListening);
-        // Asks for a new pick only if the last request failed; the pick on screen, if any, stays until it arrives.
-        discovery.reloadIfFailed();
-        if (!refreshedFolder && hasFailed(yearsFailed)) {
-            yearsFailed.setValue(null);
-            refreshYearList(owner);
+        // Not when the pull that ended the offline state reads them, or has read them.
+        if (isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING) && !pull.covers(BOOKMARKS_PART, reconnects)) {
+            syncBookmarks(true, this::reloadContinueListening);
         }
-        if (hasFailed(sharesFailed)) {
+        // Asks for a new pick only if the last request failed; the pick on screen, if any, stays until it arrives.
+        if (!pull.covers(DISCOVERY_PART, reconnects)) discovery.reloadIfFailed();
+        if (!refreshedFolder && hasFailed(yearsFailed) && !pull.covers(FLASHBACK_PART, reconnects)) {
+            yearsFailed.setValue(null);
+            yearLoad.load(albumRepository::getDecades, null, null, false);
+        }
+        if (hasFailed(sharesFailed) && !pull.covers(SHARES_PART, reconnects)) {
             sharesFailed.setValue(null);
             refreshShares(owner);
         }
         // The starred sections update themselves when the starred data does, so there is no reload
         // and no new sample here, only one forced revalidation for all of them (their seeds stay).
         for (StarredSection<?> section : new StarredSection<?>[]{similarTracks, bestOfArtists, starredTracks, starredAlbums, starredArtists}) {
-            if (hasFailed(section.failed)) {
+            if (hasFailed(section.failed) && !pull.covers(STARRED_PART, reconnects)) {
                 LibraryGraph.getStarredRepository().refreshAsync(true);
                 break;
             }
         }
         for (AlbumListSection list : new AlbumListSection[]{mostPlayedAlbums, recentlyPlayedAlbums, recentlyAddedAlbums, newReleasedAlbums}) {
-            if (!refreshedFolder && hasFailed(list.failed)) {
+            if (!refreshedFolder && hasFailed(list.failed) && !pull.covers(list.type, reconnects)) {
                 LibraryGraph.getAlbumRepository().refreshAlbumListAsync(list.type, true);
             }
         }
@@ -780,101 +763,92 @@ public class HomeViewModel extends AndroidViewModel {
     }
 
     /**
-     * Pull to refresh on the Music tab, and it reports. The sections read from the device change at once (Your top
-     * songs moves its window, the starred sections pick another sample). Then, after
-     * {@code ManualRefresh} (a probe first when the server is marked unreachable; nothing is sent
-     * without a device network), every enabled server section is forced and {@code onResult} gets
-     * the combined result: FAILED if any part failed, else OFFLINE if the app is offline, else
-     * NO_LIST if the server answered the shares without a list, else DONE. Exactly once, on the
-     * main thread. Main thread only.
+     * Pull to refresh on the Music tab. The sections read from the device change at once (Your top songs moves its
+     * window, the starred sections pick another sample); every enabled section that has a request of its own is a
+     * part of the pull. Main thread only.
      */
-    public void refreshAll(LifecycleOwner owner, @NonNull Consumer<RefreshResult> onResult) {
-        refreshAll(owner, ManualRefresh.PROBE_GRACE_MILLIS, () -> { }, onResult);
+    public void refreshAll(LifecycleOwner owner) {
+        refreshDeviceSections(owner);
+        pull.pull();
     }
 
-    /**
-     * {@link #refreshAll(LifecycleOwner, Consumer)} where the probe, if the server is marked
-     * unreachable, is waited for at most {@code waitMillis} (this call only), and {@code onForcing}
-     * runs just before the sections are sent: when the answer to the step before was "online".
-     */
-    public void refreshAll(LifecycleOwner owner, long waitMillis, @NonNull Runnable onForcing,
-                           @NonNull Consumer<RefreshResult> onResult) {
+    /** What a pull does before it asks: the sections of the device, and the view that takes the shares. */
+    @androidx.annotation.VisibleForTesting
+    void refreshDeviceSections(LifecycleOwner owner) {
+        pullOwner = owner;
         if (isHomeSectorEnabled(Constants.HOME_SECTOR_TOP_SONGS)) topSongs.refresh();
-        boolean starredEnabled = false;
         for (Map.Entry<String, StarredSection<?>> entry : starredSectionsBySector().entrySet()) {
-            if (!isHomeSectorEnabled(entry.getKey())) continue;
-            starredEnabled = true;
-            entry.getValue().reshuffle();
+            if (isHomeSectorEnabled(entry.getKey())) entry.getValue().reshuffle();
         }
-        boolean starred = starredEnabled;
+    }
 
-        prepare.run(online -> {
-            if (!online) {
-                onResult.accept(RefreshResult.OFFLINE);
-                return;
-            }
-            onForcing.run();
-            forceSections(owner, starred, onResult);
-        }, () -> {
-            // The probe that ManualRefresh kept running found the server: the same forcing, quietly.
-            if (cleared) return;
-            boolean anyStarred = false;
-            for (String sector : starredSectionsBySector().keySet()) anyStarred |= isHomeSectorEnabled(sector);
-            forceSections(owner, anyStarred, result -> { });
-        }, waitMillis);
+    /** The view whose sections the pull fills: told by each new view, so a retry after a rotation reaches it. */
+    public void setPullOwner(LifecycleOwner owner) {
+        pullOwner = owner;
+    }
+
+    public PullController getPull() {
+        return pull;
+    }
+
+    private List<PullPart> pullParts() {
+        return java.util.Arrays.asList(
+                new PullPart(PLAYLISTS_PART, ended -> pinnedPlaylists.refresh(outcome -> ended.accept(PullControllerKt.pullEndOf(outcome))),
+                        () -> isHomeSectorEnabled(Constants.HOME_SECTOR_PINNED_PLAYLISTS)),
+                new PullPart(DISCOVERY_PART, discovery::refresh, () -> isHomeSectorEnabled(Constants.HOME_SECTOR_DISCOVERY)),
+                albumListPart(ALBUM_LIST_NEW_RELEASES, Constants.HOME_SECTOR_NEW_RELEASES),
+                // With a saved catalogue the decades come from it and nothing is sent; without one the server is asked.
+                new PullPart(FLASHBACK_PART, ended -> pullYearList(pullOwner, ended),
+                        () -> isHomeSectorEnabled(Constants.HOME_SECTOR_FLASHBACK)),
+                new PullPart(SHARES_PART, this::pullShares,
+                        () -> isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED) && Preferences.isSharingEnabled()),
+                // One forced revalidation serves every section built on the starred data.
+                new PullPart(STARRED_PART, ended -> LibraryGraph.getStarredRepository().refreshForcedAsync(
+                        outcome -> ended.accept(PullControllerKt.pullEndOf(outcome))),
+                        () -> starredSectionsBySector().keySet().stream().anyMatch(this::isHomeSectorEnabled)),
+                new PullPart(BOOKMARKS_PART, this::pullBookmarks,
+                        () -> isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING)),
+                albumListPart(ALBUM_LIST_MOST_PLAYED, Constants.HOME_SECTOR_MOST_PLAYED),
+                albumListPart(ALBUM_LIST_RECENTLY_PLAYED, Constants.HOME_SECTOR_LAST_PLAYED),
+                albumListPart(ALBUM_LIST_RECENTLY_ADDED, Constants.HOME_SECTOR_RECENTLY_ADDED));
+    }
+
+    /** An album list's part is named by the list's type. */
+    private PullPart albumListPart(String type, String sector) {
+        return new PullPart(type, ended -> LibraryGraph.getAlbumRepository().refreshAlbumListAsync(type, true, RefreshOrigin.USER,
+                outcome -> ended.accept(PullControllerKt.pullEndOf(outcome))),
+                () -> isHomeSectorEnabled(sector));
+    }
+
+    /** As the read after a write: a pull asks the server, and accounts for a confirmed edit. */
+    private void pullShares(Consumer<PullEnd> ended) {
+        NoListReason[] why = {null};
+        readShares(answer -> ended.accept(PullControllerKt.pullEndOf(answer, why[0])),
+                reason -> why[0] = reason);
+    }
+
+    private void pullBookmarks(Consumer<PullEnd> ended) {
+        String server = ActiveServer.current();
+        long removals = server == null ? 0L : Preferences.serverResumeInvalidation(server);
+        bookmarkSync.run(true, RefreshOrigin.USER, outcome -> {
+            boolean answered = serverAnswered(outcome);
+            if (answered) bookmarksAnswered.setValue(true);
+            // The row shows the merged resume points, as the fragment's callback did.
+            reloadContinueListening();
+            // A listening position the user finished or removed meanwhile makes the read say "server-changed" too.
+            boolean positionRemoved = server != null && server.equals(ActiveServer.current())
+                    && Preferences.serverResumeInvalidation(server) != removals
+                    && outcome instanceof SyncOutcome.Skipped && "server-changed".equals(((SyncOutcome.Skipped) outcome).getReason());
+            if (answered) ended.accept(PullEnd.Success.INSTANCE);
+            else ended.accept(positionRemoved ? PullEnd.NotApplied.INSTANCE : PullControllerKt.pullEndOf(outcome));
+        });
     }
 
     @Override
     protected void onCleared() {
-        cleared = true;
-    }
-
-    private void forceSections(LifecycleOwner owner, boolean starred, @NonNull Consumer<RefreshResult> onResult) {
-        {
-            // One starter per enabled server section; each tells its result once.
-            java.util.Map<String, Consumer<Consumer<RefreshResult>>> parts = new java.util.LinkedHashMap<>();
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_PINNED_PLAYLISTS)) {
-                parts.put("playlists", done -> pinnedPlaylists.refresh(outcome -> done.accept(RefreshResult.of(outcome))));
-            }
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_DISCOVERY)) parts.put("discovery", discovery::refresh);
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_NEW_RELEASES)) parts.put("newReleases", done -> forceAlbumList(ALBUM_LIST_NEW_RELEASES, done));
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_FLASHBACK)) {
-                parts.put("flashback", done -> refreshYearList(owner, failed -> done.accept(failed ? RefreshResult.FAILED : RefreshResult.DONE)));
-            }
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_SHARED) && Preferences.isSharingEnabled()) {
-                // As the read after a write: a pull asks the server, and accounts for a confirmed edit.
-                parts.put("shares", done -> refreshSharesAfterWrite(owner, answer -> done.accept(RefreshResult.of(answer))));
-            }
-            if (starred) {
-                // One forced revalidation serves every section built on the starred data.
-                parts.put("starred", done -> LibraryGraph.getStarredRepository().refreshForcedAsync(outcome -> done.accept(RefreshResult.of(outcome))));
-            }
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_CONTINUE_LISTENING)) {
-                // Only reached online (after the step before answered), so no read goes out while offline.
-                parts.put("bookmarks", done -> bookmarkSync.run(true, outcome -> {
-                    if (serverAnswered(outcome)) bookmarksAnswered.setValue(true);
-                    // The row shows the merged resume points, as the fragment's callback did.
-                    reloadContinueListening();
-                    done.accept(RefreshResult.of(outcome));
-                }));
-            }
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_MOST_PLAYED)) parts.put("mostPlayed", done -> forceAlbumList(ALBUM_LIST_MOST_PLAYED, done));
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_LAST_PLAYED)) parts.put("recentlyPlayed", done -> forceAlbumList(ALBUM_LIST_RECENTLY_PLAYED, done));
-            if (isHomeSectorEnabled(Constants.HOME_SECTOR_RECENTLY_ADDED)) parts.put("recentlyAdded", done -> forceAlbumList(ALBUM_LIST_RECENTLY_ADDED, done));
-
-            RefreshResult.Collector collector = new RefreshResult.Collector(parts.size(), onResult);
-            // Each part counts once, whatever number of times its load reports.
-            java.util.List<Runnable> starters = new ArrayList<>();
-            for (java.util.Map.Entry<String, Consumer<Consumer<RefreshResult>>> part : parts.entrySet()) {
-                Consumer<RefreshResult> counted = collector.part(part.getKey());
-                starters.add(() -> part.getValue().accept(counted));
-            }
-            for (Runnable start : starters) start.run();
-        }
-    }
-
-    private void forceAlbumList(String type, Consumer<RefreshResult> done) {
-        LibraryGraph.getAlbumRepository().refreshAlbumListAsync(type, true, outcome -> done.accept(RefreshResult.of(outcome)));
+        pull.clear();
+        yearLoad.clear();
+        sharesLoad.clear();
     }
 
     /**

@@ -35,7 +35,7 @@ class LibraryViewModelSavedSectionsTest {
             offline, 0,
             Function<Long, LiveData<AlbumSample>> { MutableLiveData() },
             Function<Long, LiveData<ArtistSample>> { MutableLiveData() }, genres, { genreRefreshes++ },
-            playlists, { playlistRefreshes++ })
+            playlists, { playlistRefreshes++ }, java.util.function.BooleanSupplier { true }, pullEnvironment())
     }
     private fun <T> LiveData<T>.current(): T { var result: T? = null; observeForever { result = it }; return result!! }
 

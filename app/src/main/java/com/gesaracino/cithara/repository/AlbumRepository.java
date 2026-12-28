@@ -118,7 +118,11 @@ public class AlbumRepository {
                                 listLiveAlbums.setValue(new ArrayList<>());
                             }
                         }
-                        LoadOutcome.report(onOutcome, failed);
+                        if (failed && !LoadOutcome.missedServer(response, fromServer) && !LoadOutcome.isFailure(response, null)) {
+                            ListOutcome.report(onOutcome, ListAnswer.NO_LIST);
+                        } else {
+                            LoadOutcome.report(onOutcome, response, null, fromServer);
+                        }
                     }
 
                     @Override
@@ -456,12 +460,13 @@ public class AlbumRepository {
                                     ? response.body().getSubsonicResponse().getAlbumInfo() : null;
                         }
                         if (info != null) albumInfo.setValue(info);
-                        LoadOutcome.report(onOutcome, reporting && info == null);
+                        if (reporting && info == null) LoadOutcome.reportNoItem(onOutcome, response);
+                        else LoadOutcome.report(onOutcome, false);
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        LoadOutcome.report(onOutcome, true);
+                        LoadOutcome.report(onOutcome, null, t);
                     }
                 });
 
@@ -524,11 +529,12 @@ public class AlbumRepository {
         // The outcome reported so far (null: none yet), and whether the decades come from the catalogue.
         Boolean[] reported = {null};
         boolean[] fromCatalogue = {false};
-        Consumer<Boolean> finish = failed -> {
+        NoListReason[] why = {null};
+        Consumer<Boolean> finish = new ListOutcome(reason -> why[0] = reason, answer -> {
             if (reported[0] != null) return;
-            reported[0] = failed;
-            if (onOutcome != null) onOutcome.accept(failed);
-        };
+            reported[0] = answer != ListAnswer.LIST;
+            ListOutcome.report(onOutcome, answer, why[0]);
+        });
         boolean[] fallbackStarted = {false};
 
         decades.addSource(catalogueYears.get(), range -> {
@@ -539,7 +545,7 @@ public class AlbumRepository {
                 // The section has its decades, also after a failed fallback; an answered fallback has said so already.
                 if (!Boolean.FALSE.equals(reported[0])) {
                     reported[0] = false;
-                    if (onOutcome != null) onOutcome.accept(false);
+                    ListOutcome.report(onOutcome, ListAnswer.LIST, NoListReason.NotAsked.INSTANCE);
                 }
             } else if (!fallbackStarted[0]) {
                 fallbackStarted[0] = true;
@@ -592,14 +598,16 @@ public class AlbumRepository {
                         List<AlbumID3> albums = LoadOutcome.missedServer(response, fromServer) ? null : usableAlbums(response);
                         if (albums != null && !albums.isEmpty()) {
                             callback.onLoadYear(albums.get(0).getYear());
+                        } else if (albums == null || LoadOutcome.isFailure(response, null)) {
+                            reportNoYears(finish, response, fromServer);
                         } else {
-                            finish.accept(albums == null || LoadOutcome.isFailure(response, null));
+                            finish.accept(false);
                         }
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        finish.accept(true);
+                        ListOutcome.report(finish, ListAnswer.NONE, NoListReason.of(t));
                         callback.onLoadYear(-1);
                     }
                 });
@@ -614,15 +622,23 @@ public class AlbumRepository {
                         if (albums != null) {
                             callback.onLoadYear(albums.isEmpty() ? -1 : albums.get(0).getYear());
                         } else {
-                            finish.accept(true);
+                            reportNoYears(finish, response, fromServer);
                         }
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        finish.accept(true);
+                        ListOutcome.report(finish, ListAnswer.NONE, NoListReason.of(t));
                         callback.onLoadYear(-1);
                     }
                 });
+    }
+
+    private static void reportNoYears(Consumer<Boolean> finish, Response<ApiResponse> response, boolean fromServer) {
+        if (LoadOutcome.missedServer(response, fromServer)) {
+            ListOutcome.report(finish, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
+        } else {
+            ListOutcome.report(finish, ListAnswer.NO_LIST);
+        }
     }
 }

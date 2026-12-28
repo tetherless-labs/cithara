@@ -20,6 +20,7 @@ import com.gesaracino.cithara.library.fakes.FakeServerDao
 import com.gesaracino.cithara.library.fakes.PassThroughTransactionRunner
 import com.gesaracino.cithara.library.fakes.ScriptedLibraryApi
 import com.gesaracino.cithara.library.fakes.albumDetailCall
+import com.gesaracino.cithara.library.fakes.albumPageCall
 import com.gesaracino.cithara.library.fakes.albumsCall
 import com.gesaracino.cithara.library.fakes.subsonicFailureCall
 import com.gesaracino.cithara.library.remote.FakeCall
@@ -32,6 +33,7 @@ import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.library.sync.SyncPolicy
 import com.gesaracino.cithara.library.sync.SyncResource
 import com.gesaracino.cithara.library.sync.SyncStateStore
+import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.ItemGenre
@@ -63,6 +65,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import retrofit2.Call
+import retrofit2.Callback
 import java.io.IOException
 import java.util.Date
 import java.util.concurrent.TimeUnit
@@ -161,6 +165,9 @@ class AlbumLibraryRepositoryTest {
         )
         val offline = ReconnectCounter()
         var disconnected = false
+
+        /** Whether the device has no network; while unset it is [disconnected], as the offline mode says it. */
+        var noNetwork: Boolean? = null
         val repo = AlbumLibraryRepository(
             albumDao = albumDao,
             songDao = songDao,
@@ -182,6 +189,7 @@ class AlbumLibraryRepositoryTest {
             clock = clock,
             reconnects = offline.count,
             isOffline = { disconnected },
+            hasNoNetwork = { noNetwork ?: disconnected },
             downloadDao = downloadDao,
         )
         val reload = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
@@ -2181,6 +2189,156 @@ class AlbumLibraryRepositoryTest {
         off.seedAlbumWithTracks("A", "x", "t1")
         off.seedState("A", SyncResource.ALBUM_DETAIL, "x", lastSuccessAgo = hour)
         assertEquals(emptyList<Child>(), off.repo.cachedAlbumTracks("x"))
+    }
+
+    // -------------------------------------------------------------------------------- network-only pull
+
+    /** A request that is answered when the test says so. */
+    private class HeldCall(private val pending: FakeCall = FakeCall()) : Call<ApiResponse> by pending {
+        private var callback: Callback<ApiResponse>? = null
+
+        override fun enqueue(callback: Callback<ApiResponse>) {
+            this.callback = callback
+        }
+
+        fun albums(vararg ids: String) = albumPageCall(ids.toList()).enqueue(callback!!)
+    }
+
+    /** Holds back the first page of every read of the network-only catalogue, in the order the reads ask. */
+    private fun Harness.holdReads(): List<HeldCall> {
+        val reads = mutableListOf<HeldCall>()
+        sessionApi.albumListHandler = { offset ->
+            if (offset > 0) albumPageCall(emptyList()) else HeldCall().also { reads += it }
+        }
+        return reads
+    }
+
+    private fun AlbumCatalogueUiState.ids() = albums.map { it.id }
+
+    private fun TestScope.answer(read: HeldCall, vararg ids: String) {
+        read.albums(*ids)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun aFolderChangeDuringAPullReadsTheNewFolderAndThePullsAnswerDoesNotReplaceIt() = runTest {
+        val h = Harness(this, serverIds = emptySet())
+        val reads = h.holdReads()
+        val states = h.collect(h.repo.observeCatalogue(h.reload))
+        advanceUntilIdle()
+        answer(reads[0], "a1")
+        val pull = h.appScope.async { h.repo.pullCatalogue() }
+        advanceUntilIdle()
+
+        h.folderId = "F2"
+        h.reload.emit(Unit)
+        advanceUntilIdle()
+
+        assertEquals("the new folder is read", 3, reads.size)
+        assertEquals("F2", h.sessionApi.albumListFolders.last())
+        assertTrue(states.last().isRefreshing)
+        answer(reads[2], "b1")
+        answer(reads[1], "a2")
+        assertEquals(listOf("b1"), states.last().ids())
+        assertEquals(SyncOutcome.Success, pull.await())
+    }
+
+    @Test
+    fun aReloadDuringAPullReadsAgainAndThePullsOlderAnswerIsNotShown() = runTest {
+        val h = Harness(this, serverIds = emptySet())
+        val reads = h.holdReads()
+        val states = h.collect(h.repo.observeCatalogue(h.reload))
+        advanceUntilIdle()
+        answer(reads[0], "a1")
+        h.appScope.async { h.repo.pullCatalogue() }
+        advanceUntilIdle()
+
+        h.reload.emit(Unit)
+        advanceUntilIdle()
+        assertEquals(3, reads.size)
+        answer(reads[1], "older")
+
+        assertEquals("the pull's answer is older than the read after the change", emptyList<String>(), states.last().ids())
+        assertTrue(states.last().isRefreshing)
+        answer(reads[2], "newer")
+        assertEquals(listOf("newer"), states.last().ids())
+    }
+
+    @Test
+    fun aCollectionStartedDuringAPullThatDeliversNothingHasItsOwnRead() = runTest {
+        val h = Harness(this, serverIds = emptySet())
+        val reads = h.holdReads()
+        val pull = h.appScope.async { h.repo.pullCatalogue() }
+        advanceUntilIdle()
+
+        val states = h.collect(h.repo.observeCatalogue(h.reload))
+        val samples = h.collect(h.repo.observeCatalogueSample(1, 0L))
+        advanceUntilIdle()
+        pull.cancel()
+        advanceUntilIdle()
+
+        assertEquals("each collection reads for itself", 3, reads.size)
+        assertTrue(states.last().isRefreshing)
+        answer(reads[1], "a1")
+        answer(reads[2], "a1")
+        assertEquals(listOf("a1"), states.last().ids())
+        assertEquals(listOf("a1"), samples.last().albums.map { it.id })
+    }
+
+    @Test
+    fun aReconnectReadLeftToAPullIsMadeWhenThePullEndsWithoutAnAnswer() = runTest {
+        val h = Harness(this, serverIds = emptySet())
+        val reads = h.holdReads()
+        h.goOffline()
+        h.noNetwork = false
+        val states = h.collect(h.repo.observeCatalogue(h.reload))
+        advanceUntilIdle()
+        val pull = h.appScope.async { h.repo.pullCatalogue() }
+        advanceUntilIdle()
+
+        h.comeBack()
+        assertEquals("the running pull reads for the reconnect", 1, reads.size)
+        pull.cancel()
+        advanceUntilIdle()
+
+        assertEquals(2, reads.size)
+        answer(reads[1], "a1")
+        assertEquals(listOf("a1"), states.last().ids())
+    }
+
+    @Test
+    fun aReconnectReadsWhenTheRunningPullIsOlderThanTheCollectionWhichDoesNotShowItsAnswer() = runTest {
+        val h = Harness(this, serverIds = emptySet())
+        val reads = h.holdReads()
+        h.goOffline()
+        h.noNetwork = false
+        h.appScope.async { h.repo.pullCatalogue() }
+        advanceUntilIdle()
+        val states = h.collect(h.repo.observeCatalogue(h.reload))
+        advanceUntilIdle()
+
+        h.comeBack()
+        assertEquals(2, reads.size)
+        answer(reads[1], "newer")
+        answer(reads[0], "older")
+
+        assertEquals(listOf("newer"), states.last().ids())
+    }
+
+    @Test
+    fun aPullStartedAfterTheReadOfACollectionReplacesIt() = runTest {
+        val h = Harness(this, serverIds = emptySet())
+        val reads = h.holdReads()
+        val states = h.collect(h.repo.observeCatalogue(h.reload))
+        advanceUntilIdle()
+        h.appScope.async { h.repo.pullCatalogue() }
+        advanceUntilIdle()
+
+        answer(reads[1], "newer")
+        answer(reads[0], "older")
+
+        assertEquals(listOf("newer"), states.last().ids())
+        assertFalse(states.last().isRefreshing)
     }
 
     // -------------------------------------------------------------------------------- reconnect (P6-T4)

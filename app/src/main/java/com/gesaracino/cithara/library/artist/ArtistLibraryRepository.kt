@@ -1,5 +1,11 @@
 package com.gesaracino.cithara.library.artist
 
+import kotlinx.coroutines.flow.drop;
+import kotlinx.coroutines.flow.filter;
+import kotlinx.coroutines.flow.merge;
+import kotlinx.coroutines.flow.MutableSharedFlow;
+import kotlinx.coroutines.channels.BufferOverflow;
+import kotlinx.coroutines.CompletableDeferred;
 import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import com.gesaracino.cithara.database.dao.FavoriteDao
 import com.gesaracino.cithara.library.favorites.FavoriteMutationVersion
@@ -34,6 +40,7 @@ import com.gesaracino.cithara.library.remote.SubsonicLibraryApi
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.sync.Freshness
 import com.gesaracino.cithara.library.sync.ReconnectRevalidator
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncCoordinator
 import com.gesaracino.cithara.library.sync.SyncKey
 import com.gesaracino.cithara.library.sync.SyncOutcome
@@ -68,6 +75,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
 import kotlin.random.Random
 
@@ -116,6 +124,8 @@ class ArtistLibraryRepository(
     private val clock: () -> Long = System::currentTimeMillis,
     private val reconnects: StateFlow<Long> = ReconnectRevalidator.NEVER_RECONNECTS,
     private val isOffline: () -> Boolean = { false },
+    /** What holds back a refresh the user asked for ([RefreshOrigin.USER]). */
+    private val hasNoNetwork: () -> Boolean = isOffline,
     private val favoriteDao: FavoriteDao? = null,
     private val userItemStateDao: UserItemStateDao? = null,
 ) : ArtistCatalogueSource {
@@ -124,7 +134,7 @@ class ArtistLibraryRepository(
      * with force, the others TTL-aware. `LibraryGraph` passes the offline-mode
      * reconnect count as [reconnects].
      */
-    private val reconnect = ReconnectRevalidator(reconnects, scope, stateStore::get)
+    private val reconnect = ReconnectRevalidator(reconnects, scope, stateStore::get, coordinator::isForcedPassRunning)
 
     fun onServerChanged(serverId: String) = reconnect.onServerChanged(serverId)
 
@@ -151,6 +161,12 @@ class ArtistLibraryRepository(
     override fun observeArtistIndex(reload: Flow<Unit>): Flow<ArtistCatalogueUiState> =
         combine(activeServerId, reload) { serverId, _ -> serverId }
             .flatMapLatest { serverId -> indexFor(serverId) }
+
+    /** One pull of a network-only index, and its answer for the collections that show it: null when it delivers none. */
+    private class IndexPull(val serverId: String, val folderId: String?) {
+        val answer = CompletableDeferred<RemoteResult<List<ArtistID3>>?>()
+    }
+    private val indexPulls = MutableSharedFlow<IndexPull>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private fun indexFor(serverId: String?): Flow<ArtistCatalogueUiState> = flow {
         when {
@@ -208,25 +224,61 @@ class ArtistLibraryRepository(
             .let { reconnect.track(key, it) { force -> if (!isOffline()) indexSynchronizer.sync(serverId, folderId, force) else null } }
     }
 
-    private fun networkOnlyIndex(serverId: String): Flow<ArtistCatalogueUiState> = reconnects.take(if (isOffline()) 2 else 1).flatMapLatest {
-        flow {
-            if (isOffline()) {
-                emit(networkOnlyState(emptyList(), refreshing = false, errorCode = null))
-                return@flow
+    /**
+     * The index in memory. A collection reads it for itself when it starts and, if it started offline, after the
+     * reconnect. It also shows what a pull reads ([pullArtistIndex]) that started while it was collected. The read that
+     * started last wins: an older one is cancelled, so its answer never takes the place of a newer one. A read that got
+     * no list keeps the artists of the last one.
+     */
+    private fun networkOnlyIndex(serverId: String): Flow<ArtistCatalogueUiState> {
+        // Per collection, and only touched by the single collector of this flow.
+        var artists = emptyList<ArtistID3>()
+        var followed: IndexPull? = null
+        val held = { RefreshOrigin.AUTOMATIC.isHeldBack(hasNoNetwork, isOffline) }
+        // A pull to follow, or null for a read of the collection's own.
+        val reads = merge(
+            indexPulls.filter { pull ->
+                pull.serverId == serverId && pull.folderId == withContext(dispatchers.io) { folderIdFor(serverId) }
+            },
+            reconnects.take(if (held()) 2 else 1).drop(1).map<Long, IndexPull?> { null },
+        )
+            .filter { pull ->
+                if (pull != null) followed = pull
+                // A reconnect while the followed pull still reads is left to that pull.
+                pull != null || followed?.answer?.isCompleted != false
             }
-            Log.d(TAG, "artist index: network-only mode")
-            emit(networkOnlyState(emptyList(), refreshing = true, errorCode = null))
-            val folderId = withContext(dispatchers.io) { folderIdFor(serverId) }
-            val remote = openSession()
-            val state = when (val result = remote?.getArtistIndex(folderId)) {
-                is RemoteResult.Success -> {
-                    Log.d(TAG, "artist index: network-only artists=${result.value.artists.size}")
-                    networkOnlyState(result.value.artists, refreshing = false, errorCode = null)
+            .onStart { emit(null) }
+        return reads.flatMapLatest { pull ->
+            flow {
+                // A pull that delivers nothing leaves the read to the collection.
+                val result = pull?.answer?.await() ?: run {
+                    if (held()) {
+                        emit(networkOnlyState(artists, refreshing = false, errorCode = null))
+                        return@flow
+                    }
+                    Log.d(TAG, "artist index: network-only mode")
+                    emit(networkOnlyState(artists, refreshing = true, errorCode = null))
+                    fetchIndex(withContext(dispatchers.io) { folderIdFor(serverId) })
                 }
-                is RemoteResult.Failure -> networkOnlyState(emptyList(), refreshing = false, errorCode = result.error.code)
-                null -> networkOnlyState(emptyList(), refreshing = false, errorCode = RemoteError.Malformed.code)
+                emit(
+                    when (result) {
+                        is RemoteResult.Success -> {
+                            artists = result.value
+                            Log.d(TAG, "artist index: network-only artists=${artists.size}")
+                            networkOnlyState(artists, refreshing = false, errorCode = null)
+                        }
+                        is RemoteResult.Failure -> networkOnlyState(artists, refreshing = false, errorCode = result.error.code)
+                    },
+                )
             }
-            emit(state)
+        }
+    }
+
+    private suspend fun fetchIndex(folderId: String?): RemoteResult<List<ArtistID3>> {
+        val remote = openSession() ?: return RemoteResult.Failure(RemoteError.Malformed)
+        return when (val result = remote.getArtistIndex(folderId)) {
+            is RemoteResult.Success -> RemoteResult.Success(result.value.artists)
+            is RemoteResult.Failure -> result
         }
     }
 
@@ -240,14 +292,34 @@ class ArtistLibraryRepository(
             lastErrorCode = errorCode,
         )
 
+    override suspend fun pullArtistIndex(): SyncOutcome {
+        val serverId = activeServerId.value ?: return SyncOutcome.Skipped("no-session")
+        if (hasNoNetwork()) return SyncOutcome.Skipped("offline")
+        if (offlineEnabled && serverExists(serverId)) return refreshArtistIndex(force = true, origin = RefreshOrigin.USER)
+        val pull = IndexPull(serverId, withContext(dispatchers.io) { folderIdFor(serverId) })
+        indexPulls.tryEmit(pull)
+        try {
+            val result = fetchIndex(pull.folderId)
+            if (activeServerId.value != serverId) return SyncOutcome.Skipped("server-changed")
+            pull.answer.complete(result)
+            return when (result) {
+                is RemoteResult.Success -> SyncOutcome.Success
+                is RemoteResult.Failure -> SyncOutcome.Failed(result.error, result.noAnswer)
+            }
+        } finally {
+            // Cancelled, another server or an exception: nothing is delivered. A no-op after a delivery.
+            pull.answer.complete(null)
+        }
+    }
+
     /**
      * Brings the artist index of the active server up to date. [force] ignores freshness, the
-     * cool-down and the change token. Returns `Skipped` when there is no active server or the
-     * repository is network-only.
+     * cool-down and the change token; [origin] says who asked, and with it what holds the pass
+     * back. Returns `Skipped` when there is no active server or the repository is network-only.
      */
-    override suspend fun refreshArtistIndex(force: Boolean): SyncOutcome {
+    override suspend fun refreshArtistIndex(force: Boolean, origin: RefreshOrigin): SyncOutcome {
         val serverId = activeServerId.value ?: return SyncOutcome.Skipped("no-session")
-        if (isOffline()) return SyncOutcome.Skipped("offline")
+        if (origin.isHeldBack(hasNoNetwork, isOffline)) return SyncOutcome.Skipped("offline")
         if (!offlineEnabled) return SyncOutcome.Skipped("network-only")
         return indexSynchronizer.sync(serverId, folderIdFor(serverId), force)
     }
@@ -455,7 +527,7 @@ class ArtistLibraryRepository(
                     stateStore.markFailure(key, result.error)
                     Log.d(TAG, "artist sync failed: ${result.error.code}")
                 }
-                SyncOutcome.Failed(result.error)
+                SyncOutcome.Failed(result.error, result.noAnswer)
             }
         }
     }
@@ -481,15 +553,15 @@ class ArtistLibraryRepository(
     }
 
     /**
-     * Java bridge for a user-forced pass: runs [refreshArtistIndex] in the repository scope and
-     * delivers the outcome to [callback] on the main thread, exactly once. It keeps the offline
-     * gate (`Skipped("offline")`), so the caller prepares the state first (`ManualRefresh`). An
+     * Java bridge for a pass with a result: runs [refreshArtistIndex] in the repository scope and
+     * delivers the outcome to [callback] on the main thread, exactly once. [origin] says who
+     * asked: a pull is held back only without a device network (`Skipped("offline")`). An
      * unexpected exception is reported as `Failed(Malformed)`.
      */
-    fun refreshArtistIndexAsync(force: Boolean, callback: Consumer<SyncOutcome>) {
+    fun refreshArtistIndexAsync(force: Boolean, origin: RefreshOrigin, callback: Consumer<SyncOutcome>) {
         scope.launch {
             val outcome = try {
-                refreshArtistIndex(force)
+                refreshArtistIndex(force, origin)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

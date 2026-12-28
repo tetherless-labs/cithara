@@ -1369,6 +1369,11 @@
     <string name="offline_sheet_network_none">Konektatu gabe</string>
     <string name="offline_sheet_last_reached_label">Azken aldiz iritsi da</string>
     <string name="offline_sheet_try_again">Saiatu berriro</string>
+    <string name="pull_unreachable_title">Ezin da zerbitzarira iritsi</string>
+    <string name="pull_slow_title">Zerbitzariak ohi baino denbora gehiago behar du</string>
+    <string name="pull_partial_title">Ez da dena eguneratu</string>
+    <string name="pull_scanning_title">Liburutegia aldatzen ari da</string>
+    <string name="pull_scanning_body">Liburutegia zerbitzarian eskaneatzen edo aldatzen ari da, beraz eguneratzea ez dago osorik. Saiatu berriro geroago.</string>
     <string name="offline_sheet_checking">Egiaztatzen…</string>
     <string name="offline_sheet_still_offline">Oraindik erantzunik ez. Saiatu berriro geroago.</string>
     <string name="offline_sheet_still_sign_in">Zerbitzariak oraindik ez du gordetako erabiltzaile-izena eta pasahitza onartzen.</string>

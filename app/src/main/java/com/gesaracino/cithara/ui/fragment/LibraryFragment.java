@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.lifecycle.MutableLiveData;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -25,7 +26,6 @@ import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.databinding.FragmentLibraryBinding;
 import com.gesaracino.cithara.helper.recyclerview.CustomLinearSnapHelper;
 import com.gesaracino.cithara.interfaces.ClickCallback;
-import com.gesaracino.cithara.ui.feedback.RefreshFeedback;
 import com.gesaracino.cithara.interfaces.ScrollToTop;
 import com.gesaracino.cithara.navigation.NavigationController;
 import com.gesaracino.cithara.navigation.TabReselect;
@@ -37,7 +37,8 @@ import com.gesaracino.cithara.ui.adapter.GenreAdapter;
 import com.gesaracino.cithara.ui.adapter.MusicFolderAdapter;
 import com.gesaracino.cithara.ui.adapter.PlaylistHorizontalAdapter;
 import com.gesaracino.cithara.ui.section.SectionHeaders;
-import com.gesaracino.cithara.ui.section.SectionViews;
+import com.gesaracino.cithara.ui.section.ListRetry;
+import com.gesaracino.cithara.ui.section.SectionState;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.MusicFolderChoice;
 import com.gesaracino.cithara.util.Preferences;
@@ -50,6 +51,8 @@ import java.util.Objects;
 
 @UnstableApi
 public class LibraryFragment extends Fragment implements ClickCallback, ScrollToTop {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
     private static final String TAG = "LibraryFragment";
 
     private FragmentLibraryBinding bind;
@@ -92,6 +95,7 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
         initArtistView();
         initGenreView();
         initPlaylistView();
+        initSectionStates();
         initSwipeToRefresh();
         initMusicFolderChangeListener();
         initOfflineModeListener();
@@ -163,10 +167,27 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
             MusicFolderChoice.reconcile(musicFolders, () -> mainViewModel.setActiveMusicFolderId(null));
             if (musicFolders != null) musicFolderAdapter.setItems(musicFolders);
         });
-        libraryViewModel.getMusicFolderState().observe(getViewLifecycleOwner(), state -> {
-            if (bind != null)
-                SectionViews.apply(state, bind.libraryMusicFolderSector, bind.musicFolderRecyclerView, bind.musicFolderNotice);
-        });
+    }
+
+    /** What the sections and the empty tab say, from the five sections' states and the pull. */
+    private void initSectionStates() {
+        libraryViewModel.getMusicFolderState().observe(getViewLifecycleOwner(), state -> showSections());
+        libraryViewModel.getAlbumState().observe(getViewLifecycleOwner(), state -> showSections());
+        libraryViewModel.getArtistState().observe(getViewLifecycleOwner(), state -> showSections());
+        libraryViewModel.getGenreState().observe(getViewLifecycleOwner(), state -> showSections());
+        libraryViewModel.getPlaylistState().observe(getViewLifecycleOwner(), state -> showSections());
+        libraryViewModel.getPull().getState().observe(getViewLifecycleOwner(), state -> showSections());
+        ListRetry.onTap(bind.libraryPullRetry, R.string.menu_library_label, libraryViewModel::retryAll);
+    }
+
+    private void showSections() {
+        if (bind == null) return;
+        pageSpeaks.setValue(LibraryViews.apply(bind,
+                Preferences.isMusicDirectorySectionVisible()
+                        ? libraryViewModel.getMusicFolderState().getValue() : SectionState.HIDDEN,
+                libraryViewModel.getAlbumState().getValue(), libraryViewModel.getArtistState().getValue(),
+                libraryViewModel.getGenreState().getValue(), libraryViewModel.getPlaylistState().getValue(),
+                libraryViewModel.getPull().getState().getValue()));
     }
 
     private void initAlbumView() {
@@ -177,10 +198,6 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
         bind.albumRecyclerView.setAdapter(albumAdapter);
         libraryViewModel.getAlbumSample(getViewLifecycleOwner()).observe(getViewLifecycleOwner(), albums -> {
             if (albums != null) albumAdapter.setItems(albums);
-        });
-        libraryViewModel.getAlbumState().observe(getViewLifecycleOwner(), state -> {
-            if (bind != null)
-                SectionViews.apply(state, bind.libraryAlbumSector, bind.albumRecyclerView, bind.albumNotice);
         });
 
         CustomLinearSnapHelper albumSnapHelper = new CustomLinearSnapHelper();
@@ -195,10 +212,6 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
         bind.artistRecyclerView.setAdapter(artistAdapter);
         libraryViewModel.getArtistSample(getViewLifecycleOwner()).observe(getViewLifecycleOwner(), artists -> {
             if (artists != null) artistAdapter.setItems(artists);
-        });
-        libraryViewModel.getArtistState().observe(getViewLifecycleOwner(), state -> {
-            if (bind != null)
-                SectionViews.apply(state, bind.libraryArtistSector, bind.artistRecyclerView, bind.artistNotice);
         });
 
         CustomLinearSnapHelper artistSnapHelper = new CustomLinearSnapHelper();
@@ -215,10 +228,6 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
         libraryViewModel.getGenreSample(getViewLifecycleOwner()).observe(getViewLifecycleOwner(), genres -> {
             if (genres != null) genreAdapter.setItems(genres);
         });
-        libraryViewModel.getGenreState().observe(getViewLifecycleOwner(), state -> {
-            if (bind != null)
-                SectionViews.apply(state, bind.libraryGenresSector, bind.genreRecyclerView, bind.genreNotice);
-        });
 
         CustomLinearSnapHelper genreSnapHelper = new CustomLinearSnapHelper();
         genreSnapHelper.attachToRecyclerView(bind.genreRecyclerView);
@@ -232,10 +241,6 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
         bind.playlistRecyclerView.setAdapter(playlistHorizontalAdapter);
         libraryViewModel.getPlaylistSample(getViewLifecycleOwner()).observe(getViewLifecycleOwner(), playlists -> {
             if (playlists != null) playlistHorizontalAdapter.setItems(playlists);
-        });
-        libraryViewModel.getPlaylistState().observe(getViewLifecycleOwner(), state -> {
-            if (bind != null)
-                SectionViews.apply(state, bind.libraryPlaylistSector, bind.playlistRecyclerView, bind.playlistNotice);
         });
     }
 
@@ -280,15 +285,9 @@ public class LibraryFragment extends Fragment implements ClickCallback, ScrollTo
     }
 
     public void initSwipeToRefresh() {
-        // The spinner stays until the pull's one result arrives; that result says what happened.
-        bind.swipeLibraryToRefresh.setOnRefreshListener(() -> {
-            MainActivity host = activity;
-            libraryViewModel.refreshAll(getViewLifecycleOwner(), result -> {
-                // The user may have left the screen meanwhile: then only the message is left.
-                if (bind != null) bind.swipeLibraryToRefresh.setRefreshing(false);
-                RefreshFeedback.report(host, result);
-            });
-        });
+        // The tab's pull asks its own sections: the view model says which.
+        PullBinding.bind(this, bind.swipeLibraryToRefresh, libraryViewModel.getPull(), false, pageSpeaks,
+                libraryViewModel::refreshAll);
     }
 
     @Override

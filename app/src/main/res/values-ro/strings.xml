@@ -1404,6 +1404,11 @@
     <string name="offline_sheet_network_none">Neconectat</string>
     <string name="offline_sheet_last_reached_label">Ultima accesare</string>
     <string name="offline_sheet_try_again">Încercați din nou</string>
+    <string name="pull_unreachable_title">Serverul nu poate fi contactat</string>
+    <string name="pull_slow_title">Serverul răspunde mai greu decât de obicei</string>
+    <string name="pull_partial_title">Nu totul a fost reîmprospătat</string>
+    <string name="pull_scanning_title">Biblioteca se modifică</string>
+    <string name="pull_scanning_body">Biblioteca este scanată sau modificată pe server, așa că reîmprospătarea nu este completă. Încercați din nou mai târziu.</string>
     <string name="offline_sheet_checking">Se verifică…</string>
     <string name="offline_sheet_still_offline">Tot nu există răspuns. Încercați din nou mai târziu.</string>
     <string name="offline_sheet_still_sign_in">Serverul tot nu acceptă numele de utilizator și parola salvate.</string>

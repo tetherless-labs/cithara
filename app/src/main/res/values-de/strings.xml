@@ -1350,6 +1350,11 @@
     <string name="offline_sheet_network_none">Nicht verbunden</string>
     <string name="offline_sheet_last_reached_label">Zuletzt erreicht</string>
     <string name="offline_sheet_try_again">Erneut versuchen</string>
+    <string name="pull_unreachable_title">Server nicht erreichbar</string>
+    <string name="pull_slow_title">Der Server braucht länger als üblich</string>
+    <string name="pull_partial_title">Nicht alles wurde aktualisiert</string>
+    <string name="pull_scanning_title">Die Mediathek ändert sich</string>
+    <string name="pull_scanning_body">Die Mediathek wird auf dem Server gerade eingelesen oder geändert, daher ist die Aktualisierung nicht vollständig. Versuche es später erneut.</string>
     <string name="offline_sheet_checking">Wird geprüft…</string>
     <string name="offline_sheet_still_offline">Weiterhin keine Antwort. Versuche es später erneut.</string>
     <string name="offline_sheet_still_sign_in">Der Server akzeptiert den gespeicherten Benutzernamen und das Passwort weiterhin nicht.</string>

@@ -100,7 +100,7 @@ class StarredRepository(
      * starred key with force, otherwise TTL-aware. `LibraryGraph` passes the offline-mode
      * reconnect count as [reconnects].
      */
-    private val reconnect = ReconnectRevalidator(reconnects, scope, stateStore::get)
+    private val reconnect = ReconnectRevalidator(reconnects, scope, stateStore::get, coordinator::isForcedPassRunning)
 
     fun onServerChanged(serverId: String) = reconnect.onServerChanged(serverId)
 
@@ -245,7 +245,8 @@ class StarredRepository(
                     items = mapped,
                     // A persisted error from an earlier attempt says nothing while a sync is running.
                     loadFailed = syncState?.lastError != null && !running,
-                    settled = mapped.isNotEmpty() || syncState?.lastError != null || syncState?.lastSuccessAt != null,
+                    // While a sync runs, the failure of an earlier one settles nothing: an empty list is then not known.
+                    settled = mapped.isNotEmpty() || (syncState?.lastError != null && !running) || syncState?.lastSuccessAt != null,
                 )
             }
             .distinctUntilChanged()

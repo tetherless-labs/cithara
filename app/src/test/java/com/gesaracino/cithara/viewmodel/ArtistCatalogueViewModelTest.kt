@@ -12,7 +12,7 @@ import com.gesaracino.cithara.library.artist.ArtistCatalogueSource
 import com.gesaracino.cithara.library.artist.ArtistCatalogueUiState
 import com.gesaracino.cithara.library.remote.RemoteError
 import com.gesaracino.cithara.library.sync.Freshness
-import com.gesaracino.cithara.library.sync.RefreshResult
+import com.gesaracino.cithara.library.sync.RefreshOrigin
 import com.gesaracino.cithara.library.sync.SyncOutcome
 import com.gesaracino.cithara.subsonic.models.ArtistID3
 import com.gesaracino.cithara.testutil.MainDispatcherRule
@@ -51,7 +51,7 @@ class ArtistCatalogueViewModelTest {
                 state
             }
 
-        override suspend fun refreshArtistIndex(force: Boolean): SyncOutcome {
+        override suspend fun refreshArtistIndex(force: Boolean, origin: RefreshOrigin): SyncOutcome {
             refreshCalls += force
             refreshGate?.await()
             return outcome
@@ -98,36 +98,32 @@ class ArtistCatalogueViewModelTest {
 
     private fun viewModel(source: ArtistCatalogueSource) =
         // The server is reachable: the pull goes straight to the source (the probe has its own tests below).
-        ArtistCatalogueViewModel(mock(Application::class.java), source, offline, 0L, "a", mapOf("a" to 3L), null) { true }
+        ArtistCatalogueViewModel(mock(Application::class.java), source, offline, 0L, "a", mapOf("a" to 3L), null, pullEnvironment())
 
-    // ---- the pull that reports (OUX-1.04): probes first, one result per pull
+    // ---- the pull that reports (OUX-1.04): the step before it, one result per pull
 
-    private fun reportingViewModel(source: ArtistCatalogueSource, online: Boolean, prepared: MutableList<Unit> = mutableListOf()) =
-        ArtistCatalogueViewModel(mock(Application::class.java), source, offline, 0L, "a", mapOf("a" to 3L), null) {
-            prepared += Unit
-            online
-        }
+    private fun reportingViewModel(source: ArtistCatalogueSource, online: Boolean) =
+        ArtistCatalogueViewModel(mock(Application::class.java), source, offline, 0L, "a", mapOf("a" to 3L), null, pullEnvironment({ online }))
 
     @Test
-    fun aReportingPullPreparesThenForcesOnceAndReportsTheOutcome() {
+    fun aPullForcesOnceAndReportsTheOutcome() {
         val source = FakeSource(state())
-        val prepared = mutableListOf<Unit>()
-        val vm = reportingViewModel(source, online = true, prepared)
+        val vm = reportingViewModel(source, online = true)
         vm.getUiState().record()
-        val results = mutableListOf<RefreshResult>()
+        vm.getSwipeRefreshing().record()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
-        assertEquals(listOf(RefreshResult.DONE), results)
-        assertEquals(1, prepared.size)
+        vm.pull.pullAndReport { results += it }
+        assertEquals(listOf(PullResult.DONE), results)
         assertEquals(listOf(true), source.refreshCalls)
 
         source.outcome = SyncOutcome.Failed(RemoteError.Http(500))
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
         source.outcome = SyncOutcome.Failed(RemoteError.Http(501))
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
         source.outcome = SyncOutcome.Skipped("offline")
-        vm.refresh { results += it }
-        assertEquals(listOf(RefreshResult.DONE, RefreshResult.FAILED, RefreshResult.FAILED, RefreshResult.OFFLINE), results)
+        vm.pull.pullAndReport { results += it }
+        assertEquals(listOf(PullResult.DONE, PullResult.FAILED, PullResult.FAILED, PullResult.OFFLINE), results)
         assertEquals(false, vm.getSwipeRefreshing().value)
     }
 
@@ -136,11 +132,11 @@ class ArtistCatalogueViewModelTest {
         val source = FakeSource(state())
         val vm = reportingViewModel(source, online = false)
         vm.getUiState().record()
-        val results = mutableListOf<RefreshResult>()
+        val results = mutableListOf<PullResult>()
 
-        vm.refresh { results += it }
+        vm.pull.pullAndReport { results += it }
 
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
+        assertEquals(listOf(PullResult.OFFLINE), results)
         assertEquals(emptyList<Boolean>(), source.refreshCalls)
     }
 
@@ -151,67 +147,18 @@ class ArtistCatalogueViewModelTest {
         source.refreshGate = gate
         val vm = reportingViewModel(source, online = true)
         vm.getUiState().record()
-        val first = mutableListOf<RefreshResult>()
-        val second = mutableListOf<RefreshResult>()
+        vm.getSwipeRefreshing().record()
+        val first = mutableListOf<PullResult>()
+        val second = mutableListOf<PullResult>()
 
-        vm.refresh { first += it }
-        vm.refresh { second += it }
+        vm.pull.pullAndReport { first += it }
+        vm.pull.pullAndReport { second += it }
         assertEquals(1, source.refreshCalls.size)
         gate.complete(Unit)
 
-        assertEquals(listOf(RefreshResult.DONE), first)
-        assertEquals(listOf(RefreshResult.DONE), second)
+        assertEquals(listOf(PullResult.DONE), first)
+        assertEquals(listOf(PullResult.DONE), second)
         assertEquals(false, vm.getSwipeRefreshing().value)
-    }
-
-    // ---- the server is marked unreachable: offline at once, the check goes on in the background (PULL-1)
-
-    private fun unreachableViewModel(source: ArtistCatalogueSource, backOnline: MutableList<() -> Unit>) =
-        ArtistCatalogueViewModel(mock(Application::class.java), source, offline, 0L, "a", mapOf("a" to 3L), null) { callback ->
-            backOnline += callback
-            false
-        }
-
-    @Test
-    fun anUnreachablePullEndsOfflineAtOnceThenRefreshesQuietlyWhenTheServerAnswers() {
-        val source = FakeSource(state())
-        val callbacks = mutableListOf<() -> Unit>()
-        val vm = unreachableViewModel(source, callbacks)
-        vm.getUiState().record()
-        val swipe = vm.getSwipeRefreshing().record()
-        val results = mutableListOf<RefreshResult>()
-
-        vm.refresh { results += it }
-
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(false, vm.getSwipeRefreshing().value)
-        assertEquals(emptyList<Boolean>(), source.refreshCalls)
-
-        val swipeBefore = swipe.values.size
-        callbacks.single().invoke()
-
-        assertEquals(listOf(true), source.refreshCalls)
-        assertEquals(listOf(RefreshResult.OFFLINE), results)
-        assertEquals(swipeBefore, swipe.values.size)
-        assertEquals(false, vm.getSwipeRefreshing().value)
-    }
-
-    @Test
-    fun aBackOnlineCallbackAfterTheModelIsClearedDoesNothing() {
-        val source = FakeSource(state())
-        val callbacks = mutableListOf<() -> Unit>()
-        val store = ViewModelStore()
-        val vm = ViewModelProvider(store, object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = unreachableViewModel(source, callbacks) as T
-        })[ArtistCatalogueViewModel::class.java]
-        vm.getUiState().record()
-        vm.refresh { }
-
-        store.clear()
-        callbacks.single().invoke()
-
-        assertEquals(emptyList<Boolean>(), source.refreshCalls)
     }
 
     @Test
@@ -272,23 +219,22 @@ class ArtistCatalogueViewModelTest {
         val vm = viewModel(source)
         vm.getUiState().record()
 
-        vm.refresh { }
+        vm.pull.pull()
 
         assertEquals(listOf(true), source.refreshCalls)
     }
 
     @Test
-    fun refresh_inNetworkOnlyModeReloadsAndDoesNotCallRefreshArtistIndex() {
+    fun refresh_inNetworkOnlyModeIsTheSourcesReadAndReloadsNothing() {
         val source = FakeSource(state(artists = listOf(artist("a")), mode = CatalogueMode.NETWORK_ONLY))
         val vm = viewModel(source)
         vm.getUiState().record()
         val swipe = vm.getSwipeRefreshing().record()
+
+        vm.pull.pull()
+
         assertEquals(1, source.reloadEmissions)
-
-        vm.refresh { }
-
-        assertEquals(2, source.reloadEmissions)
-        assertTrue(source.refreshCalls.isEmpty())
+        assertEquals(listOf(true), source.refreshCalls)
         assertEquals(false, swipe.values.last())
     }
 
@@ -299,10 +245,9 @@ class ArtistCatalogueViewModelTest {
         vm.getUiState().record()
         val swipe = vm.getSwipeRefreshing().record()
 
-        vm.refresh { }
+        vm.pull.pull()
 
         assertEquals(1, source.reloadEmissions)
-        assertTrue(source.refreshCalls.isEmpty())
         assertEquals(false, swipe.values.last())
     }
 
@@ -314,8 +259,8 @@ class ArtistCatalogueViewModelTest {
         val gate = CompletableDeferred<Unit>()
         source.refreshGate = gate
 
-        vm.refresh { }
-        vm.refresh { }
+        vm.pull.pull()
+        vm.pull.pull()
 
         assertEquals(listOf(true), source.refreshCalls)
         gate.complete(Unit)
@@ -336,7 +281,7 @@ class ArtistCatalogueViewModelTest {
 
         val gate = CompletableDeferred<Unit>()
         source.refreshGate = gate
-        vm.refresh { }
+        vm.pull.pull()
         assertEquals(true, swipe.values.last())
 
         gate.complete(Unit)
@@ -350,7 +295,7 @@ class ArtistCatalogueViewModelTest {
         val vm = viewModel(source)
         val swipe = vm.getSwipeRefreshing().record()
 
-        vm.refresh { }
+        vm.pull.pull()
 
         // The last value written is false, so SwipeRefreshLayout, which sets itself refreshing
         // on the gesture, is always told to stop.
@@ -562,7 +507,7 @@ class ArtistCatalogueViewModelTest {
         assertEquals(listOf(true), source.refreshCalls)
 
         // A pull-to-refresh is not blocked by the reconnect refresh that is still running.
-        vm.refresh { }
+        vm.pull.pull()
         assertEquals(listOf(true, true), source.refreshCalls)
         gate.complete(Unit)
     }

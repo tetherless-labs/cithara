@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.artist
 
+import com.gesaracino.cithara.core.network.FailureCause
 import android.util.Log
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
 import com.gesaracino.cithara.core.coroutines.DispatcherProvider
@@ -97,7 +98,7 @@ class ArtistIndexSynchronizer(
                 // Record the attempt too, or last_attempt_at stays null and the failure cooldown
                 // never throttles a server that keeps failing (markFailure does not set it).
                 stateStore.beginAttempt(key)
-                return fail(key, result.error)
+                return fail(key, result.error, result.noAnswer)
             }
             is RemoteResult.Success -> result.value
         }
@@ -150,10 +151,10 @@ class ArtistIndexSynchronizer(
     private suspend fun serverExists(serverId: String): Boolean =
         withContext(dispatchers.io) { serverDao.getById(serverId) != null }
 
-    private suspend fun fail(key: SyncKey, error: RemoteError): SyncOutcome {
+    private suspend fun fail(key: SyncKey, error: RemoteError, noAnswer: FailureCause? = null): SyncOutcome {
         stateStore.markFailure(key, error)
         Log.d(TAG, "artist index sync failed: ${error.code}")
-        return SyncOutcome.Failed(error)
+        return SyncOutcome.Failed(error, noAnswer)
     }
 
     private fun skipped(reason: String): SyncOutcome {

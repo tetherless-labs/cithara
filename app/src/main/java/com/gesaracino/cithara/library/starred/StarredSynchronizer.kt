@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.library.starred
 
+import com.gesaracino.cithara.core.network.FailureCause;
 import com.gesaracino.cithara.database.userstate.RatingConfirmationVersion
 import android.util.Log
 import com.gesaracino.cithara.core.coroutines.DefaultDispatcherProvider
@@ -104,7 +105,7 @@ class StarredSynchronizer(
                 // Record the attempt too, or last_attempt_at stays null and the failure cooldown
                 // never throttles a server that keeps failing (markFailure does not set it).
                 stateStore.beginAttempt(key)
-                return fail(key, result.error)
+                return fail(key, result.error, result.noAnswer)
             }
             is RemoteResult.Success -> result.value
         }
@@ -188,10 +189,10 @@ class StarredSynchronizer(
     private suspend fun serverExists(serverId: String): Boolean =
         withContext(dispatchers.io) { serverDao.getById(serverId) != null }
 
-    private suspend fun fail(key: SyncKey, error: RemoteError): SyncOutcome {
+    private suspend fun fail(key: SyncKey, error: RemoteError, noAnswer: FailureCause? = null): SyncOutcome {
         stateStore.markFailure(key, error)
         Log.d(TAG, "starred sync failed: ${error.code}")
-        return SyncOutcome.Failed(error)
+        return SyncOutcome.Failed(error, noAnswer)
     }
 
     private fun skipped(reason: String): SyncOutcome {

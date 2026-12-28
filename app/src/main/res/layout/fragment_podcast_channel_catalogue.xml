@@ -38,40 +38,47 @@
             style="@style/ListPageCount" />
     </LinearLayout>
 
-    <FrameLayout
+    <!-- Around the grid and the empty state, so the pull also works while the empty state shows. -->
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/podcast_channel_catalogue_swipe_refresh"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/podcast_channel_catalogue_recycler_view"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingStart="16dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="@dimen/global_padding_bottom" />
+            android:layout_height="match_parent">
 
-        <!-- No channel to show: "Loading…", the offline message, "Couldn't update" or "No podcasts yet". -->
-        <LinearLayout
-            android:id="@+id/podcast_channel_catalogue_empty_layout"
-            style="@style/EmptyState"
-            tools:ignore="UseCompoundDrawables">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/podcast_channel_catalogue_recycler_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="@dimen/global_padding_bottom" />
 
-            <ImageView
-                style="@style/EmptyStateImage"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ui_empty_list" />
+            <!-- No channel to show: "Loading…", the offline message, "Couldn't update" or "No podcasts yet". -->
+            <LinearLayout
+                android:id="@+id/podcast_channel_catalogue_empty_layout"
+                style="@style/EmptyState"
+                tools:ignore="UseCompoundDrawables">
 
-            <TextView
-                android:id="@+id/podcast_channel_catalogue_message_text_view"
-                style="@style/EmptyStateText"
-                android:text="@string/section_offline_nothing_saved" />
+                <ImageView
+                    style="@style/EmptyStateImage"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ui_empty_list" />
 
-            <Button
-                android:id="@+id/podcast_channel_catalogue_retry_button"
-                style="@style/ListRetry" />
-        </LinearLayout>
-    </FrameLayout>
+                <TextView
+                    android:id="@+id/podcast_channel_catalogue_message_text_view"
+                    style="@style/EmptyStateText"
+                    android:text="@string/section_offline_nothing_saved" />
+
+                <Button
+                    android:id="@+id/podcast_channel_catalogue_retry_button"
+                    style="@style/ListRetry" />
+            </LinearLayout>
+        </FrameLayout>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 </LinearLayout>

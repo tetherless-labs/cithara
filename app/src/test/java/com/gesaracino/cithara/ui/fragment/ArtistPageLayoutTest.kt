@@ -46,6 +46,8 @@ class ArtistPageLayoutTest {
         val content = root.findViewById<ViewGroup>(R.id.artist_page_content_layout)
 
         val order = listOf(
+            R.id.artist_page_pull_notice,
+            R.id.artist_page_pull_retry,
             R.id.artist_page_action_row,
             R.id.artist_page_top_songs_sector,
             R.id.artist_page_all_albums_sectors,

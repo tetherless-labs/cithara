@@ -389,12 +389,13 @@ public class ArtistRepository {
                                     ? response.body().getSubsonicResponse().getArtistInfo2() : null;
                         }
                         if (info != null) artistFullInfo.setValue(info);
-                        LoadOutcome.report(onOutcome, info == null);
+                        if (info != null) LoadOutcome.report(onOutcome, false);
+                        else LoadOutcome.reportNoItem(onOutcome, response);
                     }
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        LoadOutcome.report(onOutcome, true);
+                        LoadOutcome.report(onOutcome, null, t);
                     }
                 });
 
@@ -651,7 +652,8 @@ public class ArtistRepository {
                             List<Child> fetched = answered == null ? null : answered.getSongs();
                             topSongs.setValue(fetched != null ? fetched : new ArrayList<>());
                         }
-                        LoadOutcome.report(onOutcome, answered == null);
+                        if (answered != null) LoadOutcome.report(onOutcome, false);
+                        else LoadOutcome.reportNoItem(onOutcome, response);
                     }
 
                     @Override

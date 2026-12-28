@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaBrowser;
@@ -33,7 +34,11 @@ import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.offline.OfflineStatusChip;
 import com.gesaracino.cithara.ui.offline.TopBarStatusChip;
+import com.gesaracino.cithara.ui.section.ListRetry;
 import com.gesaracino.cithara.ui.section.ScreenViews;
+import com.gesaracino.cithara.ui.section.SectionState;
+import com.gesaracino.cithara.viewmodel.PullController;
+import com.gesaracino.cithara.viewmodel.PullState;
 import com.gesaracino.cithara.util.FolderCollection;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
 import com.gesaracino.cithara.ui.adapter.MusicDirectoryAdapter;
@@ -49,6 +54,9 @@ import java.util.stream.Collectors;
 
 @UnstableApi
 public class DirectoryFragment extends Fragment implements ClickCallback {
+    /** Whether the page itself says what happened to the pull; see {@link PullBinding}. */
+    private final MutableLiveData<Boolean> pageSpeaks = new MutableLiveData<>();
+
     private static final String TAG = "DirectoryFragment";
 
     private FragmentDirectoryBinding bind;
@@ -183,6 +191,7 @@ public class DirectoryFragment extends Fragment implements ClickCallback {
             if (bind != null) {
                 ScreenViews.apply(state, bind.directoryRecyclerView, bind.directoryEmptyLayout, bind.directoryMessageTextView,
                         bind.directoryNoticeTextView, R.string.section_empty);
+                showNothingSaved(directoryId);
             }
         });
         NetworkGraph.getOfflineMode().reconnectsLiveData().observe(getViewLifecycleOwner(), directoryViewModel::onReconnects);
@@ -202,6 +211,26 @@ public class DirectoryFragment extends Fragment implements ClickCallback {
             }
         });
         directoryViewModel.load(directoryId);
+        initPull(directoryId);
+    }
+
+    /** Pull to refresh. The layout holds the empty state too, so the gesture starts only at the top of the list. */
+    private void initPull(String directoryId) {
+        PullController pull = directoryViewModel.getPull(directoryId);
+        pull.getState().observe(getViewLifecycleOwner(), state -> showNothingSaved(directoryId));
+        ListRetry.onTap(bind.directoryEmptyRetry, R.string.aa_music_folder, pull::pullByTap);
+        bind.directorySwipeRefresh.setOnChildScrollUpCallback((parent, child) ->
+                bind != null && (bind.directoryRecyclerView.canScrollVertically(-1)));
+        PullBinding.bind(this, bind.directorySwipeRefresh, pull, false, pageSpeaks);
+    }
+
+    /** With nothing saved the empty state also says what a pull found and offers Retry. */
+    private void showNothingSaved(String directoryId) {
+        SectionState state = directoryViewModel.state(directoryId).getValue();
+        PullState pull = directoryViewModel.getPull(directoryId).getState().getValue();
+        if (bind == null || state == null || pull == null) return;
+        pageSpeaks.setValue(PullPage.apply(state, pull, bind.directoryEmptyLayout, bind.directoryMessageTextView,
+                bind.directoryEmptyRetry, R.string.section_empty, false, directoryViewModel.isLoading(directoryId)));
     }
 
     private void initializeMediaBrowser() {

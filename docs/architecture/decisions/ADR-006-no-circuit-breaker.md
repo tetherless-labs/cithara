@@ -6,7 +6,7 @@
 | **Decided** | 2026-12-17 (circuit breaker withdrawn), 2026-12-23 (limits of the reachability check) |
 | **Replaces** | The stored circuit breaker for radio, approved and withdrawn on 2026-12-17 |
 | **Related** | [ADR-001](ADR-001-offline-first.md), [ADR-005](ADR-005-refresh.md), [ADR-007](ADR-007-servers-and-capabilities.md) |
-| **Compliance** | **Known deviation from 006-2:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-006) |
+| **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-006) |
 
 ## Context
 

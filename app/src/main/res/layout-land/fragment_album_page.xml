@@ -324,6 +324,10 @@
                     android:id="@+id/album_tracks_message_text_view"
                     style="@style/EmptyStateText"
                     android:text="@string/section_offline_nothing_saved" />
+
+                <Button
+                    android:id="@+id/album_tracks_retry"
+                    style="@style/ListRetry" />
             </LinearLayout>
         </LinearLayout>
 

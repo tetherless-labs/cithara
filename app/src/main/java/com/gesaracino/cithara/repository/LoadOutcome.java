@@ -95,6 +95,22 @@ final class LoadOutcome {
         return found;
     }
 
+    /**
+     * Reports that an answer about one item held nothing usable, and why, to a listener that asks
+     * ({@link ListOutcome}); any other is told "failed". For a read that only an answer of the server satisfies.
+     */
+    static void reportNoItem(@Nullable Consumer<Boolean> listener, @NonNull Response<ApiResponse> response) {
+        if (listener == null) return;
+        SubsonicResponse subsonic = response.body() != null ? response.body().getSubsonicResponse() : null;
+        if (subsonic != null && subsonic.getError() != null && Integer.valueOf(70).equals(subsonic.getError().getCode())) {
+            ListOutcome.report(listener, ListAnswer.NONE, NoListReason.Gone.INSTANCE);
+        } else if (missedServer(response, true)) {
+            ListOutcome.report(listener, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
+        } else {
+            ListOutcome.report(listener, ListAnswer.NO_LIST);
+        }
+    }
+
     /** Reports {@code failed} to {@code listener}, if there is one. */
     static void report(@Nullable Consumer<Boolean> listener, boolean failed) {
         if (listener != null) listener.accept(failed);
@@ -102,6 +118,22 @@ final class LoadOutcome {
 
     /** Reports the outcome of a call to {@code listener}, if there is one. */
     static void report(@Nullable Consumer<Boolean> listener, @Nullable Response<ApiResponse> response, @Nullable Throwable failure) {
-        if (listener != null) listener.accept(isFailure(response, failure));
+        report(listener, response, failure, false);
+    }
+
+    /**
+     * The same, with why there is no list for a listener that asks ({@link ListOutcome}). {@code fromServer} is true
+     * for a read that only an answer of the server satisfies.
+     */
+    static void report(@Nullable Consumer<Boolean> listener, @Nullable Response<ApiResponse> response, @Nullable Throwable failure,
+                       boolean fromServer) {
+        if (listener == null) return;
+        if (failure != null) {
+            ListOutcome.report(listener, ListAnswer.NONE, NoListReason.of(failure));
+        } else if (response != null && missedServer(response, fromServer)) {
+            ListOutcome.report(listener, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
+        } else {
+            ListOutcome.report(listener, isFailure(response, null) ? ListAnswer.NO_LIST : ListAnswer.LIST);
+        }
     }
 }

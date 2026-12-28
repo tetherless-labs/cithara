@@ -110,7 +110,7 @@ public class SharingRepository {
             if (reporting) {
                 onMainThread(() -> {
                     shares.setValue(new ArrayList<>());
-                    if (onOutcome != null) onOutcome.accept(false);
+                    ListOutcome.report(onOutcome, ListAnswer.LIST, NoListReason.NotAsked.INSTANCE);
                 });
             }
             return shares;
@@ -123,12 +123,12 @@ public class SharingRepository {
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         List<Share> list = usableShares(response, fromServer);
                         if (list == null) {
-                            ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
+                            ListOutcome.report(onOutcome, LoadOutcome.withoutList(response), NoListReason.CacheOnly.INSTANCE);
                             return;
                         }
                         if (reporting && list.isEmpty() && LoadOutcome.isFromHttpCache(response)) {
                             // An empty list from the HTTP cache is not the server's answer, as for the podcasts.
-                            ListOutcome.report(onOutcome, ListAnswer.NONE);
+                            ListOutcome.report(onOutcome, ListAnswer.NONE, NoListReason.CacheOnly.INSTANCE);
                             return;
                         }
                         shares.setValue(list);

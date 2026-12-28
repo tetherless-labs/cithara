@@ -1397,6 +1397,11 @@
     <string name="offline_sheet_network_none">Não conectado</string>
     <string name="offline_sheet_last_reached_label">Último acesso</string>
     <string name="offline_sheet_try_again">Tentar novamente</string>
+    <string name="pull_unreachable_title">Não foi possível acessar o servidor</string>
+    <string name="pull_slow_title">O servidor está demorando mais que o normal</string>
+    <string name="pull_partial_title">Nem tudo foi atualizado</string>
+    <string name="pull_scanning_title">A biblioteca está mudando</string>
+    <string name="pull_scanning_body">A biblioteca está sendo escaneada ou alterada no servidor, por isso a atualização não está completa. Tente novamente mais tarde.</string>
     <string name="offline_sheet_checking">Verificando…</string>
     <string name="offline_sheet_still_offline">Ainda sem resposta. Tente novamente mais tarde.</string>
     <string name="offline_sheet_still_sign_in">O servidor ainda não aceita o usuário e a senha salvos.</string>

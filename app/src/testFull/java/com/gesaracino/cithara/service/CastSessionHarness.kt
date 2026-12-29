@@ -174,7 +174,10 @@ abstract class CastSessionHarness {
     }
 
     protected fun startApp() {
-        val controller = Robolectric.buildService(MediaService::class.java).create().also { controllers += it }
+        val controller = Robolectric.buildService(MediaService::class.java).also { controllers += it }
+        // The service reads the saved queue on a thread of its own. Left alone, it could read it after the test has
+        // changed the account, and fill the player then.
+        LibraryWork.withItsThreads { controller.create() }
         castContextTask.setResult(castContext)
         idle()
         service = controller.get()

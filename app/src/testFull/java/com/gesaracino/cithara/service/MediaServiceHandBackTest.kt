@@ -33,6 +33,7 @@ import com.gesaracino.cithara.repository.ResumeBookmarkSync
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.repository.QueueRepository
+import com.gesaracino.cithara.testutil.library.LibraryWork
 import com.gesaracino.cithara.upnp.UpnpControlPoint
 import com.gesaracino.cithara.upnp.UpnpDevice
 import com.gesaracino.cithara.upnp.UpnpPlayer
@@ -254,7 +255,8 @@ class MediaServiceHandBackTest {
     }
 
     private fun start(): Pair<MediaService, ExoPlayer> {
-        val controller = Robolectric.buildService(MediaService::class.java).create().also { controllers += it }
+        val controller = Robolectric.buildService(MediaService::class.java).also { controllers += it }
+        LibraryWork.withItsThreads { controller.create() } // the service reads the saved queue on a thread of its own
         tasks.last().setResult(mock()); ShadowLooper.idleMainLooper()
         val service = controller.get()
         val f = BaseMediaService::class.java.getDeclaredField("exoplayer").apply { isAccessible = true }

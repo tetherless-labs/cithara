@@ -871,7 +871,11 @@ class CarListsOfTheServerInUseTest {
     private fun savedQueue(): List<String> = io { LibraryGraph.database.queueDao().getAllSimple(ActiveServer.current()!!).map { it.id } }
 
     private fun service(): ServiceController<MediaService> =
-        Robolectric.buildService(MediaService::class.java).create().also { services += it; ShadowLooper.idleMainLooper() }
+        Robolectric.buildService(MediaService::class.java).also {
+            services += it
+            LibraryWork.withItsThreads { it.create() } // the service reads the saved queue on a thread of its own
+            ShadowLooper.idleMainLooper()
+        }
 
     private fun end(service: ServiceController<MediaService>) {
         service.destroy()

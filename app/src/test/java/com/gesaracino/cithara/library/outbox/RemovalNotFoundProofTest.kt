@@ -22,6 +22,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.ExperimentalOkHttpApi
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -216,6 +217,27 @@ class RemovalNotFoundProofTest {
             answers["getPodcasts"] = case.list
             assertEquals(case.label, case.end, removeEpisode())
         }
+    }
+
+    /** Gonic sends its empty channel list as `null`: from Gonic that proves the removal, from another server nothing. */
+    @Test
+    fun gonicsEmptyChannelListSentAsNullProvesTheRemoval() {
+        val empty = FixtureLoader.load("gonic", "0.23.0", "getPodcasts", "after-delete").response.body.utf8()
+        val another = empty.replace(""""type":"gonic"""", """"type":"another"""")
+        assertNotEquals("the answer names its server", empty, another)
+        val channelWithNullEpisodes = empty.replace("\"channel\":null", "\"channel\":[{\"id\":\"c\",\"episode\":null}]")
+        answers["deletePodcastChannel"] = failed(70)
+        answers["deletePodcastEpisode"] = failed(70)
+        for ((label, list, end) in listOf(ListCase("Gonic", empty, confirmed), ListCase("another server", another, uncertain))) {
+            answers["getPodcasts"] = list
+            clearRows()
+            assertEquals("$label, a channel", end, removeChannel())
+            clearRows()
+            assertEquals("$label, an episode", end, removeEpisode())
+        }
+        answers["getPodcasts"] = channelWithNullEpisodes
+        clearRows()
+        assertEquals("a null episode list of a channel", uncertain, removeEpisode())
     }
 
     /** The later read of an uncertain removal follows the same rule: a list sent as null proves no absence. */

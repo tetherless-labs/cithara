@@ -78,7 +78,8 @@ data class ServerPolicyRule(
  * notes): LMS `lms`; Ampache `ampache` (only in OpenSubsonic mode: in legacy mode it sends none, so
  * no rule ever activates); Navidrome `navidrome`; Nextcloud Music `nextcloud music` (the ownCloud
  * line is expected to send `owncloud music`, not confirmed, so no rule covers it); Gonic `gonic`
- * (one rule, the transcoding formats it produces: MEDIA-006). A server that sends no `type` never activates any rule.
+ * (two rules: the transcoding formats it produces, MEDIA-006, and how it sends an empty podcast list). A server that
+ * sends no `type` never activates any rule.
  */
 object ServerPolicies {
     /** Verified create semantics: the server creates a separate playlist for a reused name. */
@@ -164,10 +165,26 @@ object ServerPolicies {
     const val NEXTCLOUD_MUSIC_TRANSCODE_FORMATS = "nextcloud-music.transcode-formats"
 
     /**
-     * Every rule known today. All fourteen are confirmed on a running server (LIB-004, 2026-11-26 and 2026-11-27; MEDIA-005,
-     * 2026-11-27) and are active. A rule is confirmed only from live evidence recorded as fixtures (LIB-004's `quirk-*`,
-     * MEDIA-005's `stream/measure-*`), and `ServerPolicyEvidenceTest` fails for a confirmed rule that names no recorded
-     * evidence or whose fixtures do not show what the rule says.
+     * Gonic sends an empty list of podcast channels, and of newest episodes, as `null`; a channel without episodes leaves
+     * its `episode` member out (consumers: every reader of the two lists, which otherwise takes `null` for no list; asked
+     * through [sendsEmptyPodcastListsAsNull]).
+     */
+    const val GONIC_EMPTY_PODCAST_LISTS_AS_NULL = "gonic.empty-podcast-lists-as-null"
+
+    /**
+     * True when a server of [serverType] means an empty podcast list (channels, newest episodes) by `null`. Pass the
+     * `type` of the answer that holds the list: the rule is then that of the server that answered, also before its profile
+     * is stored, and for the HTTP cache, which knows no saved server.
+     */
+    fun sendsEmptyPodcastListsAsNull(serverType: String?): Boolean =
+        isActive(GONIC_EMPTY_PODCAST_LISTS_AS_NULL, ServerProfile(type = serverType))
+
+    /**
+     * Every rule known today. All fifteen are confirmed on a running server (LIB-004, 2026-11-26 and 2026-11-27; MEDIA-005,
+     * 2026-11-27; the Gonic podcast lists, 2026-12-29) and are active. A rule is confirmed only from live evidence recorded as
+     * fixtures (LIB-004's `quirk-*`, MEDIA-005's `stream/measure-*`, the recorded answers of a list), and
+     * `ServerPolicyEvidenceTest` fails for a confirmed rule that names no recorded evidence or whose fixtures do not show
+     * what the rule says.
      */
     val RULES: List<ServerPolicyRule> = listOf(
         ServerPolicyRule(
@@ -385,6 +402,21 @@ object ServerPolicies {
             confirmedVersions = listOf("3.3.1"),
             lastConfirmedDate = "2026-11-27",
             lastConfirmedServerVersion = "3.3.1",
+        ),
+        ServerPolicyRule(
+            id = GONIC_EMPTY_PODCAST_LISTS_AS_NULL,
+            serverType = TYPE_GONIC,
+            auditedVersion = "0.23.0",
+            reason = "With no podcast channel getPodcasts answers \"channel\": null, and with no episode getNewestPodcasts answers " +
+                "\"episode\": null, where the other servers leave the list out or send [] (confirmed live, with and without a channel " +
+                "that has no episode; such a channel leaves its own episode member out).",
+            source = "docs/api/evidence/server-gonic.md section 3 'Podcasts, radio, shares, scan, lyrics' lines 139-140 and section 10 " +
+                "line 407 (server source S/handlers_podcast.go:20-25,36-40, S/spec/spec.go:449-455)",
+            finding = "F-17",
+            confirmed = true,
+            confirmedVersions = listOf("0.23.0"),
+            lastConfirmedDate = "2026-12-29",
+            lastConfirmedServerVersion = "0.23.0",
         ),
     )
 

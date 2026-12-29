@@ -13,6 +13,7 @@ import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.capability.ServerOperations
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import com.google.gson.Gson
@@ -162,9 +163,10 @@ class PodcastOutbox(
         if (!canCall(server, "getPodcasts")) return null
         val response = try { readFresh(server) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
         if (ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok || response.raw().networkResponse == null || response.raw().cacheResponse != null) return null
-        val podcasts = response.body()?.subsonicResponse?.podcasts ?: return null
-        // A list sent as null is not an empty list.
-        if (podcasts.sentAsNull("channel")) return null
+        val answer = response.body()?.subsonicResponse ?: return null
+        val podcasts = answer.podcasts ?: return null
+        // A list sent as null is not an empty list, except where the server that answered sends its empty list so.
+        if (podcasts.sentAsNull("channel") && !ServerPolicies.sendsEmptyPodcastListsAsNull(answer.type)) return null
         val channels = podcasts.channels.orEmpty()
         return channels.takeUnless { list -> list.any { it.id.isNullOrBlank() } }
     }

@@ -16,6 +16,7 @@ import com.gesaracino.cithara.subsonic.capability.OperationCapabilities;
 import com.gesaracino.cithara.subsonic.base.ApiResponse;
 import com.gesaracino.cithara.subsonic.models.PodcastChannel;
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode;
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -32,7 +33,9 @@ import retrofit2.Response;
  * ({@link OperationCapabilities}): a list call then returns the empty list and an action reports
  * {@link Result.Kind#NOT_SUPPORTED}. No answer of a server is ever read, or remembered, as "not supported".
  * A list is one only when an ok answer holds it: without the container, or with the list sent as
- * {@code null}, the load failed, and {@code {}} is the empty list.
+ * {@code null}, the load failed, and {@code {}} is the empty list. Where a server rule says that the server
+ * that answered sends its empty list as {@code null} ({@link ServerPolicies#sendsEmptyPodcastListsAsNull}),
+ * {@code null} is the empty list too.
  */
 public class PodcastRepository {
     private static final String TAG = "PodcastRepository";
@@ -92,7 +95,8 @@ public class PodcastRepository {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         Podcasts container = LoadOutcome.isFailure(response, null) ? null : response.body().getSubsonicResponse().getPodcasts();
-                        if (container == null || container.sentAsNull("channel") || (includeEpisodes && episodesSentAsNull(container.getChannels()))) {
+                        if (container == null || (container.sentAsNull("channel") && !nullIsEmptyList(response))
+                                || (includeEpisodes && episodesSentAsNull(container.getChannels()))) {
                             ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
                             return;
                         }
@@ -116,6 +120,11 @@ public class PodcastRepository {
                 });
 
         return livePodcastChannel;
+    }
+
+    /** True when the server that sent this answer sends an empty list of channels or newest episodes as {@code null}. */
+    private static boolean nullIsEmptyList(@NonNull Response<ApiResponse> response) {
+        return ServerPolicies.INSTANCE.sendsEmptyPodcastListsAsNull(response.body().getSubsonicResponse().getType());
     }
 
     private static boolean episodesSentAsNull(@Nullable List<PodcastChannel> channels) {
@@ -171,7 +180,7 @@ public class PodcastRepository {
                     @Override
                     public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                         NewestPodcasts container = LoadOutcome.isFailure(response, null) ? null : response.body().getSubsonicResponse().getNewestPodcasts();
-                        if (container == null || container.sentAsNull("episode")) {
+                        if (container == null || (container.sentAsNull("episode") && !nullIsEmptyList(response))) {
                             ListOutcome.report(onOutcome, LoadOutcome.withoutList(response));
                             return;
                         }

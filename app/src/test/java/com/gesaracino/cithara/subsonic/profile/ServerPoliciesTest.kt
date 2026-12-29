@@ -116,7 +116,7 @@ class ServerPoliciesTest {
             ServerPolicies.rulesFor(profile("nextcloud music")).map { it.id },
         )
         assertEquals(
-            listOf(ServerPolicies.GONIC_TRANSCODE_FORMATS),
+            listOf(ServerPolicies.GONIC_TRANSCODE_FORMATS, ServerPolicies.GONIC_EMPTY_PODCAST_LISTS_AS_NULL),
             ServerPolicies.rulesFor(profile("Gonic")).map { it.id },
         )
     }
@@ -153,7 +153,7 @@ class ServerPoliciesTest {
     @Test
     fun theRulesCoverTheFindingsOfTheTask() {
         assertEquals(
-            setOf("F-06", "F-11", "F-12", "F-15", "F-16", "F-18", "F-19"),
+            setOf("F-06", "F-11", "F-12", "F-15", "F-16", "F-17", "F-18", "F-19"),
             ServerPolicies.RULES.map { it.finding }.toSet(),
         )
         // MEDIA-006: one format rule per server type, answering F-12.
@@ -198,6 +198,7 @@ class ServerPoliciesTest {
                 "lms.transcode-formats",
                 "ampache.transcode-formats",
                 "nextcloud-music.transcode-formats",
+                "gonic.empty-podcast-lists-as-null",
             ),
             ids,
         )
@@ -235,6 +236,7 @@ class ServerPoliciesTest {
         ServerPolicies.LMS_TRANSCODE_FORMATS to ("2026-11-27" to "3.82.0"),
         ServerPolicies.AMPACHE_TRANSCODE_FORMATS to ("2026-11-27" to "8.4.0"),
         ServerPolicies.NEXTCLOUD_MUSIC_TRANSCODE_FORMATS to ("2026-11-27" to "3.3.1"),
+        ServerPolicies.GONIC_EMPTY_PODCAST_LISTS_AS_NULL to ("2026-12-29" to "0.23.0"),
     )
 
     @Test
@@ -323,11 +325,23 @@ class ServerPoliciesTest {
             listOf(ServerPolicies.NEXTCLOUD_MUSIC_ACCOUNT_PASSWORD_REFUSED, ServerPolicies.NEXTCLOUD_MUSIC_TRANSCODE_FORMATS),
             ServerPolicies.activeRules(profile("Nextcloud Music")).map { it.id },
         )
-        assertEquals(listOf(ServerPolicies.GONIC_TRANSCODE_FORMATS), ServerPolicies.activeRules(profile("gonic")).map { it.id })
+        assertEquals(
+            listOf(ServerPolicies.GONIC_TRANSCODE_FORMATS, ServerPolicies.GONIC_EMPTY_PODCAST_LISTS_AS_NULL),
+            ServerPolicies.activeRules(profile("gonic")).map { it.id },
+        )
         assertEquals(emptyList<ServerPolicyRule>(), ServerPolicies.activeRules(profile("airsonic-advanced")))
         assertEquals(emptyList<ServerPolicyRule>(), ServerPolicies.activeRules(profile(null)))
         assertTrue(ServerPolicies.isActive(ServerPolicies.AMPACHE_OWN_PLAYLISTS_MARKED_READONLY, profile("AMPACHE")))
         assertFalse(ServerPolicies.isActive(ServerPolicies.AMPACHE_OWN_PLAYLISTS_MARKED_READONLY, profile("navidrome")))
+    }
+
+    @Test
+    fun onlyGonicSendsAnEmptyPodcastListAsNull() {
+        assertTrue(ServerPolicies.sendsEmptyPodcastListsAsNull("gonic"))
+        assertTrue(ServerPolicies.sendsEmptyPodcastListsAsNull("Gonic"))
+        for (type in listOf(null, "", " gonic", "navidrome", "lms", "ampache", "nextcloud music", "airsonic-advanced")) {
+            assertFalse("$type", ServerPolicies.sendsEmptyPodcastListsAsNull(type))
+        }
     }
 
     @Test

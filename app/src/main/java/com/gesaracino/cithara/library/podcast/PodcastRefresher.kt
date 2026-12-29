@@ -20,6 +20,7 @@ import com.gesaracino.cithara.subsonic.capability.ServerOperations
 import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import kotlinx.coroutines.launch
@@ -50,7 +51,8 @@ class PodcastRefresher(
     ): LiveData<List<PodcastChannel>> = load(ServerOperations.GET_PODCASTS, onOutcome, { client ->
         client.podcastClient.getPodcastsForRefresh(includeEpisodes, channelId)
     }) { response ->
-        val container = response.podcasts?.takeUnless { it.sentAsNull("channel") }
+        val nullIsEmpty = ServerPolicies.sendsEmptyPodcastListsAsNull(response.type)
+        val container = response.podcasts?.takeUnless { it.sentAsNull("channel") && !nullIsEmpty }
         val channels = container?.let { it.channels.orEmpty() }
         channels?.takeUnless { includeEpisodes && it.any { channel -> channel.sentAsNull("episode") } }
     }
@@ -61,7 +63,8 @@ class PodcastRefresher(
      */
     fun refreshNewest(onOutcome: Consumer<Boolean>? = null): LiveData<List<PodcastEpisode>> =
         load(ServerOperations.GET_NEWEST_PODCASTS, onOutcome, { client -> client.podcastClient.getNewestPodcastsForRefresh(20) }) { response ->
-            response.newestPodcasts?.takeUnless { it.sentAsNull("episode") }?.let { it.episodes.orEmpty() }
+            val nullIsEmpty = ServerPolicies.sendsEmptyPodcastListsAsNull(response.type)
+            response.newestPodcasts?.takeUnless { it.sentAsNull("episode") && !nullIsEmpty }?.let { it.episodes.orEmpty() }
         }
 
     /** One list read. [list] is the list of a live ok answer, or null when the answer holds no usable one. */

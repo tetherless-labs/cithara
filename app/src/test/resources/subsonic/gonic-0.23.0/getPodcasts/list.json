@@ -6,7 +6,7 @@
     "imageDigest": "sha256:7b2298d905149ecb7e57cdd3bf7a40082758b9bda2e24454b41c17c99bf25e8f",
     "operation": "getPodcasts",
     "scenario": "list",
-    "recordedAt": "2026-11-26",
+    "recordedAt": "2026-12-29",
     "expected": "the channels of the server, with their episodes when asked",
     "specRef": "Endpoints/getPodcasts.md",
     "source": "recorded"
@@ -15,13 +15,13 @@
     "method": "GET",
     "path": "/rest/getPodcasts",
     "query": {
-      "s": "{{s}}",
       "c": "Cithara",
-      "t": "{{t}}",
       "u": "{{u}}",
       "v": "1.16.1",
       "f": "json",
-      "includeEpisodes": "false"
+      "includeEpisodes": "false",
+      "t": "{{t}}",
+      "s": "{{s}}"
     }
   },
   "response": {
@@ -39,7 +39,9 @@
         "type": "gonic",
         "serverVersion": "0.23.0",
         "openSubsonic": true,
-        "podcasts": {}
+        "podcasts": {
+          "channel": null
+        }
       }
     }
   }

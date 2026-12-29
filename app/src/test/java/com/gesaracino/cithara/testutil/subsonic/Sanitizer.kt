@@ -472,7 +472,8 @@ data class FixtureDescription(val expected: String, val specRef: String) {
  */
 class FixtureWriter(private val outputRoot: File) {
 
-    private val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
+    // Nulls are written: `"channel": null` and `{}` are different answers, and a replay has to send what the server sent.
+    private val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create()
 
     /** Where the fixture for [target], [operation] and [scenario] lives (or would). */
     fun fileFor(target: RecordingTarget, operation: String, scenario: String): File =

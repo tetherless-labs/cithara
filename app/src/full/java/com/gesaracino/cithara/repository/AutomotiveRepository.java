@@ -55,6 +55,7 @@ import com.gesaracino.cithara.subsonic.capability.ServerOperations;
 import com.gesaracino.cithara.subsonic.models.InternetRadioStations;
 import com.gesaracino.cithara.subsonic.models.NewestPodcasts;
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore;
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies;
 import com.gesaracino.cithara.util.AppLocale;
 import com.gesaracino.cithara.util.CarGroupTitle;
 import com.gesaracino.cithara.util.Constants;
@@ -1270,7 +1271,8 @@ public class AutomotiveRepository {
                         SessionError error = ResponseClassifier.classify(response);
                         NewestPodcasts container = error == null ? response.body().getSubsonicResponse().getNewestPodcasts() : null;
                         // An empty list of the HTTP cache says nothing about now, as on the phone.
-                        if (container != null && !container.sentAsNull("episode")
+                        if (container != null && (!container.sentAsNull("episode")
+                                || ServerPolicies.INSTANCE.sendsEmptyPodcastListsAsNull(response.body().getSubsonicResponse().getType()))
                                 && !((container.getEpisodes() == null || container.getEpisodes().isEmpty()) && LoadOutcome.isFromHttpCache(response))) {
                             List<PodcastEpisode> episodes = container.getEpisodes() != null ? container.getEpisodes() : new ArrayList<>();
 

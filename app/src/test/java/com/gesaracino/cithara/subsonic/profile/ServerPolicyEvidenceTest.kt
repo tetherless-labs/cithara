@@ -534,6 +534,28 @@ class ServerPolicyEvidenceTest {
                 Row("ffmpeg", "mp3", "flac", "128", "xml", "application/xml"),
             ),
         ),
+        // F-17, Gonic 0.23.0: with no channel and no episode the two lists are null, not left out and not [].
+        ServerPolicies.GONIC_EMPTY_PODCAST_LISTS_AS_NULL to Evidence(
+            listOf(
+                "gonic-0.23.0/getPodcasts/list.json",
+                "gonic-0.23.0/getPodcasts/media-episodes.json",
+                "gonic-0.23.0/getPodcasts/after-delete.json",
+                "gonic-0.23.0/getNewestPodcasts/count-20.json",
+            ),
+        ) { fx ->
+            fun assertNullList(path: String, container: String, list: String) {
+                val answer = fx[path]
+                assertTrue("$path: ok", answer.ok)
+                val found = answer.envelope.getAsJsonObject(container)
+                assertTrue("$path: $container.$list was sent", found.has(list))
+                assertTrue("$path: $container.$list is null", found.get(list).isJsonNull)
+                assertEquals("$path: the answer names its server", ServerPolicies.TYPE_GONIC, answer.envelope.get("type").asString)
+            }
+            assertNullList("gonic-0.23.0/getPodcasts/list.json", "podcasts", "channel")
+            assertNullList("gonic-0.23.0/getPodcasts/media-episodes.json", "podcasts", "channel")
+            assertNullList("gonic-0.23.0/getPodcasts/after-delete.json", "podcasts", "channel")
+            assertNullList("gonic-0.23.0/getNewestPodcasts/count-20.json", "newestPodcasts", "episode")
+        },
     )
 
     /** A WebP file starts with `RIFF`, four length bytes and `WEBP`. */

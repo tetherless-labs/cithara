@@ -6,6 +6,7 @@ import com.gesaracino.cithara.App;
 import com.gesaracino.cithara.core.network.NetworkGraph;
 import com.gesaracino.cithara.core.network.Reachability;
 import com.gesaracino.cithara.subsonic.SubsonicPreferences;
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies;
 import com.gesaracino.cithara.subsonic.models.ResponseStatus;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -253,9 +254,13 @@ public class CacheUtil {
                      ? Okio.buffer(new GzipSource(body)) : body) {
             JsonObject envelope = JsonParser.parseString(text.readUtf8()).getAsJsonObject().getAsJsonObject("subsonic-response");
             JsonObject container = envelope.getAsJsonObject(stored.container);
-            if (!ResponseStatus.OK.equals(envelope.get("status").getAsString()) || container == null
-                    || isSentAsNull(container, stored.list)) {
+            if (!ResponseStatus.OK.equals(envelope.get("status").getAsString()) || container == null) {
                 return false;
+            }
+            if (isSentAsNull(container, stored.list)) {
+                // A podcast list sent as null holds nothing; it is usable where the server that answered sends its
+                // empty list so.
+                return isPodcastList(stored) && ServerPolicies.INSTANCE.sendsEmptyPodcastListsAsNull(serverType(envelope));
             }
             // A podcast read with episodes is refused for a channel whose episode list is null.
             if ("true".equals(url.queryParameter("includeEpisodes")) && container.has(stored.list)) {
@@ -270,6 +275,16 @@ public class CacheUtil {
             // Cut off, not compressed as announced, not JSON or not of this shape: the caller fails on it itself.
             return false;
         }
+    }
+
+    private static boolean isPodcastList(StoredList stored) {
+        return "channel".equals(stored.list) || "episode".equals(stored.list);
+    }
+
+    /** The {@code type} the server names itself with in an answer, or null. */
+    private static String serverType(JsonObject envelope) {
+        JsonElement type = envelope.get("type");
+        return type != null && type.isJsonPrimitive() ? type.getAsString() : null;
     }
 
     private static boolean isSentAsNull(JsonObject object, String member) {

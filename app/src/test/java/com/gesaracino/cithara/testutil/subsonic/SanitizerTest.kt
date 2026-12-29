@@ -377,6 +377,16 @@ class SanitizerTest {
         assertEquals("Endpoints/getUser.md", fixture.metadata.specRef)
     }
 
+    /** A member sent as `null` is part of the answer: a server can send an empty list that way. */
+    @Test
+    fun aMemberSentAsNullStaysInTheWrittenFixture() {
+        val body = """{"subsonic-response":{"status":"ok","podcasts":{"channel":null}}}"""
+        val file = writer().write(TARGET, "empty", sanitizer().sanitize(answer("f=json", body, path = "/rest/getPodcasts")))
+
+        val written = FixtureLoader.parse(file.readText(), "subsonic/navidrome-0.64.2/getPodcasts/empty.json")
+        assertEquals(body, written.response.body.utf8())
+    }
+
     @Test
     fun aNewFixtureTakesTheDescriptionTheCallerGives() {
         val file = writer().write(TARGET, "ok", sanitizer().sanitize(getUser("u=$USER&f=json")), FixtureDescription("Cithara shows the user.", "Endpoints/getUser.md"))

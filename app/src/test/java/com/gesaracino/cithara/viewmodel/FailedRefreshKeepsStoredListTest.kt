@@ -27,6 +27,7 @@ import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.PodcastEpisode
 import com.gesaracino.cithara.subsonic.models.Share
 import com.gesaracino.cithara.testutil.network.OfflineModeState
+import com.gesaracino.cithara.testutil.subsonic.FixtureLoader
 import com.gesaracino.cithara.testutil.subsonic.HttpCacheOwner
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.util.Constants
@@ -40,6 +41,7 @@ import okio.Buffer
 import okio.GzipSink
 import okio.buffer
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import retrofit2.Call
 import retrofit2.Response
 import java.io.IOException
@@ -436,6 +438,8 @@ class FailedRefreshKeepsStoredListTest {
     fun aListSentAsNullDoesNotReplaceTheCopy() {
         assertEquals(listOf("sh-a"), storedShareIdsAfter(Answer(body = envelope(""","shares":{"share":null}"""))))
         assertEquals(listOf("sh-a"), storedShareIdsAfter(Answer(body = envelope(""","shares":null"""))))
+        // Gonic's rule is about its podcast lists only.
+        assertEquals(listOf("sh-a"), storedShareIdsAfter(Answer(body = envelope(""","type":"gonic","shares":{"share":null}"""))))
     }
 
     @Test
@@ -457,6 +461,53 @@ class FailedRefreshKeepsStoredListTest {
             goOffline()
             assertEquals("includeEpisodes=$includeEpisodes", listOf(left), read(includeEpisodes, refresh = false))
         }
+    }
+
+    /** The copy of the channel list the HTTP cache holds, read without a network: its titles, or null without a copy. */
+    private fun cachedChannels(includeEpisodes: Boolean = false): List<String?>? =
+        client().podcastClient.getPodcasts(includeEpisodes, null).execute().body()?.subsonicResponse?.podcasts
+            ?.let { it.channels.orEmpty().map { channel -> channel.title } }
+
+    private fun cachedNewest(): List<String?>? {
+        val container = client().podcastClient.getNewestPodcasts(20).execute().body()?.subsonicResponse?.newestPodcasts
+        return container?.let { it.episodes.orEmpty().map { episode -> episode.id } }
+    }
+
+    /** Gonic's recorded answer to a server without podcasts, and the same answer of a server with another name. */
+    private fun gonicAndAnother(operation: String, scenario: String): Map<String, Answer> {
+        val gonic = FixtureLoader.load("gonic", "0.23.0", operation, scenario).response.body.utf8()
+        val another = gonic.replace(""""type":"gonic"""", """"type":"another"""")
+        assertNotEquals("the answer names its server", gonic, another)
+        return mapOf("gonic" to Answer(body = gonic), "another server" to Answer(body = another))
+    }
+
+    /** Gonic sends its empty lists as `null`: the pull succeeds and the copy is empty. Elsewhere `null` is no list. */
+    @Test
+    fun gonicsEmptyPodcastListsSentAsNullEndThePullAndReplaceTheCopy() {
+        lateinit var model: PodcastViewModel
+        val channels = whatIsLeft("getPodcasts", gonicAndAnother("getPodcasts", "list"), { model = openTab() }, { cachedChannels() }) {
+            pullTab(model)
+        }
+        val newest = whatIsLeft("getNewestPodcasts", gonicAndAnother("getNewestPodcasts", "count-20"), { model = openTab() }, ::cachedNewest) {
+            pullTab(model)
+        }
+
+        assertEquals(mapOf("gonic" to (false to emptyList<String?>()), "another server" to (true to listOf("a"))), channels)
+        assertEquals(mapOf("gonic" to (false to emptyList<String?>()), "another server" to (true to listOf("e-a"))), newest)
+    }
+
+    @Test
+    fun gonicsEmptyChannelListSentAsNullReplacesTheCopyOfAReadWithEpisodes() {
+        val left = whatIsLeft(
+            "getPodcasts", gonicAndAnother("getPodcasts", "media-episodes"),
+            { client().podcastClient.getPodcasts(true, null).execute() },
+            { cachedChannels(includeEpisodes = true) },
+        ) {
+            client().podcastClient.getPodcastsForRefresh(true, null).execute()
+            false
+        }
+
+        assertEquals(mapOf("gonic" to (false to emptyList<String?>()), "another server" to (false to listOf("a"))), left)
     }
 
     @Test

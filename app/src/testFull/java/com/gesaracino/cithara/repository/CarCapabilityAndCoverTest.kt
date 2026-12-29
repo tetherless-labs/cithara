@@ -18,6 +18,7 @@ import com.gesaracino.cithara.subsonic.profile.ServerProfile
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.profile.UnsupportedOperation
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
+import com.gesaracino.cithara.testutil.subsonic.FixtureLoader
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
@@ -215,6 +216,15 @@ class CarCapabilityAndCoverTest {
     fun anEmptyPodcastListIsAnEmptyNodeEvenWithDownloads() {
         downloadedEpisode("kept")
         enqueueOk(""","newestPodcasts":{}""")
+
+        assertEquals(emptyList<MediaItem>(), items(car.getNewestPodcastEpisodes(20)))
+    }
+
+    /** Gonic sends its empty list as `null` (its recorded answer): an empty node, as for any empty list. */
+    @Test
+    fun gonicsEmptyNewestListSentAsNullIsAnEmptyNodeEvenWithDownloads() {
+        downloadedEpisode("kept")
+        enqueueJson(FixtureLoader.load("gonic", "0.23.0", "getNewestPodcasts", "count-20").response.body.utf8())
 
         assertEquals(emptyList<MediaItem>(), items(car.getNewestPodcastEpisodes(20)))
     }

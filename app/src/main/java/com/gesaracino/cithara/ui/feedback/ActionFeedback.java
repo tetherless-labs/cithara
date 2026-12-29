@@ -359,13 +359,14 @@ public final class ActionFeedback {
     public static Handle showWithHandle(@Nullable Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
                                         @Nullable Runnable action) {
         if (activity == null) return NO_HANDLE;
-        return showOnMain(activity, text, actionLabel, action, null);
+        return showOnMain(activity, text, actionLabel, action, null, false);
     }
 
     /**
      * As {@link #showWithHandle(Activity, CharSequence, int, Runnable)}, and runs {@code onGone} once the message is gone:
      * tapped, timed out, replaced or dismissed. A message that cannot be followed (the Up next sheet's bar, a toast) runs
-     * it at once. Main thread.
+     * it at once. Its bar has as many lines as the text needs, not Material's two, and in multi-window mode it takes no
+     * account of the system's gesture area. Main thread.
      */
     @NonNull
     public static Handle showWithHandle(@NonNull Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
@@ -385,7 +386,7 @@ public final class ActionFeedback {
             public void onGone() {
                 onGone.run();
             }
-        } : null);
+        } : null, true);
         if (!followed) onGone.run();
         return handle;
     }
@@ -394,9 +395,9 @@ public final class ActionFeedback {
                                  @Nullable Runnable action, @Nullable UndoBarWatcher watcher) {
         if (activity == null) return;
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            showOnMain(activity, text, actionLabel, action, watcher);
+            showOnMain(activity, text, actionLabel, action, watcher, false);
         } else {
-            new Handler(Looper.getMainLooper()).post(() -> showOnMain(activity, text, actionLabel, action, watcher));
+            new Handler(Looper.getMainLooper()).post(() -> showOnMain(activity, text, actionLabel, action, watcher, false));
         }
     }
 
@@ -433,7 +434,7 @@ public final class ActionFeedback {
 
     @OptIn(markerClass = UnstableApi.class)
     private static Handle showOnMain(@NonNull Activity activity, @NonNull CharSequence text, @StringRes int actionLabel,
-                                   @Nullable Runnable action, @Nullable UndoBarWatcher watcher) {
+                                   @Nullable Runnable action, @Nullable UndoBarWatcher watcher, boolean wholeText) {
         // A sheet over the whole screen shows the message itself (OverlayHost).
         if (activity instanceof OverlayOwner) {
             OverlayHost overlay = ((OverlayOwner) activity).getFeedbackOverlay();
@@ -448,6 +449,12 @@ public final class ActionFeedback {
                     .setAnchorView(main.getSnackbarAnchor());
             if (action != null && actionLabel != 0) {
                 snackbar.setAction(actionLabel, v -> action.run());
+            }
+            if (wholeText) {
+                snackbar.setTextMaxLines(Integer.MAX_VALUE);
+                // Material measures its bar against the gesture area by its place on the screen and the height of the
+                // window: in a window that starts further down, that pushes the bar out of it.
+                if (activity.isInMultiWindowMode()) snackbar.setGestureInsetBottomIgnored(true);
             }
             if (watcher != null) {
                 watcher.onPending();

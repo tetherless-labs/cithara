@@ -624,7 +624,7 @@ class E2E020OfflineScreensTest {
         step("unlike offline")
     }
 
-    /** A pull on Home, offline: one message, "You're offline. Showing what's saved on this phone." */
+    /** A pull on Home while the server refuses connections: one message, "Can't reach the server". */
     @Test
     fun aPullToRefreshOfflineGivesOneMessage() {
         requireRoot()
@@ -632,7 +632,7 @@ class E2E020OfflineScreensTest {
         HomeRobot().waitForLoaded()
         goOfflineInPlace()
         Pages.pullToRefresh(Ui.id("fragment_home_nested_scroll_view"))
-        assertOneMessage("a pull offline", Ui.string(R.string.offline_refresh))
+        assertOneMessage("a pull offline", Ui.string(R.string.pull_unreachable_title))
         step("pull offline")
     }
 
@@ -673,9 +673,9 @@ class E2E020OfflineScreensTest {
     }
 
     /**
-     * CON-04 (RT-18): the server refuses connections (F2), a pull on Home turns the app offline with the one offline message;
+     * CON-04 (RT-18): the server refuses connections (F2), a pull on Home turns the app offline with the one message;
      * the rule is lifted; a pull on the Library tab brings the app back: the chip clears within [CHIP_CLEAR_MS] of the pull with
-     * no "Try again" and no backgrounding, and the pull itself ends with no offline or failed message.
+     * no "Try again" and no backgrounding, and the pull itself ends with no message of a failed or offline pull.
      */
     @Test
     fun aPullOnAnotherTabBringsTheAppBackOnceTheServerIsBack() {
@@ -684,7 +684,7 @@ class E2E020OfflineScreensTest {
         HomeRobot().waitForLoaded()
         outage.start()
         Pages.pullToRefresh(Ui.id("fragment_home_nested_scroll_view"))
-        assertOneMessage("a pull while the server refuses connections", Ui.string(R.string.offline_refresh))
+        assertOneMessage("a pull while the server refuses connections", Ui.string(R.string.pull_unreachable_title))
         Ui.until("the app to be offline after the pull", Ui.ACTION_TIMEOUT_MS) { NetworkGraph.offlineMode.current() }
         StatusChip.await()
 
@@ -693,7 +693,7 @@ class E2E020OfflineScreensTest {
         val pulledAt = SystemClock.elapsedRealtime()
         Pages.pullToRefresh(Ui.id("fragment_library_nested_scroll_view"))
         val messages = Messages.watch(MESSAGE_WINDOW_MS, knownMessages())
-        val bad = messages.filter { it == Ui.string(R.string.offline_refresh) || it == Ui.string(R.string.refresh_failed) }
+        val bad = messages.filter { message -> (pullMessages + R.string.offline_refresh + R.string.refresh_failed).any { message == Ui.string(it) } }
         assertTrue("the pull that found the server back ended with an offline or failed message: $messages", bad.isEmpty())
         val left = CHIP_CLEAR_MS - (SystemClock.elapsedRealtime() - pulledAt)
         StatusChip.awaitGone(maxOf(left, Ui.GLANCE_TIMEOUT_MS))
@@ -830,6 +830,18 @@ class E2E020OfflineScreensTest {
         assertEquals("the messages shown after $what", listOf(expected), Messages.watch(MESSAGE_WINDOW_MS, knownMessages()))
     }
 
+    /** Every text the message bar of a pull can show. */
+    private val pullMessages = listOf(
+        R.string.offline_sheet_network_title,
+        R.string.pull_unreachable_title,
+        R.string.offline_sheet_host_title_no_server,
+        R.string.offline_sheet_tls_title_no_server,
+        R.string.offline_sheet_server_title_no_server,
+        R.string.pull_partial_title,
+        R.string.section_update_failed,
+        R.string.pull_scanning_body,
+    )
+
     /** The app's own action messages: a message that shows besides the expected one (or instead of it) is a second message. */
     private fun knownMessages(): List<String> = listOf(
         R.string.home_mix_offline,
@@ -845,7 +857,7 @@ class E2E020OfflineScreensTest {
         R.string.offline_like_added,
         R.string.offline_like_removed,
         R.string.sign_in_needed_saved,
-    ).map { Ui.string(it) }
+    ).plus(pullMessages).map { Ui.string(it) }
 
     // ==== helpers: the environment ==============================================================================
 

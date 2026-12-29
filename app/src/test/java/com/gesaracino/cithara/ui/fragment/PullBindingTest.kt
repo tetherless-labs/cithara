@@ -4,13 +4,17 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Insets
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.ScrollView
 import android.widget.TextView
@@ -50,12 +54,18 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
+import java.io.File
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
@@ -95,6 +105,16 @@ class RecordingSwipeRefresh(context: Context) : SwipeRefreshLayout(context) {
         if (!refreshing) hides++
         super.setRefreshing(refreshing)
     }
+}
+
+/** The bottom of a window that the system keeps for its gestures, in pixels. More than the mini player and the bar below it take. */
+private const val GESTURE_AREA = 500
+
+/** A phone with gesture navigation: Robolectric reports no gesture area of its own. */
+@Implements(WindowInsets::class)
+class GestureAreaWindowInsets {
+    @Implementation
+    protected fun getMandatorySystemGestureInsets(): Insets = Insets.of(0, 0, 0, GESTURE_AREA)
 }
 
 /** A screen with a pull, bound as the screens bind it. */
@@ -462,6 +482,181 @@ class PullBindingTest {
         idle(1_000)
 
         assertEquals(listOf(text(R.string.pull_unreachable_title)), bars())
+    }
+
+    // ---- the whole text of the bar
+
+    /** The languages that have the texts of a pull, as resource qualifiers; English is the default. */
+    private fun languages(): List<String> {
+        val res = listOf(".", "app").map { File(it, "src/main/res") }.first { it.isDirectory }
+        return res.listFiles { dir -> dir.name == "values" || dir.name.startsWith("values-") }!!
+            .filter { dir -> dir.listFiles()!!.any { "name=\"pull_scanning_body\"" in it.readText() } }
+            .map { if (it.name == "values") "en" else it.name.removePrefix("values-") }
+            .sorted()
+    }
+
+    /** Ends a new pull so that it says [message]. */
+    private fun pullThatSays(message: PullMessage) {
+        fun both(first: PullEnd, second: PullEnd = first) {
+            val (one, two) = model.starts.takeLast(2)
+            one.accept(first)
+            two.accept(second)
+            idle(1_000)
+        }
+        fun unanswered(cause: FailureCause) = both(PullEnd.NoAnswer(cause))
+        if (message == PullMessage.NO_CONNECTION) {
+            PullHostModel.network = false
+            gesture()
+            idle(1_000)
+            PullHostModel.network = true
+            return
+        }
+        gesture()
+        when (message) {
+            PullMessage.NO_CONNECTION -> Unit
+            PullMessage.UNREACHABLE -> unanswered(FailureCause.CONNECT_REFUSED)
+            PullMessage.HOST_NOT_FOUND -> unanswered(FailureCause.HOST_NOT_FOUND)
+            PullMessage.CERTIFICATE -> unanswered(FailureCause.TLS)
+            PullMessage.NO_ANSWER -> unanswered(FailureCause.OTHER)
+            PullMessage.PARTLY -> both(PullEnd.Success, PullEnd.Error)
+            PullMessage.FAILED -> both(PullEnd.Error)
+            PullMessage.LIBRARY_BUSY -> both(PullEnd.Incomplete)
+        }
+    }
+
+    /** What is wrong with the one bar on screen, or null when all of its text is drawn inside it. */
+    private fun cutOff(): String? {
+        val text = inWindow(com.google.android.material.R.id.snackbar_text).single() as TextView
+        val bar = text.parent.parent as View
+        val layout = text.layout
+        val lines = 0 until layout.lineCount
+        // A measured line may exceed the width it was broken to by a fraction of a pixel (seen in Japanese).
+        val width = text.width - text.compoundPaddingLeft - text.compoundPaddingRight + 1
+        val inBar = Rect(0, 0, text.width, text.height).also { (bar as ViewGroup).offsetDescendantRectToMyCoords(text, it) }
+        val screenWidth = activity.resources.displayMetrics.widthPixels
+        return when {
+            lines.any { layout.getEllipsisCount(it) > 0 } || layout.lineCount > text.maxLines ||
+                layout.getLineEnd(layout.lineCount - 1) != text.text.length -> "shortened at ${text.maxLines} lines"
+            lines.any { layout.getLineLeft(it) < 0 || layout.getLineRight(it) > width } -> "a line is wider than its view"
+            layout.height > text.height - text.compoundPaddingTop - text.compoundPaddingBottom -> "a line is below its view"
+            inBar.left < 0 || inBar.top < 0 || inBar.right > bar.width || inBar.bottom > bar.height -> "outside the bar"
+            bar.width > screenWidth -> "the bar is wider than the screen"
+            else -> null
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text widths: the legacy shadows measure every string as 0
+    fun theBarShowsTheWholeTextOfEveryMessageInEveryLanguage() {
+        PullHostModel.parts = 2
+        val languages = languages()
+        assertTrue("found the languages ($languages)", languages.size >= 20)
+        var english = ""
+        val failures = mutableListOf<String>()
+        for (language in listOf("en") + (languages - "en")) {
+            for (fontScale in listOf(1.0f, 2.0f)) {
+                RuntimeEnvironment.setQualifiers("$language-w360dp-h640dp-xhdpi")
+                RuntimeEnvironment.setFontScale(fontScale)
+                open()
+                assertEquals(fontScale, activity.resources.configuration.fontScale)
+                val body = text(R.string.pull_scanning_body)
+                if (language == "en") english = body else assertTrue("$language is read", body != english)
+                for (message in PullMessage.entries) {
+                    pullThatSays(message)
+                    assertEquals(listOf(text(message.barText)), bars())
+                    cutOff()?.let { failures.add("$language $fontScale $message: $it") }
+                }
+                controller!!.close()
+                controller = null
+                idle(1_000)
+            }
+        }
+        assertEquals(failures.joinToString("\n"), 0, failures.size)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun anyOtherMessageKeepsItsTwoLines() {
+        RuntimeEnvironment.setQualifiers("de-w360dp-h640dp-xhdpi")
+        RuntimeEnvironment.setFontScale(2.0f)
+        open()
+        val long = text(R.string.pull_scanning_body)
+        fun lines() = (inWindow(com.google.android.material.R.id.snackbar_text).single() as TextView)
+            .let { it.maxLines to it.layout.lineCount }
+
+        ActionFeedback.show(activity, long)
+        idle(1_000)
+        assertEquals("without an action", 2 to 2, lines())
+
+        ActionFeedback.show(activity, long, R.string.offline_sheet_try_again) {}
+        idle(1_000)
+        assertEquals("with an action", 2 to 2, lines())
+    }
+
+    // ---- the gesture area and a split screen
+
+    /** Where the one bar on screen is, in its window. */
+    private fun barInWindow(): Rect {
+        val bar = inWindow(com.google.android.material.R.id.snackbar_text).single().parent.parent as View
+        val at = IntArray(2).also(bar::getLocationInWindow)
+        return Rect(at[0], at[1], at[0] + bar.width, at[1] + bar.height)
+    }
+
+    private val windowHeight get() = activity.window.decorView.height
+
+    private fun openWithAGestureArea(multiWindow: Boolean) {
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp-xhdpi")
+        open()
+        shadowOf(activity).setInMultiWindowMode(multiWindow)
+    }
+
+    /** The window as the lower pane of a split screen: it starts one window's height down the screen. */
+    private fun moveToTheLowerHalf() {
+        val height = windowHeight
+        activity.window.attributes = activity.window.attributes.also {
+            it.gravity = Gravity.TOP
+            it.y = height
+            it.height = height
+        }
+        idle(1_000)
+        assertEquals(height, IntArray(2).also(activity.window.decorView::getLocationOnScreen)[1])
+    }
+
+    @Test
+    @Config(shadows = [GestureAreaWindowInsets::class])
+    fun inTheLowerHalfOfASplitScreenThePullsBarIsInsideTheWindow() {
+        openWithAGestureArea(multiWindow = true)
+        moveToTheLowerHalf()
+        gesture()
+
+        refused()
+
+        val bar = barInWindow()
+        assertTrue("the bar $bar in a window $windowHeight high", bar.height() > 0 && bar.top >= 0 && bar.bottom <= windowHeight)
+    }
+
+    @Test
+    @Config(shadows = [GestureAreaWindowInsets::class])
+    fun inAFullWindowThePullsBarKeepsClearOfTheGestureArea() {
+        openWithAGestureArea(multiWindow = false)
+        gesture()
+
+        refused()
+
+        val bar = barInWindow()
+        assertTrue("the bar $bar in a window $windowHeight high", bar.bottom <= windowHeight - GESTURE_AREA)
+    }
+
+    @Test
+    @Config(shadows = [GestureAreaWindowInsets::class])
+    fun inMultiWindowAnyOtherMessageStillKeepsClearOfTheGestureArea() {
+        openWithAGestureArea(multiWindow = true)
+
+        ActionFeedback.show(activity, text(R.string.pull_unreachable_title))
+        idle(1_000)
+
+        val bar = barInWindow()
+        assertTrue("the bar $bar in a window $windowHeight high", bar.bottom <= windowHeight - GESTURE_AREA)
     }
 
     // ---- a page of a pager

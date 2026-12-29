@@ -235,7 +235,7 @@ class ListRetryViewModelTest {
         val state = model.channelsState.watched()
         model.loadPodcasts()
         await("offline") { state() == SectionState.UNAVAILABLE_OFFLINE && count("getPodcasts") > 0 }
-        await("the request ended") { model.channelsAnsweredWithoutList.value == false && count("getNewestPodcasts") > 0 }
+        await("both requests ended") { model.channelsFailed.value == true && model.newestFailed.value != null }
 
         cut.clear()
         answers["getPodcasts"] = channels("one")

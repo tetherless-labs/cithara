@@ -426,7 +426,7 @@ Nothing negative is ever recorded. Negative records left by older versions are i
 
 ### Server-specific behaviour lives in one place
 
-`ServerPolicies` is the only code allowed to compare the server `type`; a test fails if any other file does. Each rule is data: an id, the server type, what the server does, the evidence, and whether it was confirmed on a running server. An unconfirmed rule is inactive by default. All fourteen rules are confirmed today:
+`ServerPolicies` is the only code allowed to compare the server `type`; a test fails if any other file does. Each rule is data: an id, the server type, what the server does, the evidence, and whether it was confirmed on a running server. An unconfirmed rule is inactive by default. All fifteen rules are confirmed today:
 
 | Rule | Server | Used for |
 |---|---|---|
@@ -438,6 +438,7 @@ Nothing negative is ever recorded. Negative records left by older versions are i
 | `navidrome.cover-art-accepts-bare-artist-id` | Navidrome | Artist covers |
 | `lms.`, `ampache.`, `nextcloud-music.account-password-refused` | LMS, Ampache, Nextcloud Music | Sign-in hints |
 | `navidrome.`, `gonic.`, `lms.`, `ampache.`, `nextcloud-music.transcode-formats` | All five | The transcoding formats the settings offer |
+| `gonic.empty-podcast-lists-as-null` | Gonic | A list of podcast channels or newest episodes sent as `null` is an empty one. Asked with the `type` of the answer that holds the list, not of the stored profile, so it also holds before the first profile and in the HTTP cache ([which readers](OFFLINE_FIRST.md#podcast-and-share-lists)) |
 
 A server that sends no `type` never activates a rule.
 

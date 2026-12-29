@@ -409,7 +409,7 @@ A saved list is replaced or cleared only by a live `ok` answer that says what th
 | --- | --- |
 | The list's container with items | Replaced, unless the list is not whole (below) |
 | The container holding nothing: `{}`, or `[]` inside it | The server's own "empty": its scope is cleared |
-| No container, or `null` for it; a wrong JSON type; the list sent as `null`; items of which none has an id; artist index groups with no artist that has an id | A failure: saved rows and the last success time stay |
+| No container, or `null` for it; a wrong JSON type; the list sent as `null` ([Gonic's podcast lists](#podcast-and-share-lists) apart); items of which none has an id; artist index groups with no artist that has an id | A failure: saved rows and the last success time stay |
 
 - **Scope:** album lists (catalogue, Home lists, New releases), artist index, album tracks, an artist's albums, starred items, genres, playlists, bookmarks, server radio stations, top songs, artist info and album notes. Artist info and album notes are each one record: the container alone decides. So similar artists without an id are saved with the artist info; only `similarArtist` sent as `null` is a failure.
 - **The parser reads `null` like a member left out,** so the app's client records which members an answer held (`JsonMembers`).
@@ -431,10 +431,11 @@ These lists exist only on the server and in the HTTP cache. A load ends in one o
 
 | Outcome | Means | Nothing on screen | End of the pull's part |
 | --- | --- | --- | --- |
-| A usable list (`{}` is an empty one) | `ok` with its container, the list not sent as `null` | The empty text | `Success` |
+| A usable list (`{}` is an empty one) | `ok` with its container, the list not sent as `null` (Gonic apart, below) | The empty text | `Success` |
 | The server answered without one | Any other live answer: an error, a missing route, no container | "The server didn't send a podcast list." (episodes and shares have their own text) with **Retry**; the Podcast tab also offers **Hide tab** | `NoList` |
 | No list read | No connection, only the cache, or an answer that cannot be read | Offline text, or "Couldn't update" with **Retry** | `NoAnswer`, `NoNetwork`, `Error` (unreadable) or `Void` |
 
+- **Gonic sends an empty list of channels, and of newest episodes, as `null`.** In an answer whose `type` is `gonic` that is the empty list: on screen, at the end of a pull, in the HTTP cache, in Android Auto and as proof of a removal ([`ServerPolicies`](API_CLIENT_ARCHITECTURE.md#server-specific-behaviour-lives-in-one-place)). From another server, or without a `type`, it stays no list. So does a channel's `episode` sent as `null`, on Gonic too.
 - Content already on screen stays.
 - A podcast load without a list can say why (`NoListReason` in `ListOutcome`); the pull's message uses it.
 - On the Podcast tab, a list with nothing to show after a failed load or pull offers **Retry** also offline, and says what happened (`PodcastTabViews`).
@@ -474,7 +475,7 @@ The decision is [ADR-005](decisions/ADR-005-refresh.md). Every screen with serve
 
 **Who does what:**
 - `PullController` lives in the view model and holds no view. It runs the screen's **parts** (one per content read), decides the spinner and picks the one message.
-- `PullBinding` draws the spinner and the **message bar**, the app's bar at the bottom of the screen.
+- `PullBinding` draws the spinner and the **message bar**, the app's bar at the bottom of the screen. This bar has as many lines as its text needs; the app's other Material message bars show two at most. In multi-window mode it also ignores the system's gesture area, because Material 1.10.0 would otherwise place it outside a window that does not start at the top of the screen; the other bars still have that problem.
 - `PullPage`, or the screen's own views, put the words in the page when nothing is saved.
 
 | Case | Spinner | Saved content on screen: message bar | Nothing saved: in the page |
@@ -1074,7 +1075,7 @@ These are observed in code. None is backed by a recorded decision.
 - **Favourites from another client.** The album-list, album-catalogue and artist-index passes keep the favourite value already stored for a row, so a like or unlike made on this phone cannot flip back. A favourite changed on another client shows with the next favourites pass or the next album or artist page refresh, not with a Home list or catalogue pass. New rows take the server's value, or a queued like.
 - **A lacking operation is asked again.** Support is never learnt from an answer. A removal the server cannot confirm is read and sent once per trigger and shows as "Not confirmed", with Retry and Discard.
 - **A channel sent without its episode list** cannot prove that an episode is gone, so its removal stays unconfirmed.
-- **A failed answer can replace a network-only list** when it answers a plain read (an opening or a reconnect). A refresh that fails is not stored, also behind a redirect ([API client §6](API_CLIENT_ARCHITECTURE.md#6-the-http-cache)). A music folder answer that is `ok` without the list keeps the copy, but the pull shows no folders.
+- **A failed answer can replace a network-only list** when it answers a plain read (an opening or a reconnect). A refresh that fails is not stored, also behind a redirect ([API client §6](API_CLIENT_ARCHITECTURE.md#6-the-http-cache)). A pull of the music folders whose `ok` answer has no container keeps the copy and the folders on screen, and says "Couldn't update".
 - **HTTP cache size.** 10 MiB, least recently used: cached network-only lists can be evicted.
 - **A change delivered with no screen open** reads no list again. After a confirmed episode removal, the stored podcast list still shows the episode offline until the next refresh. A revoked share stays in the stored list too, but its saved marker corrects what Home shows.
 - **HTTP cache entries follow the address and user name,** not the saved server: editing or deleting a server removes none. While one answer for an address is still being read, another for it is not stored, so the stored list can be the older. For both, and for a cache folder emptied while the app runs, see [API client §16](API_CLIENT_ARCHITECTURE.md#16-limits-to-know).

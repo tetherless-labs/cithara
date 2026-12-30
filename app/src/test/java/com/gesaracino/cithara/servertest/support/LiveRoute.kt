@@ -283,6 +283,17 @@ class LiveRoute(
         }
     }
 
+    /**
+     * Passes every later answer through [change] before the client gets it, so that a case can note the status of an
+     * answer, or translate an address in it that only the containers can resolve. [clearFaults] ends it.
+     */
+    fun changeAnswers(change: (RecordedRequest, MockResponse) -> MockResponse) {
+        val inner = mock.dispatcher
+        mock.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = change(request, inner.dispatch(request))
+        }
+    }
+
     /** How many answers [replaceAnswers] has replaced in this case. */
     val replacedAnswers: Int get() = replaced.get()
 

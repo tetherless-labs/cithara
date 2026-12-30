@@ -8,12 +8,17 @@ import com.gesaracino.cithara.repository.SavedQueueRows
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.interfaces.StarCallback
 import com.gesaracino.cithara.library.bookmark.BookmarkDeletionOutbox
+import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.library.bookmark.BookmarkPositionOutbox
 import com.gesaracino.cithara.library.favorites.FavoriteIntentWriter
 import com.gesaracino.cithara.library.favorites.FavoriteOutboxProcessor
 import com.gesaracino.cithara.library.favorites.FavoriteSender
 import com.gesaracino.cithara.library.favorites.FavoriteWriteSender
 import com.gesaracino.cithara.library.outbox.OutboxProcessor
+import com.gesaracino.cithara.library.outbox.PendingChange
+import com.gesaracino.cithara.library.outbox.PendingChangeKind
+import com.gesaracino.cithara.library.outbox.PendingChangeState
+import com.gesaracino.cithara.library.outbox.UnsentChangesList
 import com.gesaracino.cithara.library.plays.PlayReportOutbox
 import com.gesaracino.cithara.library.playlist.PlaylistDetailStore
 import com.gesaracino.cithara.library.playlist.PlaylistMetadataOutbox
@@ -26,19 +31,26 @@ import com.gesaracino.cithara.library.rating.RatingItemType
 import com.gesaracino.cithara.library.rating.RatingOutbox
 import com.gesaracino.cithara.library.server.ServerIdentity
 import com.gesaracino.cithara.library.shares.ShareMetadataOutbox
+import com.gesaracino.cithara.library.shares.PendingShareEdit
+import com.gesaracino.cithara.library.shares.ShareEditReason
+import com.gesaracino.cithara.library.shares.ShareRevocationBridge
+import com.gesaracino.cithara.library.shares.ShareValue
 import com.gesaracino.cithara.library.shares.ShareRevocation
 import com.gesaracino.cithara.servers.AccountRole
 import com.gesaracino.cithara.servertest.support.LiveRoute
 import com.gesaracino.cithara.servertest.support.OutboxLifecycleHarness
+import com.gesaracino.cithara.servertest.support.RadioOutboxHarness
 import com.gesaracino.cithara.servertest.support.ServerUnderTest
 import com.gesaracino.cithara.servertest.support.SkipCategory
 import com.gesaracino.cithara.servertest.support.SkipLedger
 import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.subsonic.profile.ServerProfile
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies
 import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.models.Bookmark
 import com.gesaracino.cithara.subsonic.models.Child
+import com.gesaracino.cithara.subsonic.models.InternetRadioStation
 import com.gesaracino.cithara.subsonic.models.Playlist
 import com.gesaracino.cithara.subsonic.models.PodcastChannel
 import com.gesaracino.cithara.subsonic.models.ResponseStatus
@@ -46,6 +58,7 @@ import com.gesaracino.cithara.subsonic.models.Share
 import com.gesaracino.cithara.subsonic.models.SubsonicResponse
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
 import com.gesaracino.cithara.util.Preferences
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.ExperimentalOkHttpApi
@@ -103,6 +116,11 @@ import kotlin.random.Random
  *   after 502 and 504.
  * - The permission refusal of a radio write (USER on Navidrome, Gonic and Ampache) is INTEG-027's first case and the device's
  *   E2E016 with `--role USER`; no other kind has a documented per-role permission in `ServerExpectations`, so none is invented.
+ *
+ * Questions and their answers (`...AnsweredLeaves...`): something is changed by another client (the raw client of the
+ * same account) and on the phone, the app asks, the answer is given through the call the app's screen makes, and the
+ * server is compared with what the phone shows; nothing may wait afterwards. Queue, songs of a playlist, name of a
+ * playlist, share, radio station; each answer the app offers for it, on state set up again.
  *
  * Every object a case creates carries `it-i029-<random>` (or the playlist kit's tag), is looked up by it and is removed in
  * `finally`, so no case needs state another run could leave.
@@ -934,6 +952,355 @@ class INTEG029Suite {
         }
     }
 
+    // ---- questions and their answers -------------------------------------------------------------------------------
+
+    /** The list of waiting changes, as the app's screen reads it. */
+    private fun waiting(db: AppDatabase, serverId: String): List<PendingChange> = runBlocking { UnsentChangesList({ db }).list(serverId) }
+
+    private fun asked(db: AppDatabase, serverId: String) = waiting(db, serverId).map { it.kind to it.state }
+
+    /**
+     * The queue was changed by another client, then on the phone: the person is asked. "Keep this device" ends with the
+     * phone's queue on the server, sent once. "Keep server copy" leaves what plays on the phone as it is, by design
+     * (BS-000-411), so "equal" means there: the queue that the app now holds as the server's is the one a new read of the
+     * server gives, the answer sends no `savePlayQueue`, the phone's saved queue is untouched and nothing waits. LMS
+     * keeps neither order nor position: its first save already ends in the question, only "Keep server copy" is answered
+     * there and the queues are compared as sets of songs.
+     *
+     * Observed are the saved rows of the phone, the requests of the app and the server's answer. No player runs here: that
+     * the music goes on is not shown.
+     */
+    @Test
+    @SpecRequirement("SUB-QUEUE-001")
+    fun aQueueQuestionAnsweredLeavesTheServerAsAnsweredAndNothingWaiting() {
+        val inOrder = sut.name != "lms"
+        for (keepDevice in if (inOrder) listOf(true, false) else listOf(false)) withSavedQueue { client, h, outbox, songs ->
+            val answer = if (keepDevice) "keep this device" else "keep server copy"
+            fun phoneRows() = h.db.queueDao().getAllSimple(h.serverId).map { Triple(it.id, it.lastPlay, it.playingChanged) }
+            deliver(h, outbox, songs.take(3), current = 1, edit = false)
+            if (inOrder) {
+                assertEquals("$answer: rows left by the first save: ${h.describe(QueueSnapshotOutbox.KIND)}", 0, h.rows(QueueSnapshotOutbox.KIND).size)
+                settleAfterQueueSaveOnAmpache()
+                scenario("savePlayQueue", "answer-other-client", "another client saves its queue")
+                ok(client.bookmarksClient.savePlayQueue(listOf(songs[3], songs[2]), songs[3], 5_000L))
+                deliver(h, outbox, listOf(songs[0], songs[1]), current = 0)
+            }
+            assertEquals("$answer: the question", listOf(PendingChangeKind.QUEUE to PendingChangeState.CONFLICT), asked(h.db, h.serverId))
+            val held = serverQueue(client, "queue-while-asked")
+            val heldIds = held.entries.orEmpty().map { it.id }
+            if (inOrder) assertEquals("$answer: the server keeps the other client's queue", listOf(songs[3], songs[2]), heldIds)
+            val before = phoneRows()
+
+            val row = h.rows(QueueSnapshotOutbox.KIND).single()
+            drain()
+            assertTrue("$answer: the answer was not carried out", runBlocking { outbox.resolve(h.serverId, h.epoch(), row.revision, keepDevice) })
+            settleAfterQueueSaveOnAmpache()
+            h.deliver(h.processor(outbox))
+            assertEquals("$answer: savePlayQueue requests after the answer", if (keepDevice) 1 else 0, requestsOf("savePlayQueue"))
+
+            val after = serverQueue(client, "queue-after-the-answer")
+            val afterIds = after.entries.orEmpty().map { it.id }
+            assertEquals("$answer: the phone's own queue", before, phoneRows())
+            assertEquals("$answer: waiting", emptyList<PendingChange>(), waiting(h.db, h.serverId))
+            assertEquals("$answer: rows left: ${h.describe(QueueSnapshotOutbox.KIND)}", 0, h.rows(QueueSnapshotOutbox.KIND).size)
+            if (keepDevice) {
+                val shown = SavedQueueRows.snapshot(h.db.queueDao().getAllSimple(h.serverId))!!
+                assertEquals("$answer: songs on the server", shown.ids, afterIds)
+                assertEquals("$answer: current on the server", shown.current, after.current)
+                val position = shown.position!!
+                assertTrue("$answer: position on the server is ${after.position} for $position", (after.position ?: 0L) in (position - 1_000)..position)
+            } else {
+                val held2 = runBlocking { h.db.outboxDao().get(h.serverId, QueueSnapshotOutbox.BASELINE) }
+                assertNotNull("$answer: the app holds no queue of the server", held2)
+                val baseline = Gson().fromJson(held2!!.payload, QueueSnapshot::class.java)
+                if (inOrder) {
+                    assertEquals("$answer: the server's queue changed", heldIds, afterIds)
+                    assertEquals("$answer: the server's current changed", held.current, after.current)
+                    assertEquals("$answer: the server's position changed", held.position ?: 0L, after.position ?: 0L)
+                    assertEquals("$answer: songs the app holds for the server", afterIds, baseline.ids)
+                    assertEquals("$answer: current the app holds for the server", after.current, baseline.current)
+                    assertEquals("$answer: position the app holds for the server", after.position ?: 0L, baseline.position ?: 0L)
+                } else {
+                    assertEquals("$answer: the server's songs", songs.take(3).toSet(), afterIds.toSet())
+                    assertEquals("$answer: songs the app holds for the server", afterIds.toSet(), baseline.ids.toSet())
+                }
+            }
+        }
+    }
+
+    /** What the app knows of the server after its first `ping`: the type, on which the rules for one server rest. */
+    private fun knowServer(h: OutboxLifecycleHarness) {
+        val type = if (sut.name == "nextcloud") ServerPolicies.TYPE_NEXTCLOUD_MUSIC else sut.name
+        ServerProfileStore().put(h.serverId, ServerProfile(type = type, refreshedAt = 1L))
+    }
+
+    /** The playlist page opens: the server's answer is saved, as the page saves it. */
+    private fun loadPlaylistPage(h: OutboxLifecycleHarness, id: String) {
+        val page = kit.read(id)
+        PlaylistDetailStore(h.db).save(h.serverId, page, page.entries.orEmpty())
+    }
+
+    /** Runs [case] with a playlist created on the phone, delivered by the app and opened: phone and server are equal. */
+    private fun withPlaylistOfThePhone(label: String, songs: List<String>, case: (OutboxLifecycleHarness, PlaylistMetadataOutbox, String) -> Unit) {
+        OutboxLifecycleHarness.open(live, user()).use { h ->
+            try {
+                knowServer(h)
+                val outbox = playlistOutbox(h)
+                val localId = runBlocking { outbox.enqueueCreate(h.serverId, h.epoch(), kit.name(label), songs) }
+                assertNotNull("set-up: the create was not saved", localId)
+                runPlaylists(h, outbox)
+                assertEquals("set-up: rows left: ${h.describe(PlaylistMetadataOutbox.CREATE)}", 0, h.rows(PlaylistMetadataOutbox.CREATE).size)
+                val id = runBlocking { outbox.resolvedId(h.serverId, localId!!) }
+                assertNotEquals("set-up: the temporary id was not mapped", localId, id)
+                loadPlaylistPage(h, id)
+                assertEquals("set-up: songs on the server", songs, kit.read(id).entries.orEmpty().map { it.id })
+                case(h, outbox, id)
+            } finally {
+                live.clearFaults()
+            }
+        }
+    }
+
+    /** Another client changes the playlist and leaves its visibility as it is (Ampache makes it private without the flag). */
+    private fun changeElsewhere(id: String, name: String? = null, add: String? = null) {
+        val public = if (kit.listed().single { it.id == id }.isUniversal == true) true else null
+        scenario("updatePlaylist", "answer-other-client", "another client changes the playlist")
+        kit.ok(kit.writer().updatePlaylist(id, name, public, add?.let { arrayListOf(it) }, null))
+    }
+
+    /** The answer given on the playlist page: "Apply my edit" or "Use server version". */
+    private fun answerPlaylist(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, applyMine: Boolean) {
+        val rows = runBlocking { h.db.outboxDao().forKey(h.serverId, PlaylistMetadataOutbox.key(id)) }
+        val head = rows.first()
+        val shown = rows.takeWhile {
+            it.kind in setOf(PlaylistMetadataOutbox.KIND, PlaylistMetadataOutbox.TRACKS, PlaylistMetadataOutbox.TRACKS_BLOCKED)
+        }.map { "${it.operationId}:${it.revision}" }
+        // Off the main thread: the answer of the read the call makes is handed over on the main looper.
+        var done = false
+        h.awaitPass(h.launchPass { done = outbox.resolve(h.serverId, h.epoch(), id, head.operationId, head.revision, applyMine, shown) })
+        assertTrue("${if (applyMine) "apply mine" else "server version"}: the answer was not carried out (row state ${head.state})", done)
+    }
+
+    private fun assertNothingWaitsForThePlaylist(answer: String, h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox) {
+        assertEquals("$answer: waiting", emptyList<PendingChange>(), waiting(h.db, h.serverId))
+        assertFalse("$answer: playlist rows are left", runBlocking { outbox.hasWork(h.serverId) })
+        for (kind in listOf(PlaylistMetadataOutbox.KIND, PlaylistMetadataOutbox.TRACKS, PlaylistMetadataOutbox.TRACKS_BLOCKED)) {
+            assertEquals("$answer: rows left: ${h.describe(kind)}", 0, h.rows(kind).size)
+        }
+    }
+
+    /**
+     * Another client adds a song, then the phone's songs are put in another order: the person is asked. "Use server
+     * version" ends with the server's three songs, "Apply my edit" with the phone's order and without the added song.
+     * The server's type is known to the app, so its rules for that server apply: on Ampache a replacement is carried out
+     * only for a public playlist, which is what a playlist created there is.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001")
+    fun aPlaylistSongsQuestionAnsweredLeavesPhoneAndServerEqualAndNothingWaiting() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val songs = kit.songs(3)
+        for (applyMine in listOf(false, true)) {
+            val answer = if (applyMine) "apply mine" else "server version"
+            withPlaylistOfThePhone("answer-songs $applyMine", songs.take(2)) { h, outbox, id ->
+                changeElsewhere(id, add = songs[2])
+                val observed = PlaylistDetailStore.readSnapshot(h.db, h.serverId, id)!!
+                assertTrue("$answer: the reorder was not saved", runBlocking {
+                    outbox.enqueueTracks(h.serverId, h.epoch(), id, "replace", observed, observed.reversed(), emptyList(), null)
+                })
+                runPlaylists(h, outbox)
+                assertEquals("$answer: the question", listOf(PendingChangeKind.PLAYLIST to PendingChangeState.CONFLICT), asked(h.db, h.serverId))
+                assertEquals("$answer: the server keeps the other client's songs", songs, kit.read(id).entries.orEmpty().map { it.id })
+
+                answerPlaylist(h, outbox, id, applyMine)
+                runPlaylists(h, outbox)
+
+                val onServer = kit.read(id).entries.orEmpty().map { it.id }
+                assertEquals("$answer: songs on the server", if (applyMine) listOf(songs[1], songs[0]) else songs, onServer)
+                val shown = (PlaylistDetailStore.readProjection(h.db, h.serverId, id)
+                    ?: PlaylistDetailStore.readSnapshot(h.db, h.serverId, id))!!.map { it.id }
+                assertEquals("$answer: songs on the phone", onServer, shown)
+                assertNothingWaitsForThePlaylist(answer, h, outbox)
+            }
+        }
+    }
+
+    /**
+     * The phone's rename is in doubt (the route answers it with a 500 and the server never sees it) and another client
+     * renames the playlist: the person is asked, the change shown as not confirmed. Both answers end with one name.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001", "SUB-ERR-001")
+    fun aPlaylistNameQuestionAnsweredLeavesPhoneAndServerEqualAndNothingWaiting() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val songs = kit.songs(2)
+        for (applyMine in listOf(false, true)) {
+            val answer = if (applyMine) "apply mine" else "server version"
+            val mine = kit.name("answer-name mine $applyMine")
+            val theirs = kit.name("answer-name theirs $applyMine")
+            withPlaylistOfThePhone("answer-name $applyMine", songs) { h, outbox, id ->
+                val injected = live.injectedAnswers
+                live.answerWith(setOf("updatePlaylist"), 500, "text/plain", "error page", times = 1)
+                assertTrue("$answer: the rename was not saved", runBlocking { outbox.enqueue(h.serverId, h.epoch(), id, mine, null, null) })
+                runPlaylists(h, outbox)
+                assertEquals("$answer: answers given by the route", injected + 1, live.injectedAnswers)
+                live.clearFaults()
+                changeElsewhere(id, name = theirs)
+                runPlaylists(h, outbox)
+                assertEquals("$answer: the question", listOf(PendingChangeKind.PLAYLIST to PendingChangeState.UNCERTAIN), asked(h.db, h.serverId))
+                assertEquals("$answer: the server keeps the other client's name", theirs, kit.listed().single { it.id == id }.name)
+
+                answerPlaylist(h, outbox, id, applyMine)
+                runPlaylists(h, outbox)
+
+                val onServer = kit.listed().single { it.id == id }.name
+                assertEquals("$answer: name on the server", if (applyMine) mine else theirs, onServer)
+                assertEquals("$answer: name on the phone", onServer, h.db.playlistDao().getPlaylistName(h.serverId, id))
+                assertNothingWaitsForThePlaylist(answer, h, outbox)
+            }
+        }
+    }
+
+    /**
+     * What the share list shows of a share once its list has loaded: a confirmed value is brought up to the list
+     * (`refreshConfirmed`, as the screen does on a load) and a waiting edit is shown over it.
+     */
+    private fun shownShare(h: OutboxLifecycleHarness, outbox: ShareMetadataOutbox, client: Subsonic, id: String): ShareValue {
+        val shares = sharesOf(client)
+        fun rows() = h.rows(ShareMetadataOutbox.CONFIRMED_KIND) + h.rows(ShareRevocation.EDIT_KIND)
+        val confirmed = rows().filter { it.state in setOf("confirmed", "confirmed-partial", "absent") }
+            .mapNotNull { row -> outbox.payload(row)?.let { it.id to row.revision } }
+        if (confirmed.isNotEmpty()) runBlocking { outbox.refreshConfirmed(h.serverId, h.epoch(), confirmed, shares) }
+        val edit = rows().mapNotNull { row -> outbox.payload(row)?.let { PendingShareEdit(it.id, it.description, it.expires, row.state) } }
+            .associateBy { it.id }[id]
+        return ShareRevocationBridge.listedValue(ShareRevocationBridge.project(shares.single { it.id == id }, edit))
+    }
+
+    /**
+     * The phone's edit of a share is in doubt (answered with a 500 by the route, never seen by the server) and another
+     * client changes the description: the edit waits for the person, shown as not accepted with the reason "conflict".
+     * "Retry" applies the phone's edit, "Discard" keeps the server's.
+     */
+    @Test
+    @SpecRequirement("SUB-SHARE-001", "SUB-ERR-001")
+    fun aShareQuestionAnsweredLeavesPhoneAndServerEqualAndNothingWaiting() {
+        sut.assumeOperationSupported("updateShare")
+        val client = live.client(user())
+        val songId = harbourSongs(client)[2]
+        for (applyMine in listOf(false, true)) {
+            val answer = if (applyMine) "apply mine" else "discard"
+            val tag = unique()
+            withShare(client, songId, tag) { share ->
+                val id = share.id!!
+                fun onServer() = ShareRevocationBridge.listedValue(sharesOf(client).single { it.id == id })
+                OutboxLifecycleHarness.open(live, user()).use { h ->
+                    try {
+                        knowServer(h)
+                        val edit = ShareMetadataOutbox(dao = h.db.outboxDao(), store = h.store, remote = h.factory, changes = h.changes, writer = h.writer)
+                        val processor = h.processor(edit)
+                        assertTrue("set-up: the edit was not saved", runBlocking { edit.enqueue(h.serverId, h.epoch(), id, "$tag-base", null, onServer()) })
+                        h.deliver(processor)
+                        assertEquals("set-up: description on the server", "$tag-base", onServer().description)
+                        assertEquals("set-up: the phone shows the server's share", onServer(), shownShare(h, edit, client, id))
+                        val loaded = onServer()
+
+                        scenario("updateShare", "answer-other-client", "another client changes the description")
+                        ok(client.sharingClient.updateShare(id, "$tag-theirs", null))
+                        val injected = live.injectedAnswers
+                        live.answerWith(setOf("updateShare"), 500, "text/plain", "error page", times = 1)
+                        assertTrue("$answer: the edit was not saved", runBlocking { edit.enqueue(h.serverId, h.epoch(), id, "$tag-mine", null, loaded) })
+                        h.deliver(processor)
+                        assertEquals("$answer: answers given by the route", injected + 1, live.injectedAnswers)
+                        live.clearFaults()
+                        h.deliver(processor)
+                        val question = waiting(h.db, h.serverId).map { Triple(it.kind, it.state, it.shareReason) }
+                        assertEquals("$answer: the question", listOf(Triple(PendingChangeKind.SHARE, PendingChangeState.REFUSED, ShareEditReason.CONFLICT)), question)
+                        assertEquals("$answer: the server keeps the other client's description", "$tag-theirs", onServer().description)
+
+                        val row = h.rows(ShareRevocation.EDIT_KIND).single()
+                        assertTrue("$answer: the answer was not carried out", runBlocking {
+                            if (applyMine) edit.retry(row, h.epoch()) else edit.discard(row, h.epoch())
+                        })
+                        h.deliver(processor)
+
+                        val after = onServer()
+                        assertEquals("$answer: description on the server", if (applyMine) "$tag-mine" else "$tag-theirs", after.description)
+                        assertEquals("$answer: the share on the phone", after, shownShare(h, edit, client, id))
+                        assertEquals("$answer: waiting", emptyList<PendingChange>(), waiting(h.db, h.serverId))
+                        assertEquals("$answer: rows left: ${h.describe(ShareRevocation.EDIT_KIND)}", 0, h.rows(ShareRevocation.EDIT_KIND).size)
+                    } finally {
+                        live.clearFaults()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stationsOf(client: Subsonic): List<InternetRadioStation> {
+        scenario("getInternetRadioStations", "station-read", "the stations of the server")
+        return ok(client.internetRadioClient.getInternetRadioStations()).internetRadioStations?.internetRadioStations.orEmpty()
+    }
+
+    /**
+     * Another client edits a station and the phone edits it too: the person is asked. The app offers only Discard. The
+     * Radio tab asks the server again when the editor closes, then shows its saved stations. Not shown here: when the list
+     * was last read before the other client's edit, Discard alone brings nothing new to the phone until the next read.
+     */
+    @Test
+    @SpecRequirement("SUB-RADIO-001")
+    fun aStationQuestionAnsweredLeavesPhoneAndServerEqualAndNothingWaiting() {
+        sut.assumeOperationSupported("createInternetRadioStation")
+        sut.assumeOperationSupported("updateInternetRadioStation")
+        val account = admin()
+        val client = live.client(account)
+        val stem = unique()
+        RadioOutboxHarness.open(live, account).use { h ->
+            try {
+                scenario("createInternetRadioStation", "answer-setup", "the case's station, created by the app")
+                val created = h.createStation(stem, RADIO_STREAM, RADIO_HOME)
+                h.deliver()
+                h.assertAcknowledged(created)
+                val id = stationsOf(client).single { it.name == stem }.id!!
+                fun shown() = h.overlay().single { it.id == id }
+                assertEquals("set-up: the station on the phone", stem, shown().name)
+
+                scenario("updateInternetRadioStation", "answer-other-client", "another client edits the station")
+                ok(client.internetRadioClient.updateInternetRadioStation(id, RADIO_STREAM, "$stem-theirs", RADIO_HOME))
+                val edit = h.updateStation(id, "$stem-mine", RADIO_STREAM, RADIO_HOME)
+                assertFalse("the station list could not be read after the edit", h.refreshList().failed)
+                h.deliverAndAwait()
+                assertEquals("the question", listOf(PendingChangeKind.RADIO to PendingChangeState.CONFLICT), asked(h.db, h.serverId))
+                assertEquals("the server keeps the other client's station", "$stem-theirs", stationsOf(client).single { it.id == id }.name)
+
+                assertTrue("discard: the answer was not carried out", h.discard(edit))
+                h.deliverAndAwait()
+
+                val after = stationsOf(client).single { it.id == id }
+                assertEquals("discard: name on the server", "$stem-theirs", after.name)
+                val phone = shown()
+                assertEquals("discard: name on the phone", after.name, phone.name)
+                assertEquals("discard: stream on the phone", after.streamUrl, phone.streamUrl)
+                assertEquals("discard: home page on the phone", after.homePageUrl.orEmpty().trim(), phone.homePageUrl.orEmpty().trim())
+                assertNull("discard: the station still shows a pending state", phone.pendingState)
+                assertEquals("discard: waiting", emptyList<PendingChange>(), waiting(h.db, h.serverId))
+                assertEquals("discard: radio rows left", 0, h.radioRows().size)
+                h.drain()
+                assertEquals("updates sent (the other client's only)", 1, h.writeRequests("updateInternetRadioStation").size)
+            } finally {
+                live.clearFaults()
+                try {
+                    for (station in stationsOf(client).filter { it.name.orEmpty().startsWith(stem) }) {
+                        client.internetRadioClient.deleteInternetRadioStation(station.id!!).execute()
+                    }
+                } catch (e: Exception) {
+                    measure("cleanup of the station failed: ${e.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
     // ---- likes -----------------------------------------------------------------------------------------------------
 
     private object NoSender : FavoriteSender {
@@ -1405,6 +1772,10 @@ class INTEG029Suite {
 
         const val HARBOUR = "Harbour Lights"
         const val QUEUE_ALBUM = "Two Windows"
+
+        /** A station's addresses, as INTEG-027 uses them; nothing plays them. */
+        const val RADIO_STREAM = "http://127.0.0.1:4632/test.ogg"
+        const val RADIO_HOME = "http://127.0.0.1:4632/"
 
         /** A small dataset album INTEG-025 does not play in a case of its own (its plays go to the albums of its TIME_ALBUMS). */
         const val PLAY_ALBUM = "Loose Ends"

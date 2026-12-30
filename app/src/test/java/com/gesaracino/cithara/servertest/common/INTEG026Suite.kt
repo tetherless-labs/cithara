@@ -3,8 +3,18 @@
 package com.gesaracino.cithara.servertest.common
 
 import android.os.Looper
+import android.provider.DocumentsContract
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.exoplayer.offline.Download
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.gesaracino.cithara.App
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
@@ -24,10 +34,12 @@ import com.gesaracino.cithara.servertest.support.RadioOutboxHarness
 import com.gesaracino.cithara.servertest.support.ServerUnderTest
 import com.gesaracino.cithara.servertest.support.SkipCategory
 import com.gesaracino.cithara.servertest.support.SkipLedger
+import com.gesaracino.cithara.service.DownloadHarness
 import com.gesaracino.cithara.subsonic.Subsonic
 import com.gesaracino.cithara.subsonic.base.ApiResponse
 import com.gesaracino.cithara.subsonic.lyrics.ChosenLyrics
 import com.gesaracino.cithara.subsonic.lyrics.LyricsChoice
+import com.gesaracino.cithara.subsonic.media.FolderDocumentsProvider
 import com.gesaracino.cithara.subsonic.media.MediaUrlFactory
 import com.gesaracino.cithara.subsonic.models.AlbumID3
 import com.gesaracino.cithara.subsonic.models.AlbumWithSongsID3
@@ -51,15 +63,31 @@ import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import com.gesaracino.cithara.testutil.FakeSharedPreferences
+import com.gesaracino.cithara.testutil.library.LibraryWork
+import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.RequestAssertions
 import com.gesaracino.cithara.testutil.subsonic.SpecRequirement
+import com.gesaracino.cithara.util.Constants
+import com.gesaracino.cithara.util.DownloadUtil
+import com.gesaracino.cithara.util.ExternalAudioReader
+import com.gesaracino.cithara.util.FolderDownloads
+import com.gesaracino.cithara.util.MappingUtil
 import com.gesaracino.cithara.util.MusicUtil
+import com.gesaracino.cithara.util.Preferences
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.ConnectionPool
 import okhttp3.ExperimentalOkHttpApi
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.Buffer
+import okio.ByteString.Companion.toByteString
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -68,14 +96,21 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import retrofit2.Call
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.InetAddress
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -110,6 +145,8 @@ import java.util.concurrent.atomic.AtomicReference
  *   added from the local feed (`http://feed/feed.xml?run=it-i026-<random>`, the address the servers have inside the
  *   Docker network), listed, read with its three episodes and deleted; an episode downloaded by the server, streamed
  *   and deleted; and, for Nextcloud Music, which fetches nothing, the stream of an episode (a redirect to the feed).
+ * - **A podcast episode saved on the phone** (BS-008-002, BS-000-607, BS-011-010): the app's own "Download", into the
+ *   app's storage and into a chosen folder, then playback with the server gone. See F-33 below.
  * - **Shares** (SHR-02 to SHR-07; F-17): a song, an album and a playlist (the case's own) are shared, listed with the
  *   fields Cithara reads (id, url, description, expires, entry), updated (description and expiry in epoch milliseconds)
  *   and deleted.
@@ -152,6 +189,14 @@ import java.util.concurrent.atomic.AtomicReference
  * (an episode's `status`, a station's `streamUrl`, a share's link in the answer to `createShare`); the unchecked reads
  * it lists are in dialogs and adapters, and none of the five servers sends a share without `expires` or a line without a
  * `value`, so no case is annotated for it.
+ *
+ * F-33 (the number after the 32 findings of the first server assessment): an episode saved on the phone is asked for
+ * with `download`, not with an operation that Subsonic documents for episodes (`stream`); LMS refuses it (HTTP 400). Its
+ * two cases check, each step with its own message: the episode is ready, the download ends saved, the copy is read
+ * whole with the server gone and is the feed's file, and last the operation. So a failure at step 5 says that steps 1 to 4
+ * held. The copy is read through the player's data source, from both places that play it; no player runs, no sound is heard.
+ * Ampache takes no feed on a private address: its two cases need the address of a public feed in the environment
+ * variable `CITHARA_IT_PUBLIC_PODCAST_FEED`, and without it they are skipped before any request: open, not passed.
  *
  * Writes: stations (`it-i026-<random>`), podcast channels (feed address `?run=it-i026-<random>`), shares and playlists
  * are made by a case, named uniquely and deleted in `finally`; a song's rating is put back to what it was; the minimum
@@ -1154,12 +1199,13 @@ class INTEG026Suite {
      * feed server ignores the query), waits until the server lists the channel, runs [block] and always deletes the
      * channel. The server fetches the feed itself, at the address it has inside the Docker network (`aux/README.md`).
      * A server that shows the channel's own address finds the channel by it; LMS shows the feed's web site address
-     * instead (`server-lms.md` line 204), so the channel is the one new channel with the feed's title.
+     * instead (`server-lms.md` line 204), so the channel is the one new channel with the feed's title. With
+     * [publicFeed] that address is subscribed as it is, and the channel is the one new channel.
      */
-    private fun <T> withChannel(block: (PodcastChannel, String) -> T): T {
+    private fun <T> withChannel(publicFeed: String? = null, block: (PodcastChannel, String) -> T): T {
         sut.assumeOperationSupported("createPodcastChannel")
         val client = adminClient
-        val feed = "$FEED_URL?run=${uniqueName()}"
+        val feed = publicFeed ?: "$FEED_URL?run=${uniqueName()}"
         val before = channelsOf(client, scenarioName = "precondition").mapNotNull { it.id }.toSet()
         var channelId: String? = null
         try {
@@ -1169,6 +1215,9 @@ class INTEG026Suite {
             if (created.status != ResponseStatus.OK && created.error?.code in setOf(50, 70)) {
                 // Ampache answers 70 when it has no podcast catalogue, 50 when the account's level is too low.
                 skip(SkipCategory.NEEDS_CONFIGURATION, "${expectations.displayName} refuses a channel from the administrator (error ${created.error?.code}): init.sh sets up no podcast catalogue or podcast permission")
+            }
+            if (created.status != ResponseStatus.OK && publicFeed != null) {
+                skip(SkipCategory.NEEDS_CONFIGURATION, "${expectations.displayName} refuses the public feed (error ${created.error?.code}): open, not passed")
             }
             if (created.status != ResponseStatus.OK && created.error?.code == 0 && sut.name == "ampache") {
                 // Ampache 8.4.0 (PodcastCreator -> WebFetcher -> UrlValidator::resolvePinnedTarget) refuses any feed
@@ -1182,7 +1231,7 @@ class INTEG026Suite {
             poll("the channel in the list", 60) {
                 val now = channelsOf(client, scenarioName = "after-create")
                 channel = now.firstOrNull { it.url == feed }
-                    ?: now.filter { it.id !in before && it.title == FEED_TITLE }.singleOrNull()
+                    ?: now.filter { it.id !in before && (publicFeed != null || it.title == FEED_TITLE) }.singleOrNull()
                 channel != null
             }
             channelId = channel!!.id
@@ -1190,7 +1239,7 @@ class INTEG026Suite {
         } finally {
             try {
                 val now = channelsOf(client, scenarioName = "cleanup")
-                for (leftover in now.filter { it.id == channelId || it.url == feed }) {
+                for (leftover in now.filter { it.id !in before && (it.id == channelId || it.url == feed) }) {
                     scenario("deletePodcastChannel", "cleanup", "removes the channel this case made")
                     envelopeOf(client.podcastClient.deletePodcastChannel(leftover.id!!))
                 }
@@ -1365,6 +1414,310 @@ class INTEG026Suite {
             measure("stream of an episode: HTTP ${answer.status}, ${answer.contentType}, ${answer.bytes.size} bytes")
             assertTrue("a redirect or audio, not an error (HTTP ${answer.status})", answer.status in 200..399)
         }
+    }
+
+    // ==== A podcast episode saved on the phone (BS-008-002, BS-000-607; F-33) ==================================
+
+    /**
+     * "Download" on an episode with the app's own storage (BS-008-002, BS-000-607): the steps of
+     * [anEpisodeSavedOnThePhone]. The account that subscribes the channel is the one that is signed in and downloads:
+     * the administrator, as some servers keep channels, or the right to add them, to it.
+     */
+    @Test
+    @Config(sdk = [33])
+    @OpenFinding("F-33")
+    @SpecRequirement("SUB-POD-001", "SUB-ID-001")
+    fun anEpisodeSavedInTheAppsStoragePlaysOfflineAndIsAskedForAsDocumented() = anEpisodeSavedOnThePhone(chosenFolder = false)
+
+    /** The same with a download folder the user chose (BS-008-002, BS-000-607). */
+    @Test
+    @Config(sdk = [33])
+    @OpenFinding("F-33")
+    @SpecRequirement("SUB-POD-001", "SUB-ID-001")
+    fun anEpisodeSavedInAChosenFolderPlaysOfflineAndIsAskedForAsDocumented() = anEpisodeSavedOnThePhone(chosenFolder = true)
+
+    /**
+     * 1. the channel is subscribed and the episode is ready on the server (a server that has
+     *    `downloadPodcastEpisode` fetches it first);
+     * 2. the app's "Download" on the episode; nothing else asks the server for the file;
+     * 3. the download ends saved;
+     * 4. with the server and the feed gone, the player's data source reads the copy to its end, from the channel and from
+     *    Downloads, and it is the file of the feed (read before, not through the app's download: from the feed's published
+     *    port; for a public feed, by an untranscoded `stream`). An episode that was not saved cannot be read then, so the
+     *    bytes are those of the phone;
+     * 5. the file was asked for with `stream`.
+     *
+     * Nextcloud Music answers with a redirect to the feed's own host, a name that only the containers know. For it the
+     * route translates that address, and nothing else, to a relay of the published port: the redirect is the server's and
+     * the app's client follows it. The relay notes each request for the feed and is closed before step 4. The requests for
+     * the file are printed in their order, with the status of each answer.
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun anEpisodeSavedOnThePhone(chosenFolder: Boolean) {
+        val storage = if (chosenFolder) "chosen folder" else "app storage"
+        sut.assumeOperationSupported("createPodcastChannel")
+        // Before any request: without a public feed Ampache has nothing to show.
+        val publicFeed = if (sut.name == "ampache") publicFeedOrSkip() else null
+        val account = admin()
+        val client = adminClient
+        val feedPort = publishedFeedPort()
+        withChannel(publicFeed) { channel, _ ->
+            val episode = readyEpisode(client, channel, publicFeed != null)
+            val fileId = episode.streamId ?: episode.id!!
+            val served = fileOfTheFeed(client, fileId, publicFeed != null, feedPort)
+            val fingerprint = "${served.size} bytes, SHA-256 ${served.toByteString().sha256().hex()}"
+            measure("the episode's reference file, $storage: '${episode.title}', $fingerprint")
+
+            // Each request for the file, in order, with the status of its answer: the server's, and the feed's after a redirect.
+            val asked = CopyOnWriteArrayList<Pair<String, Int>>()
+            val feed = if (sut.name == "nextcloud") FeedRelay(feedPort) { asked += FEED to it } else null
+            val x = DownloadHarness()
+            val offline = OfflineModeState()
+            val folder = TemporaryFolder()
+            var work: WorkManager? = null
+            try {
+                offline.establish(online = true)
+                x.setUp()
+                WorkManagerTestInitHelper.initializeTestWorkManager(
+                    ApplicationProvider.getApplicationContext(),
+                    androidx.work.Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
+                )
+                val workManager = WorkManager.getInstance(x.context).also { work = it }
+                val server = live.server(account)
+                x.insert(server)
+                x.signIn(server)
+                x.run()
+                if (chosenFolder) useDownloadFolder(folder)
+
+                // Step 2. The requests for the file are noted from here on.
+                drain()
+                live.changeAnswers { request, answer ->
+                    val url = request.requestUrl
+                    val operation = url?.pathSegments?.lastOrNull()?.removeSuffix(".view").orEmpty()
+                    if (url?.queryParameter("id") == fileId && operation != "getCoverArt") asked += operation to answer.code
+                    if (feed != null) withPublishedFeedAddress(answer, feed.port) else answer
+                }
+                val song = MappingUtil.episodeToChild(episode)
+                assertNotNull("step 2 ($storage): the app offers no Download, the episode has no stream id", song)
+                assertEquals("step 2 ($storage): downloads queued", 1, DownloadUtil.download(x.context, listOf(song!!), null, null))
+
+                // Step 3. In a chosen folder the row is written after a transfer that succeeded; in the app's storage at once.
+                val saved = if (chosenFolder) {
+                    fun works() = workManager.getWorkInfosForUniqueWork(FolderDownloads.uniqueName(server.serverId, fileId)).get()
+                    // A work that failed for now waits for its next attempt; one that runs has been counted already.
+                    waitFor("step 3 ($storage): the folder work to end or to wait for a retry", seconds = 120) {
+                        works().let { all ->
+                            all.isNotEmpty() && all.all { it.state.isFinished || it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+                        }
+                    }
+                    works().all { it.state == WorkInfo.State.SUCCEEDED }
+                } else {
+                    waitFor("step 3 ($storage): the row of the episode") { x.rows(server.serverId).any { it.id == fileId } }
+                    waitFor("step 3 ($storage): the download to end", seconds = 120) {
+                        // The harness hands the app's download to the manager and waits 20 s at most; a large file takes longer.
+                        try { x.idle() } catch (_: IllegalStateException) { }
+                        x.state(server.serverId, fileId) in setOf(Download.STATE_COMPLETED, Download.STATE_FAILED)
+                    }
+                    x.state(server.serverId, fileId) == Download.STATE_COMPLETED
+                }
+                measure("an episode saved on the phone, $storage: ${if (saved) "saved" else "not saved"}, requests ${asked.joinToString(", ") { "${it.first} ${it.second}" }}")
+                val answered = asked.firstOrNull()?.let { "\"${it.first}\" was answered HTTP ${it.second}" } ?: "no request reached the server"
+                assertTrue("step 3 ($storage): the episode did not end saved: $answered", saved)
+                waitFor("step 3 ($storage): the episode's row to say saved") {
+                    x.rows(server.serverId).any { it.id == fileId && it.downloadState == 1 }
+                }
+                if (chosenFolder) {
+                    waitFor("step 4 ($storage): the folder to show the saved episode") { ExternalAudioReader.getUri(episode) != null }
+                }
+
+                // Step 4.
+                val notSaved = episodesOf(client, channel.id!!).firstOrNull { it.id != episode.id && !it.streamId.isNullOrBlank() }
+                    ?: PodcastEpisode(id = MISSING_ID, streamId = MISSING_ID, title = "not saved")
+                live.refuseConnections()
+                feed?.close()
+                offline.restore()
+                offline.establish(online = false)
+                assertFalse("step 4 ($storage): an episode that was not saved can be read with the server gone", canBeRead(MappingUtil.mapMediaItem(notSaved)))
+                val fromChannel = MappingUtil.mapMediaItem(episode)
+                if (chosenFolder) assertEquals("step 4 ($storage): what the channel plays", "content", fromChannel.localConfiguration!!.uri.scheme)
+                assertPlays("step 4 ($storage), from its channel", fromChannel, served)
+                val row = x.rows(server.serverId).single { it.id == fileId }
+                assertEquals("step 4 ($storage): the type of the saved row", Constants.MEDIA_TYPE_PODCAST, row.type)
+                assertPlays("step 4 ($storage), from Downloads", MappingUtil.mapMediaItem(row), served)
+                measure("the saved copy, $storage: read to its end with the server gone, from its channel and from Downloads: $fingerprint")
+
+                // Step 5.
+                val operations = asked.map { it.first }.filter { it != FEED }.distinct()
+                assertTrue(
+                    "step 5 ($storage): saved and read with the server gone, but asked for with ${operations.joinToString { "\"$it\"" }}",
+                    operations == listOf("stream"),
+                )
+            } finally {
+                live.clearFaults()
+                runCatching { feed?.close() }
+                runCatching { folderThreadSettled() }
+                runCatching { work?.cancelAllWork()?.result?.get() }
+                offline.restore()
+                // What the app started for this account ends before its row, the downloads and the preferences go.
+                x.storeServerId(null)
+                runCatching { LibraryWork.end(live.server(account).serverId) }
+                x.tearDown()
+                ExternalAudioReader.refreshCacheAsync()
+                folder.delete()
+            }
+        }
+    }
+
+    /** The address Ampache is to subscribe, from the environment; the case is skipped without it, or in a recording run. */
+    private fun publicFeedOrSkip(): String {
+        val feed = System.getenv("CITHARA_IT_PUBLIC_PODCAST_FEED")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: skip(SkipCategory.NEEDS_CONFIGURATION, "open, not passed: ${expectations.displayName} takes only a public feed, set CITHARA_IT_PUBLIC_PODCAST_FEED")
+        if (sut.recording) skip(SkipCategory.NEEDS_CONFIGURATION, "open, not passed: a recording would hold the public feed's address")
+        return feed
+    }
+
+    /** Step 1: the episode as the app lists it once the server has it. The local feed's first one; a public feed's smallest. */
+    private fun readyEpisode(client: Subsonic, channel: PodcastChannel, publicFeed: Boolean): PodcastEpisode {
+        var episodes = emptyList<PodcastEpisode>()
+        poll("step 1: the episodes of the feed", 90) {
+            episodes = episodesOf(client, channel.id!!)
+            episodes.size >= if (publicFeed) 1 else FEED_EPISODES.size
+        }
+        var episode = if (publicFeed) {
+            episodes.filter { it.size != null }.minByOrNull { it.size!! } ?: episodes.first()
+        } else {
+            episodes.first { it.title == FEED_EPISODES.first() }
+        }
+        if ((episode.size ?: 0) > MAX_EPISODE_BYTES) {
+            skip(SkipCategory.NEEDS_CONFIGURATION, "open, not passed: the smallest episode of the public feed is too large")
+        }
+        if (expectations.supportsOperation("downloadPodcastEpisode")) {
+            val id = episode.id!!
+            scenario("downloadPodcastEpisode", "request", "asks the server to download the episode: ok, the download follows")
+            ok(client.podcastClient.downloadPodcastEpisode(id))
+            try {
+                poll("the episode to be completed", 90) {
+                    episode = episodesOf(client, channel.id!!, "wait-completed").first { it.id == id }
+                    episode.status == "completed"
+                }
+            } catch (e: AssertionError) {
+                skip(SkipCategory.NEEDS_CONFIGURATION, "${expectations.displayName} did not complete its own download of the episode in 90 s (status ${episode.status})")
+            }
+        }
+        assertEquals("step 1: the episode is not ready on the server", "completed", episode.status)
+        return episode
+    }
+
+    /** The bytes of the episode, read without the app's download. */
+    private fun fileOfTheFeed(client: Subsonic, fileId: String, publicFeed: Boolean, feedPort: Int): ByteArray {
+        val url = if (publicFeed) {
+            scenario("stream", "podcast-episode-reference", "the episode's file, not transcoded")
+            MediaUrlFactory(client.url, client.params).stream(fileId, 0, MediaUrlFactory.Transcoding("0", "raw"))
+        } else {
+            // episode-1.mp3 is the file of the feed's first episode (aux/feed/feed.xml.template).
+            "http://127.0.0.1:$feedPort/episode-1.mp3"
+        }
+        val file = fetch(url, limit = MAX_EPISODE_BYTES + 1)
+        assertEquals("step 1: HTTP status of the episode's file", 200, file.status)
+        if (file.bytes.size > MAX_EPISODE_BYTES) {
+            skip(SkipCategory.NEEDS_CONFIGURATION, "open, not passed: the smallest episode of the public feed is too large")
+        }
+        assertTrue("step 1: the episode's file holds no audio", file.bytes.size > 1024)
+        return file.bytes
+    }
+
+    /** The port the `aux` feed is published on, as `tools/api-compat` reads it: `.env`, else `.env.example`. */
+    private fun publishedFeedPort(): Int {
+        val tools = generateSequence(File(System.getProperty("user.dir")!!).absoluteFile) { it.parentFile }
+            .map { File(it, "tools/api-compat") }
+            .firstOrNull { it.isDirectory }
+        val settings = listOf(".env", ".env.example").map { File(tools, it) }.firstOrNull { it.isFile }
+        return settings?.readLines()?.firstOrNull { it.startsWith("FEED_PORT=") }?.substringAfter('=')?.trim()?.toIntOrNull()
+            ?: 4631
+    }
+
+    /** A redirect to the feed's host inside the containers, with that host replaced by the published one. */
+    private fun withPublishedFeedAddress(answer: MockResponse, feedPort: Int): MockResponse {
+        val target = answer.headers["Location"]?.toHttpUrlOrNull()
+        if (target == null || target.host != FEED_URL.toHttpUrl().host) return answer
+        val published = target.newBuilder().host("127.0.0.1").port(feedPort).build()
+        return answer.newBuilder().setHeader("Location", published.toString()).build()
+    }
+
+    /**
+     * The feed's files for the app's client: each request goes on to the port the feed is published on, and [note] gets
+     * the status of its answer. Closed, it answers nobody.
+     */
+    private inner class FeedRelay(published: Int, note: (Int) -> Unit) {
+        private val server = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val target = request.requestUrl!!.newBuilder().scheme("http").host("127.0.0.1").port(published).build()
+                    val forwarded = Request.Builder().url(target).apply { request.headers["Range"]?.let { header("Range", it) } }.build()
+                    http.newCall(forwarded).execute().use { answer ->
+                        note(answer.code)
+                        return MockResponse.Builder().code(answer.code).apply {
+                            for (name in listOf("Content-Type", "Content-Range", "Accept-Ranges")) answer.header(name)?.let { addHeader(name, it) }
+                        }.body(Buffer().write(answer.body.bytes())).build()
+                    }
+                }
+            }
+            start(InetAddress.getByName("127.0.0.1"), 0)
+        }
+        val port: Int = server.port
+
+        fun close() = server.shutdown()
+    }
+
+    private fun useDownloadFolder(folder: TemporaryFolder) {
+        folder.create()
+        FolderDocumentsProvider.folder = folder.newFolder("download-folder")
+        Robolectric.setupContentProvider(FolderDocumentsProvider::class.java, FolderDocumentsProvider.AUTHORITY)
+        Preferences.setDownloadDirectoryUri(
+            DocumentsContract.buildTreeDocumentUri(FolderDocumentsProvider.AUTHORITY, FolderDocumentsProvider.ROOT_ID)
+                .toString(),
+        )
+        ExternalAudioReader.refreshCacheAsync()
+    }
+
+    private fun folderThreadSettled() {
+        val executor = FolderDownloads::class.java.getDeclaredField("executor").apply { isAccessible = true }.get(null)
+        (executor as ExecutorService).submit {}.get(20, TimeUnit.SECONDS)
+    }
+
+    /** Whether the player's data source gives the first bytes of [item]. */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun canBeRead(item: MediaItem): Boolean {
+        val source = DownloadUtil.getCacheDataSourceFactory(ApplicationProvider.getApplicationContext()).createDataSource()
+        return try {
+            source.open(DataSpec(item.localConfiguration!!.uri))
+            source.read(ByteArray(1024), 0, 1024) > 0
+        } catch (_: java.io.IOException) {
+            false
+        } finally {
+            source.close()
+        }
+    }
+
+    /** Reads [item] to its end through the player's data source; no message holds its address. */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun assertPlays(step: String, item: MediaItem, file: ByteArray) {
+        val source = DownloadUtil.getCacheDataSourceFactory(ApplicationProvider.getApplicationContext()).createDataSource()
+        val out = ByteArrayOutputStream()
+        try {
+            source.open(DataSpec(item.localConfiguration!!.uri))
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val read = source.read(buffer, 0, buffer.size)
+                if (read == C.RESULT_END_OF_INPUT) break
+                out.write(buffer, 0, read)
+            }
+        } catch (e: java.io.IOException) {
+            throw AssertionError("$step: the saved copy cannot be read (${e.javaClass.simpleName})")
+        } finally {
+            source.close()
+        }
+        assertArrayEquals("$step: the bytes of the feed's file", file, out.toByteArray())
     }
 
     // ==== Shares (SHR-02 to SHR-07; F-17) ======================================================================
@@ -1866,6 +2219,12 @@ class INTEG026Suite {
         /** The podcast feed as the servers reach it, inside the Docker network (aux/README.md). */
         private const val FEED_URL = "http://feed/feed.xml"
         private const val FEED_TITLE = "Harbour Lane Tales"
+
+        /** The name under which a request for the feed's own file is noted. */
+        private const val FEED = "feed"
+
+        /** The largest episode a case saves: the route and the case hold it in memory. */
+        private const val MAX_EPISODE_BYTES = 50L * 1024 * 1024
         private val FEED_EPISODES = listOf("The Lamplighter's Map", "A Bell for the Baker", "Seven Gulls and a Ledger")
     }
 }

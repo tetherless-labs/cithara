@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-17 (outbox principles), 2026-12-19 (claim, send, commit), 2026-12-23 (direct operations; one owner for each kind of change) |
+| **Decided** | 2026-12-17 (outbox principles), 2026-12-19 (claim, send, commit), 2026-12-23 (direct operations; one owner for each kind of change), 2026-12-29 (a direct request is sent once; background delivery starts no download) |
 | **Related** | [ADR-003](ADR-003-outcomes-and-answers.md) (what an answer means), [ADR-004](ADR-004-server-and-account-isolation.md) |
 | **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-002) |
 
@@ -53,6 +53,8 @@ A command is not queued because the user needs its result now; run hours later, 
 | Design decision | An edit of the play queue writes the saved queue and, when due, its outbox entry in one transaction. It is due while "Sync play queue" is on, the queue is not empty, and a queue was exchanged with the server before or a change already waits. Only sending is delayed, until a series of edits ends |
 | Design decision | Every request of a delivery uses the server address and account captured at the claim |
 | Design decision | When a play queue or a radio edit was replaced while it was sent, the confirmed older version becomes the starting point of the newer one |
+| Design decision | The app sends a direct request once. Its HTTP client does not repeat it by itself either (002-8). What a proxy on the way does is outside the app's control |
+| Design decision | Background work that delivers a like starts no download. If the app is set to download liked albums or artists, the download of one whose like was delivered while the app was closed starts when the app is next opened |
 | Mechanism | The number of delivery loops (likes and playlists have their own today), retry counts and waiting times, background jobs, table layout |
 | Limitation | A refused or unresolved change holds back later changes to the same item until the user decides |
 | Limitation | A direct operation is also tried without a connection, and fails then |

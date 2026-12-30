@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-16 (changes and late answers), 2026-12-23 (strict isolation, secrets and headers; edits of a saved server), 2026-12-24 (an edit of the server in use; redirects of songs and downloads) |
+| **Decided** | 2026-12-16 (changes and late answers), 2026-12-23 (strict isolation, secrets and headers; edits of a saved server), 2026-12-24 (an edit of the server in use; redirects of songs and downloads), 2026-12-29 (redirects of ordinary requests and covers; keys of downloads; client certificates) |
 | **Related** | [ADR-002](ADR-002-outgoing-changes.md), [ADR-010](ADR-010-playback-ownership.md), [ADR-011](ADR-011-downloads.md) |
 | **Compliance** | [Coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-004). This ADR states the requirement; it does not claim that every case is met |
 
@@ -37,6 +37,9 @@ Everything saved for a server belongs to that server and account. The app shows 
 | Design decision | An edit of the server in use that changes the account or library ends the session before the entry is written, as signing out does. Playback stops, and the app signs in to the edited entry again. No other edit interrupts playback |
 | Design decision | A stored media address gets an account's sign-in data only when its address and username are those of that account |
 | Design decision | A redirect of a song or of a download, in the app or to a folder, is never taken from `https` to `http`. Sign-in data in the address goes only to the origin of the request (scheme, host and effective port, RFC 9110 §4.3.1), and authentication and custom headers only to the server's own origin. Every step of a chain is checked. A redirect that carries no sign-in data is followed |
+| Design decision | A redirect of an ordinary request to the server, or of a cover, is checked at every step of a chain. The app compares the origin of the new address (scheme, host and effective port) with the origin the sign-in data belongs to. Sign-in data, in a header or in the address, is never sent to another origin and never from `https` to `http`, also when the server repeats it in the new address. Where the app cannot guarantee this, it does not follow the redirect. A redirect without sign-in data may be followed only when every condition that applies is met. The app tells the user that the server's address redirects, so that it can be corrected |
+| Design decision | The keys of downloads are built only from identifiers, such as those of the server, the account and the item. The change to such keys is planned and is completed before any public distribution. It keeps finished downloads playable offline without a new download, and keeps accounts apart |
+| Design decision | A client certificate belongs to one server. It is offered only to that server's origin: the same scheme, host and port |
 | Mechanism | A change of only `http`↔`https` keeps the entry without the library question, and so does a redirect the server announced when there are no downloads. An edit that writes over an entry with another address or username removes its saved library and unsent changes, after a warning if changes are unsent |
 | Limitation | One address for each server. Several addresses for the same server stay possible, with their own approved design |
 | Limitation | The app does not notice by itself that a server's library was replaced |

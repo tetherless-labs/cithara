@@ -550,7 +550,7 @@ These are not part of the Subsonic client and share nothing with it:
 - **Unit tests**, under `T/java/com/gesaracino/cithara/subsonic/`, for every part: `auth`, `protocol`, `profile`, `media`, `models`, `lyrics`, `utils`, the cache key and the log redaction.
 - **Contract tests** (`…/subsonic/contract/`): one request test per group, plus `ParseAllFixturesTest`, which parses every recorded answer.
 - **Recorded answers** in `T/resources/subsonic/`: 3,291 files, one folder per server version (`navidrome-0.64.2`, `gonic-0.23.0`, `lms-3.82.0`, `ampache-8.4.0`, `nextcloud-music-3.3.1`) and one for the specification (`spec-dfbfccf`). `ServerPolicyEvidenceTest` fails for a confirmed rule whose fixtures do not show what the rule says.
-- **Real servers.** `tools/api-compat/` starts the five servers in Docker; the workflow `.github/workflows/server-integration.yml` runs the integration suites against them every Monday and on request. It never runs on a push.
+- **Real servers.** `tools/api-compat/` starts the five servers in Docker; the workflow `.github/workflows/server-integration.yml` runs the integration suites against them every Monday and on request. It never runs on a push. The suites send every request through a relay on the same computer (`LiveRoute`), which can also lose or delay an answer, and ask for songs with a client of their own, not with the player.
 
 ## 15. Where to look
 

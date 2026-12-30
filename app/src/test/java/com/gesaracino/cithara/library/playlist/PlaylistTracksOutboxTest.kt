@@ -667,11 +667,29 @@ class PlaylistTracksOutboxTest {
             db.serverDao().insertNew(row()); db.playlistDao().insertFor("a", Playlist("p", "Mix"))
             val changes = ServerChangeCounter(); val outbox = fixture(db, changes)
             assertTrue(outbox.enqueueTracks("a", changes.current("a"), "p", "append", null, null, songs("b"), null))
-            server.enqueue(detail("a")); server.enqueue(MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAtStart).build())
+            // Every read is answered, after the lost reply too: the server then shows the song. A write is taken and
+            // recorded, and the connection is dropped before any reply.
+            val writes = setOf("updatePlaylist", "createPlaylist", "deletePlaylist")
+            val written = java.util.concurrent.atomic.AtomicBoolean()
+            server.dispatcher = object : mockwebserver3.Dispatcher() {
+                override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse =
+                    when (request.requestUrl!!.pathSegments.last()) {
+                        "getPlaylist" -> if (written.get()) detail("a", "b") else detail("a")
+                        in writes -> {
+                            written.set(true)
+                            MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAfterRequest).build()
+                        }
+                        else -> ok()
+                    }
+            }
             outbox.run("a")
             assertEquals("conflict", db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).single().state)
-            server.enqueue(detail("a", "b")); outbox.run("a")
-            assertEquals(2, server.requestCount)
+            outbox.run("a")
+            val operations = List(server.requestCount) {
+                server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.pathSegments.last()
+            }
+            assertEquals("one write in all: a write with a lost reply is never repeated blindly; requests $operations",
+                listOf("updatePlaylist"), operations.filter { it in writes })
             assertEquals("conflict", db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).single().state)
         } finally { db.close() }
     }

@@ -4,6 +4,7 @@ import android.os.Looper
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.R
@@ -39,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import java.net.InetAddress
@@ -71,6 +73,7 @@ class LoginFragmentTest {
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
     @Volatile private var failing = false
 
+    private var controller: ActivityController<FragmentActivity>? = null
     private lateinit var activity: FragmentActivity
     private lateinit var fragment: LoginFragment
     private lateinit var listViewModel: ServerListViewModel
@@ -89,9 +92,9 @@ class LoginFragmentTest {
             }
         }
 
-        val controller = Robolectric.buildActivity(FragmentActivity::class.java)
-        controller.get().setTheme(R.style.AppTheme)
-        activity = controller.setup().get()
+        val built = Robolectric.buildActivity(FragmentActivity::class.java).also { controller = it }
+        built.get().setTheme(R.style.AppTheme)
+        activity = built.setup().get()
         fragment = LoginFragment()
         // The same repository as the app's, told which server rows were saved instead of writing the database.
         fragment.systemRepositoryFactory = Supplier {
@@ -102,9 +105,25 @@ class LoginFragmentTest {
         listViewModel = ViewModelProvider(fragment)[ServerListViewModel::class.java]
     }
 
+    /**
+     * Closes the screen, then stops the server, also after a set-up or a test that failed half-way. A screen left open
+     * goes on following the saved servers, and a list posted to the main looper can then reach it in a later test. Each
+     * step runs although an earlier one failed.
+     */
     @After
-    fun stopServer() {
-        mock.shutdown()
+    fun closeScreenAndStopServer() {
+        val failures = listOf<() -> Unit>(
+            // Pauses, stops and destroys, as far as the activity got.
+            { controller?.close() },
+            // A hand-over to the app that is still due ends here as in the tests and leaves the rest to be run.
+            { do idleMain() while (!shadowOf(Looper.getMainLooper()).isIdle) },
+            { controller?.let { assertEquals("the screen is left open", Lifecycle.State.DESTROYED, it.get().lifecycle.currentState) } },
+            { mock.shutdown() },
+        ).mapNotNull { step -> runCatching(step).exceptionOrNull() }
+        failures.firstOrNull()?.let { first ->
+            failures.drop(1).forEach(first::addSuppressed)
+            throw first
+        }
     }
 
     private fun server(lowSecurity: Boolean = false): Server = subsonic.server(lowSecurity)

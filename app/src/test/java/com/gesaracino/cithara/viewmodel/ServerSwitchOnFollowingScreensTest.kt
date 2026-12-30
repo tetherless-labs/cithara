@@ -29,20 +29,11 @@ import com.gesaracino.cithara.model.Download
 import com.gesaracino.cithara.model.Favorite
 import com.gesaracino.cithara.model.InternetRadioStationCache
 import com.gesaracino.cithara.model.LyricsCache
-import com.gesaracino.cithara.database.outbox.OutboxEntry
 import com.gesaracino.cithara.model.Queue
 import com.gesaracino.cithara.repository.PlaylistRepository
-import com.gesaracino.cithara.repository.QueueRepository
 import com.gesaracino.cithara.repository.RadioRepository
-import androidx.media3.session.MediaBrowser
-import com.gesaracino.cithara.service.MediaManager
-import com.gesaracino.cithara.specification.KnownDeviation
-import com.gesaracino.cithara.specification.SpecificationRule
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.Playlist
-import com.gesaracino.cithara.ui.server.SignedInSession
-import com.google.common.util.concurrent.Futures
-import kotlinx.coroutines.flow.first
 import com.gesaracino.cithara.testutil.network.OfflineModeState
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
 import com.gesaracino.cithara.ui.offline.PendingChangesViewModel
@@ -58,9 +49,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 import org.robolectric.Shadows.shadowOf
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
@@ -74,8 +63,9 @@ import java.util.concurrent.TimeUnit
  * Two screens take the server when they are asked, and are asked again after the switch, as a new view of them does:
  * the top songs of Home and the lyrics of the player. The radio tab is made again, as after a sign-in.
  *
- * The app switches server through a sign-out, which drops the view models of the main screen (`MainActivity.quit`). The
- * last tests make that sign-out.
+ * The app switches server through a sign-out, which drops the view models of the main screen (`MainActivity.quit`). What
+ * that sign-out does with the playback, the session and what is saved is in `ui.fragment.SignOutOfTheAppTest`, which
+ * makes the app's own.
  */
 @RunWith(AndroidJUnit4::class)
 class ServerSwitchOnFollowingScreensTest {
@@ -86,9 +76,6 @@ class ServerSwitchOnFollowingScreensTest {
 
     @get:Rule
     val instantTaskExecutor = InstantTaskExecutorRule()
-
-    @get:Rule
-    val specification = SpecificationRule()
 
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val offlineMode = OfflineModeState()
@@ -211,63 +198,6 @@ class ServerSwitchOnFollowingScreensTest {
         val changes = model.changes.watched()
         follows("changes waiting to be sent", { listOf("$it song") }, emptyList<String>()) { changes.value?.map { it.name } }
     }
-
-    // ---- the switch as the app makes it: a sign-out, then a sign-in to the other server
-
-    @Test
-    fun aSignOutStopsThePlaybackAndKeepsWhatWaitsForItsServer() {
-        io { db.outboxDao().put(OutboxEntry(A, "op-a", "r1", "rating", "rating:so-1", "A change", 1L, 0L, 0, "pending")) }
-        val waiting = waiting(A) to waiting(B)
-
-        val player = signOut()
-
-        verify(player).pause()
-        verify(player).stop()
-        verify(player).clearMediaItems()
-        assertEquals("waiting changes of A and of B", waiting, waiting(A) to waiting(B))
-        assertEquals("waiting changes of A", listOf("A change") to listOf("so-1"), waiting(A))
-        assertEquals("waiting changes of B", emptyList<String>() to listOf("so-1"), waiting(B))
-    }
-
-    @Test
-    @KnownDeviation(
-        "BS-004-005",
-        "the saved queue of A, back on it after a sign-out expected:<\\[A queued\\]> but was:<\\[\\]>",
-    )
-    fun theSavedQueueIsThereAgainAfterSigningOutForAnotherServer() {
-        assertEquals("the saved queue of A at the start", listOf("A queued"), savedQueue(A))
-
-        signOut()
-        switchTo(B)
-        assertEquals("the saved queue of B, never that of A", listOf("B queued"), savedQueue(B))
-        signOut()
-        switchTo(A)
-
-        assertEquals("the saved queue of A, back on it after a sign-out", listOf("A queued"), savedQueue(A))
-    }
-
-    /** What `MainActivity.quit` does with the session and the player, here with a stand-in for the player. */
-    private fun signOut(): MediaBrowser {
-        val leaving = ActiveServer.current()
-        val player = mock(MediaBrowser::class.java)
-        `when`(player.isPlaying).thenReturn(true)
-        SignedInSession.end(application)
-        activeServerPreferences.edit().remove(Preferences.SERVER_ID).commit()
-        MediaManager.reset(Futures.immediateFuture(player), leaving)
-        QueueRepository.awaitWrites()
-        shadowOf(Looper.getMainLooper()).idle()
-        return player
-    }
-
-    private fun savedQueue(server: String) = io { db.queueDao().getAllSimple(server).map { it.title } }
-
-    /** The changes of [server] that wait: the queued ones by their content, the likes by their song. */
-    private fun waiting(server: String) = io {
-        db.pendingChangesDao().observeOutbox(server).first().map { it.payload } to
-            db.pendingChangesDao().observeFavorites(server).first().map { it.songId }
-    }
-
-    private fun <T> io(read: suspend () -> T): T = runBlocking(Dispatchers.IO) { read() }
 
     /**
      * A, B, the server with nothing saved, A again. [asked] is what a screen does that takes the server when it is asked;

@@ -2,6 +2,7 @@ package com.gesaracino.cithara.ui.fragment
 
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.R
@@ -22,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import java.net.InetAddress
@@ -43,6 +45,7 @@ class LoginFragmentHintTest {
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock, password = "a test password", serverId = "hint-list")
 
+    private var controller: ActivityController<FragmentActivity>? = null
     private lateinit var activity: FragmentActivity
     private lateinit var fragment: LoginFragment
     private lateinit var listViewModel: ServerListViewModel
@@ -50,9 +53,9 @@ class LoginFragmentHintTest {
     @Before
     fun startServerAndScreen() {
         mock.start(InetAddress.getByName("127.0.0.1"), 0)
-        val controller = Robolectric.buildActivity(FragmentActivity::class.java)
-        controller.get().setTheme(R.style.AppTheme)
-        activity = controller.setup().get()
+        val built = Robolectric.buildActivity(FragmentActivity::class.java).also { controller = it }
+        built.get().setTheme(R.style.AppTheme)
+        activity = built.setup().get()
         fragment = LoginFragment()
         fragment.systemRepositoryFactory = Supplier { SystemRepository({ true }, { }) }
         activity.supportFragmentManager.beginTransaction().add(android.R.id.content, fragment).commitNow()
@@ -75,9 +78,24 @@ class LoginFragmentHintTest {
         if (field.get(fragment) === initial) throw AssertionError("the saved server list did not arrive")
     }
 
+    /**
+     * Closes the screen, then stops the server, also after a set-up or a test that failed half-way. A screen left open
+     * goes on following the saved servers, and a list posted to the main looper can then reach it in a later test. Each
+     * step runs although an earlier one failed.
+     */
     @After
-    fun stopServer() {
-        mock.shutdown()
+    fun closeScreenAndStopServer() {
+        val failures = listOf<() -> Unit>(
+            // Pauses, stops and destroys, as far as the activity got.
+            { controller?.close() },
+            { shadowOf(Looper.getMainLooper()).idle() },
+            { controller?.let { assertEquals("the screen is left open", Lifecycle.State.DESTROYED, it.get().lifecycle.currentState) } },
+            { mock.shutdown() },
+        ).mapNotNull { step -> runCatching(step).exceptionOrNull() }
+        failures.firstOrNull()?.let { first ->
+            failures.drop(1).forEach(first::addSuppressed)
+            throw first
+        }
     }
 
     private fun replay(server: String, version: String, scenario: String) {

@@ -992,9 +992,9 @@ Behaviour that the maintainer decided outside the architecture decision records,
 | --- | --- |
 | **Rule** | [003-1](../../architecture/decisions/ADR-003-outcomes-and-answers.md) |
 | **State** | Non-compliant |
-| **Coverage** | Adequate |
+| **Coverage** | Incomplete |
 | **Open work** | correction planned; test required first |
-| **Scenarios** | `PlaylistAddToChangedTest#aSongIsAddedWithoutAQuestionToAListChangedElsewhere`, `PlaylistAddToChangedTest#withDuplicatesOffASongTheReadShowsAlreadyThereIsLeftOut`, `PlaylistAddToChangedTest#afterALostReplyTheServerIsReadBeforeTheSongIsSentAgain`, `PlaylistAddToChangedTest#aSongWhoseConfirmationIsMissingIsNotSentAgainBlindly` |
+| **Scenarios** | `PlaylistAddToChangedTest#aSongIsAddedWithoutAQuestionToAListChangedElsewhere`, `PlaylistAddToChangedTest#withDuplicatesOffASongTheReadShowsAlreadyThereIsLeftOut`, `PlaylistAddToChangedTest#afterALostReplyTheServerIsReadBeforeTheSongIsSentAgain`, `PlaylistAddToChangedTest#aSongWhoseConfirmationIsMissingIsNotSentAgainBlindly`, `PlaylistTracksOutboxTest#lostAppendResponseNeverReplaysEvenIfServerNowMatches`, `Gap: that the user is asked when the doubt remains after the server was read again has no test; today the question comes without that read` |
 
 **Given**
 - the phone holds the songs of the playlist;
@@ -1010,7 +1010,7 @@ Behaviour that the maintainer decided outside the architecture decision records,
 - when the confirmation is missing, the app checks the server before it sends the song again, and asks the user if the doubt remains;
 - with "allow duplicates" off, a song that this read shows as already present is left out.
 
-**Limits:** Duplicates: if both devices add the same song, it can be in the playlist twice; with "allow duplicates" off, a song added elsewhere between the app's read and its addition can still double. A playlist that no longer exists: BS-000-407.
+**Limits:** Duplicates: if both devices add the same song, it can be in the playlist twice; with "allow duplicates" off, a song added elsewhere between the app's read and its addition can still double. A playlist that no longer exists: BS-000-407. After a lost reply the app keeps the change and asks the user, and it does not send the song again. Tests show that much. It does not read the server first, so the question after that read comes with the correction and has no test yet.
 
 ### BS-000-402: Song added to a playlist whose songs the phone does not hold
 
@@ -1018,9 +1018,9 @@ Behaviour that the maintainer decided outside the architecture decision records,
 | --- | --- |
 | **Rule** | Decided by the maintainer on 2026-12-29 |
 | **State** | Partially compliant |
-| **Coverage** | Adequate |
+| **Coverage** | Incomplete |
 | **Open work** | correction planned; test required first |
-| **Scenarios** | `PlaylistTracksOutboxTest#firstAppendWithoutSavedBaseReadsFreshAndSendsOnlyNewOccurrences`, `PlaylistRepositoryAddReadFirstTest`, `INTEG029Suite#aPlaylistRenamedExtendedAndTrimmedOnThePhoneEndsAsTheLastIntentOnTheServer`, `PlaylistAddToChangedTest#aPlaylistNeverLoadedIsReadAndTheSongsNotThereAreAddedWithoutAQuestion`, `PlaylistAddToChangedTest#afterALostReplyAPlaylistNeverLoadedIsReadBeforeTheSongIsSentAgain`, `PlaylistAddToChangedTest#aSongWhoseConfirmationIsMissingIsNotSentAgainBlindly` |
+| **Scenarios** | `PlaylistTracksOutboxTest#firstAppendWithoutSavedBaseReadsFreshAndSendsOnlyNewOccurrences`, `PlaylistRepositoryAddReadFirstTest`, `INTEG029Suite#aPlaylistRenamedExtendedAndTrimmedOnThePhoneEndsAsTheLastIntentOnTheServer`, `PlaylistAddToChangedTest#aPlaylistNeverLoadedIsReadAndTheSongsNotThereAreAddedWithoutAQuestion`, `PlaylistAddToChangedTest#afterALostReplyAPlaylistNeverLoadedIsReadBeforeTheSongIsSentAgain`, `PlaylistAddToChangedTest#aSongWhoseConfirmationIsMissingIsNotSentAgainBlindly`, `PlaylistTracksOutboxTest#lostAppendResponseNeverReplaysEvenIfServerNowMatches`, `Gap: that the user is asked when the doubt remains after the server was read again has no test; today the question comes without that read` |
 
 **Given**
 - the phone has never loaded the playlist.
@@ -1033,7 +1033,7 @@ Behaviour that the maintainer decided outside the architecture decision records,
 - with "allow duplicates" off, songs that are already there are left out;
 - when the confirmation is missing, the app checks the server before it sends the song again, and asks the user if the doubt remains.
 
-**Limits:** The same rule as BS-000-401, so that the user need not know whether the phone holds the songs. That a song goes to the end is observed, not promised by the protocol. Another device can add the same song between the app's read and its addition: it can then be there twice, also with "allow duplicates" off.
+**Limits:** The same rule as BS-000-401, so that the user need not know whether the phone holds the songs. That a song goes to the end is observed, not promised by the protocol. Another device can add the same song between the app's read and its addition: it can then be there twice, also with "allow duplicates" off. After a lost reply the app keeps the change and asks the user, and it does not send the song again. Tests show that much. It does not read the server first, so the question after that read comes with the correction and has no test yet.
 
 ### BS-000-403: Song removed while others were only added at the end
 
@@ -1235,7 +1235,7 @@ Behaviour that the maintainer decided outside the architecture decision records,
 | --- | --- |
 | **Rule** | Decided by the maintainer on 2026-12-29 |
 | **State** | Partially compliant |
-| **Coverage** | Adequate |
+| **Coverage** | Incomplete |
 | **Open work** | correction planned |
 | **Scenarios** | `QueueSnapshotOutboxTest`, `QueueConflictPromptTest`, `INTEG029Suite#aQueueChangedByAnotherClientIsNotOverwrittenByAnEdit`, `Gap: two known cases have no test` |
 
@@ -1893,7 +1893,7 @@ Behaviour that the maintainer decided outside the architecture decision records,
 | **State** | Partially compliant |
 | **Coverage** | Adequate |
 | **Open work** | correction planned; test required first |
-| **Scenarios** | `PlaylistRefusedRenameTest#aSubsequentRenameBuildsOnTheConfirmedNameAndNeverSendsTheRefusedOne`, `PlaylistRefusedRenameTest#anUnrelatedVisibilityEditNeverSendsTheRefusedName`, `INTEG029Suite#aVisibilityChangeThenAPageLoadThenARenameEndsWithTheLastIntentOnTheServer`, `INTEG029Suite#aRefusedVisibilityChangeIsNeverSentAgainAndTheLocalVisibilityIsRestored`, `PlaylistRenameVisibilityTest` |
+| **Scenarios** | `PlaylistRefusedRenameTest#aSubsequentRenameBuildsOnTheConfirmedNameAndNeverSendsTheRefusedOne`, `PlaylistRefusedRenameTest#anUnrelatedVisibilityEditNeverSendsTheRefusedName`, `INTEG029Suite#aVisibilityChangeThenAPageLoadThenARenameEndsWithTheLastIntentOnTheServer`, `INTEG029Suite#aRefusedVisibilityChangeIsNeverSentAgainAndTheLocalVisibilityIsRestored`, `PlaylistRenameVisibilityTest`, `AmpacheVisibilityTest`, `PlaylistRepositoryFirstSongRemovalTest#privateZeroIndexReplacementIsQueuedForReviewAndSendsNoWrite`, `PlaylistChangesCardTextTest#anUnsafeVisibilityOrEmptyReplaceOffersOnlyTheServerVersion` |
 
 **Given**
 - the server refused to make a playlist private or public, or refused a new name.
@@ -1908,7 +1908,7 @@ Behaviour that the maintainer decided outside the architecture decision records,
 - a rename, a song added or removed, and Retry of another change leave the visibility as it is on the server: a visibility that is out of date, or was refused, is never sent with them;
 - where a server cannot keep the visibility safely, the change stays pending and the app says why.
 
-**Limits:** the protocol does not say that a write without `public` leaves the visibility as it is, and it is not known for every server. It is verified for each server; for Ampache the verification is pending. No test covers the last point yet; it comes with the correction. A rename leaves the visibility untouched: BS-000-405.
+**Limits:** the protocol does not say that a write without `public` leaves the visibility as it is, and it is not known for every server. It is measured for each server (test servers, 2026-12-30). An added song without `public` leaves a public playlist public on Navidrome, Gonic and LMS; Nextcloud Music ignores the field. On Ampache 8.4.0 a rename or an added song without `public` makes a public playlist private; a full replacement of the songs does the opposite and makes a private playlist public. A removed song without `public` was not measured there on its own. When a change of the songs cannot keep the visibility on Ampache, it waits and the app says why. A rename does not wait yet: a known deviation, shown with a simulated server, not with Ampache itself. A rename leaves the visibility untouched: BS-000-405.
 
 ### BS-000-716: The same song can be in the queue more than once
 

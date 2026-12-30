@@ -224,8 +224,9 @@ The coverage of these [specifications](specifications/README.md) is not adequate
 | 002-1 | BS-002-002 | BS-002-001, BS-002-003 | — |
 | 002-4 | — | BS-002-007 | — |
 | 002-5 | — | BS-002-009 | BS-000-311, BS-002-008 |
-| 002-6 | — | BS-002-010 | — |
+| 002-6 | — | BS-002-010, BS-003-004 | — |
 | 002-8 | BS-002-014 | — | — |
+| 003-1 | — | BS-000-401, BS-003-004 | — |
 | 003-2 | — | BS-000-417, BS-003-006 | — |
 | 003-3 | — | BS-000-735 | — |
 | 003-4 | — | BS-000-203 | — |
@@ -248,7 +249,7 @@ The coverage of these [specifications](specifications/README.md) is not adequate
 | 010-4 | — | BS-010-006 | — |
 | 011-1 | — | BS-011-002 | — |
 | 011-3 | BS-011-011 | BS-000-608 | — |
-| Decisions that no invariant holds | BS-000-207, BS-000-304, BS-000-306, BS-000-405, BS-000-406, BS-000-409 | BS-000-408, BS-000-602, BS-000-605, BS-000-606, BS-000-610, BS-000-716, BS-006-008 | — |
+| Decisions that no invariant holds | BS-000-207, BS-000-304, BS-000-306, BS-000-405, BS-000-406, BS-000-409 | BS-000-402, BS-000-408, BS-000-411, BS-000-602, BS-000-605, BS-000-606, BS-000-610, BS-000-716, BS-006-008 | — |
 
 ## Run by hand
 

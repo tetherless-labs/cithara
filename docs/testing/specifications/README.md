@@ -71,6 +71,7 @@ A test gets a known deviation or an observation from `@KnownDeviation` or `@Obse
 It detects, it does not prevent.
 
 - A passing test with an empty or weakened body passes: no check reads an assertion.
+- It cannot tell whether each point under **Then** is protected. `Adequate` is a judgement of the reviewer; the check sees an unprotected point only when a `Gap:` names it, not when **Limits** alone mentions it.
 - Text, test and tables can be lowered in one commit.
 - The steps of the workflow and the script itself can be edited.
 - `results` blocks an observation or a known deviation on a specification that is `Compliant` or `Not applicable`, and one that its specification does not name. On another specification a named test can be marked only through `accept`: `scenarios.tsv` records each marker and its arguments, so one that appears, changes or goes is a difference in `static`, and `results` blocks one that is not recorded.

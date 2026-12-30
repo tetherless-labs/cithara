@@ -121,9 +121,12 @@ All notable user-visible changes to Cithara are documented here. The format foll
 - A radio station saved on a server that is known not to support internet radio is refused at once and nothing is saved. Otherwise the change waits and says why, instead of waiting for ever without a word.
 - A radio change is no longer refused because the server, or a proxy in front of it, gave an unclear answer. The change waits, shows why, and is sent when the server answers normally.
 - Tapping Save twice quickly in the radio station dialog no longer adds the station twice.
-- A playlist made private no longer becomes public again after a rename or after the playlist page loads.
 - Album and artist favourites no longer flip back after a refresh. A favourite changed on another device shows after the next favourites refresh or the next refresh of that album or artist page.
 - A deleted or edited radio station no longer comes back for a moment when the station list loads.
+
+### Known issues
+
+- Renaming a playlist or retrying a rename can make a playlist set to private on another device public again. Adding or removing songs while another device makes the playlist private can have the same effect. On Ampache 8.4.0, a rename can also make a public playlist private. Check the playlist’s visibility on the server after editing it.
 
 ## [4.33.0] - 2026-12-12
 

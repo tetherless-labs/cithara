@@ -69,6 +69,9 @@ class DownloadHarness {
         /** The operation asked for; two requests are compared without it. */
         var operation = ""
 
+        /** The `Range` header, null for a request of the whole song. */
+        var range: String? = null
+
         override fun toString() = listOf(host, operation).filter { it.isNotEmpty() }.joinToString(" ") + " id=$id user=$user secret=$secret" +
             (if (legacy) " legacy" else "") + (if (customHeader) " customHeader" else "")
     }
@@ -129,7 +132,10 @@ class DownloadHarness {
                         secretLabel(password, token, salt),
                         legacy = password != null,
                         customHeader = request.headers["X-Harness"] != null,
-                    ).apply { operation = operationOf(request) }
+                    ).apply {
+                        operation = operationOf(request)
+                        range = request.headers["Range"]
+                    }
                     if (isAboutTheServer(request)) aboutTheServer += entry else seen += entry
                     hold?.await(30, TimeUnit.SECONDS)
                     redirect?.let { return MockResponse.Builder().code(302).addHeader("Location", it(url.encodedQuery.orEmpty())).build() }
@@ -376,10 +382,13 @@ class DownloadHarness {
         idle()
     }
 
+    /** False: the download manager keeps the retries the app builds it with, as in production. Set before [run]. */
+    var oneRequestEachAttempt = true
+
     /** No network requirement, and one request for each attempt: Media3's own retries would repeat what is counted. */
     private fun settings() {
         manager.requirements = Requirements(0)
-        manager.minRetryCount = 0
+        if (oneRequestEachAttempt) manager.minRetryCount = 0
     }
 
     private fun stored(serverId: String, songId: String): Download? {

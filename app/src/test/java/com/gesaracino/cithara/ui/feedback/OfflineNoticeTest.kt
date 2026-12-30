@@ -66,13 +66,6 @@ class OfflineNoticeTest {
         assertEquals(1, failed)
     }
 
-    @Test
-    fun theLikeFollowUpOnlyTalksWhileOffline() {
-        OfflineNotice.offlineSource = { false }
-        // Online at the failure (the server refused or answered): no message, and no activity needed.
-        OfflineNotice.likeChangedOffline(null as android.app.Activity?, true)
-        OfflineNotice.likeChangedOffline(null as android.app.Activity?, false)
-    }
     @Test fun whileSignInIsNeededALikeSaysItIsSentAfterSigningInAgain() {
         for (liked in listOf(true, false)) {
             val kind = if (liked) Kind.LIKE_ADDED else Kind.LIKE_REMOVED

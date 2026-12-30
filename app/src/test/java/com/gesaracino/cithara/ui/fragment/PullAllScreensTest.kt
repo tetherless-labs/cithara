@@ -41,7 +41,10 @@ import com.gesaracino.cithara.util.Constants
 import com.gesaracino.cithara.util.DownloadGate
 import com.gesaracino.cithara.util.DownloadUtil
 import com.gesaracino.cithara.util.Preferences
+import com.gesaracino.cithara.viewmodel.PodcastChannelPageViewModel
+import com.gesaracino.cithara.viewmodel.PodcastViewModel
 import com.gesaracino.cithara.viewmodel.PullScreensHarness
+import com.gesaracino.cithara.viewmodel.RadioViewModel
 import java.io.IOException
 import java.lang.reflect.Proxy
 import java.net.ConnectException
@@ -76,6 +79,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowChoreographer
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import org.robolectric.util.ReflectionHelpers
 import retrofit2.Retrofit
@@ -517,7 +521,8 @@ class PullAllScreensTest(private val screen: PulledScreen) {
         tapTryAgain()
         assertEquals(page(), listOf(text(R.string.offline_sheet_network_title)), bars())
         assertEquals(emptyMap<String, Int>(), asked())
-        // Back online, Try again still asks only what failed.
+        // Back online, a new pull says nothing. That "Try again" asks only what failed is checked in
+        // [aPartThatFailsIsSaidAndTryAgainAsksOnlyThatOne]; the network's return takes this message and its button away.
         server.otherwise = { null }
         deviceNetwork(true)
         quiet()
@@ -609,7 +614,7 @@ class PullAllScreensTest(private val screen: PulledScreen) {
         open()
         quiet()
         assertEquals("after opening", emptyList<String>(), bars())
-        // The app comes back online and asks again by itself: that fails too.
+        // The network returns: the app checks the server again, and that fails too.
         deviceNetwork(false)
         deviceNetwork(true)
         quiet()
@@ -619,6 +624,164 @@ class PullAllScreensTest(private val screen: PulledScreen) {
         quiet()
         assertEquals("after a return", emptyList<String>(), bars())
         assertFalse("no spinner", swipe.isRefreshing)
+
+        // While the server counts as unreachable the app sends the check alone, so most screens have refreshed nothing
+        // yet. Now the check is answered and every read fails: the screen's content is asked for again.
+        server.serverAnswers = true
+        val latch = CountDownLatch(1).also { latches += it }
+        server.otherwise = { if (it == "ping") null else { latch.await(20, TimeUnit.SECONDS); failed() } }
+        server.forget()
+        deviceNetwork(false)
+        deviceNetwork(true)
+        server.await("the screen's content is asked for again; ${page()}") {
+            after(100)
+            asked().keys.any { it in screen.requests }
+        }
+        assertFalse("no spinner while it runs", swipe.isRefreshing)
+        latch.countDown()
+        quiet()
+        assertEquals("after a refresh that failed; ${page()}", emptyList<String>(), bars())
+        assertFalse("no spinner", swipe.isRefreshing)
+        leaveAndComeBack()
+        quiet()
+        assertEquals("after another return", emptyList<String>(), bars())
+        assertFalse("no spinner", swipe.isRefreshing)
+        assertEquals("no dialog", emptyList<Any>(), ShadowDialog.getShownDialogs())
+    }
+
+    /**
+     * The row above has nothing saved. Here the content is on the screen and saved when the refreshes that nobody asked
+     * for get no answer, an error or an unreadable one.
+     */
+    @Test
+    fun anAutomaticRefreshThatFailsLeavesTheSavedContentInPlace() {
+        // A mark that no heading or button has: what is looked for is the content itself.
+        server.mark = SAVED
+        open()
+        assertSavedContent("before any failure")
+        val rows = savedRows()
+        val failures = listOf<Pair<String, () -> MockResponse>>(
+            "no answer" to { server.dropped() },
+            "error answer" to { failed() },
+            "unreadable answer" to { unreadable() },
+        )
+        for ((kind, answer) in failures) {
+            server.otherwise = { if (it == "ping") null else answer() }
+            val asked = mutableSetOf<String>()
+            fun after(refresh: String, trigger: () -> Unit) {
+                ageSavedReads()
+                server.forget()
+                trigger()
+                quiet()
+                asked += asked().keys.filter { it in screen.requests }
+                assertSavedContent("$kind, $refresh")
+                assertEquals("$kind, $refresh: no bar", emptyList<String>(), bars())
+                assertFalse("$kind, $refresh: no spinner", swipe.isRefreshing)
+            }
+            after("the network's return") {
+                deviceNetwork(false)
+                quiet()
+                deviceNetwork(true)
+            }
+            after("the return to the screen") { if (screen.page == null) leaveByNavigationAndComeBack() else leaveAndComeBack() }
+            afterAChange()?.let { change -> after("the read after a change", change) }
+            // What has no copy in the database is not on a new screen before its answer.
+            if (screen.toString() !in WITHOUT_A_SAVED_COPY) after("a new opening") { openAnew() }
+            assertFalse("$kind: nothing was refreshed; ${page()}", asked.isEmpty())
+            rows.forEach { (table, count) ->
+                assertTrue("$kind: rows of $table were deleted", savedRows().getValue(table) >= count)
+            }
+            // What is saved, read by a new screen without a network. A list kept in the HTTP cache alone does not
+            // survive every failed answer: see [FailedOpeningKeepsSavedListsTest].
+            if (screen.toString() !in WITHOUT_A_SAVED_COPY || kind == "no answer") {
+                deviceNetwork(false)
+                quiet()
+                openAnew()
+                assertSavedContent("$kind, then opened without a network")
+            }
+            server.otherwise = { null }
+            deviceNetwork(false)
+            quiet()
+            deviceNetwork(true)
+            quiet()
+        }
+    }
+
+    /** The content is shown, nothing covers it, and each entry can be tapped. */
+    private fun assertSavedContent(case: String) {
+        // Room delivers on its own threads, which [quiet] does not see: the screen is waited for, then asserted.
+        runCatching { server.await("the saved content") { after(100); screen.shows.all { SAVED + it in texts() } } }
+        for (name in screen.shows) {
+            val entries = views(root).filterIsInstance<TextView>().filter { it.isShown && it.text.toString() == SAVED + name }
+            assertTrue("$case: '$SAVED$name' is shown; ${page()}", entries.isNotEmpty())
+            assertTrue(
+                "$case: '$SAVED$name' can be tapped",
+                entries.any { entry ->
+                    generateSequence<View>(entry) { it.parent as? View }.takeWhile { it !== root }
+                        .any { it.isEnabled && it.hasOnClickListeners() }
+                },
+            )
+        }
+        // The place where a screen says what happened holds nothing, or the quiet line over the content.
+        assertTrue("$case: ${emptyText()}", emptyText() in listOf("", text(R.string.section_update_failed)))
+    }
+
+    /** The rows the app saved, counted table by table; the server's own where a table has the column. */
+    private fun savedRows(): Map<String, Int> = runBlocking(Dispatchers.IO) {
+        val database = LibraryGraph.database.openHelper.writableDatabase
+        fun names(sql: String, column: String) = database.query(sql).use { cursor ->
+            generateSequence { if (cursor.moveToNext()) cursor.getString(cursor.getColumnIndexOrThrow(column)) else null }.toList()
+        }
+        names("SELECT name FROM sqlite_master WHERE type = 'table'", "name").associateWith { table ->
+            val own = "server_id" in names("PRAGMA table_info(`$table`)", "name")
+            database.query(
+                "SELECT COUNT(*) FROM `$table`" + if (own) " WHERE server_id = ?" else "",
+                if (own) arrayOf<Any>(subsonic.serverId) else arrayOf(),
+            ).use { it.moveToFirst(); it.getInt(0) }
+        }
+    }
+
+    /** The saved reads are as old as after some days away: the app reads them again by itself. */
+    private fun ageSavedReads() = runBlocking(Dispatchers.IO) {
+        LibraryGraph.database.openHelper.writableDatabase.execSQL(
+            "UPDATE library_sync_state SET last_success_at = 0, last_attempt_at = 0, last_full_pass_at = 0, " +
+                "change_token = NULL WHERE server_id = ?",
+            arrayOf<Any>(subsonic.serverId),
+        )
+    }
+
+    /**
+     * The read a screen makes by itself after a change of the user, for the screens whose loaded content neither the
+     * network's return nor a return to them reads again.
+     */
+    private fun afterAChange(): (() -> Unit)? {
+        val owner = { fragments(screen.fragment).single() }
+        return when (screen.toString()) {
+            "Podcasts" -> ({
+                ViewModelProvider(activity)[PodcastViewModel::class.java].run {
+                    refreshPodcastChannelsAfterWrite()
+                    refreshNewestPodcastEpisodesAfterWrite()
+                }
+            })
+            "Radio" -> ({ ViewModelProvider(activity)[RadioViewModel::class.java].reloadInternetRadioStations() })
+            "Channel" -> ({ ViewModelProvider(owner())[PodcastChannelPageViewModel::class.java].refreshAfterWrite() })
+            else -> null
+        }
+    }
+
+    /** The screen as a new opening of the app's window makes it: new view models, which read what is saved. */
+    private fun openAnew() {
+        ShadowChoreographer.setPaused(framesPausedBefore)
+        controller!!.pause().stop().destroy()
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        quiet()
+        if (screen.page != null) {
+            if (screen.page != 0) pager(screen.page)
+        } else {
+            activity.navController.navigate(screen.destination, screen.arguments())
+            quiet()
+        }
+        ShadowChoreographer.setPaused(true)
     }
 
     /**
@@ -1138,6 +1301,10 @@ class PullAllScreensTest(private val screen: PulledScreen) {
 
         private val servers = AtomicInteger()
         private const val FRESH = "Fresh "
+        private const val SAVED = "Saved "
+
+        /** Kept in the HTTP cache alone, or not saved at all (a genre's songs are a sample). */
+        private val WITHOUT_A_SAVED_COPY = setOf("Podcasts", "Song list", "Folders", "Subfolder", "Podcast catalogue", "Channel")
 
         private val HOME_SHOWS = listOf("List", "Song", "Album")
         private val HOME_REQUESTS = mapOf(

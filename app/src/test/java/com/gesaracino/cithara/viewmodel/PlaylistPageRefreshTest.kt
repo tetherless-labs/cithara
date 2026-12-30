@@ -3,6 +3,8 @@ package com.gesaracino.cithara.viewmodel
 import android.app.Application
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
+import com.gesaracino.cithara.specification.KnownDeviation
+import com.gesaracino.cithara.specification.SpecificationRule
 import com.gesaracino.cithara.repository.PlaylistRepository
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.Playlist
@@ -28,6 +30,9 @@ import java.util.function.Consumer
 class PlaylistPageRefreshTest {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
+
+    @get:Rule
+    val specification = SpecificationRule()
 
     /** A call of the page's pull: what the repository was given, and the way to end it. */
     private class PullCall(
@@ -860,5 +865,96 @@ class PlaylistPageRefreshTest {
         pulls[0].answer(songs("a", "b"))
 
         assertTheEditStays("a", "b", "c", "n")
+    }
+
+    // ---- while a removal is still being saved, or its read is out
+
+    private val ignored = object : PlaylistRepository.AddToPlaylistCallback {
+        override fun onSuccess() {}
+        override fun onFailure() {}
+        override fun onAllSkipped() {}
+    }
+
+    /** A removal of the first song of p1 whose saving has not ended: what ends it. */
+    private fun removalBeingSaved(): PlaylistRepository.AddToPlaylistCallback {
+        viewModel.removeSong("p1", 0, ignored)
+        val callback = org.mockito.kotlin.argumentCaptor<PlaylistRepository.AddToPlaylistCallback>()
+        org.mockito.kotlin.verify(repository).enqueueRemovePlaylistTrack(org.mockito.kotlin.eq("p1"), any(), org.mockito.kotlin.eq(0), callback.capture())
+        return callback.firstValue
+    }
+
+    /** Another page, with nothing to show: it asks for its list. */
+    private fun openWithoutAList(id: String) {
+        viewModel.setPlaylist(Playlist(id, "Old name", 60, null))
+        viewModel.playlistSongLiveList
+    }
+
+    private fun OpenCall.fail() = onOutcome!!.accept(true)
+
+    @Test
+    @KnownDeviation("BS-000-201",
+        "BS-000-201: the older read's answer replaced the pull's, which was sent after it and answered first " +
+            "expected:<\\[b, c\\]> but was:<\\[a, b\\]>")
+    fun aPullAnsweredWhileTheReadAfterAFailedRemovalIsOutIsNotReplacedByThatRead() {
+        showPlaylist("p1", "a", "b")
+        removalBeingSaved().onFailure()
+        assertEquals("the read after the failed removal is out", 1, fetches.size)
+        viewModel.pull.refresh(null)
+        assertEquals("the pull's read is out too", 1, pulls.size)
+
+        pulls.single().answer(songs("b", "c"))
+        fetches.single().live.value = songs("a", "b")
+
+        assertEquals("the removal's reads have ended", false, viewModel.isWriting)
+        assertEquals("BS-000-201: the older read's answer replaced the pull's, which was sent after it and answered first",
+            listOf("b", "c"), ids(viewModel.songs().value))
+    }
+
+    @Test
+    fun aFailedReadOfAnotherPlaylistIsSaidWhileARemovalIsBeingSaved() {
+        showPlaylist("p1", "a", "b")
+        removalBeingSaved()
+        openWithoutAList("p2")
+        assertEquals("the other page asks for its list", 1, opens.size)
+
+        opens.single().fail()
+
+        assertEquals(true, viewModel.songsLoadFailed.value)
+    }
+
+    @Test
+    @KnownDeviation("BS-001-004",
+        "BS-001-004: the read of a page with nothing to show failed and the page does not say it " +
+            "expected:<true> but was:<null>")
+    fun aFailedReadIsSaidOnAPageComeBackToWhileItsRemovalIsBeingSaved() {
+        showPlaylist("p1", "a", "b")
+        removalBeingSaved()
+        openWithoutAList("p2")
+        openWithoutAList("p1")
+        assertEquals("each page asks for its list", 2, opens.size)
+        assertNull("the page has nothing to show", viewModel.songs().value)
+
+        opens.last().fail()
+
+        assertEquals("BS-001-004: the read of a page with nothing to show failed and the page does not say it",
+            true, viewModel.songsLoadFailed.value)
+    }
+
+    @Test
+    @KnownDeviation("BS-000-203",
+        "BS-000-203: the page shows the answer of a read sent before a change of its playlist " +
+            "expected null, but was:<\\[before the change\\]>")
+    fun openedAgainAfterAChangeWhileARemovalIsBeingSavedThePageDoesNotShowTheOlderAnswer() {
+        showPlaylist("p1", "a", "b")
+        removalBeingSaved()
+        openWithoutAList("p2")
+        assertEquals("the other page's read is out", 1, opens.size)
+
+        revision++ // the other playlist is changed from another screen, and the change is delivered
+        viewModel.setPlaylist(Playlist("p2", "Old name", 60, null), true)
+        opens.first().answer(songs("before the change"))
+
+        assertNull("BS-000-203: the page shows the answer of a read sent before a change of its playlist",
+            ids(viewModel.songs().value))
     }
 }

@@ -1,6 +1,8 @@
 package com.gesaracino.cithara.service
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -20,5 +22,20 @@ class NoSessionPlaybackExceptionAuditTest {
             "setPlaybackException blocks every controller's commands (custom error state)",
             source.contains("setPlaybackException")
         )
+    }
+
+    /** The same for every other production file of every flavour. A comment may name the method. */
+    @Test
+    fun noProductionCodeSetsASessionPlaybackException() {
+        val files = listOf("main", "full", "libre", "play")
+            .flatMap { File(root, "src/$it").walkTopDown().filter { f -> f.isFile && (f.extension == "kt" || f.extension == "java") } }
+        assertTrue("the sources are found", files.size > 300)
+        val calls = files.flatMap { f ->
+            f.readLines().withIndex()
+                .filter { (_, line) -> line.trim().let { !(it.startsWith("//") || it.startsWith("*") || it.startsWith("/*")) } }
+                .filter { (_, line) -> line.contains("setPlaybackException") }
+                .map { (i, _) -> "${f.name}:${i + 1}" }
+        }
+        assertEquals("setPlaybackException blocks every controller's commands", emptyList<String>(), calls)
     }
 }

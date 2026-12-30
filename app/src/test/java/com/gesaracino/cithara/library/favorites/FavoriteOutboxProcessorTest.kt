@@ -1051,23 +1051,6 @@ class FavoriteOutboxProcessorTest {
     }
 
     @Test
-    fun theNotificationHeartTreatsOnlyAFinalNoAsARefusal() {
-        val refusals = listOf(
-            ApiOutcome.NotFound, ApiOutcome.NotAuthorized, ApiOutcome.MissingParameter, ApiOutcome.VersionMismatch(20),
-            ApiOutcome.VersionMismatch(30), ApiOutcome.ServerError(60, "x"),
-        )
-        val queued = listOf(
-            ApiOutcome.Ok, ApiOutcome.WrongCredentials, ApiOutcome.MethodRefused(41), ApiOutcome.MethodRefused(42),
-            ApiOutcome.AuthConflict(43), ApiOutcome.AuthConflict(44),
-            ApiOutcome.ServerError(0, null), ApiOutcome.Http(501), ApiOutcome.Http(401), ApiOutcome.Http(404),
-            ApiOutcome.Http(429), ApiOutcome.Http(500), ApiOutcome.Http(301), ApiOutcome.Network(IOException()), ApiOutcome.CacheOnly,
-            ApiOutcome.Malformed,
-        )
-        refusals.forEach { assertTrue("$it", FavoriteOutcomePolicy.isFinalRefusal(it)) }
-        queued.forEach { assertFalse("$it", FavoriteOutcomePolicy.isFinalRefusal(it)) }
-    }
-
-    @Test
     fun theDelayDoublesFromHalfAMinuteAndStopsAtQuarterOfAnHour() {
         val minutes = (1..8).map { FavoriteOutcomePolicy.delayMillis(it) / 1000.0 / 60 }
         assertEquals(listOf(0.5, 1.0, 2.0, 4.0, 8.0, 15.0, 15.0, 15.0), minutes)

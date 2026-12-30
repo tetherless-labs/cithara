@@ -190,14 +190,16 @@ class NoticeRoutingBehaviourTest {
         val requesterListener = Recorder()
         val otherListener = Recorder()
         val requester = connect(session, requesterListener, notification = false)
+        // Read while it is the only controller, so that it is the requester for certain.
+        val info = session.connectedControllers.single { it.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION }
         connect(session, otherListener, notification = false)
-        val info = session.connectedControllers.first { it.controllerVersion != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION }
 
-        // the requester is the first connected controller
         sendNotice(session, info, notices.heartNotSaved(), "test")
         settle()
         assertEquals(1, requesterListener.errors.size + otherListener.errors.size)
         assertNotNull(requester)
+        assertEquals("the requester gets the notice", 1, requesterListener.errors.size)
+        assertEquals("the other controller gets none", 0, otherListener.errors.size)
     }
 
     // ---- 4. nothing sensitive ----

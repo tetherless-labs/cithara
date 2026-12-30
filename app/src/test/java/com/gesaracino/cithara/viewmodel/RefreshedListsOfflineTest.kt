@@ -316,18 +316,29 @@ class RefreshedListsOfflineTest {
         val asked = requests.size
         val after = tab(offline = true)
         val channelsAfter = after.podcastChannels.watched()
+        val newestAfter = after.newestPodcastEpisodes.watched()
         val channelsState = after.channelsState.watched()
+        val channelsFailed = after.channelsFailed.watched()
+        val newestFailed = after.newestFailed.watched()
         after.loadPodcasts()
+        // Offline a section without items already says "nothing is saved" before its read has ended: wait for the read.
+        await("the tab's reads end") { channelsFailed.value != null && newestFailed.value != null }
+        assertNull("kept although the server said no-store", channelsAfter.titles())
+        assertNull("kept although the server said no-store", newestAfter.ids())
         await("the tab's answer") { channelsState.value == SectionState.UNAVAILABLE_OFFLINE }
-        assertNull(channelsAfter.value)
 
         val homeAfter = home()
         val sharesAfter = homeAfter.getShares(owner).watched()
         val sharesState = homeAfter.sharesState.watched()
+        await("the section's read ends") { !sharesReadOut(homeAfter) }
+        assertNull("kept although the server said no-store", sharesAfter.shareIds())
         await("the section's answer") { sharesState.value == SectionState.UNAVAILABLE_OFFLINE }
-        assertNull(sharesAfter.value)
         assertEquals("no request", asked, requests.size)
     }
+
+    private fun sharesReadOut(model: HomeViewModel): Boolean =
+        (HomeViewModel::class.java.getDeclaredField("sharesLoad").apply { isAccessible = true }.get(model)
+            as LatestSectionLoad<*>).isBusy
 
     // ---- the same process, two clients: the refresh of the podcast lists uses the client of the server entry
 

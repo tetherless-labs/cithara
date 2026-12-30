@@ -122,18 +122,6 @@ class ApiCacheKeyTest {
         )
     }
 
-    private fun enqueueFailed() {
-        mock.enqueue(
-            MockResponse.Builder()
-                .addHeader("Content-Type", "application/json")
-                .body(
-                    """{"subsonic-response":{"status":"failed","version":"1.16.1",""" +
-                        """"error":{"code":0,"message":"Generic error"}}}"""
-                )
-                .build()
-        )
-    }
-
     private fun takeRequest(): RecordedRequest {
         val request = mock.takeRequest(5, TimeUnit.SECONDS)
         assertNotNull("the client sent no request", request)
@@ -391,31 +379,6 @@ class ApiCacheKeyTest {
         }
         assertEquals(streams[0].toString(), streams[1].toString())
         assertEquals(covers[0].toString(), covers[1].toString())
-    }
-
-    /**
-     * Condition 8, informational and not a gate: a `status: failed` answer with HTTP 200 for a URL
-     * that already has a good entry. The test only records what the offline call returns after it.
-     */
-    @Test
-    fun condition8_informational_aFailedAnswerOverAGoodEntry() {
-        val client = subsonic.client()
-        enqueue("good")
-        albumList(client)
-        takeRequest()
-        enqueueFailed()
-        albumList(client)
-        takeRequest()
-        val requests = mock.requestCount
-
-        goOffline()
-        val offline = albumList(client)
-
-        println(
-            "AUTH-010 condition 8 (informational): offline after a failed 200 over a good entry -> " +
-                "http ${offline.code()}, status ${(offline.body() as? ApiResponse)?.subsonicResponse?.status}, " +
-                "from cache ${offline.raw().cacheResponse != null}, requests ${mock.requestCount - requests}"
-        )
     }
 
     // ---- D1 and D2: daily use -------------------------------------------------------------------

@@ -203,7 +203,10 @@ class SyncCoordinatorTest {
 
     @Test
     fun cancelServerWithoutJobsReturnsImmediately() = runTest {
-        newCoordinator().cancelServer("A")
+        val coordinator = newCoordinator()
+        val call = async { coordinator.cancelServer("A") }
+        runCurrent()
+        assertTrue("there is nothing to wait for", call.isCompleted)
     }
 
     @Test

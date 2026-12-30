@@ -615,15 +615,14 @@ class FailedRefreshKeepsStoredListTest {
         }
     }
 
-    /** Not covered: the rule concerns refreshes. A plain read that is answered with a failure replaces the copy. */
+    /** The rule concerns refreshes: a plain read gets its answer as the server sent it. */
     @Test
-    fun aFailedPlainReadStillReplacesTheCopy() {
-        var header: String? = "not read"
-        val left = storedShareIdsAfter(failures.getValue("200 failed")) {
-            header = shares(refresh = false).headers()["Cache-Control"]
-        }
-        assertNull("its answer is not touched", header)
-        assertNull("the older list is gone", left)
+    fun aFailedAnswerToAPlainReadGetsNoCacheControlFromTheApp() {
+        failing = "getShares"
+        answer = failures.getValue("200 failed")
+        val plain = shares(refresh = false)
+        assertEquals("the scenario needs the failed answer", "failed", plain.body()!!.subsonicResponse.status)
+        assertNull("its answer is not touched", plain.headers()["Cache-Control"])
     }
 
     @Test

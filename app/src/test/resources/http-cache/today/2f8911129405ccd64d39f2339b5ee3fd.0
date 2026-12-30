@@ -1,0 +1,12 @@
+http://music.example:4533/rest/getIndexes?c=Cithara&u=tester&v=1.16.1&f=json&musicFolderId=1
+GET
+1
+Accept-Encoding: gzip
+HTTP/1.1 200 OK
+6
+Content-Type: application/json
+Content-Length: 96
+Vary: Origin
+Vary: Accept-Encoding
+OkHttp-Sent-Millis: 1798584164447
+OkHttp-Received-Millis: 1798584164448

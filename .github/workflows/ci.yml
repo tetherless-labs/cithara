@@ -2,8 +2,10 @@ name: CI
 
 # Checks and release builds on pull requests opened from a branch of this
 # repository and on every push to main and development. Pull requests from forks
-# run no job: their code never executes in this repository (both jobs below skip
+# run no job: their code never executes in this repository (every job below skips
 # them; outside contributors also need approval before any run starts).
+# The checks run as one job for each flavour, side by side; together they run
+# every task of `./gradlew check`.
 # The release build is unsigned and uses no secrets: it only has to show that
 # the release variants (R8 shrinking, the three flavours) still build.
 # Signed files are made by the release workflow of the private release
@@ -30,10 +32,22 @@ defaults:
 
 jobs:
   check:
-    name: Check
+    name: Check (${{ matrix.flavour }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # One job for each flavour. fail-fast is off: a failure in one flavour still lets the others finish.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Everything `check` contains, lint included, without the unit tests of the other two flavours.
+          - flavour: full
+            tasks: 'check -x :app:testLibreDebugUnitTest -x :app:testPlayDebugUnitTest'
+          - flavour: libre
+            tasks: ':app:testLibreDebugUnitTest'
+          - flavour: play
+            tasks: ':app:testPlayDebugUnitTest'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -60,11 +74,27 @@ jobs:
           set -euo pipefail
           python3 -B -m unittest tools/ci/test_media3_contract_report.py
 
+      # Behavioural baseline (tools/ci/spec_baseline.py, docs/testing/specifications). The self-test shows that the
+      # check can still fail, and that no flavour is missing in the matrix above; the static part compares the
+      # specifications with the accepted tables and the test sources. It needs no Gradle and no build, and it blocks.
+      - name: Behavioural baseline check (static)
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest tools/ci/test_spec_baseline.py
+          python3 -B tools/ci/spec_baseline.py static
+
       - name: Run checks and tests
         run: |
           set -euo pipefail
-          # --continue: a failure in one flavour still lets the others run. The job fails all the same.
-          ./gradlew check --continue
+          # --continue: after a failure the tasks that do not depend on it still run. The job fails all the same.
+          ./gradlew ${{ matrix.tasks }} --continue
+
+      # Every test a specification names must have run in this job's flavour, if it belongs to it, and ended as
+      # recorded; missing results block. It also runs when the step above failed, to report which specifications are
+      # affected.
+      - name: Behavioural baseline check (results)
+        if: ${{ !cancelled() }}
+        run: python3 -B tools/ci/spec_baseline.py results --flavours ${{ matrix.flavour }}
 
       - name: Publish test summary
         if: always()
@@ -84,7 +114,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: check-reports
+          name: check-reports-${{ matrix.flavour }}
           path: app/build/reports/
           if-no-files-found: warn
 

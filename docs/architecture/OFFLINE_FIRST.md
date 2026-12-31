@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Describes** | `main` at `04c90cdd`, Room schema 37; answers, writes, lists and the server profile as of the changes after `98cc6dcf` (2026-12-25); pull to refresh as of the changes after `c3b165cb`, lists that are not whole, playlist answers, unconfirmed changes and the purge limit as of the changes after `c51c6f25` (2026-12-28). Checked against the source code. |
+| **Describes** | `main` at `04c90cdd`, Room schema 37; answers, writes, lists and the server profile as of the changes after `98cc6dcf` (2026-12-25); pull to refresh as of the changes after `c3b165cb`, lists that are not whole, playlist answers, unconfirmed changes and the purge limit as of the changes after `c51c6f25` (2026-12-28); the visibility of playlists as of the changes after `d1b37c8f` (2026-12-31). Checked against the source code. |
 | **Related** | [API client architecture](API_CLIENT_ARCHITECTURE.md) covers requests, sign-in, the HTTP cache and answer classification. The [decision index](decisions/README.md) lists the architecture decisions; the [regression coverage](../testing/REGRESSION_COVERAGE.md) lists the tests that protect them. |
 | **Paths** | `M/` is `app/src/main/java/com/gesaracino/cithara/`. `F/` is `app/src/full/java/com/gesaracino/cithara/` (Full and Play flavours only). |
 
@@ -692,7 +692,7 @@ Features refine these results:
 - **Podcast add:** a 502 or 504 without a Subsonic body is `Uncertain` and reconciled by a fresh channel list. After a 303 or 503 it is sent again (a known deviation from 003-1; a duplicate is possible). A refused podcast change keeps its reason, is listed as "Not accepted by the server", and the podcast tab says "The server refused the change".
 - **Error 70 on a removal:** a share revoke, channel or episode removal is done only when a complete fresh list shows the item absent (an episode with status `deleted` is absent). Listed: `Refused`. No usable list: `Uncertain`. A bookmark deletion likewise needs a complete list without the item, else it is `Refused`.
 - **Radio:** a sent new station answered with 403 is `uncertain`, so it offers no "Keep on this device" and is not resent; so is every waiting answer that does not prove the request was not handled (429 included). A refused list read refuses only a change that has not arrived, and it says that nothing was sent only if no request of the change was sent. The delivery read is mapped in [S10](#s10-a-radio-change-and-an-unclear-server-answer).
-- **Playlists:** uncertain create and track writes become `conflict`. In the reconcile of a name or visibility change, a fresh read answered with error 70 refuses the change and marks the playlist missing. Any other unclear answer keeps the row `uncertain`.
+- **Playlists:** uncertain create and track writes become `conflict`. An edit that would set the visibility waits in `conflict_visibility`, with nothing written ([visibility](#the-visibility-of-a-playlist)). A read that fails before the write of an edit, a time-out included, leaves the row in `retry`. In the reconcile of a name or visibility change, a fresh read answered with error 70 refuses the change and marks the playlist missing. Any other unclear answer keeps the row `uncertain`.
 - **A refused or failed read never settles a write that may have arrived** (queue save, station edit, station deletion), also when it waits again after a sign-in or the person's Retry, or after a 303, or a 502, 503 or 504 without a Subsonic body:
   - *Refused read:* the row becomes, or stays, `uncertain`, with no timed wake-up; the server is read again at the next [delivery trigger](#73-when-delivery-runs).
   - *Failed read* (no connection, a server error, a 404): a waiting row is `retry` with its timed attempts, like any change; an `uncertain` one stays `uncertain`.
@@ -759,8 +759,8 @@ sequenceDiagram
 
 - **Not delivered by the outbox:** a podcast list or newest-episode refresh, and **Use this match** for a radio station, read the server with no lock (bounded at 110 s). They record and deliver only while the epoch holds.
 - **Playlist outbox: claim, send, commit.** Its pass follows the same three steps. The per-playlist lock covers only the short claim check and the short commit, never a request; whole passes are serialized by a pass mutex that no user action takes. **Use server version**, **Apply my edit** and the candidate adoption read the server with no lock too, and their commits check the exact row and revision. A person's **Discard**, **Retry** and **Drop missing** on a row whose request or reconciliation is out right now answer at once without effect (the app says it couldn't discard or resend the change; the row stays and is delivered), and **Undo** of a deletion that is being sent is refused. Nothing waits for the 110 s request.
-- **A refused playlist rename** is not the playlist's name either: the list and the page show the last confirmed name, and Retry makes the rename effective again. A later rename or visibility edit never carries it.
-- **A refused playlist visibility** is not the playlist's visibility: it is not shown as the effective one, not overlaid on the server's value, and never carried by a later rename or metadata edit, which builds on the last change that still stands, else on the confirmed value. The row stays listed with Retry and Discard. Retry makes it effective again; Discard re-bases the changes queued after it. A playlist page refresh that answers an empty list while track changes are queued keeps the list on screen until the queued projection arrives.
+- **A refused playlist rename** is not the playlist's name either: the list and the page show the last confirmed name, and Retry makes the rename effective again. A later rename or visibility edit never carries it. A rename that waits for the user's choice about the visibility keeps showing the new name.
+- **A refused playlist visibility** is not the playlist's visibility: it is not shown as the effective one, not overlaid on the server's value, and never carried by a later edit: a rename or a song change names no visibility of its own. The row stays listed with Retry and Discard. Retry makes it effective again; Discard re-bases the changes queued after it. A playlist page refresh that answers an empty list while track changes are queued keeps the list on screen until the queued projection arrives.
 - **Screens that wait for an answer** (the radio editor's Save, a rating control) are always answered: with the result while the server and epoch are the ones captured, and with a failure when they changed, so the screen is never left waiting.
 - **A play queue answer without a position.** The position is optional in the answer. When the server's queue is compared with the one the phone sends, a missing position counts as 0: with the same songs, order and current song, it matches an expected 0 and no other position. The answer is parsed and stored as it is.
 - **Loading the play queue** captures the active server and its epoch with the request. The answer of a server that was left, or whose library was replaced, is dropped and the load reports a failure.
@@ -793,20 +793,62 @@ sequenceDiagram
 | Radio create | Generic | No | Never resent blindly, once dispatched: **Use this match** / **Keep waiting**. **Keep on this device** only while no attempt can have created the station ([S10](#s10-a-radio-change-and-an-unclear-server-answer)). A create never dispatched is sent normally | Dependent edits wait for it | No |
 | Radio edit, delete | Generic | Checked | Fresh read, compare | Changed on the server → card with **Discard my edit** | Yes, not after a conflict |
 | Playlist create | Playlist | No | `conflict` | Temporary id; review of a same-name candidate | No |
-| Playlist name, visibility | Playlist | Yes | Fresh read | The first attempt is sent without a comparison. After an uncertain answer: **Use server version** / **Apply my edit**. A page load and a rename keep a queued visibility change that still stands; a refused rename or visibility is never resent by itself. A fresh read answered with error 70 refuses the change and marks the playlist missing. | Yes |
-| Playlist tracks | Playlist | No | `conflict` | A fresh complete read before the write. An unambiguous removal is rebased over tracks appended on the server; otherwise the user resolves it. With no saved list, an addition is applied to the list that this read shows; any other change waits for the user at once. | No |
+| Playlist name, visibility | Playlist | Yes | Fresh read | The last name wins, without a comparison; the [visibility](#the-visibility-of-a-playlist) is decided before the write. After an uncertain answer: **Use server version** / **Apply my edit**. A page load and a rename keep a queued visibility change that still stands; a refused rename or visibility is never resent by itself. A fresh read answered with error 70 refuses the change and marks the playlist missing. | Yes |
+| Playlist tracks | Playlist | No | `conflict` | A fresh complete read before the write. An unambiguous removal is rebased over tracks appended on the server; otherwise the user resolves it. With no saved list, an addition is applied to the list that this read shows; any other change waits for the user at once. The same read decides about the [visibility](#the-visibility-of-a-playlist). | No |
 | Playlist delete | Playlist | Yes | A fresh read confirms error 70 | Supersedes edits. **Undo** while not sent. A playlist deleted on the server → **Discard changes**. | Yes |
+
+#### The visibility of a playlist
+
+The app changes it only as the user says ([ADR-003](decisions/ADR-003-outcomes-and-answers.md); BS-000-405, -713 and -740 of the [specifications](../testing/specifications/other-decisions.md)). The user says so in two places: the switch "Mark the playlist as public" when songs are added, and the choice below.
+
+**One decision before every write.** `decidePlaylistWrite` (`M/library/playlist/PlaylistVisibility.kt`) compares the visibility just read with what the edit names, what the phone knew when the edit was saved, and the user's choice. It sends with or without `public`, writes nothing and asks, or has nothing left to write. The one write without a read is a rename without a choice, when the stored server type says the server keeps the visibility.
+
+**What the server does with a write** is a `PlaylistWritePolicy` in `ServerPolicies`, taken from the `type` of the answer just read. It was measured on the test servers on 2026-12-31: Navidrome 0.64.2, Gonic 0.23.0, LMS 3.82.0, Nextcloud Music 3.3.1, Ampache 8.4.0.
+
+| Policy | Server | Edit that names no visibility | Whole song list written again (new order, Undo) |
+| --- | --- | --- | --- |
+| `KEEPS` | Navidrome, Gonic, LMS | Sent without `public` | Sent |
+| `KEEPS_AND_IGNORES` | Nextcloud Music (ignores `public`, so it is never asked) | Sent without `public` | Sent |
+| `SETS` | Ampache, named by the answer: an update makes private, a replacement public | Sent without `public` only if the read says private; else asks. The removal of the first song counts as a replacement | Asks |
+| `SETS_UNPROVEN` | An answer without a type, "ampache" stored | As `SETS`, but always asks | Asks |
+| `UNKNOWN` | Any other server, or no type | Asks if the read says public; else sent without `public` | Asks |
+
+- **An edit that names a visibility** (the switch) is sent when the server has that value already, or still has the value the phone knew. Otherwise it asks.
+- A missing `public` flag means private on Navidrome and Gonic, and "not known" elsewhere.
+- `public=false` is left out only where the answer just read names Ampache, where an update without `public` makes the playlist private, as one with `public=false` does: everywhere else it is sent.
+
+**The question and the choice.** The row waits in `conflict_visibility`. The card says why; for an edit that names no visibility on `UNKNOWN` it says: "Cithara cannot guarantee that this change will preserve the playlist's current visibility. Choose how to proceed." The playlist page offers **Apply and make private**, **Apply and make public** and **Use server version**, and confirms before a playlist that is not shown as public becomes public.
+
+| Subject | Rule |
+| --- | --- |
+| Covers | The waiting row and the renames, visibility and song changes queued behind it, as the card showed them. If they changed meanwhile, nothing is stored |
+| Storing | One local transaction, also offline. **Apply and make private** is not offered when the group writes a whole list on a server that does not keep the visibility |
+| Stored | In the payload of the rows, with no schema change: the choice, whether it was made for every change, the visibility expected on the server, and for a waiting row what the card shows |
+| Replacement chosen "public", server not public | First `updatePlaylist` with `public=true` alone, after all checks of the songs; after a new read, the replacement |
+| "Private" counts as done | Chosen, or named by the edit: only when a read after the write shows the playlist as private. Still public: the name or songs have arrived and are not sent again, what is left is a waiting change of the visibility alone, and the app asks again. Not readable: that change is "Not confirmed" (`uncertain`), and a later read settles it. No read where the write named no visibility on `KEEPS` and the read before said private, and none on Nextcloud Music |
+| The app's own writes | A confirmed write, or read, that shows the chosen value makes the rows of the choice expect it, so the app does not ask about itself |
+| Another value on the server, or none after one was stated | Nothing is written; the app asks again. On `KEEPS` an edit that names no visibility is not asked about |
+| The choice ends | Refusal; Retry; **Apply my edit**; a write answered 303, 502, 503 or 504; an unknown outcome (a rename keeps it only to compare) |
+| Unknown outcome | Nothing behind it is sent (002-7) |
+
+**Limits**
+
+- The protocol has no condition on a write: a change on the server between the read and the write can be overwritten.
+- On Ampache, a playlist read as private and made public at that moment by another client is private again.
+- A change made elsewhere after the choice cannot be seen while no answer from the question on has stated the playlist's visibility, as on a server that never states it or one that states only "public". Edits applied as public can then make the playlist public again: an accepted risk of [ADR-003](decisions/ADR-003-outcomes-and-answers.md#not-invariants), for the edits of that choice only.
+- The policy comes from the type in the answer just read; only a plain rename trusts the stored type. If the server behind the address has become an Ampache since, the rename can make a public playlist private, never a private one public.
+- If the process ends during the read before a rename, the rename can show as "Not confirmed".
 
 ### 7.8 Making pending changes visible
 
 | Surface | Content | Code |
 | --- | --- | --- |
 | The item itself | Heart, stars (`effective_rating`), playlist pending label, share and station drafts. Queued podcast changes are laid over every podcast list (`PodcastOverlay`): a queued removal hides the channel or episode, a queued addition shows a channel "waiting to sync" that has no page or menu until it is delivered. This holds through refreshes, restarts and late answers. A refused podcast change overlays nothing. | Projections |
-| Notice when saved | Likes, ratings, playlists (`QueuedActionText.choose`): <ul><li>online: the success text, or nothing for likes and ratings;</li><li>offline or server problem: "saved on this device…";</li><li>sign-in needed: "…after you sign in again".</li></ul> Shares, podcasts and radio always use the pending text (G-12). | `M/ui/feedback/` |
+| Notice when saved | Likes, ratings, playlists (`QueuedActionText.choose`): <ul><li>online: the success text, or nothing for likes and ratings;</li><li>offline or server problem: "saved on this device…";</li><li>sign-in needed: "…after you sign in again".</li></ul> An online playlist edit that will probably wait for the [visibility choice](#the-visibility-of-a-playlist) says that the app may ask (`PlaylistEditText`, told from the stored server type and the known visibility). Shares, podcasts and radio always use the pending text (G-12). | `M/ui/feedback/` |
 | Count | "Changes waiting to sync (N)" in the problem sheet and on the account card, for the active server, while N > 0. The sign-out, edit and delete confirmations use the same count. | `PendingChangesDao` |
 | List | One row per change: kind, item name (never an id or address), and its state: Waiting, Needs sign-in, Not accepted, Not confirmed, Conflict. A like the server refused for good is Not accepted, with **Discard** and **Retry**. A share edit that differs on the server says so, and that Retry writes over it. A radio change says more: "Not supported by the server", "Not allowed for this account", "Couldn’t be saved", or "Server problem, will retry" while it waits on a server problem (`RadioPendingPresentations`, [S10](#s10-a-radio-change-and-an-unclear-server-answer)). **Retry** is offered only where it is safe ([§7.7](#77-fences-and-guarantees)). **Discard** reverts the projection. | `PendingChangeRules`, `PendingChangeActions` |
 | App-wide messages | A refused rating, and a queue conflict with **Review**. Each is announced once per `serverId\|operationId\|revision`, one at a time, and only marked shown once on screen. | `AttentionPrompts`, `AttentionMessagePresenter` |
-| Inline cards | Playlist page, Player → Queue, radio list and editor | Owning screens |
+| Inline cards | Playlist page (also the [visibility question](#the-visibility-of-a-playlist)), Player → Queue, radio list and editor | Owning screens |
 
 ### 7.9 Writes outside the outboxes
 

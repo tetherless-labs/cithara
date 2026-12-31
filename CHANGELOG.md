@@ -13,6 +13,8 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Changed
 
+- On Ampache, which sets a playlist's visibility with every change, some edits now wait for your choice: any edit of a playlist that is public or not known to be private, every new order of songs, and removing the first song. On a server whose behaviour Cithara does not know, any edit of a public playlist and every new order of songs wait for your choice too. Open the playlist: both choices apply your changes. Choose "Apply and make private" or "Apply and make public" (only "public" when the whole song list must be saved again), or "Use server version", which discards the waiting changes. Once a playlist is private, renaming it, adding songs and removing songs other than the first need no further choice. Other users of the server may see a public playlist. Until you choose, the changes stay on the phone.
+- "Mark the playlist as public" now says that other users may see the playlist. If the playlist was made private elsewhere and the phone did not know, the app asks before it makes it public.
 - Pull to refresh asks the server for new content, also when the app had marked the server as unreachable. The spinner stops within 3 seconds, while a slow refresh goes on. What is saved on the phone stays.
 - When a pull to refresh fails or is incomplete, one message says why, with "Try again" for only the part that failed. With nothing saved, the screen says it, with "Retry".
 - You can now pull to refresh music folders and their subfolders, the podcast catalogue and podcast channel pages.
@@ -108,6 +110,8 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Fixed
 
+- Renaming a playlist, adding or removing songs, Retry, and changes that waited offline no longer make public a playlist that was made private elsewhere. On Navidrome, Gonic and Lightweight Music Server (LMS) they leave the visibility as it is; Nextcloud Music ignores it.
+- The app no longer closes at every start after a sign-in was interrupted. It shows the sign-in screen; saved servers, downloads and waiting changes stay.
 - On a server where another app saved a bookmark at the very start of a song or episode, Continue listening, resume positions and bookmark removals sync again. Such a bookmark is not shown as a place to resume.
 - Songs, downloads and covers play and load from a server whose address starts with "rest" (for example `rest.example.org`).
 - In the Libre version, a song that another app (a car or a voice assistant) adds to the queue without artist information no longer shows a technical address in place of the artist.
@@ -126,7 +130,8 @@ All notable user-visible changes to Cithara are documented here. The format foll
 
 ### Known issues
 
-- Renaming a playlist or retrying a rename can make a playlist set to private on another device public again. Adding or removing songs while another device makes the playlist private can have the same effect. On Ampache 8.4.0, a rename can also make a public playlist private. Check the playlist’s visibility on the server after editing it.
+- The server protocol cannot make a change depend on what the server holds. A change of a playlist's visibility made elsewhere at the very moment the app writes can be overwritten. On Ampache, a private playlist that another device makes public at that moment is private again.
+- If the server behind an address has become an Ampache since the app last learnt what it is, a plain rename can make a public playlist private. It never makes a private playlist public.
 
 ## [4.33.0] - 2026-12-12
 

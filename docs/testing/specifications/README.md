@@ -1,6 +1,6 @@
 # Behavioural specifications
 
-What Cithara is expected to do, as the maintainer approved it (version 1, 2026-12-29): 258 specifications with a Given, a When and a Then. Meeting them is required.
+What Cithara is expected to do, as the maintainer approved it (version 1, 2026-12-29, with the additions of 2026-12-31): 260 specifications with a Given, a When and a Then. Meeting them is required.
 
 - A specification says what a user or a server can observe. The architecture decision (ADR) decides and says why: if the two differ, the ADR holds and the difference is reported.
 - It is not a test, and not a claim that the app already does it. **State** says how far it does.

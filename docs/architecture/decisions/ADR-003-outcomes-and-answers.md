@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Status** | Accepted on 2026-12-23 |
-| **Decided** | 2026-12-16 to 2026-12-20 (the general rules), 2026-12-23 (play reports; playlist creation after a gateway error), 2026-12-25 (radio: HTTP 403 and error 60), 2026-12-29 (reads that overlap; something changed on another device; other 4xx answers). A temporary rule of 2026-12-03 for play reports ended on 2026-12-23 |
+| **Decided** | 2026-12-16 to 2026-12-20 (the general rules), 2026-12-23 (play reports; playlist creation after a gateway error), 2026-12-25 (radio: HTTP 403 and error 60), 2026-12-29 (reads that overlap; something changed on another device; other 4xx answers), 2026-12-31 (two exceptions for a playlist's name; a visibility that the server does not state). A temporary rule of 2026-12-03 for play reports ended on 2026-12-23 |
 | **Related** | [ADR-002](ADR-002-outgoing-changes.md), [ADR-007](ADR-007-servers-and-capabilities.md) |
 | **Compliance** | **Not met everywhere today:** [coverage and gaps](../../testing/REGRESSION_COVERAGE.md#adr-003). This includes the rule for something changed on another device |
 
@@ -61,6 +61,7 @@ Each answer leads to one of four reactions.
 | Limitation | Subsonic does not say who removed or downloaded a podcast episode. Where the app cannot rule out a person, it asks before it deletes the podcast |
 | Accepted risk | A share link whose answer is lost can exist on the server without the app knowing it |
 | Accepted risk | Album and artist lists keep the heart saved on the phone. A heart changed on another device shows up later |
+| Accepted risk | **A server that does not state a playlist's visibility:** after the user has chosen and confirmed "public" for the waiting edits shown, a change made elsewhere is not seen, and these edits can make the playlist public again (BS-000-740). It holds for these edits only: no later edit inherits the choice, and nothing becomes public without it |
 
 ### Design decision: something was changed on another device
 
@@ -73,8 +74,10 @@ The user changes something that was meanwhile changed on the server from elsewhe
 | The play queue, after a first exchange with the server | Overwrites nothing. The user chooses which queue to keep, and playback goes on |
 | The playlist or radio station the user edited was deleted elsewhere | Says so and offers to discard the edit |
 | The answer to the user's change was lost | Reads the server first, and asks only if the doubt remains |
-| The name of a playlist, the description of a share link | The last change wins, without a question. A new name never changes the playlist's visibility, a new description never changes the link's expiry |
-| The visibility of a playlist, the expiry of a share link | If it was changed elsewhere, the app asks before it overwrites it |
+| The name of a playlist, the description of a share link | The last change wins, without a question. A new name never changes the playlist's visibility, with the two exceptions below; a new description never changes the link's expiry |
+| The visibility of a playlist, the expiry of a share link | If it was changed elsewhere, the app asks before it overwrites it. One accepted risk, for a visibility that the server does not state: [Not invariants](#not-invariants) |
+
+**Two exceptions for a playlist's name** (BS-000-713). On a server that names itself as Ampache, a private playlist is renamed after a read that says private; if another device makes it public in that moment, that change is lost and the playlist stays private. A plain rename trusts the server type the app knew before: if the server behind the address has become an Ampache since, a public playlist becomes private.
 
 **Deleting a playlist, a radio station or a podcast.** Before the deletion is sent, the app compares the item on the server with what the user saw.
 

@@ -1078,17 +1078,17 @@ Behaviour that the maintainer decided outside the architecture decision records,
 - **Apply my edit** may write over the other change, and the text says so;
 - naming the two choices, with a sentence that says what was changed elsewhere, is what "both versions are shown" asks for.
 
-**Limits:** If the server cannot keep the playlist's visibility while the songs are written, or is not known to replace a playlist by an empty one safely, the user is told so, the change is kept, and only **Use server version** is offered. Subsonic has no version of an item and no condition on a write: a change made between the app's last read and its write can escape the comparison. The confirmed principle: sending is suspended, both versions are shown, and the user is asked which one to apply.
+**Limits:** If the server cannot keep the playlist's visibility while the songs are written, the choice of BS-000-740 is offered. If it is not known to replace a playlist by an empty one safely, the user is told so, the change is kept, and only **Use server version** is offered. Subsonic has no version of an item and no condition on a write: a change made between the app's last read and its write can escape the comparison. The confirmed principle: sending is suspended, both versions are shown, and the user is asked which one to apply.
 
 ### BS-000-405: Playlist renamed or made public or private, also changed elsewhere
 
 | | |
 | --- | --- |
 | **Rule** | Decided by the maintainer on 2026-12-29 |
-| **State** | Partially compliant |
-| **Coverage** | Missing |
-| **Open work** | correction planned |
-| **Scenarios** | `Gap: no test has a different value on the server at the first attempt` |
+| **State** | Compliant |
+| **Coverage** | Adequate |
+| **Open work** | none |
+| **Scenarios** | `PlaylistRenameVisibilityTest#aRenameSendsTheNameAloneAndNeverTheVisibility`, `PlaylistRenameVisibilityTest#aRenameOfAPlaylistThePhoneKnowsAsPrivateSendsNoVisibility`, `AmpacheVisibilityTest#aRenameThatCannotKeepAPublicPlaylistPublicWaitsAndSaysWhy`, `PlaylistVisibilityDeliveryTest#aChangeBetweenTheReadAndTheWriteStaysWhereTheServerKeepsIt`, `PlaylistVisibilityDeliveryTest#anEditThatNamesAVisibilityAsksOnlyWhenItWouldOverwriteOneThePhoneDidNotKnow`, `PlaylistVisibilityDeliveryTest#aSongAddedWithTheSwitchAsksBeforeItOverwritesAPrivacyChosenElsewhere`, `PlaylistVisibilityDeliveryTest#rowsSavedByAnEarlierVersionAreReadAndNeverPublishByThemselves`, `PlaylistVisibilityDecisionTest#aChangeOverAVisibilityThePhoneDidNotKnowWaitsExceptWhereTheFieldIsIgnored`, `PlaylistRenameVisibilityTest#theUsersNameReplacesANameGivenElsewhereWithoutAQuestion`, `INTEG029Suite#aSongAddedAsPublicToAPlaylistMadePrivateElsewhereIsAskedAndEitherAnswerIsKept`, `PlaylistVisibilityDeliveryTest#aSongAddedWithTheSwitchAsksAgainAfterRetryOrApplyMyEdit` |
 
 **Given**
 - another device renamed the playlist, or changed its visibility;
@@ -1099,10 +1099,11 @@ Behaviour that the maintainer decided outside the architecture decision records,
 
 **Then**
 - the user's name replaces the other one, without a question;
-- a rename leaves the visibility untouched, also when it was changed elsewhere;
-- if the visibility the user means to change was changed elsewhere, the app asks before it overwrites it.
+- a rename leaves the visibility untouched, also when it was changed elsewhere (on Ampache within the limits of BS-000-713);
+- if the visibility the user means to change was changed elsewhere, the app asks before it overwrites it;
+- a change queued by an earlier version, which does not hold the visibility the phone knew, asks before it makes a private playlist public.
 
-**Limits:** Only the name follows the last change without a question: a named exception to the principle of BS-000-404. Subsonic has no version of an item and no condition on a write: a change made between the app's last read and its write can escape the comparison.
+**Limits:** Only the name follows the last change without a question: a named exception to the principle of BS-000-404. Subsonic has no version of an item and no condition on a write: a change made between the app's last read and its write can escape the comparison. Such a change of the visibility can be overwritten with the one the user has set. The user makes a playlist public with the switch in the dialog that adds songs, and public or private with the choice of BS-000-740. No other screen changes the visibility. Where the server does not state the visibility, the accepted limit of BS-000-740 applies.
 
 ### BS-000-406: Something deleted on the phone was changed elsewhere
 
@@ -1890,10 +1891,10 @@ Behaviour that the maintainer decided outside the architecture decision records,
 | | |
 | --- | --- |
 | **Rule** | Decided by the maintainer on 2026-12-19 |
-| **State** | Partially compliant |
+| **State** | Compliant |
 | **Coverage** | Adequate |
-| **Open work** | correction planned; test required first |
-| **Scenarios** | `PlaylistRefusedRenameTest#aSubsequentRenameBuildsOnTheConfirmedNameAndNeverSendsTheRefusedOne`, `PlaylistRefusedRenameTest#anUnrelatedVisibilityEditNeverSendsTheRefusedName`, `INTEG029Suite#aVisibilityChangeThenAPageLoadThenARenameEndsWithTheLastIntentOnTheServer`, `INTEG029Suite#aRefusedVisibilityChangeIsNeverSentAgainAndTheLocalVisibilityIsRestored`, `PlaylistRenameVisibilityTest`, `AmpacheVisibilityTest`, `PlaylistRepositoryFirstSongRemovalTest#privateZeroIndexReplacementIsQueuedForReviewAndSendsNoWrite`, `PlaylistChangesCardTextTest#anUnsafeVisibilityOrEmptyReplaceOffersOnlyTheServerVersion` |
+| **Open work** | none |
+| **Scenarios** | `PlaylistRefusedRenameTest#aSubsequentRenameBuildsOnTheConfirmedNameAndNeverSendsTheRefusedOne`, `PlaylistRefusedRenameTest#anUnrelatedVisibilityEditNeverSendsTheRefusedName`, `INTEG029Suite#aVisibilityChangeThenAPageLoadThenARenameEndsWithTheLastIntentOnTheServer`, `INTEG029Suite#aRefusedVisibilityChangeIsNeverSentAgainAndTheLocalVisibilityIsRestored`, `PlaylistRenameVisibilityTest`, `AmpacheVisibilityTest`, `PlaylistRepositoryFirstSongRemovalTest#privateZeroIndexReplacementIsQueuedForReviewAndSendsNoWrite`, `PlaylistChangesCardTextTest#anEmptyReplaceOffersOnlyTheServerVersionAndAVisibilityQuestionOffersTheChoice`, `PlaylistRefusedVisibilityTest#aPageLoadAfterTheRefusalKeepsTheServersVisibility`, `PlaylistRefusedVisibilityTest#anExplicitRetryMayResendTheRefusedVisibilityAndShowsItAgain`, `PlaylistVisibilityDeliveryTest#theFirstAttemptOfEveryEditFollowsTheServersPolicy`, `PlaylistVisibilityDeliveryTest#anAddedSongLeavesAPublicAmpachePlaylistPublicAndWaits`, `PlaylistVisibilityDeliveryTest#retryAndApplyMyEditBuildEditsWithoutAChoice`, `PlaylistVisibilityDeliveryTest#threeEditsQueuedOfflineAreSentUnderTheVisibilityFoundThen`, `PlaylistVisibilityDeliveryTest#oneChoiceDeliversTheWholeGroupInOrderInOnePass`, `PlaylistVisibilityDeliveryTest#withoutATypeInTheAnswerNothingThatCouldPublishIsSentWithoutTheChoice`, `PlaylistVisibilityDeliveryTest#aWaitingRenameKeepsItsNameAndAWaitingVisibilityIsNotShown`, `PlaylistPageVisibilityChoiceTest#aWaitingRenameKeepsItsNameAfterARefreshAndAReopening`, `PlaylistPageVisibilityChoiceTest#aWholeListWriteOffersNoPrivateAndAsksBeforeItPublishes`, `PlaylistVisibilityClarificationTest#whereTheVisibilityStaysAChangeElsewhereBetweenTheWritesStaysAndTheSecondEditNeedsNoQuestion`, `INTEG029Suite#aVisibilitySetByAnotherDeviceSurvivesEveryEditOfThePhoneOrTheEditWaits`, `PlaylistStaleServerTypeTest`, `INTEG029Suite#aWrongStoredServerTypeNeverPublishesAPrivatePlaylistAndPrivateIsHonoured`, `PlaylistVisibilityDecisionTest#anUpdateOnAServerThatIsNotEstablishedGoesOutUnaskedOnlyWhereItDoesNotSayPublic`, `PlaylistVisibilityDeliveryTest#anEditOfAPublicPlaylistOnAServerThatIsNotEstablishedAsksAndEitherAnswerIsDelivered`, `PlaylistVisibilityDeliveryTest#aPrivateOrUnstatedPlaylistOnAServerThatIsNotEstablishedIsWrittenWithoutTheVisibility`, `PlaylistVisibilityDeliveryTest#editsSavedTogetherOnAServerThatIsNotEstablishedAskOnceAndAreDeliveredInOrder`, `PlaylistVisibilityDeliveryTest#theRemovalOfTheFirstSongNeverMakesAPublicPlaylistPrivateByItself`, `PlaylistVisibilityClarificationTest#onAServerThatIsNotEstablishedAChangeElsewhereBetweenTheWritesAsksAgain`, `PlaylistVisibilityCardTextTest#theReasonForAServerThatIsNotEstablishedClaimsNothingAboutIt`, `PlaylistSupportedServersTest` |
 
 **Given**
 - the server refused to make a playlist private or public, or refused a new name.
@@ -1906,9 +1907,11 @@ Behaviour that the maintainer decided outside the architecture decision records,
 - the refused one is never sent again unless the user taps Retry;
 - a private playlist does not become public by a rename or by opening its page;
 - a rename, a song added or removed, and Retry of another change leave the visibility as it is on the server: a visibility that is out of date, or was refused, is never sent with them;
-- where a server cannot keep the visibility safely, the change stays pending and the app says why.
+- where a server cannot keep the visibility safely, nothing is written, the change stays pending and the app says why: a rename, changed songs or a new order; the user can then decide (BS-000-740);
+- a rename that waits keeps showing the new name, marked as waiting;
+- an edit that waited behind one that sets the visibility leaves it as it is, too, once that one is confirmed (BS-000-740).
 
-**Limits:** the protocol does not say that a write without `public` leaves the visibility as it is, and it is not known for every server. It is measured for each server (test servers, 2026-12-30). An added song without `public` leaves a public playlist public on Navidrome, Gonic and LMS; Nextcloud Music ignores the field. On Ampache 8.4.0 a rename or an added song without `public` makes a public playlist private; a full replacement of the songs does the opposite and makes a private playlist public. A removed song without `public` was not measured there on its own. When a change of the songs cannot keep the visibility on Ampache, it waits and the app says why. A rename does not wait yet: a known deviation, shown with a simulated server, not with Ampache itself. A rename leaves the visibility untouched: BS-000-405.
+**Limits:** The protocol does not say that a write without `public` leaves the visibility as it is. Measured on 2026-12-31: Navidrome, Gonic and LMS keep it with every edit; Nextcloud Music ignores the field; Ampache 8.4.0 makes a playlist private with every update and public with every replacement of its songs. **One exception, for Ampache only,** when its answer names it: a rename, an added song and an ordinary removal are sent after a fresh read that says private. If another device makes the playlist public in that moment, it is private again. **A server that is none of these five, or does not say what it is:** a new order waits for the user, and so does every other edit of a public playlist. An edit of a playlist that is private there, or whose visibility the server does not say, is sent without the visibility: none of the five makes a playlist public that way. If the app knows from an earlier answer that the server is Ampache, an edit waits for the user also when the server does not name itself. The app takes the server's type from the answer it has just read. Only a plain rename trusts the type it knew before: if the server behind the address has become an Ampache since, the rename can make a public playlist private, never a private one public. A rename leaves the visibility untouched: BS-000-405.
 
 ### BS-000-716: The same song can be in the queue more than once
 
@@ -2292,3 +2295,54 @@ Behaviour that the maintainer decided outside the architecture decision records,
 - an Android Auto tab with a value out of range gets its default, and no servers are taken from the file.
 
 **Failure and recovery:** only a deliberate release that breaks compatibility may remove this.
+
+### BS-000-740: The user decides about edits that would set the visibility
+
+| | |
+| --- | --- |
+| **Rule** | Decided by the maintainer on 2026-12-31; clarified the same day: which edits need another confirmation, and when "private" counts as done |
+| **State** | Compliant |
+| **Coverage** | Adequate |
+| **Open work** | none |
+| **Scenarios** | `PlaylistVisibilityCardTextTest#everyReasonShownValueAndCountHasItsOwnText`, `PlaylistVisibilityCardTextTest#theThreeChoicesInTheirOrder`, `PlaylistVisibilityCardTextTest#withoutMakePrivateThereAreTwo`, `PlaylistPageVisibilityChoiceTest#aPublicPlaylistIsOfferedBothAndNeitherNeedsAConfirmation`, `PlaylistPageVisibilityChoiceTest#anUnknownVisibilityIsMadePublicOnlyAfterTheConfirmation`, `PlaylistPageVisibilityChoiceTest#cancelAndBackStoreNothing`, `PlaylistPageVisibilityChoiceTest#aWholeListWriteOffersNoPrivateAndAsksBeforeItPublishes`, `PlaylistPageVisibilityChoiceTest#useServerVersionDiscardsAsBefore`, `PlaylistEditMayAskTest`, `PlaylistVisibilityDeliveryTest#aGroupThatReplacesTheListIsNeverMadePrivateAndPublishesOnlyAfterTheChoice`, `PlaylistVisibilityDeliveryTest#oneChoiceDeliversTheWholeGroupInOrderInOnePass`, `PlaylistVisibilityDeliveryTest#anEditAddedAfterTheCardWasShownIsNotCoveredAndTheChoiceIsNotStored`, `PlaylistVisibilityDeliveryTest#aRefusedEditLosesItsChoiceAndRetryAsksAgain`, `PlaylistVisibilityDeliveryTest#anAnswerThatLeavesTheOutcomeOpenEndsTheChoice`, `PlaylistVisibilityDeliveryTest#aChangeElsewhereAsksAgainAndNothingIsWrittenAfterIt`, `PlaylistVisibilityDeliveryTest#theAppsOwnWriteIsNotTakenForAChangeElsewhere`, `PlaylistVisibilityDeliveryTest#aReadThatFailsOrNeedsASignInWritesNothingAndKeepsTheChoice`, `PlaylistVisibilityDeliveryTest#aReadThatTimesOutWritesNothingAndIsTriedAgain`, `PlaylistVisibilityClarificationTest#whereTheVisibilityStaysAChangeElsewhereBetweenTheWritesStaysAndTheSecondEditNeedsNoQuestion`, `PlaylistVisibilityClarificationTest#whereTheVisibilityDoesNotStayAChangeElsewhereBetweenTheWritesAsksAgain`, `PlaylistVisibilityClarificationTest#nothingBehindAnEditWithAnUnknownOutcomeIsSentUntilAReadConfirmsIt`, `PlaylistVisibilityClarificationTest#onAmpacheNothingBehindAnUnknownOutcomeIsSentAndTheChoiceHoldsAfterTheConfirmation`, `PlaylistVisibilityClarificationTest#anAdditionWithAnUnknownOutcomeKeepsEverythingBehindIt`, `INTEG029Suite#theChoiceForEditsSavedTogetherIsAppliedInOrderAndNothingWaits`, `INTEG029Suite#aVisibilityChangedBeforeOrBetweenTheWritesOfThePhoneIsNotOverwritten`, `PlaylistPrivateProofTest`, `PlaylistStaleServerTypeTest`, `INTEG029Suite#aWrongStoredServerTypeNeverPublishesAPrivatePlaylistAndPrivateIsHonoured`, `PlaylistPublishConfirmationLayoutTest`, `PlaylistPublishConfirmationNameTest`, `PlaylistVisibilityConsentTest` |
+
+**Given**
+- edits of a playlist wait because the server sets the visibility with them, may do so, or because they would give the playlist another visibility than the server has now, which the phone did not know.
+
+**When**
+- the user opens the playlist.
+
+**Then**
+- the app says whether the playlist was public on the server when it last checked, why the edits wait, how many the choice covers, that other users may see a public playlist, and that **Use server version** discards the edits;
+- it offers **Apply and make private**, **Apply and make public** and **Use server version**; if the whole song list has to be written again on a server that can make the playlist public with it, **Apply and make private** is not offered;
+- before a playlist that is private, or not known to be public, becomes public, the user confirms it once more;
+- until the choice nothing is sent; the edits may stay waiting, and are never shown as done;
+- one choice counts for the edits shown with it, and for nothing else: not for later edits, a refused edit or one whose outcome is unknown;
+- if the visibility on the server is no longer the one shown, except through the app's own confirmed writes for this choice, an edit that may change the visibility is not written and the app asks again;
+- a later edit that is guaranteed to leave the visibility as it is (on Navidrome, Gonic, LMS and Nextcloud Music: one that names none) is sent without another question, once the edit before it that sets the visibility is confirmed; a change by another device in between stays. On Ampache, and on a server whose behaviour is not established, the app asks again;
+- an edit whose outcome is unknown never counts as confirmed: nothing behind it is sent;
+- **Apply and make private** counts as done only when a read after the write shows the playlist as private; if it is still public, the app asks again; if that cannot be read, the change is shown as not confirmed. The name or the songs that have arrived are not sent again;
+- a read that fails sends nothing.
+
+**Limits:** A change between the app's last read and its write can escape the comparison. If the app ends while it reads, before a rename is sent, the rename can be shown as not confirmed; the user sends it again. If no answer since the question has stated the playlist's visibility, a change made elsewhere after the choice cannot be seen: edits applied as public can make the playlist public again. None of the five supported servers, as measured, is concerned. Accepted by the maintainer on 2026-12-31, only for the edits shown with the question and after the user has chosen and confirmed **Apply and make public**: no later edit inherits the choice, and **Apply and make private** still counts as done only when a read shows it.
+
+### BS-000-741: An incomplete sign-in
+
+| | |
+| --- | --- |
+| **Rule** | Decided by the maintainer on 2026-12-31 |
+| **State** | Compliant |
+| **Coverage** | Adequate |
+| **Open work** | none |
+| **Scenarios** | `IncompleteSignInStartTest#aPasswordAloneShowsTheSignInScreen`, `IncompleteSignInStartTest#aTokenAloneShowsTheSignInScreen`, `IncompleteSignInStartTest#aSignInWithoutItsUserNameShowsTheSignInScreen`, `IncompleteSignInStartTest#aSignInWithoutItsServerAddressShowsTheSignInScreen`, `IncompleteSignInStartTest#whatWasSavedStaysAndTheUserCanSignInAgain`, `IncompleteSignInAtProcessStartTest`, `RefusedSignInStoredStatesTest`, `IncompleteSignInRepairTest` |
+
+**Given**
+- the phone holds a password or token, but no user name or no server address, for example because the app was ended while a sign-in was being cleared.
+
+**When**
+- the app starts.
+
+**Then**
+- the sign-in screen is shown;
+- saved servers, libraries, downloads, waiting changes and settings are unchanged;
+- the user can sign in to a saved server again.

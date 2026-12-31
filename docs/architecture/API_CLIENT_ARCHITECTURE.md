@@ -1,6 +1,6 @@
 # How the API client works
 
-Date: 2026-12-25. Code: `main` at 04c90cdd; support, answers, writes and the server profile as of the changes after 98cc6dcf; playlist parsing and the podcast and decade limits as of the changes after c51c6f25.
+Date: 2026-12-31. Code: `main` at 04c90cdd; support, answers, writes and the server profile as of the changes after 98cc6dcf; playlist parsing and the podcast and decade limits as of the changes after c51c6f25; playlist visibility rules and the sign-in repair as of the changes after d1b37c8f.
 
 This document explains how Cithara talks to its music server. It describes the code as it is, not a plan: it holds no gap analysis and no target design. The one requirement it states, for a user's pull to refresh (section 6), is cross-referenced to the gaps of `OFFLINE_FIRST.md`. Every statement was checked against the source unless it is marked "library behaviour" (what Retrofit or OkHttp does by itself) or "inference".
 
@@ -273,6 +273,8 @@ Signing in needs a ping the server answers. When the server list's sign-in fails
 - **Stored:** user, password, token, salt and the method, in the app's default preferences; the same per saved server in the `server` table. The app does not encrypt them itself.
 - **On the wire:** in the query string of every GET. In the body of a form POST (section 9), so those URLs carry none.
 - **Not in the HTTP cache:** section 6.
+- **Cleared after a failed sign-in** in one write (`Preferences.clearSignIn`), so an ended process leaves all of the sign-in or none. The sign-out still removes the values one by one.
+- **Incomplete sign-in:** at each start, before any client is built, `IncompleteSignInRepair` clears a password or token that has no user name or no server address. The sign-in screen then shows. Saved servers, libraries, downloads, waiting changes and other settings are not touched.
 - **Not in logs:** the logging interceptor redacts them; the classifier, the server log and the sync keep only codes and exception type names, never a URL or an exception message.
 
 ## 6. The HTTP cache
@@ -426,12 +428,13 @@ Nothing negative is ever recorded. Negative records left by older versions are i
 
 ### Server-specific behaviour lives in one place
 
-`ServerPolicies` is the only code allowed to compare the server `type`; a test fails if any other file does. Each rule is data: an id, the server type, what the server does, the evidence, and whether it was confirmed on a running server. An unconfirmed rule is inactive by default. All fifteen rules are confirmed today:
+`ServerPolicies` is the only code allowed to compare the server `type`; a test fails if any other file does. Each rule is data: an id, the server type, what the server does, the evidence, and whether it was confirmed on a running server. An unconfirmed rule is inactive by default. All sixteen rules are confirmed today:
 
 | Rule | Server | Used for |
 |---|---|---|
 | `lms.random-songs-ignores-genre-years` | LMS | Random songs by genre or year: the phone's genre page and the Android Auto genre shuffle ask `getSongsByGenre` (the shuffle mixes it on the phone); a decade list keeps only the songs of its years found in the random sample the server returns, so on LMS a decade page can be shorter than the full list, or empty |
 | `ampache.zero-valued-parameters-dropped` | Ampache | Playlist removals, ratings |
+| `ampache.playlist-writes-set-visibility` | Ampache | [Which playlist edits wait for the user](OFFLINE_FIRST.md#the-visibility-of-a-playlist) |
 | `ampache.create-playlist-refills-existing` | Ampache | Creating a playlist |
 | `ampache.radio-station-needs-homepage-url` | Ampache | Saving a radio station |
 | `ampache.own-playlists-marked-readonly` | Ampache | Which playlists are read-only |
@@ -441,6 +444,8 @@ Nothing negative is ever recorded. Negative records left by older versions are i
 | `gonic.empty-podcast-lists-as-null` | Gonic | A list of podcast channels or newest episodes sent as `null` is an empty one. Asked with the `type` of the answer that holds the list, not of the stored profile, so it also holds before the first profile and in the HTTP cache ([which readers](OFFLINE_FIRST.md#podcast-and-share-lists)) |
 
 A server that sends no `type` never activates a rule.
+
+`ServerPolicies` also holds what is not a rule: the write policy of a playlist per server type, and that Navidrome and Gonic leave the `public` flag out of a private playlist.
 
 ## 9. Writes
 

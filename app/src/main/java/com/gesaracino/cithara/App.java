@@ -22,6 +22,7 @@ import com.gesaracino.cithara.util.AppAccess;
 import com.gesaracino.cithara.util.ClientCertManager;
 import com.gesaracino.cithara.util.DownloadStorageMigration;
 import com.gesaracino.cithara.util.ImageSizeMigration;
+import com.gesaracino.cithara.util.IncompleteSignInRepair;
 import com.gesaracino.cithara.util.LocalizedResources;
 import com.gesaracino.cithara.util.Preferences;
 import com.gesaracino.cithara.util.StoredValueRepair;
@@ -105,6 +106,9 @@ public class App extends Application {
 
         // Before a Settings row reads a stored value its list no longer offers (see StoredValueRepair).
         StoredValueRepair.runIfNeeded(preferences);
+
+        // Before anything builds a client: forgets a password or token without its user name or server address.
+        IncompleteSignInRepair.runIfNeeded(preferences);
 
         // Before anything can open the download manager, which opens the folder this decides.
         DownloadStorageMigration.runIfNeeded(context);

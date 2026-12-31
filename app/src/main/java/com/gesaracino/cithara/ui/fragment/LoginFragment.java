@@ -531,16 +531,7 @@ public class LoginFragment extends Fragment implements ServerCardAdapter.Listene
     }
 
     private void resetServerPreference() {
-        Preferences.setSessionUnverified(false);
-        Preferences.setServerId(null);
-        Preferences.setServer(null);
-        Preferences.setUser(null);
-        Preferences.setPassword(null);
-        Preferences.setToken(null);
-        Preferences.setSalt(null);
-        Preferences.setLowSecurity(false);
-        Preferences.setClientCert(null);
-        Preferences.setCustomHeaders(null);
+        Preferences.clearSignIn();
 
         App.getSubsonicClientInstance(true);
     }

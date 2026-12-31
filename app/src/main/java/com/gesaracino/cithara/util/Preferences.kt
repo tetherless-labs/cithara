@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.util
 
+import android.content.SharedPreferences
 import androidx.annotation.Keep
 import android.util.Log
 import androidx.core.content.edit
@@ -35,10 +36,10 @@ object Preferences {
     const val DARK_THEME_BLACK = "dark_theme_black"
     const val COLOR_ACCENT = "color_accent"
     const val DYNAMIC_COLOR_ACCENT = "dynamic_color_accent"
-    private const val SERVER = "server"
-    private const val USER = "user"
-    private const val PASSWORD = "password"
-    private const val TOKEN = "token"
+    internal const val SERVER = "server"
+    internal const val USER = "user"
+    internal const val PASSWORD = "password"
+    internal const val TOKEN = "token"
     private const val SALT = "salt"
     private const val LOW_SECURITY = "low_security"
     private const val CLIENT_CERT = "client_cert"
@@ -562,6 +563,27 @@ object Preferences {
     private fun writeResumePoints(pts: MutableMap<String, ResumePoint>, synchronous: Boolean = false) {
         val editor = App.getInstance().preferences.edit().putString(RESUME_POINTS, Gson().toJson(capByServer(pts)))
         if (synchronous) check(editor.commit()) else editor.apply()
+    }
+
+    /**
+     * Forgets the stored sign-in in one write: a process that ends meanwhile leaves all of it or none of it, never a
+     * password or a token without its user name and server address.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun clearSignIn(preferences: SharedPreferences = App.getInstance().preferences) {
+        preferences.edit()
+            .putBoolean(SESSION_UNVERIFIED, false)
+            .putString(SERVER_ID, null)
+            .putString(SERVER, null)
+            .putString(USER, null)
+            .putString(PASSWORD, null)
+            .putString(TOKEN, null)
+            .putString(SALT, null)
+            .putBoolean(LOW_SECURITY, false)
+            .putString(CLIENT_CERT, null)
+            .putString(CUSTOM_HEADERS, null)
+            .apply()
     }
 
 	@JvmStatic

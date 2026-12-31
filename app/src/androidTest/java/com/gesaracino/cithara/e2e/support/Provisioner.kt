@@ -156,16 +156,8 @@ class Provisioner(val options: ProvisionOptions = ProvisionOptions()) {
         provisioned = null
         ServerRepository.DeleteThreadSafe(AppDatabase.getInstance().serverDao(), row).run()
         LastUsedServer.inApp().forget(row.serverId)
-        // LoginFragment.resetServerPreference.
-        Preferences.setServerId(null)
-        Preferences.setServer(null)
-        Preferences.setUser(null)
-        Preferences.setPassword(null)
-        Preferences.setToken(null)
-        Preferences.setSalt(null)
-        Preferences.setLowSecurity(false)
-        Preferences.setClientCert(null)
-        Preferences.setCustomHeaders(null)
+        // As LoginFragment.resetServerPreference, in one write: this cleanup cut short must not leave a part of the sign-in.
+        Preferences.clearSignIn()
         App.getSubsonicClientInstance(true)
     }
 

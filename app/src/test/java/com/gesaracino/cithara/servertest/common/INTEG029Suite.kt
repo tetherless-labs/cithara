@@ -62,6 +62,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.ExperimentalOkHttpApi
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,6 +122,12 @@ import kotlin.random.Random
  * same account) and on the phone, the app asks, the answer is given through the call the app's screen makes, and the
  * server is compared with what the phone shows; nothing may wait afterwards. Queue, songs of a playlist, name of a
  * playlist, share, radio station; each answer the app offers for it, on state set up again.
+ *
+ * The visibility of a playlist (BS-000-713, BS-000-405, BS-000-740): another device of the same account changes it, and
+ * the phone's edits leave it as that device set it, or wait for the person's choice with nothing written. What a case
+ * expects depends on what the server does with a write that does not say which visibility it wants: Navidrome, Gonic and
+ * LMS keep it, Ampache changes it (an update makes the playlist private, a new song list makes it public), Nextcloud Music
+ * ignores the field.
  *
  * Every object a case creates carries `it-i029-<random>` (or the playlist kit's tag), is looked up by it and is removed in
  * `finally`, so no case needs state another run could leave.
@@ -1092,8 +1099,9 @@ class INTEG029Suite {
     /**
      * Another client adds a song, then the phone's songs are put in another order: the person is asked. "Use server
      * version" ends with the server's three songs, "Apply my edit" with the phone's order and without the added song.
-     * The server's type is known to the app, so its rules for that server apply: on Ampache a replacement is carried out
-     * only for a public playlist, which is what a playlist created there is.
+     * The server's type is known to the app, so its rules for that server apply: on Ampache a new order replaces the list,
+     * which may publish the playlist, so "Apply my edit" is followed by the question about the visibility; the playlist
+     * created there is public and is chosen to stay so.
      */
     @Test
     @SpecRequirement("SUB-PLAYLIST-001")
@@ -1113,11 +1121,17 @@ class INTEG029Suite {
                 assertEquals("$answer: the question", listOf(PendingChangeKind.PLAYLIST to PendingChangeState.CONFLICT), asked(h.db, h.serverId))
                 assertEquals("$answer: the server keeps the other client's songs", songs, kit.read(id).entries.orEmpty().map { it.id })
 
+                val visibility = publicOnServer(id)
                 answerPlaylist(h, outbox, id, applyMine)
                 runPlaylists(h, outbox)
+                if (applyMine && setsVisibility) {
+                    assertEquals("$answer: nothing written before the choice", songs, kit.read(id).entries.orEmpty().map { it.id })
+                    answerVisibility(answer, h, outbox, id, public = true)
+                }
 
                 val onServer = kit.read(id).entries.orEmpty().map { it.id }
                 assertEquals("$answer: songs on the server", if (applyMine) listOf(songs[1], songs[0]) else songs, onServer)
+                assertEquals("$answer: visibility on the server", visibility, publicOnServer(id))
                 val shown = (PlaylistDetailStore.readProjection(h.db, h.serverId, id)
                     ?: PlaylistDetailStore.readSnapshot(h.db, h.serverId, id))!!.map { it.id }
                 assertEquals("$answer: songs on the phone", onServer, shown)
@@ -1129,6 +1143,8 @@ class INTEG029Suite {
     /**
      * The phone's rename is in doubt (the route answers it with a 500 and the server never sees it) and another client
      * renames the playlist: the person is asked, the change shown as not confirmed. Both answers end with one name.
+     * On Ampache every write sets the visibility, so a rename of the public playlist waits for the choice before it is
+     * sent, the first time and again after "Apply my edit"; "public" is chosen.
      */
     @Test
     @SpecRequirement("SUB-PLAYLIST-001", "SUB-ERR-001")
@@ -1145,6 +1161,7 @@ class INTEG029Suite {
                 live.answerWith(setOf("updatePlaylist"), 500, "text/plain", "error page", times = 1)
                 assertTrue("$answer: the rename was not saved", runBlocking { outbox.enqueue(h.serverId, h.epoch(), id, mine, null, null) })
                 runPlaylists(h, outbox)
+                if (setsVisibility) answerVisibility(answer, h, outbox, id, public = true)
                 assertEquals("$answer: answers given by the route", injected + 1, live.injectedAnswers)
                 live.clearFaults()
                 changeElsewhere(id, name = theirs)
@@ -1154,6 +1171,7 @@ class INTEG029Suite {
 
                 answerPlaylist(h, outbox, id, applyMine)
                 runPlaylists(h, outbox)
+                if (applyMine && setsVisibility) answerVisibility(answer, h, outbox, id, public = true)
 
                 val onServer = kit.listed().single { it.id == id }.name
                 assertEquals("$answer: name on the server", if (applyMine) mine else theirs, onServer)
@@ -1413,9 +1431,10 @@ class INTEG029Suite {
      * A rename and two track changes saved on the phone are delivered as the person left them. The playlist is the case's
      * own, made raw. The rename and an add (the base list is read at the send, as the app's add does when the page was never
      * opened) go first; then a page load saves the server's list (as the playlist page does) and a removal of the second
-     * song is queued on it. The server ends with the new name and the songs [first, third]. Index 1 is removed, not 0: Ampache
-     * drops a zero value (rule `ampache.zero-valued-parameters-dropped`), which the app's server profile handles and this
-     * harness does not hold.
+     * song is queued on it. The server ends with the new name and the songs [first, third], and with the visibility it had.
+     * The server's type is stored as after a sign-in. Index 1 is removed, not 0: on Ampache the removal of the first song
+     * is a replacement of the list, which the visibility cases cover. There every write sets the visibility, so the
+     * rename with the add, and later the removal, wait for the choice; the visibility the playlist has is chosen.
      */
     @Test
     @SpecRequirement("SUB-PLAYLIST-001")
@@ -1425,13 +1444,16 @@ class INTEG029Suite {
         val id = kit.create(kit.name("outbox-edit"), listOf(songs[0], songs[1]))
         val renamed = kit.name("outbox-edit renamed")
         OutboxLifecycleHarness.open(live, user()).use { h ->
+            knowServer(h)
             val outbox = playlistOutbox(h)
             val current = kit.listed().single { it.id == id }
+            val visibility = current.isUniversal == true
             h.db.playlistDao().insertFor(h.serverId, Playlist(id, current.name).apply { isUniversal = current.isUniversal })
             drain()
             assertTrue("the rename was not saved", runBlocking { outbox.enqueue(h.serverId, h.epoch(), id, renamed, null, null) })
             assertTrue("the add was not saved", runBlocking { outbox.enqueueTracks(h.serverId, h.epoch(), id, "append", null, null, listOf(Child(songs[2])), null) })
             runPlaylists(h, outbox)
+            if (setsVisibility) answerVisibility("rename and add", h, outbox, id, public = visibility)
             assertEquals("name on the server", renamed, kit.listed().single { it.id == id }.name)
             assertEquals("songs on the server after the add", songs, kit.read(id).entries.orEmpty().map { it.id })
 
@@ -1441,8 +1463,10 @@ class INTEG029Suite {
                 outbox.enqueueTracks(h.serverId, h.epoch(), id, "remove", page.entries, null, emptyList(), 1)
             })
             runPlaylists(h, outbox)
+            if (setsVisibility) answerVisibility("removal", h, outbox, id, public = visibility)
             assertEquals("songs on the server after the removal", listOf(songs[0], songs[2]), kit.read(id).entries.orEmpty().map { it.id })
             assertEquals("name on the server after the removal", renamed, kit.listed().single { it.id == id }.name)
+            assertEquals("visibility on the server", visibility, publicOnServer(id))
             assertEquals("updatePlaylist requests (rename, add, removal)", 3, requestsOf("updatePlaylist"))
             assertFalse("playlist rows are left", runBlocking { outbox.hasWork(h.serverId) })
         }
@@ -1470,7 +1494,7 @@ class INTEG029Suite {
      * On the real servers: the person makes a playlist public (or private), the playlist page loads and
      * answers with the server's old visibility, and the person then renames it. The local visibility keeps the person's
      * choice through the load and the rename, and the server ends with the person's last intent: the new visibility AND the
-     * new name (the rename carries the visibility; nothing restores the old one). Not on Nextcloud Music, which ignores
+     * new name (the rename names no visibility; nothing restores the old one). Not on Nextcloud Music, which ignores
      * `public` and reports it false (INTEG-024's `IGNORES_PUBLIC`, evidence in its server notes).
      */
     @Test
@@ -1486,6 +1510,7 @@ class INTEG029Suite {
         val before = kit.listed().single { it.id == id }.isUniversal == true
         val wanted = !before
         OutboxLifecycleHarness.open(live, user()).use { h ->
+            knowServer(h)
             val outbox = playlistOutbox(h)
             h.db.playlistDao().insertFor(h.serverId, Playlist(id, kit.listed().single { it.id == id }.name).apply { isUniversal = before })
             drain()
@@ -1508,7 +1533,8 @@ class INTEG029Suite {
     /**
      * A refused mutation, made deterministic by the documented answer to a change of something the server no longer has
      * (Subsonic error 70, "the requested data was not found"; the outbox classifies it `refused`, never retried). The playlist
-     * is made and deleted raw; a visibility change is queued on it. The row ends `refused` after one request; the local
+     * is made raw and private; a visibility change is queued on it, and the playlist is deleted between the read the app
+     * makes before the change and the change itself. The row ends `refused` after one request; the local
      * visibility goes back to the value the playlist had (a refused visibility is never shown as the server's); a later pass,
      * the clock past any backoff, sends nothing and changes nothing (a refused visibility is never resent implicitly);
      * Discard removes the row. Gonic answers the update with error 0 (`uncertain`): the row is not resent, the next pass reconciles it by
@@ -1523,14 +1549,20 @@ class INTEG029Suite {
         }
         val id = kit.create(kit.name("outbox-gone"), kit.songs(1))
         val name = kit.listed().single { it.id == id }.name
-        kit.delete(id)
+        setElsewhere(id, false)
         OutboxLifecycleHarness.open(live, user()).use { h ->
+            knowServer(h)
             val outbox = playlistOutbox(h)
             h.db.playlistDao().insertFor(h.serverId, Playlist(id, name).apply { isUniversal = false })
             drain()
             assertTrue("the visibility change was not saved", runBlocking { outbox.enqueue(h.serverId, h.epoch(), id, null, true, null) })
             assertEquals("local visibility after the change", true, localPlaylist(h, id).isUniversal)
-            runPlaylists(h, outbox)
+            live.holdAnswers(setOf("getPlaylist"), maxHoldSeconds = 30)
+            val pass = h.launchPass { outbox.run(h.serverId) }
+            h.await("the read before the change to be held by the route", 30) { live.heldAnswers >= 1 }
+            kit.delete(id, otherDevice)
+            live.releaseAnswers()
+            h.awaitPass(pass)
             assertEquals("updatePlaylist requests", 1, requestsOf("updatePlaylist"))
             val row = h.rows(PlaylistMetadataOutbox.KIND).singleOrNull()
             assertNotNull("the change left no row", row)
@@ -1651,6 +1683,493 @@ class INTEG029Suite {
         }
     }
 
+    // ---- the visibility of a playlist (BS-000-713, BS-000-405, BS-000-740) -----------------------------------------
+
+    /** Ampache makes a playlist public or private with every write that does not say which. */
+    private val setsVisibility get() = sut.name == "ampache"
+
+    /** A server that ignores `public` and reports every playlist private. */
+    private val ignoresVisibility get() = sut.name in INTEG024Suite.IGNORES_PUBLIC
+
+    /** Another device of the same account: what it sends goes straight to the server, not through the route. */
+    private val otherDevice: Subsonic by lazy { live.clientRule.client(sut.server(user())) }
+
+    private fun setElsewhere(id: String, public: Boolean) {
+        kit.ok(kit.writer(otherDevice).updatePlaylist(id, null, public, null, null))
+    }
+
+    private fun publicOnServer(id: String): Boolean = kit.listed(client = otherDevice).single { it.id == id }.isUniversal == true
+
+    private fun assertServer(at: String, id: String, public: Boolean, name: String, songs: List<String>) {
+        val listed = kit.listed(client = otherDevice).single { it.id == id }
+        assertEquals("$at: visibility on the server", public, listed.isUniversal == true)
+        assertEquals("$at: name on the server", name, listed.name)
+        assertEquals("$at: songs on the server", songs, kit.read(id, otherDevice).entries.orEmpty().map { it.id })
+    }
+
+    /**
+     * The playlist writes that went through the route since the last call, each as the operation and what it says:
+     * `public`, whether it names the playlist, how many songs it lists or adds, the position it removes. No name, id or
+     * credential.
+     */
+    private fun playlistWrites(): List<String> = live.takeRequests().mapNotNull { request ->
+        val url = request.requestUrl!!
+        val operation = url.pathSegments.last().removeSuffix(".view")
+        if (operation != "updatePlaylist" && operation != "createPlaylist") return@mapNotNull null
+        val form = if (request.headers["Content-Type"]?.startsWith("application/x-www-form-urlencoded") == true)
+            "http://form/?${request.body.snapshot().utf8()}".toHttpUrl() else null
+        fun values(key: String) = url.queryParameterValues(key) + form?.queryParameterValues(key).orEmpty()
+        listOfNotNull(
+            operation,
+            values("public").takeIf { it.isNotEmpty() }?.let { "public=${it.joinToString(",")}" },
+            "name".takeIf { values("name").isNotEmpty() },
+            values("songId").size.takeIf { it > 0 }?.let { "songs=$it" },
+            values("songIdToAdd").size.takeIf { it > 0 }?.let { "add=$it" },
+            values("songIndexToRemove").takeIf { it.isNotEmpty() }?.let { "remove=${it.joinToString(",")}" },
+        ).joinToString(" ")
+    }
+
+    /**
+     * A playlist of [songs] that is [public] on the server, and a phone of the app that has loaded its page. Nothing of
+     * it waits. The server's type is stored as after a sign-in.
+     */
+    private fun withSharedPlaylist(label: String, public: Boolean, songs: List<String>,
+        case: (OutboxLifecycleHarness, PlaylistMetadataOutbox, String) -> Unit) {
+        val id = kit.create(kit.name(label), songs)
+        setElsewhere(id, public)
+        assertEquals("$label, set-up: visibility on the server", public && !ignoresVisibility, publicOnServer(id))
+        OutboxLifecycleHarness.open(live, user()).use { h ->
+            try {
+                knowServer(h)
+                val outbox = playlistOutbox(h)
+                h.db.playlistDao().insertFor(h.serverId, Playlist(id, kit.name(label)))
+                loadPlaylistPage(h, id)
+                case(h, outbox, id)
+            } finally {
+                live.clearFaults()
+            }
+        }
+    }
+
+    /** The songs the playlist page shows on the phone. */
+    private fun shownSongs(h: OutboxLifecycleHarness, id: String): List<Child> =
+        (PlaylistDetailStore.readProjection(h.db, h.serverId, id) ?: PlaylistDetailStore.readSnapshot(h.db, h.serverId, id))!!
+
+    private fun renameOnPhone(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, name: String) =
+        assertTrue("the rename was not saved", runBlocking { outbox.enqueue(h.serverId, h.epoch(), id, name, null, null) })
+
+    private fun addOnPhone(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, song: String, markPublic: Boolean = false) {
+        val seen = shownSongs(h, id)
+        assertTrue("the addition was not saved", runBlocking {
+            outbox.enqueueTracks(h.serverId, h.epoch(), id, "append", seen, null, listOf(Child(song)), null, makePublic = markPublic)
+        })
+    }
+
+    private fun removeOnPhone(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, index: Int) {
+        val seen = shownSongs(h, id)
+        assertTrue("the removal was not saved", runBlocking {
+            outbox.enqueueTracks(h.serverId, h.epoch(), id, "remove", seen, null, emptyList(), index)
+        })
+    }
+
+    private fun reorderOnPhone(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String) {
+        val seen = shownSongs(h, id)
+        assertTrue("the new order was not saved", runBlocking {
+            outbox.enqueueTracks(h.serverId, h.epoch(), id, "replace", seen, seen.reversed(), emptyList(), null)
+        })
+    }
+
+    private fun playlistRows(h: OutboxLifecycleHarness, id: String) =
+        runBlocking { h.db.outboxDao().forKey(h.serverId, PlaylistMetadataOutbox.key(id)) }
+
+    /** The states of what still waits of the playlist, in send order. */
+    private fun states(h: OutboxLifecycleHarness, id: String) = playlistRows(h, id).map { it.state }
+
+    private fun question(h: OutboxLifecycleHarness, id: String) = PlaylistMetadataOutbox.visibilityQuestion(playlistRows(h, id))
+
+    /** The card's "Apply and make public" or "Apply and make private"; false when nothing was stored. */
+    private fun choose(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, public: Boolean): Boolean {
+        val token = checkNotNull(question(h, id)) { "no question waits" }.token
+        return runBlocking { outbox.chooseVisibility(h.serverId, h.epoch(), id, token, public) }
+    }
+
+    private fun answerVisibility(at: String, h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, public: Boolean) {
+        assertEquals("$at: the visibility question", "conflict_visibility", playlistRows(h, id).firstOrNull()?.state)
+        assertTrue("$at: the choice was not stored", choose(h, outbox, id, public))
+        runPlaylists(h, outbox)
+    }
+
+    /**
+     * One pass in which [meanwhile] runs after the server has applied the pass's first `updatePlaylist` and before the
+     * app gets its answer, so before anything else of the playlist is sent.
+     */
+    private fun passWithFirstUpdateHeld(at: String, h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, meanwhile: () -> Unit) {
+        live.holdAnswers(setOf("updatePlaylist"), maxHoldSeconds = 30)
+        val pass = h.launchPass { outbox.run(h.serverId) }
+        h.await("$at: the first update to be held by the route", 30) { live.heldAnswers > 0 && pass.isActive }
+        meanwhile()
+        live.releaseAnswers()
+        h.awaitPass(pass)
+    }
+
+    /**
+     * Another device makes the playlist public, or private, and the phone, which has not seen that, edits it: each kind of
+     * edit, a refused rename that is tried again, and three edits saved before the first is sent. Navidrome, Gonic and LMS
+     * keep the visibility: every edit arrives without `public` and the playlist stays as the other device left it. Ampache
+     * changes it with every write, so an edit goes out only where that cannot undo anything, an update of a private
+     * playlist. The removal of the first song and a new order replace the list there, which would publish it: they, and
+     * every edit of a public playlist, wait with nothing written. Nextcloud Music ignores the field and delivers all.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001")
+    fun aVisibilitySetByAnotherDeviceSurvivesEveryEditOfThePhoneOrTheEditWaits() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val songs = kit.songs(4)
+        val three = songs.take(3)
+        val added = songs[3]
+        val retried = "a refused rename tried again"
+        val grouped = "three edits saved together"
+        val edits = listOf("rename", "addition", "removal of the second", "removal of the first", "new order", retried, grouped)
+        for (theirs in listOf(true, false)) for (edit in edits) {
+            val at = "made ${if (theirs) "public" else "private"} elsewhere, $edit"
+            val label = "vis $edit $theirs"
+            withSharedPlaylist(label, !theirs, three) { h, outbox, id ->
+                val name = kit.name(label)
+                val renamed = "$name renamed"
+                if (edit == retried) {
+                    renameOnPhone(h, outbox, id, renamed)
+                    // The first request of the rename is answered in the server's place with "not authorised".
+                    live.answerWith(setOf("getPlaylist", "updatePlaylist"), 200, "application/json", NOT_AUTHORISED, times = 1)
+                    runPlaylists(h, outbox)
+                    live.clearFaults()
+                    assertEquals("$at: the refusal", listOf(OutboxProcessor.REFUSED), states(h, id))
+                }
+                setElsewhere(id, theirs)
+                when (edit) {
+                    "rename" -> renameOnPhone(h, outbox, id, renamed)
+                    "addition" -> addOnPhone(h, outbox, id, added)
+                    "removal of the second" -> removeOnPhone(h, outbox, id, 1)
+                    "removal of the first" -> removeOnPhone(h, outbox, id, 0)
+                    "new order" -> reorderOnPhone(h, outbox, id)
+                    retried -> assertTrue("$at: Retry", runBlocking { outbox.retry(playlistRows(h, id).single(), h.epoch()) })
+                    else -> {
+                        renameOnPhone(h, outbox, id, renamed)
+                        addOnPhone(h, outbox, id, added)
+                        removeOnPhone(h, outbox, id, 1)
+                    }
+                }
+                playlistWrites()
+                runPlaylists(h, outbox)
+
+                val visibility = theirs && !ignoresVisibility
+                if (setsVisibility && (theirs || edit == "removal of the first" || edit == "new order")) {
+                    assertEquals("$at: writes while it waits", emptyList<String>(), playlistWrites())
+                    val followers = if (edit == grouped) 2 else 0
+                    assertEquals("$at: what waits", listOf("conflict_visibility") + List(followers) { OutboxProcessor.PENDING }, states(h, id))
+                    assertServer(at, id, visibility, name, three)
+                } else {
+                    val writes = when (edit) {
+                        "rename", retried -> listOf("updatePlaylist name")
+                        "addition" -> listOf("updatePlaylist add=1")
+                        "removal of the second" -> listOf("updatePlaylist remove=1")
+                        "removal of the first" -> listOf("updatePlaylist remove=0")
+                        "new order" -> listOf("createPlaylist songs=3")
+                        else -> listOf("updatePlaylist name", "updatePlaylist add=1", "updatePlaylist remove=1")
+                    }
+                    val left = when (edit) {
+                        "rename", retried -> three
+                        "addition" -> three + added
+                        "removal of the second" -> listOf(songs[0], songs[2])
+                        "removal of the first" -> listOf(songs[1], songs[2])
+                        "new order" -> three.reversed()
+                        else -> listOf(songs[0], songs[2], added)
+                    }
+                    assertEquals("$at: writes", writes, playlistWrites())
+                    assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+                    assertServer(at, id, visibility, if (edit == "rename" || edit == retried || edit == grouped) renamed else name, left)
+                }
+            }
+        }
+    }
+
+    /**
+     * The choice the card stores for edits saved together: a rename, an addition and a removal of a public playlist,
+     * chosen "private"; a new order, a rename and an addition of a private playlist, chosen "public", which is the only
+     * choice where the list is replaced: the playlist is made public by its own request before the songs are replaced, and
+     * the rest follows. Only Ampache asks; the other servers deliver the edits and leave the visibility.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001")
+    fun theChoiceForEditsSavedTogetherIsAppliedInOrderAndNothingWaits() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val songs = kit.songs(4)
+        val three = songs.take(3)
+        val added = songs[3]
+        val waitingThree = listOf("conflict_visibility", OutboxProcessor.PENDING, OutboxProcessor.PENDING)
+
+        withSharedPlaylist("choice private", true, three) { h, outbox, id ->
+            val at = "updates of a public playlist"
+            val renamed = kit.name("choice private renamed")
+            renameOnPhone(h, outbox, id, renamed)
+            addOnPhone(h, outbox, id, added)
+            removeOnPhone(h, outbox, id, 1)
+            playlistWrites()
+            runPlaylists(h, outbox)
+            if (setsVisibility) {
+                assertEquals("$at: writes before the choice", emptyList<String>(), playlistWrites())
+                assertEquals("$at: what waits", waitingThree, states(h, id))
+                assertServer("$at, before the choice", id, true, kit.name("choice private"), three)
+                val question = checkNotNull(question(h, id))
+                assertEquals("$at: changes the choice covers", 3, question.changes)
+                assertTrue("$at: private is offered", question.mayMakePrivate)
+                assertTrue("$at: the choice was not stored", choose(h, outbox, id, false))
+                runPlaylists(h, outbox)
+            }
+            assertEquals("$at: writes", listOf("updatePlaylist name", "updatePlaylist add=1", "updatePlaylist remove=1"), playlistWrites())
+            assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+            assertServer(at, id, !setsVisibility && !ignoresVisibility, renamed, listOf(songs[0], songs[2], added))
+        }
+
+        withSharedPlaylist("choice public", false, three) { h, outbox, id ->
+            val at = "a new order of a private playlist"
+            val renamed = kit.name("choice public renamed")
+            reorderOnPhone(h, outbox, id)
+            renameOnPhone(h, outbox, id, renamed)
+            addOnPhone(h, outbox, id, added)
+            playlistWrites()
+            runPlaylists(h, outbox)
+            val writes = if (!setsVisibility) {
+                listOf("createPlaylist songs=3", "updatePlaylist name", "updatePlaylist add=1")
+            } else {
+                assertEquals("$at: writes before the choice", emptyList<String>(), playlistWrites())
+                assertEquals("$at: what waits", waitingThree, states(h, id))
+                assertServer("$at, before the choice", id, false, kit.name("choice public"), three)
+                assertFalse("$at: private is offered", checkNotNull(question(h, id)).mayMakePrivate)
+                assertFalse("$at: private was stored", choose(h, outbox, id, false))
+                assertTrue("$at: the choice was not stored", choose(h, outbox, id, true))
+                passWithFirstUpdateHeld(at, h, outbox) {
+                    // The step that makes the playlist public has been applied; the songs have not been replaced yet.
+                    assertServer("$at, after the step", id, true, kit.name("choice public"), three)
+                }
+                listOf("updatePlaylist public=true", "createPlaylist songs=3", "updatePlaylist public=true name", "updatePlaylist public=true add=1")
+            }
+            assertEquals("$at: writes", writes, playlistWrites())
+            assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+            assertServer(at, id, setsVisibility, renamed, three.reversed() + added)
+        }
+    }
+
+    /** BS-000-405: a song added with "Mark the playlist as public" to a playlist that another device made private. */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001")
+    fun aSongAddedAsPublicToAPlaylistMadePrivateElsewhereIsAskedAndEitherAnswerIsKept() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val songs = kit.songs(4)
+        val three = songs.take(3)
+        for (answer in listOf(false, true)) {
+            val at = "the answer ${if (answer) "public" else "private"}"
+            withSharedPlaylist("switch $answer", true, three) { h, outbox, id ->
+                val name = kit.name("switch $answer")
+                setElsewhere(id, false)
+                addOnPhone(h, outbox, id, songs[3], markPublic = true)
+                playlistWrites()
+                runPlaylists(h, outbox)
+                if (!ignoresVisibility) {
+                    assertEquals("$at: writes before the choice", emptyList<String>(), playlistWrites())
+                    assertEquals("$at: what waits", listOf("conflict_visibility"), states(h, id))
+                    assertServer("$at, before the choice", id, false, name, three)
+                    assertTrue("$at: private is offered", checkNotNull(question(h, id)).mayMakePrivate)
+                    assertTrue("$at: the choice was not stored", choose(h, outbox, id, answer))
+                    runPlaylists(h, outbox)
+                }
+                val public = answer || ignoresVisibility
+                assertEquals("$at: writes", listOf(if (public) "updatePlaylist public=true add=1" else "updatePlaylist add=1"), playlistWrites())
+                assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+                assertServer(at, id, answer && !ignoresVisibility, name, three + songs[3])
+            }
+        }
+    }
+
+    /**
+     * Another device changes the visibility before the first write of the phone's edits, and between the first and the
+     * second. Before: the edits wait, their choice is made, and the visibility changes again: asked again, nothing written.
+     * Between: where the server keeps the visibility the second edit goes out without `public` and the other device's
+     * visibility stays; on Ampache it waits and nothing more is written.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001")
+    fun aVisibilityChangedBeforeOrBetweenTheWritesOfThePhoneIsNotOverwritten() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val songs = kit.songs(4)
+        val three = songs.take(3)
+        val all = three + songs[3]
+        val waitingTwo = listOf("conflict_visibility", OutboxProcessor.PENDING)
+
+        /** A song added as public and a rename, for a playlist that another device has made private since the page load. */
+        fun markedAdditionAndRename(h: OutboxLifecycleHarness, outbox: PlaylistMetadataOutbox, id: String, renamed: String) {
+            setElsewhere(id, false)
+            addOnPhone(h, outbox, id, songs[3], markPublic = true)
+            renameOnPhone(h, outbox, id, renamed)
+            playlistWrites()
+        }
+
+        withSharedPlaylist("before", true, three) { h, outbox, id ->
+            val at = "before the first write"
+            val renamed = kit.name("before renamed")
+            markedAdditionAndRename(h, outbox, id, renamed)
+            runPlaylists(h, outbox)
+            val writes = if (ignoresVisibility) {
+                listOf("updatePlaylist public=true add=1", "updatePlaylist name")
+            } else {
+                assertTrue("$at: the choice was not stored", choose(h, outbox, id, true))
+                setElsewhere(id, true)
+                runPlaylists(h, outbox)
+                assertEquals("$at: writes after the change elsewhere", emptyList<String>(), playlistWrites())
+                assertEquals("$at: asked again", waitingTwo, states(h, id))
+                assertServer("$at, asked again", id, true, kit.name("before"), three)
+                assertTrue("$at: the second choice was not stored", choose(h, outbox, id, false))
+                runPlaylists(h, outbox)
+                // On Ampache the app leaves `public=false` out: the update without `public` makes the playlist private.
+                listOf(if (setsVisibility) "updatePlaylist add=1" else "updatePlaylist public=false add=1", "updatePlaylist name")
+            }
+            assertEquals("$at: writes", writes, playlistWrites())
+            assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+            assertServer(at, id, false, renamed, all)
+        }
+
+        withSharedPlaylist("between", true, three) { h, outbox, id ->
+            val at = "between the writes, under a choice"
+            val renamed = kit.name("between renamed")
+            markedAdditionAndRename(h, outbox, id, renamed)
+            if (!ignoresVisibility) {
+                runPlaylists(h, outbox)
+                assertTrue("$at: the choice was not stored", choose(h, outbox, id, true))
+            }
+            passWithFirstUpdateHeld(at, h, outbox) { setElsewhere(id, false) }
+            if (setsVisibility) {
+                assertEquals("$at: writes", listOf("updatePlaylist public=true add=1"), playlistWrites())
+                assertEquals("$at: what waits", listOf("conflict_visibility"), states(h, id))
+                assertServer(at, id, false, kit.name("between"), all)
+                assertTrue("$at: the second choice was not stored", choose(h, outbox, id, false))
+                runPlaylists(h, outbox)
+                assertEquals("$at: writes after the second choice", listOf("updatePlaylist name"), playlistWrites())
+            } else {
+                assertEquals("$at: writes", listOf("updatePlaylist public=true add=1", "updatePlaylist name"), playlistWrites())
+            }
+            assertEquals("$at: what waits at the end", emptyList<String>(), states(h, id))
+            assertServer("$at, at the end", id, false, renamed, all)
+        }
+
+        withSharedPlaylist("plain", false, three) { h, outbox, id ->
+            val at = "between the writes, without a question"
+            val renamed = kit.name("plain renamed")
+            renameOnPhone(h, outbox, id, renamed)
+            addOnPhone(h, outbox, id, songs[3])
+            playlistWrites()
+            passWithFirstUpdateHeld(at, h, outbox) { setElsewhere(id, true) }
+            val visibility = !ignoresVisibility
+            if (setsVisibility) {
+                assertEquals("$at: writes", listOf("updatePlaylist name"), playlistWrites())
+                assertEquals("$at: what waits", listOf("conflict_visibility"), states(h, id))
+                assertServer(at, id, visibility, renamed, three)
+            } else {
+                assertEquals("$at: writes", listOf("updatePlaylist name", "updatePlaylist add=1"), playlistWrites())
+                assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+                assertServer(at, id, visibility, renamed, all)
+            }
+        }
+    }
+
+    /**
+     * The type the phone stored is wrong: it says that the server keeps the visibility where it is an Ampache, and that
+     * it is an Ampache where it is not. The type in the answer decides: no edit of a private playlist makes it public,
+     * whether it replaces the song list or only renames, and the choice "private" for a playlist that another device made
+     * public ends with a private playlist. On Ampache the edits that replace the list wait.
+     */
+    @Test
+    @SpecRequirement("SUB-PLAYLIST-001")
+    fun aWrongStoredServerTypeNeverPublishesAPrivatePlaylistAndPrivateIsHonoured() {
+        sut.assumeOperationSupported("createPlaylist")
+        sut.assumeOperationSupported("updatePlaylist")
+        val three = kit.songs(3)
+        val wrong = if (setsVisibility) "navidrome" else "ampache"
+        fun storeAWrongType(h: OutboxLifecycleHarness) =
+            ServerProfileStore().put(h.serverId, ServerProfile(type = wrong, refreshedAt = 1L))
+
+        /** An edit, the content it leaves and the write that replaces or removes where the server keeps the visibility. */
+        class Edit(val label: String, val write: String, val songs: List<String>,
+            val make: (OutboxLifecycleHarness, PlaylistMetadataOutbox, String) -> Unit)
+
+        val edits = listOf(
+            Edit("stale list", "createPlaylist songs=2", listOf(three[1], three[2])) { h, outbox, id ->
+                assertTrue("the list was not saved", runBlocking {
+                    outbox.enqueue(h.serverId, h.epoch(), id, null, null, listOf(three[1], three[2]))
+                })
+            },
+            Edit("stale order", "createPlaylist songs=3", three.reversed()) { h, outbox, id -> reorderOnPhone(h, outbox, id) },
+            Edit("stale first removed", "updatePlaylist remove=0", listOf(three[1], three[2])) { h, outbox, id ->
+                removeOnPhone(h, outbox, id, 0)
+            },
+            Edit("stale undo", "createPlaylist songs=3", listOf(three[2], three[0], three[1])) { h, outbox, id ->
+                val before = listOf(three[2], three[0], three[1]).map { Child(it) }
+                assertTrue("the Undo was not saved", runBlocking {
+                    outbox.enqueueTracks(h.serverId, h.epoch(), id, "undo", null, before, emptyList(), null)
+                })
+            },
+        )
+        for (edit in edits) {
+            val at = "a wrong stored type, ${edit.label}"
+            withSharedPlaylist(edit.label, false, three) { h, outbox, id ->
+                storeAWrongType(h)
+                edit.make(h, outbox, id)
+                playlistWrites()
+                runPlaylists(h, outbox)
+                assertEquals("$at: writes", if (setsVisibility) emptyList<String>() else listOf(edit.write), playlistWrites())
+                assertEquals("$at: what waits", if (setsVisibility) listOf("conflict_visibility") else emptyList(), states(h, id))
+                assertServer(at, id, false, kit.name(edit.label), if (setsVisibility) three else edit.songs)
+            }
+        }
+
+        withSharedPlaylist("stale rename", false, three) { h, outbox, id ->
+            val at = "a wrong stored type, a rename"
+            val renamed = kit.name("stale renamed")
+            storeAWrongType(h)
+            renameOnPhone(h, outbox, id, renamed)
+            playlistWrites()
+            runPlaylists(h, outbox)
+            assertEquals("$at: writes", listOf("updatePlaylist name"), playlistWrites())
+            assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+            assertServer(at, id, false, renamed, three)
+        }
+
+        withSharedPlaylist("stale private", false, three) { h, outbox, id ->
+            val at = "a wrong stored type, the choice private"
+            val added = kit.songs(4)[3]
+            storeAWrongType(h)
+            setElsewhere(id, true)
+            assertTrue("the visibility change was not saved", runBlocking {
+                outbox.enqueue(h.serverId, h.epoch(), id, null, false, null)
+            })
+            addOnPhone(h, outbox, id, added)
+            playlistWrites()
+            runPlaylists(h, outbox)
+            if (!ignoresVisibility) {
+                assertEquals("$at: writes before the choice", emptyList<String>(), playlistWrites())
+                assertServer("$at, before the choice", id, true, kit.name("stale private"), three)
+                answerVisibility(at, h, outbox, id, public = false)
+            }
+            val visibilityWrite = listOfNotNull(if (setsVisibility) "updatePlaylist" else "updatePlaylist public=false")
+                .filterNot { ignoresVisibility }
+            assertEquals("$at: writes", visibilityWrite + "updatePlaylist add=1", playlistWrites())
+            assertEquals("$at: what waits", emptyList<String>(), states(h, id))
+            assertServer(at, id, false, kit.name("stale private"), three + added)
+        }
+    }
+
     // ---- replacement and recovery ----------------------------------------------------------------------------------
 
     /**
@@ -1701,7 +2220,8 @@ class INTEG029Suite {
     /**
      * Recovery after reconnection, across kinds: a rating, a bookmark position and a playlist rename are saved while the route
      * refuses connections. Each ends `retry` with one attempt and nothing reaches the server; the route is restored and
-     * nothing is sent until the backoff has passed; then each is delivered exactly once and each is on the server.
+     * nothing is sent until the backoff has passed; then each is delivered exactly once and each is on the server. On
+     * Ampache the rename of the public playlist then waits for the choice about the visibility, and is sent once after it.
      */
     @Test
     @SpecRequirement("SUB-ANNOT-002", "SUB-QUEUE-002", "SUB-PLAYLIST-001")
@@ -1721,6 +2241,7 @@ class INTEG029Suite {
         val renamed = kit.name("outbox-recover renamed")
         OutboxLifecycleHarness.open(live, user()).use { h ->
             try {
+                knowServer(h)
                 val rating = RatingOutbox(h.db, h.store, h.changes, h.writer)
                 val bookmarks = Bookmarks(h, resumePoint(h, bookmarkedSong, position, "token-${unique()}"), mutableListOf(), mutableListOf())
                 val playlists = playlistOutbox(h)
@@ -1749,6 +2270,10 @@ class INTEG029Suite {
                 h.clock.advance(OutboxProcessor.backoffMillis(1) + 1_000)
                 h.deliver(processor)
                 runPlaylists(h, playlists)
+                if (setsVisibility) {
+                    assertEquals("updatePlaylist requests before the choice", 0, requestsOf("updatePlaylist"))
+                    answerVisibility("after the reconnection", h, playlists, id, public = publicOnServer(id))
+                }
                 assertEquals("setRating requests", 1, requestsOf("setRating"))
                 assertEquals("createBookmark requests", 1, requestsOf("createBookmark"))
                 assertEquals("updatePlaylist requests", 1, requestsOf("updatePlaylist"))
@@ -1787,6 +2312,9 @@ class INTEG029Suite {
 
         /** The gap Ampache needs after a queue save before its next scrobble or save (INTEG-025's SAVE_GAP_MS). */
         const val AMPACHE_GAP_MS = 3_500L
+
+        /** A server's refusal of a request, as the route gives it in the server's place. */
+        const val NOT_AUTHORISED = """{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":50,"message":"not authorised"}}}"""
 
         const val SECONDS_PER_DAY = 86_400L
         const val SLOT_SECONDS = 30 * SECONDS_PER_DAY

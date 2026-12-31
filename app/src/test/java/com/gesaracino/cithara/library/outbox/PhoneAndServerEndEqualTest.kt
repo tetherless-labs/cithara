@@ -256,7 +256,8 @@ class PhoneAndServerEndEqualTest {
                 "setRating" -> { rating = one("rating")!!.toInt(); "" }
                 "getPlaylist" -> {
                     val entries = songs.joinToString(",") { """{"id":"$it","title":"$it"}""" }
-                    ""","playlist":{"id":"p1","name":"$name","songCount":${songs.size},"entry":[$entries]}"""
+                    // The server names its type, as the ones the app is used with do: Navidrome keeps the visibility.
+                    ""","type":"navidrome","playlist":{"id":"p1","name":"$name","songCount":${songs.size},"entry":[$entries]}"""
                 }
                 "updatePlaylist" -> {
                     one("name")?.let { name = it }

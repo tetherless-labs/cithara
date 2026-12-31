@@ -10,11 +10,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gesaracino.cithara.database.AppDatabase
 import com.gesaracino.cithara.database.TestDatabases
 import com.gesaracino.cithara.library.outbox.OutboxWriteClient
+import com.gesaracino.cithara.library.playlist.SimulatedPlaylistServer.Kind
 import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.model.Server
-import com.gesaracino.cithara.specification.KnownDeviation
-import com.gesaracino.cithara.specification.SpecificationRule
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.Playlist
 import com.gesaracino.cithara.testutil.subsonic.SubsonicClientRule
@@ -45,9 +44,6 @@ class PlaylistRenameVisibilityTest {
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock)
 
-    @get:Rule
-    val specification = SpecificationRule()
-
     @Volatile private var serverName = "Old"
     @Volatile private var serverPublic = false
     /** The server does not allow this account to change the visibility. */
@@ -67,7 +63,7 @@ class PlaylistRenameVisibilityTest {
                 return when (url.pathSegments.last()) {
                     "getPlaylist" -> {
                         val entries = songs.joinToString(",") { """{"id":"$it","title":"$it"}""" }
-                        json(""","playlist":{"id":"p1","name":"$serverName","songCount":${songs.size},"public":$serverPublic,"entry":[$entries]}""")
+                        json(""","type":"navidrome","playlist":{"id":"p1","name":"$serverName","songCount":${songs.size},"public":$serverPublic,"entry":[$entries]}""")
                             .also { if (madePrivateAfterTheRead) serverPublic = false }
                     }
                     "updatePlaylist" -> {
@@ -99,8 +95,6 @@ class PlaylistRenameVisibilityTest {
     }
 
     @Test
-    @KnownDeviation("BS-000-713",
-        "^the rename sent public=\\[true\\] and the playlist made private on another device is public=true$")
     fun aRenameSendsTheNameAloneAndNeverTheVisibility() {
         // The phone knows the playlist as public; another device then made it private.
         rename(loadedAs = true, serverNow = false)
@@ -109,7 +103,6 @@ class PlaylistRenameVisibilityTest {
     }
 
     @Test
-    @KnownDeviation("BS-000-713", "^after a refused change to private the rename sent public=\\[true\\]$")
     fun aRenameAfterARefusedVisibilityChangeSendsTheNameAlone() = withPhone(loadedAs = true) { database, changes, outbox ->
         serverPublic = true
         refuseVisibility = true
@@ -122,6 +115,22 @@ class PlaylistRenameVisibilityTest {
         outbox.run(SERVER)
         check(writes.size == 2 && serverName == "New") { "set-up: the rename was not delivered: $writes" }
         assertTrue("after a refused change to private the rename sent public=${writes.last().second}", writes.last().second.isEmpty())
+    }
+
+    @Test fun theUsersNameReplacesANameGivenElsewhereWithoutAQuestion() {
+        for ((kind, public) in listOf(Kind.NAVIDROME to true, Kind.NAVIDROME to false, Kind.AMPACHE to false)) {
+            val server = SimulatedPlaylistServer(kind)
+            server.public = public
+            VisibilityPhone(server).use { phone ->
+                phone.knows(public)
+                // Another client renames it; the phone does not know.
+                server.name = "Theirs"
+                phone.rename("Mine")
+                phone.send()
+                assertEquals("$kind public=$public", "public=$public name=Mine songs=s1,s2 waiting=", phone.result())
+                assertEquals("$kind public=$public", listOf("updatePlaylist name=Mine"), server.writes)
+            }
+        }
     }
 
     @Test fun aRenameOfAPlaylistThePhoneKnowsAsPrivateSendsNoVisibility() {
@@ -138,8 +147,6 @@ class PlaylistRenameVisibilityTest {
     }
 
     @Test
-    @KnownDeviation("BS-000-713", "^after Retry of the refused rename, of a playlist the phone knows as private, " +
-        "it sent public=\\[true\\]$")
     fun aRetriedRenameDoesNotReplayTheVisibilityThePlaylistHadWhenItWasQueued() = withPhone(loadedAs = true) { database, changes, outbox ->
         serverPublic = true
         refuseName = true
@@ -164,8 +171,6 @@ class PlaylistRenameVisibilityTest {
     @Test fun aSongRemovalKeepsAPlaylistPrivateThatAnotherDeviceMadePrivate() = assertStaysPrivate(::remove, listOf("s1"))
 
     @Test
-    @KnownDeviation("BS-000-713", "^the addition sent public=\\[true\\] and the playlist made private while it was on its way " +
-        "is public=true$")
     fun aSongAdditionNeverMakesAPlaylistPublicThatIsMadePrivateWhileItIsSent() {
         editWhilePrivacyChanges(::add, listOf("s1", "s2", "s3"))
         assertTrue("the addition sent public=${writes.single().second} and the playlist made private while it was on its way " +
@@ -173,8 +178,6 @@ class PlaylistRenameVisibilityTest {
     }
 
     @Test
-    @KnownDeviation("BS-000-713", "^the removal sent public=\\[true\\] and the playlist made private while it was on its way " +
-        "is public=true$")
     fun aSongRemovalNeverMakesAPlaylistPublicThatIsMadePrivateWhileItIsSent() {
         editWhilePrivacyChanges(::remove, listOf("s1"))
         assertTrue("the removal sent public=${writes.single().second} and the playlist made private while it was on its way " +

@@ -21,13 +21,15 @@ import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.Playlist;
 import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
-import com.gesaracino.cithara.ui.feedback.QueuedActionText;
+import com.gesaracino.cithara.ui.feedback.PlaylistEditText;
 import com.gesaracino.cithara.util.AssetLinkUtil;
 import com.gesaracino.cithara.util.Preferences;
 import com.google.common.collect.Lists;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 public class PlaylistChooserViewModel extends AndroidViewModel {
     private final PlaylistRepository playlistRepository;
@@ -87,7 +89,9 @@ public class PlaylistChooserViewModel extends AndroidViewModel {
      */
     @OptIn(markerClass = UnstableApi.class)
     public void addSongsToPlaylist(LifecycleOwner owner, Dialog dialog, Activity activity, String playlistId, String playlistName) {
-        playlistRepository.addSongsToPlaylistModels(playlistId, new ArrayList<>(toAdd), getIsPlaylistPublic(), feedback(activity, playlistId, playlistName));
+        Boolean isPublic = getIsPlaylistPublic();
+        playlistRepository.addSongsToPlaylistModels(playlistId, new ArrayList<>(toAdd), isPublic,
+                feedback(activity, playlistId, playlistName, Boolean.TRUE.equals(isPublic)));
         dialog.dismiss();
     }
 
@@ -95,19 +99,37 @@ public class PlaylistChooserViewModel extends AndroidViewModel {
     @VisibleForTesting
     @OptIn(markerClass = UnstableApi.class)
     public static PlaylistRepository.AddToPlaylistCallback feedback(Activity activity, String playlistId, String playlistName) {
+        return feedback(activity, playlistId, playlistName, false);
+    }
+
+    /** As above; {@code makePublic} when the songs are added with "Mark the playlist as public". */
+    @OptIn(markerClass = UnstableApi.class)
+    private static PlaylistRepository.AddToPlaylistCallback feedback(Activity activity, String playlistId, String playlistName,
+                                                                     boolean makePublic) {
         return new PlaylistRepository.AddToPlaylistCallback() {
-            @Override
-            public void onSuccess() {
-                if (activity == null) return;
+            /** The text of this add, then {@code say}; see {@link PlaylistEditText}. */
+            private void whenQueued(int success, IntConsumer say) {
+                PlaylistEditText.after(success, R.string.playlist_tracks_pending, playlistId, "append",
+                        Collections.emptyList(), makePublic, say);
+            }
+
+            /** {@code message} with the way to open the playlist. */
+            private void showWithView(String message) {
                 ActionFeedback.show(
                         activity,
-                        activity.getString(R.string.action_feedback_added_to_playlist, playlistName),
+                        message,
                         R.string.action_feedback_view,
                         () -> {
                             if (activity instanceof MainActivity) {
                                 ((MainActivity) activity).openAssetLink(AssetLinkUtil.buildAssetLink(AssetLinkUtil.TYPE_PLAYLIST, playlistId));
                             }
                         });
+            }
+
+            @Override
+            public void onSuccess() {
+                if (activity == null) return;
+                showWithView(activity.getString(R.string.action_feedback_added_to_playlist, playlistName));
             }
 
             @Override
@@ -115,9 +137,12 @@ public class PlaylistChooserViewModel extends AndroidViewModel {
                 if (activity == null) return;
                 // The add is in the outbox. Online it goes out at once: "Added to ..." with View.
                 // Offline, or while a sign-in is needed, it says it is kept on this phone.
-                int text = QueuedActionText.now(R.string.action_feedback_added_to_playlist, R.string.playlist_tracks_pending);
-                if (text == R.string.action_feedback_added_to_playlist) onSuccess();
-                else ActionFeedback.show(activity, text);
+                // An add that will probably wait for the user's choice says so, with View to get to the question.
+                whenQueued(R.string.action_feedback_added_to_playlist, text -> {
+                    if (text == R.string.action_feedback_added_to_playlist) onSuccess();
+                    else if (text == R.string.playlist_saved_may_ask) showWithView(activity.getString(text));
+                    else ActionFeedback.show(activity, text);
+                });
             }
 
             @Override
@@ -125,30 +150,24 @@ public class PlaylistChooserViewModel extends AndroidViewModel {
                 if (activity == null) return;
                 // The playlist could not be read first, so it does not claim the songs were added. If the connection
                 // dropped meanwhile, the usual "kept on this phone" text applies.
-                int text = QueuedActionText.now(R.string.playlist_chooser_dialog_toast_queued_unchecked, R.string.playlist_tracks_pending);
-                if (text == R.string.playlist_chooser_dialog_toast_queued_unchecked) {
-                    ActionFeedback.show(activity, activity.getString(text, playlistName));
-                } else ActionFeedback.show(activity, text);
+                whenQueued(R.string.playlist_chooser_dialog_toast_queued_unchecked, text -> {
+                    if (text == R.string.playlist_chooser_dialog_toast_queued_unchecked) {
+                        ActionFeedback.show(activity, activity.getString(text, playlistName));
+                    } else if (text == R.string.playlist_saved_may_ask) showWithView(activity.getString(text));
+                    else ActionFeedback.show(activity, text);
+                });
             }
 
             @Override
             public void onPartlySkipped(int added, int asked) {
                 if (activity == null) return;
                 // Same online/offline split as onQueued, with the counts when the add goes out at once.
-                int text = QueuedActionText.now(R.string.playlist_chooser_dialog_toast_partly_skipped, R.string.playlist_tracks_pending);
-                if (text != R.string.playlist_chooser_dialog_toast_partly_skipped) {
-                    ActionFeedback.show(activity, text);
-                    return;
-                }
-                ActionFeedback.show(
-                        activity,
-                        activity.getString(text, added, asked, playlistName),
-                        R.string.action_feedback_view,
-                        () -> {
-                            if (activity instanceof MainActivity) {
-                                ((MainActivity) activity).openAssetLink(AssetLinkUtil.buildAssetLink(AssetLinkUtil.TYPE_PLAYLIST, playlistId));
-                            }
-                        });
+                whenQueued(R.string.playlist_chooser_dialog_toast_partly_skipped, text -> {
+                    if (text == R.string.playlist_chooser_dialog_toast_partly_skipped) {
+                        showWithView(activity.getString(text, added, asked, playlistName));
+                    } else if (text == R.string.playlist_saved_may_ask) showWithView(activity.getString(text));
+                    else ActionFeedback.show(activity, text);
+                });
             }
 
             @Override

@@ -347,7 +347,6 @@
     <string name="widget_content_desc_prev">Önceki parça</string>
     <string name="settings_song_rating">Şarkının yıldız derecelendirmesini göster</string>
     <string name="settings_sync_starred_albums_for_offline_use_summary">Etkinleştirildiğinde yıldızlı albümler çevrimdışı kullanım için indirilir. Yıldızı kaldırmak veya bunu kapatmak, indirilenleri korur.</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Bunu açtığınızda çalma listesi herkese açık hale gelir. Kendi haline bıraktığınızda çalma listesinin görünürlüğü değişmez.</string>
     <string name="playlist_editor_dialog_action_save_empty">Bir çalma listesi en az bir parça içermelidir</string>
     <string name="menu_keep_synced_button">Eşitlemeyi sürdür</string>
     <plurals name="playlist_sync_downloading">
@@ -1586,6 +1585,25 @@
     <string name="playlist_conflict_resolution_failed">Çalma listesi değişiklikleri incelenemedi. Çevrimiçi olduğunuzda tekrar deneyin.</string>
     <string name="playlist_conflict_visibility">Bu sunucu, bu düzenleme uygulanırken çalma listesinin görünürlüğünü güvenle koruyamıyor. Bekleyen değişikliğiniz saklanıyor.</string>
     <string name="playlist_conflict_empty">Bu sunucunun bir çalma listesini parçasız olarak güvenle değiştirdiği doğrulanmadı. Bekleyen değişikliğiniz saklanıyor.</string>
+    <string name="playlist_visibility_state_public">Cithara en son kontrol ettiğinde bu çalma listesi sunucuda herkese açıktı.</string>
+    <string name="playlist_visibility_state_private">Cithara en son kontrol ettiğinde bu çalma listesi sunucuda özeldi.</string>
+    <string name="playlist_visibility_state_unknown">Cithara bu çalma listesinin sunucuda herkese açık olup olmadığını bilmiyor.</string>
+    <string name="playlist_visibility_reason_every_change">Bu sunucu her değişiklikte çalma listesini herkese açık veya özel yapar. Değişiklikleriniz uygulandıktan sonra hangisi olacağını seçin.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara, bu değişikliğin çalma listesinin mevcut görünürlüğünü koruyacağını garanti edemez. Nasıl devam edileceğini seçin.</string>
+    <string name="playlist_visibility_reason_whole_list">Değişiklikleriniz için şarkı listesinin tamamının yeniden kaydedilmesi gerekiyor ve bu sunucuda bu işlem çalma listesini herkese açık yapabilir. Cithara bunları yalnızca çalma listesi sonrasında herkese açık olacaksa uygular.</string>
+    <string name="playlist_visibility_reason_would_publish">Değişiklikleriniz bu çalma listesini herkese açık yapacak. Uygulandıktan sonra hangisi olacağını seçin.</string>
+    <string name="playlist_visibility_reason_would_make_private">Değişiklikleriniz bu çalma listesini özel yapacak. Uygulandıktan sonra hangisi olacağını seçin.</string>
+    <string name="playlist_visibility_consequences">Sunucunun diğer kullanıcıları herkese açık bir çalma listesini görebilir. “Sunucu sürümünü kullan” bekleyen değişikliklerinizi siler. Siz seçene kadar değişiklikler bu telefonda kalır ve hiçbir şey gönderilmez.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Seçiminiz şu anda bekleyen değişiklik için geçerlidir, sonrakiler için değil.</item>
+        <item quantity="other">Seçiminiz şu anda bekleyen %1$d değişiklik için geçerlidir, sonrakiler için değil.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Uygula ve özel yap</string>
+    <string name="playlist_visibility_apply_public">Uygula ve herkese aç</string>
+    <string name="playlist_visibility_confirm_title">Bu çalma listesi herkese açık yapılsın mı?</string>
+    <string name="playlist_visibility_confirm_message">Sunucunun diğer kullanıcıları o zaman “%1$s” listesini ve şarkılarını görebilir.</string>
+    <string name="playlist_saved_may_ask">Bu telefona kaydedildi. Çalma listesini açın: değişikliğinizin nasıl uygulanacağı sorulabilir.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Bunu açtığınızda çalma listesi herkese açık hale gelir: sunucunun diğer kullanıcıları onu görebilir. Kapalı bırakmak, çalma listesinin herkese açık olup olmadığını değiştirmez.</string>
     <string name="playlist_create_pending">Çalma listesi bu cihazda kaydedildi ve sunucuya ulaşılabildiğinde eşitlenmeyi bekliyor</string>
     <string name="playlist_create_attention">Çalma listesi oluşturma ilgi bekliyor · incelemek için dokunun</string>
     <string name="playlist_delete_pending">Çalma listesi silme işlemi bu cihazda kaydedildi ve sunucuya ulaşılabildiğinde eşitlenmeyi bekliyor</string>

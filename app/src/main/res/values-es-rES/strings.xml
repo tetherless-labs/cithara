@@ -617,7 +617,6 @@
     <string name="la_server_toast_created">Servidor creado</string>
     <string name="la_server_toast_updated">Servidor actualizado</string>
     <string name="la_server_toast_deleted">Servidor eliminado</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Al activar esto, la lista de reproducción se hace pública. Si lo dejas como está, no cambia la visibilidad de la lista de reproducción.</string>
     <string name="playlist_editor_dialog_action_save_empty">Una lista de reproducción debe tener al menos una pista</string>
     <string name="menu_keep_synced_button">Mantener sincronizada</string>
     <plurals name="playlist_sync_downloading">
@@ -1691,6 +1690,26 @@
     <string name="playlist_conflict_resolution_failed">No se pudieron revisar los cambios de la lista de reproducción. Inténtalo de nuevo cuando tengas conexión.</string>
     <string name="playlist_conflict_visibility">Este servidor no puede conservar de forma segura la visibilidad de la lista de reproducción al aplicar esta edición. Tu cambio pendiente se conserva.</string>
     <string name="playlist_conflict_empty">No se ha verificado que este servidor pueda sustituir de forma segura una lista de reproducción por otra sin pistas. Tu cambio pendiente se conserva.</string>
+    <string name="playlist_visibility_state_public">La última vez que Cithara lo comprobó, esta lista de reproducción era pública en el servidor.</string>
+    <string name="playlist_visibility_state_private">La última vez que Cithara lo comprobó, esta lista de reproducción era privada en el servidor.</string>
+    <string name="playlist_visibility_state_unknown">Cithara no sabe si esta lista de reproducción es pública en el servidor.</string>
+    <string name="playlist_visibility_reason_every_change">Este servidor hace pública o privada una lista de reproducción con cada cambio. Elige cómo quedará cuando se apliquen tus cambios.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara no puede garantizar que este cambio conserve la visibilidad actual de la lista de reproducción. Elige cómo continuar.</string>
+    <string name="playlist_visibility_reason_whole_list">Tus cambios requieren volver a guardar toda la lista de canciones, y en este servidor eso puede hacer pública la lista de reproducción. Cithara solo los aplica si después la lista de reproducción es pública.</string>
+    <string name="playlist_visibility_reason_would_publish">Tus cambios harían pública esta lista de reproducción. Elige cómo quedará cuando se apliquen.</string>
+    <string name="playlist_visibility_reason_would_make_private">Tus cambios harían privada esta lista de reproducción. Elige cómo quedará cuando se apliquen.</string>
+    <string name="playlist_visibility_consequences">Otros usuarios del servidor pueden ver una lista de reproducción pública. «Usar versión del servidor» descarta tus cambios pendientes. Hasta que elijas, se quedan en este teléfono y no se envía nada.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Tu elección vale para el cambio que está pendiente ahora, no para los posteriores.</item>
+        <item quantity="many">Tu elección vale para los %1$d cambios que están pendientes ahora, no para los posteriores.</item>
+        <item quantity="other">Tu elección vale para los %1$d cambios que están pendientes ahora, no para los posteriores.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Aplicar y hacer privada</string>
+    <string name="playlist_visibility_apply_public">Aplicar y hacer pública</string>
+    <string name="playlist_visibility_confirm_title">¿Hacer pública esta lista de reproducción?</string>
+    <string name="playlist_visibility_confirm_message">Otros usuarios del servidor podrán ver entonces «%1$s» y sus canciones.</string>
+    <string name="playlist_saved_may_ask">Guardado en este teléfono. Abre la lista de reproducción: puede que te pregunte cómo aplicar tu cambio.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Al activar esto, la lista de reproducción se hace pública: otros usuarios del servidor pueden verla. Si lo dejas desactivado, no cambia el hecho de que la lista de reproducción sea pública o no.</string>
     <string name="playlist_create_pending">Lista de reproducción guardada en este dispositivo, en espera de sincronizarse cuando el servidor sea accesible</string>
     <string name="playlist_create_attention">La creación de la lista de reproducción necesita atención · toca para revisar</string>
     <string name="playlist_delete_pending">Eliminación de la lista de reproducción guardada en este dispositivo, en espera de sincronizarse cuando el servidor sea accesible</string>

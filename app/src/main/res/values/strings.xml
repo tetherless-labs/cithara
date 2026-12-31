@@ -422,7 +422,6 @@
     <string name="playlist_chooser_dialog_visibility_public">Public</string>
     <string name="playlist_chooser_dialog_visibility_private">Private</string>
     <string name="playlist_chooser_dialog_visibility_switch_label">Mark the playlist as public</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Turning this on marks the playlist public. Leaving it alone does not change the playlist visibility.</string>
     <plurals name="playlist_counted_tracks_plural">
         <item quantity="one">%1$d song · %2$s</item>
         <item quantity="other">%1$d songs · %2$s</item>
@@ -1657,6 +1656,25 @@
     <string name="playlist_conflict_resolution_failed">Couldn’t review playlist changes. Try again when online.</string>
     <string name="playlist_conflict_visibility">This server cannot safely preserve playlist visibility while applying this edit. Your pending change is kept.</string>
     <string name="playlist_conflict_empty">This server has not been verified to safely replace a playlist with no tracks. Your pending change is kept.</string>
+    <string name="playlist_visibility_state_public">When Cithara last checked, this playlist was public on the server.</string>
+    <string name="playlist_visibility_state_private">When Cithara last checked, this playlist was private on the server.</string>
+    <string name="playlist_visibility_state_unknown">Cithara does not know whether this playlist is public on the server.</string>
+    <string name="playlist_visibility_reason_every_change">This server makes a playlist public or private with every change. Choose which one it will be once your changes are applied.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara cannot guarantee that this change will preserve the playlist\'s current visibility. Choose how to proceed.</string>
+    <string name="playlist_visibility_reason_whole_list">Your changes need the whole song list to be saved again, and on this server that can make the playlist public. Cithara applies them only if the playlist is public afterwards.</string>
+    <string name="playlist_visibility_reason_would_publish">Your changes would make this playlist public. Choose which one it will be once they are applied.</string>
+    <string name="playlist_visibility_reason_would_make_private">Your changes would make this playlist private. Choose which one it will be once they are applied.</string>
+    <string name="playlist_visibility_consequences">Other users of the server may see a public playlist. “Use server version” discards your waiting changes. Until you choose, they stay on this phone and nothing is sent.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Your choice counts for the change waiting now, not for later ones.</item>
+        <item quantity="other">Your choice counts for the %1$d changes waiting now, not for later ones.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Apply and make private</string>
+    <string name="playlist_visibility_apply_public">Apply and make public</string>
+    <string name="playlist_visibility_confirm_title">Make this playlist public?</string>
+    <string name="playlist_visibility_confirm_message">Other users of the server may then see “%1$s” and its songs.</string>
+    <string name="playlist_saved_may_ask">Saved on this phone. Open the playlist: it may ask how your change is applied.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Turning this on makes the playlist public: other users of the server may see it. Leaving it off does not change whether the playlist is public.</string>
     <string name="playlist_create_pending">Playlist saved on this device and waiting to sync when the server is reachable</string>
     <string name="playlist_create_attention">Playlist creation needs attention · tap to review</string>
     <string name="playlist_delete_pending">Playlist deletion saved on this device and waiting to sync when the server is reachable</string>

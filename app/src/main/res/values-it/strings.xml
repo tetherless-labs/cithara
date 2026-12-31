@@ -864,7 +864,6 @@
     <string name="settings_album_detail_summary">Se abilitato, mostra i dettagli dell\'album come genere, numero di brani, ecc. nella pagina dell\'album</string>
     <string name="settings_artist_sort_by_album_count">Ordina artisti per numero di album</string>
     <string name="settings_artist_sort_by_album_count_summary">Se abilitato, ordina gli artisti per numero di album. Ordina per nome se disabilitato.</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Attivando questa opzione, la playlist diventa pubblica. Lasciandola inalterata, la visibilità della playlist non cambia.</string>
     <string name="playlist_editor_dialog_action_save_empty">Una playlist deve avere almeno un brano</string>
     <string name="menu_keep_synced_button">Mantieni sincronizzata</string>
     <plurals name="playlist_sync_downloading">
@@ -1661,6 +1660,26 @@
     <string name="playlist_conflict_resolution_failed">Impossibile controllare le modifiche. Riprova quando sei online.</string>
     <string name="playlist_conflict_visibility">Questo server non può mantenere in modo sicuro la visibilità della playlist applicando la modifica. La modifica resta in attesa.</string>
     <string name="playlist_conflict_empty">Non è stato verificato che questo server possa sostituire in sicurezza una playlist senza brani. La modifica resta in attesa.</string>
+    <string name="playlist_visibility_state_public">All’ultimo controllo di Cithara, questa playlist era pubblica sul server.</string>
+    <string name="playlist_visibility_state_private">All’ultimo controllo di Cithara, questa playlist era privata sul server.</string>
+    <string name="playlist_visibility_state_unknown">Cithara non sa se questa playlist è pubblica sul server.</string>
+    <string name="playlist_visibility_reason_every_change">Questo server rende una playlist pubblica o privata a ogni modifica. Scegli come sarà una volta applicate le tue modifiche.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara non può garantire che questa modifica mantenga la visibilità attuale della playlist. Scegli come procedere.</string>
+    <string name="playlist_visibility_reason_whole_list">Per le tue modifiche occorre salvare di nuovo l’intero elenco dei brani, e su questo server ciò può rendere pubblica la playlist. Cithara le applica solo se dopo la playlist è pubblica.</string>
+    <string name="playlist_visibility_reason_would_publish">Le tue modifiche renderebbero pubblica questa playlist. Scegli come sarà una volta applicate.</string>
+    <string name="playlist_visibility_reason_would_make_private">Le tue modifiche renderebbero privata questa playlist. Scegli come sarà una volta applicate.</string>
+    <string name="playlist_visibility_consequences">Gli altri utenti del server possono vedere una playlist pubblica. “Usa la versione del server” elimina le modifiche in attesa. Finché non scegli, restano su questo telefono e non viene inviato nulla.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">La tua scelta vale per la modifica in attesa ora, non per quelle successive.</item>
+        <item quantity="many">La tua scelta vale per le %1$d modifiche in attesa ora, non per quelle successive.</item>
+        <item quantity="other">La tua scelta vale per le %1$d modifiche in attesa ora, non per quelle successive.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Applica e rendi privata</string>
+    <string name="playlist_visibility_apply_public">Applica e rendi pubblica</string>
+    <string name="playlist_visibility_confirm_title">Rendere pubblica questa playlist?</string>
+    <string name="playlist_visibility_confirm_message">Gli altri utenti del server potranno vedere “%1$s” e i suoi brani.</string>
+    <string name="playlist_saved_may_ask">Salvato su questo telefono. Apri la playlist: potrebbe chiederti come applicare la modifica.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Attivando questa opzione, la playlist diventa pubblica: gli altri utenti del server possono vederla. Lasciandola disattivata, non cambia il fatto che la playlist sia pubblica o no.</string>
     <string name="playlist_create_pending">Playlist salvata sul dispositivo, in attesa di sincronizzazione quando il server è raggiungibile</string>
     <string name="playlist_create_attention">La creazione richiede attenzione · tocca per verificare</string>
     <string name="playlist_delete_pending">Eliminazione della playlist salvata sul dispositivo, in attesa di sincronizzazione quando il server è raggiungibile</string>

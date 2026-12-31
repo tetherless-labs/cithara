@@ -239,6 +239,42 @@ class ServerPolicyEvidenceTest {
             assertNotEquals("a private playlist of that name is not reused", playlist.get("id").asString, private.envelope.getAsJsonObject("playlist").get("id").asString)
         },
 
+        // F-18, Ampache 8.4.0: every write of a playlist sets its visibility. Each write is followed by a read of the state.
+        ServerPolicies.AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY to Evidence(
+            listOf("create", "rename", "public-true", "add", "public-false")
+                .map { "ampache-8.4.0/getPlaylists/quirk-visibility-after-$it.json" } +
+                listOf("rename", "public-true", "add", "public-false")
+                    .map { "ampache-8.4.0/updatePlaylist/quirk-visibility-$it.json" } +
+                listOf(
+                    "ampache-8.4.0/updatePlaylist/quirk-replace-make-private.json",
+                    "ampache-8.4.0/getPlaylists/quirk-replace-before.json",
+                    "ampache-8.4.0/createPlaylist/quirk-replace-by-id.json",
+                    "ampache-8.4.0/getPlaylists/quirk-replace-after.json",
+                ),
+        ) { fx ->
+            fun update(name: String) = fx["ampache-8.4.0/updatePlaylist/quirk-visibility-$name.json"]
+            fun publicAfter(path: String, id: String) =
+                playlistsOf(fx["ampache-8.4.0/getPlaylists/$path.json"]).single { it.get("id").asString == id }.get("public").asBoolean
+            val id = update("rename").param("playlistId")!!
+            assertTrue("a new playlist is public", publicAfter("quirk-visibility-after-create", id))
+
+            assertTrue(update("rename").hasParam("name"))
+            assertFalse(update("rename").hasParam("public"))
+            assertFalse("a rename without public makes it private", publicAfter("quirk-visibility-after-rename", id))
+            assertEquals("true", update("public-true").param("public"))
+            assertTrue("public=true is honoured", publicAfter("quirk-visibility-after-public-true", id))
+            assertTrue(update("add").hasParam("songIdToAdd"))
+            assertFalse(update("add").hasParam("public"))
+            assertFalse("an added song without public makes it private", publicAfter("quirk-visibility-after-add", id))
+            assertEquals("false", update("public-false").param("public"))
+            assertFalse("public=false leaves it private", publicAfter("quirk-visibility-after-public-false", id))
+
+            val replaced = fx["ampache-8.4.0/createPlaylist/quirk-replace-by-id.json"].param("playlistId")!!
+            assertEquals(replaced, fx["ampache-8.4.0/updatePlaylist/quirk-replace-make-private.json"].param("playlistId"))
+            assertFalse("private before the replacement", publicAfter("quirk-replace-before", replaced))
+            assertTrue("a replacement of the songs makes it public", publicAfter("quirk-replace-after", replaced))
+        },
+
         // F-19, Ampache 8.4.0: no or empty homepageUrl is error 0; a single space is accepted.
         ServerPolicies.AMPACHE_RADIO_STATION_NEEDS_HOMEPAGE_URL to Evidence(
             listOf(

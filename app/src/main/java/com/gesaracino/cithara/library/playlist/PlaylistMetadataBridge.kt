@@ -20,7 +20,9 @@ import java.util.function.Consumer
 data class PlaylistResolvedSnapshot(val tracks: List<com.gesaracino.cithara.subsonic.models.Child>, val name: String?,
     /** The server no longer has the playlist: it was removed here with its queued changes. */
     val gone: Boolean = false)
-data class PlaylistConflictRef(val operationId: String, val revision: String, val state: String, val kind: String, val server: String, val epoch: Long, val group: List<String> = emptyList())
+data class PlaylistConflictRef(val operationId: String, val revision: String, val state: String, val kind: String, val server: String, val epoch: Long, val group: List<String> = emptyList(),
+    /** Set while the edits wait for the user's choice about the visibility; [PlaylistMetadataBridge.chooseVisibility] answers it. */
+    val question: PlaylistVisibilityQuestion? = null)
 data class PlaylistPendingState(val resolvedId: String, val metadata: Boolean, val tracks: Boolean, val create: Boolean, val delete: Boolean, val needsAttention: Boolean, val name: String?,
     val projectedTracks: List<com.gesaracino.cithara.subsonic.models.Child>?, val conflict: PlaylistConflictRef?,
     val metadataRevision: String?, val tracksRevision: String?,
@@ -59,7 +61,8 @@ object PlaylistMetadataBridge {
                                 rows.firstOrNull()?.takeIf { it.state in setOf("conflict", "conflict_visibility", "conflict_empty", "uncertain", "auth", "refused", "blocked", "review") }
                                     ?.let { PlaylistConflictRef(it.operationId, it.revision, it.state, it.kind, server, epoch,
                                         rows.takeWhile { row -> row.kind in setOf(PlaylistMetadataOutbox.KIND, PlaylistMetadataOutbox.TRACKS, PlaylistMetadataOutbox.TRACKS_BLOCKED) }
-                                            .map { row -> "${row.operationId}:${row.revision}" }) },
+                                            .map { row -> "${row.operationId}:${row.revision}" },
+                                        PlaylistMetadataOutbox.visibilityQuestion(rows)) },
                                 visible.filter { it.kind == PlaylistMetadataOutbox.KIND }.takeIf { it.isNotEmpty() }
                                     ?.joinToString("|") { "${it.operationId}:${it.revision}" },
                                 visible.filter { it.kind == PlaylistMetadataOutbox.TRACKS || it.kind == PlaylistMetadataOutbox.TRACKS_BLOCKED }
@@ -140,6 +143,57 @@ object PlaylistMetadataBridge {
             withContext(DefaultDispatcherProvider.main) {
                 if (ActiveServer.current() != server || !LibraryGraph.serverChangeCounter.deliverIfCurrent(server, epoch, Runnable { callback.accept(result, snapshot) })) callback.accept(false, null)
             }
+        }
+    }
+
+    /**
+     * Stores the user's choice, "Apply and make public" ([public]) or "Apply and make private", for exactly the edits of
+     * [PlaylistConflictRef.question] as the card showed them. No request is needed. The callback gets false when nothing
+     * was stored, because what waits is no longer what was shown: the page's state then shows it.
+     */
+    @JvmStatic fun chooseVisibility(id: String, conflict: PlaylistConflictRef, public: Boolean, callback: Consumer<Boolean>) {
+        val server = conflict.server; val epoch = conflict.epoch
+        val token = conflict.question?.token
+        if (token == null || ActiveServer.current() != server) { callback.accept(false); return }
+        AppCoroutines.applicationScope.launch {
+            val result = try { LibraryGraph.playlistMetadataOutbox.chooseVisibility(server, epoch, id, token, public) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+            withContext(DefaultDispatcherProvider.main) {
+                if (ActiveServer.current() != server || !LibraryGraph.serverChangeCounter.deliverIfCurrent(server, epoch, Runnable { callback.accept(result) })) callback.accept(false)
+            }
+        }
+    }
+
+    /**
+     * Tells the main thread what [id] is called now, by what the phone holds: the name a queued rename gives it, else
+     * the saved one. No request. Null when neither is known or the read fails.
+     */
+    @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+    @JvmStatic fun currentName(id: String, conflict: PlaylistConflictRef, callback: Consumer<String?>) {
+        val server = conflict.server
+        AppCoroutines.applicationScope.launch {
+            val result = try {
+                withContext(DefaultDispatcherProvider.io) {
+                    val db = LibraryGraph.database
+                    PlaylistMetadataOutbox.effectiveName(db.outboxDao().forKey(server, PlaylistMetadataOutbox.key(id)),
+                        db.playlistDao().getPlaylistName(server, id))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            withContext(DefaultDispatcherProvider.main) { callback.accept(result) }
+        }
+    }
+
+    /**
+     * Tells the main thread whether a change of [id] made now will probably wait for the user's choice (see
+     * [PlaylistMetadataOutbox.willProbablyWait]). A failure answers false.
+     */
+    @JvmStatic fun willProbablyWait(id: String, action: String, indices: List<Int>, switch: Boolean, callback: Consumer<Boolean>) {
+        val server = ActiveServer.current()
+        if (server == null) { android.os.Handler(android.os.Looper.getMainLooper()).post { callback.accept(false) }; return }
+        AppCoroutines.applicationScope.launch {
+            val result = try { LibraryGraph.playlistMetadataOutbox.willProbablyWait(server, id, action, indices, switch) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+            withContext(DefaultDispatcherProvider.main) { callback.accept(result) }
         }
     }
 

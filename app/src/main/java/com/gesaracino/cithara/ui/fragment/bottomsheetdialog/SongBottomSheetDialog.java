@@ -30,7 +30,7 @@ import com.gesaracino.cithara.ui.activity.MainActivity;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
 import com.gesaracino.cithara.ui.feedback.LegacyActionMessages;
 import com.gesaracino.cithara.ui.feedback.OfflineNotice;
-import com.gesaracino.cithara.ui.feedback.QueuedActionText;
+import com.gesaracino.cithara.ui.feedback.PlaylistEditText;
 import com.gesaracino.cithara.ui.dialog.PlaylistChooserDialog;
 import com.gesaracino.cithara.ui.dialog.RatingDialog;
 import com.gesaracino.cithara.subsonic.models.AlbumID3;
@@ -240,24 +240,32 @@ public class SongBottomSheetDialog extends BottomSheetDialogFragment implements 
                     @Override
                     public void onQueued() {
                         if (activity.bind == null) return;
-                        ActionFeedback.undo(activity.bind.playerBottomSheet, QueuedActionText.now(R.string.playlist_chooser_dialog_toast_remove_success, R.string.playlist_tracks_pending), a -> {
-                                    pageViewModel.restoreSong(playlistId, song, itemPosition, new PlaylistRepository.PlaylistActionCallback() {
-                                        @Override
-                                        public void onSuccess() {
-                                        }
+                        PlaylistEditText.after(R.string.playlist_chooser_dialog_toast_remove_success, R.string.playlist_tracks_pending,
+                                playlistId, "remove", Collections.singletonList(itemPosition), false, text -> {
+                                    if (activity.bind == null) return;
+                                    ActionFeedback.undo(activity.bind.playerBottomSheet, text, a -> {
+                                        pageViewModel.restoreSong(playlistId, song, itemPosition, new PlaylistRepository.PlaylistActionCallback() {
+                                            @Override
+                                            public void onSuccess() {
+                                            }
 
-                                        @Override
-                                        public void onQueued() { ActionFeedback.show(activity, QueuedActionText.now(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_tracks_pending)); }
+                                            @Override
+                                            public void onQueued() {
+                                                PlaylistEditText.after(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_tracks_pending,
+                                                        playlistId, "undo", Collections.emptyList(), false,
+                                                        saved -> ActionFeedback.show(activity, saved));
+                                            }
 
-                                        @Override
-                                        public void onFailure() {
-                                            if (activity.bind == null) return;
-                                            ActionFeedback.show(activity, R.string.song_bottom_sheet_undo_failure);
-                                        }
-                                    });
-                                })
-                                .setAnchorView(activity.getSnackbarAnchor())
-                                .show();
+                                            @Override
+                                            public void onFailure() {
+                                                if (activity.bind == null) return;
+                                                ActionFeedback.show(activity, R.string.song_bottom_sheet_undo_failure);
+                                            }
+                                        });
+                                    })
+                                            .setAnchorView(activity.getSnackbarAnchor())
+                                            .show();
+                        });
                     }
 
                     @Override

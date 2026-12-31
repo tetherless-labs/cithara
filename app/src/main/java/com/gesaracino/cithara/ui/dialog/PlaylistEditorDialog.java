@@ -25,6 +25,7 @@ import com.gesaracino.cithara.repository.PlaylistWriteAccess;
 import com.gesaracino.cithara.subsonic.models.Playlist;
 import com.gesaracino.cithara.subsonic.models.Share;
 import com.gesaracino.cithara.ui.feedback.ActionFeedback;
+import com.gesaracino.cithara.ui.feedback.PlaylistEditText;
 import com.gesaracino.cithara.ui.feedback.QueuedActionText;
 import com.gesaracino.cithara.util.Constants;
 import com.gesaracino.cithara.util.Preferences;
@@ -32,6 +33,7 @@ import com.gesaracino.cithara.viewmodel.PlaylistChooserViewModel;
 import com.gesaracino.cithara.viewmodel.PlaylistEditorViewModel;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.Collections;
 import java.util.Objects;
 
 public class PlaylistEditorDialog extends DialogFragment {
@@ -163,14 +165,20 @@ public class PlaylistEditorDialog extends DialogFragment {
                     @Override
                     public void onQueued() {
                         if (isAdded() && getContext() != null) {
-                            // Online the change goes out at once: the success text. Offline: kept on this phone.
-                            int text = QueuedActionText.now(
-                                    creating ? R.string.action_feedback_playlist_created : R.string.playlist_editor_dialog_action_save_success,
-                                    creating ? R.string.playlist_create_pending : R.string.playlist_metadata_pending);
-                            if (text == R.string.action_feedback_playlist_created) {
-                                ActionFeedback.show(feedbackActivity, getString(text, typedName));
+                            // Online the change goes out at once: the success text, or for a rename that will probably
+                            // wait for the user's choice, that. Offline: kept on this phone.
+                            if (creating) {
+                                int text = QueuedActionText.now(R.string.action_feedback_playlist_created, R.string.playlist_create_pending);
+                                if (text == R.string.action_feedback_playlist_created) {
+                                    ActionFeedback.show(feedbackActivity, getString(text, typedName));
+                                } else {
+                                    ActionFeedback.show(feedbackActivity, text);
+                                }
                             } else {
-                                ActionFeedback.show(feedbackActivity, text);
+                                Playlist renamed = playlistEditorViewModel.getPlaylistToEdit();
+                                PlaylistEditText.after(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_metadata_pending,
+                                        renamed != null ? renamed.getId() : null, "append", Collections.emptyList(), false,
+                                        text -> ActionFeedback.show(feedbackActivity, text));
                             }
                             if (playlistCallback != null) playlistCallback.onRenamed(typedName);
                             else {
@@ -330,7 +338,9 @@ public class PlaylistEditorDialog extends DialogFragment {
 
                         @Override
                         public void onQueued() {
-                            ActionFeedback.show(feedbackActivity, QueuedActionText.now(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_tracks_pending));
+                            PlaylistEditText.after(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_tracks_pending,
+                                    existing.getId(), "replace", Collections.emptyList(), false,
+                                    text -> ActionFeedback.show(feedbackActivity, text));
                             closeAfterTheAnswer();
                         }
 

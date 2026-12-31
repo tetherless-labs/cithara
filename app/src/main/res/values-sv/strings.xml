@@ -257,7 +257,6 @@
     <string name="playlist_chooser_dialog_visibility_public">Offentlig</string>
     <string name="playlist_chooser_dialog_visibility_private">Privat</string>
     <string name="playlist_chooser_dialog_visibility_switch_label">Gör spellistan offentlig</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Aktivera för att göra spellistan offentlig. Om du inte ändrar inställningen behåller spellistan sin synlighet.</string>
     <string name="playlist_duration">Speltid  •  %1$s</string>
     <plurals name="playlist_sync_downloading">
         <item quantity="one">Hämtar %d låt</item>
@@ -1573,6 +1572,25 @@
     <string name="playlist_conflict_resolution_failed">Det gick inte att granska ändringarna i spellistan. Försök igen när du är online.</string>
     <string name="playlist_conflict_visibility">Den här servern kan inte på ett säkert sätt bevara spellistans synlighet när ändringen tillämpas. Din väntande ändring behålls.</string>
     <string name="playlist_conflict_empty">Det har inte verifierats att den här servern på ett säkert sätt kan ersätta en spellista med en tom lista. Din väntande ändring behålls.</string>
+    <string name="playlist_visibility_state_public">När Cithara senast kontrollerade var den här spellistan offentlig på servern.</string>
+    <string name="playlist_visibility_state_private">När Cithara senast kontrollerade var den här spellistan privat på servern.</string>
+    <string name="playlist_visibility_state_unknown">Cithara vet inte om den här spellistan är offentlig på servern.</string>
+    <string name="playlist_visibility_reason_every_change">Den här servern gör en spellista offentlig eller privat vid varje ändring. Välj vilket den ska vara när dina ändringar har tillämpats.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara kan inte garantera att den här ändringen bevarar spellistans nuvarande synlighet. Välj hur du vill fortsätta.</string>
+    <string name="playlist_visibility_reason_whole_list">Dina ändringar kräver att hela låtlistan sparas igen, och på den här servern kan det göra spellistan offentlig. Cithara tillämpar dem bara om spellistan är offentlig efteråt.</string>
+    <string name="playlist_visibility_reason_would_publish">Dina ändringar skulle göra den här spellistan offentlig. Välj vilket den ska vara när de har tillämpats.</string>
+    <string name="playlist_visibility_reason_would_make_private">Dina ändringar skulle göra den här spellistan privat. Välj vilket den ska vara när de har tillämpats.</string>
+    <string name="playlist_visibility_consequences">Andra användare på servern kan se en offentlig spellista. ”Använd serverns version” förkastar dina väntande ändringar. Tills du väljer ligger de kvar på den här telefonen och inget skickas.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Ditt val gäller för ändringen som väntar nu, inte för senare ändringar.</item>
+        <item quantity="other">Ditt val gäller för de %1$d ändringar som väntar nu, inte för senare ändringar.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Tillämpa och gör privat</string>
+    <string name="playlist_visibility_apply_public">Tillämpa och gör offentlig</string>
+    <string name="playlist_visibility_confirm_title">Göra den här spellistan offentlig?</string>
+    <string name="playlist_visibility_confirm_message">Andra användare på servern kan då se ”%1$s” och dess låtar.</string>
+    <string name="playlist_saved_may_ask">Sparat på den här telefonen. Öppna spellistan: du kan få en fråga om hur din ändring ska tillämpas.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Aktivera för att göra spellistan offentlig: andra användare på servern kan se den. Om du lämnar det avstängt ändras inte om spellistan är offentlig.</string>
     <string name="playlist_create_pending">Spellistan är sparad på den här enheten och väntar på synkronisering när servern går att nå</string>
     <string name="playlist_create_attention">Skapandet av spellistan behöver uppmärksamhet · tryck för att granska</string>
     <string name="playlist_delete_pending">Raderingen av spellistan är sparad på den här enheten och väntar på synkronisering när servern går att nå</string>

@@ -404,7 +404,6 @@
     <string name="widget_placeholder_subtitle">打开 Cithara</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">开启此选项会将播放列表设为公开。保持原样不会改变播放列表的可见性。</string>
     <string name="playlist_editor_dialog_action_save_empty">播放列表必须至少保留一首曲目</string>
     <string name="menu_keep_synced_button">保持同步</string>
     <plurals name="playlist_sync_downloading">
@@ -1530,6 +1529,24 @@
     <string name="playlist_conflict_resolution_failed">无法查看播放列表的更改。请在联网时重试。</string>
     <string name="playlist_conflict_visibility">应用此编辑时，此服务器无法安全地保留播放列表的可见性。您待处理的更改会保留。</string>
     <string name="playlist_conflict_empty">此服务器尚未经验证能安全地将播放列表替换为空列表。您待处理的更改会保留。</string>
+    <string name="playlist_visibility_state_public">Cithara 上次检查时，此播放列表在服务器上是公开的。</string>
+    <string name="playlist_visibility_state_private">Cithara 上次检查时，此播放列表在服务器上是私密的。</string>
+    <string name="playlist_visibility_state_unknown">Cithara 不知道此播放列表在服务器上是否公开。</string>
+    <string name="playlist_visibility_reason_every_change">此服务器在每次更改时都会将播放列表设为公开或私密。请选择应用更改后它应为哪一种。</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara 无法保证此更改会保留播放列表当前的可见性。请选择如何继续。</string>
+    <string name="playlist_visibility_reason_whole_list">您的更改需要重新保存整个歌曲列表，而在此服务器上，这可能会使播放列表变为公开。只有在播放列表之后为公开时，Cithara 才会应用这些更改。</string>
+    <string name="playlist_visibility_reason_would_publish">您的更改会将此播放列表设为公开。请选择应用更改后它应为哪一种。</string>
+    <string name="playlist_visibility_reason_would_make_private">您的更改会将此播放列表设为私密。请选择应用更改后它应为哪一种。</string>
+    <string name="playlist_visibility_consequences">服务器的其他用户可能会看到公开的播放列表。“使用服务器版本”会丢弃您待处理的更改。在您做出选择之前，这些更改保留在这部手机上，不会发送任何内容。</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="other">您的选择适用于当前等待中的 %1$d 项更改，不适用于之后的更改。</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">应用并设为私密</string>
+    <string name="playlist_visibility_apply_public">应用并设为公开</string>
+    <string name="playlist_visibility_confirm_title">要将此播放列表设为公开吗？</string>
+    <string name="playlist_visibility_confirm_message">之后服务器的其他用户可能会看到“%1$s”及其中的歌曲。</string>
+    <string name="playlist_saved_may_ask">已保存在这部手机上。请打开播放列表：它可能会询问如何应用您的更改。</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">开启此选项会将播放列表设为公开：服务器的其他用户可能会看到它。保持关闭不会改变播放列表是否公开。</string>
     <string name="playlist_create_pending">播放列表已保存在此设备上，将在服务器可连接时同步</string>
     <string name="playlist_create_attention">创建播放列表需要处理 · 点按查看</string>
     <string name="playlist_delete_pending">删除播放列表的操作已保存在此设备上，将在服务器可连接时同步</string>

@@ -280,7 +280,6 @@
     <string name="track_info_transcoded_content_type">Tipo de conteúdo transcodificado</string>
     <string name="track_info_transcoded_suffix">Sufixo transcodificado</string>
     <string name="track_info_year">Ano</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Ativar isso torna a playlist pública. Deixá-lo como está não altera a visibilidade da playlist.</string>
     <string name="playlist_editor_dialog_action_save_empty">Uma playlist precisa manter pelo menos uma faixa</string>
     <string name="menu_keep_synced_button">Manter sincronizada</string>
     <plurals name="playlist_sync_downloading">
@@ -1630,6 +1629,26 @@
     <string name="playlist_conflict_resolution_failed">Não foi possível revisar as alterações da playlist. Tente novamente quando estiver online.</string>
     <string name="playlist_conflict_visibility">Este servidor não consegue preservar com segurança a visibilidade da playlist ao aplicar esta edição. Sua alteração pendente é mantida.</string>
     <string name="playlist_conflict_empty">Não foi verificado se este servidor substitui com segurança uma playlist por outra sem faixas. Sua alteração pendente é mantida.</string>
+    <string name="playlist_visibility_state_public">Na última verificação do Cithara, esta playlist estava pública no servidor.</string>
+    <string name="playlist_visibility_state_private">Na última verificação do Cithara, esta playlist estava privada no servidor.</string>
+    <string name="playlist_visibility_state_unknown">O Cithara não sabe se esta playlist é pública no servidor.</string>
+    <string name="playlist_visibility_reason_every_change">Este servidor torna uma playlist pública ou privada a cada alteração. Escolha como ela ficará depois que suas alterações forem aplicadas.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">O Cithara não pode garantir que esta alteração mantenha a visibilidade atual da playlist. Escolha como prosseguir.</string>
+    <string name="playlist_visibility_reason_whole_list">Suas alterações exigem salvar novamente a lista inteira de músicas, e neste servidor isso pode tornar a playlist pública. O Cithara só as aplica se a playlist ficar pública depois.</string>
+    <string name="playlist_visibility_reason_would_publish">Suas alterações tornariam esta playlist pública. Escolha como ela ficará depois que forem aplicadas.</string>
+    <string name="playlist_visibility_reason_would_make_private">Suas alterações tornariam esta playlist privada. Escolha como ela ficará depois que forem aplicadas.</string>
+    <string name="playlist_visibility_consequences">Outros usuários do servidor podem ver uma playlist pública. “Usar versão do servidor” descarta suas alterações pendentes. Até você escolher, elas ficam neste celular e nada é enviado.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Sua escolha vale para a %1$d alteração que está pendente agora, não para as posteriores.</item>
+        <item quantity="many">Sua escolha vale para as %1$d de alterações que estão pendentes agora, não para as posteriores.</item>
+        <item quantity="other">Sua escolha vale para as %1$d alterações que estão pendentes agora, não para as posteriores.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Aplicar e tornar privada</string>
+    <string name="playlist_visibility_apply_public">Aplicar e tornar pública</string>
+    <string name="playlist_visibility_confirm_title">Tornar esta playlist pública?</string>
+    <string name="playlist_visibility_confirm_message">Outros usuários do servidor poderão então ver “%1$s” e suas músicas.</string>
+    <string name="playlist_saved_may_ask">Salvo neste celular. Abra a playlist: ela pode perguntar como aplicar sua alteração.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Ativar isso torna a playlist pública: outros usuários do servidor podem vê-la. Deixar desativado não altera o fato de a playlist ser pública ou não.</string>
     <string name="playlist_create_pending">Playlist salva neste dispositivo, aguardando sincronização quando o servidor estiver acessível</string>
     <string name="playlist_create_attention">A criação da playlist precisa de atenção · toque para revisar</string>
     <string name="playlist_delete_pending">Exclusão da playlist salva neste dispositivo, aguardando sincronização quando o servidor estiver acessível</string>

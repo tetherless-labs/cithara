@@ -588,7 +588,6 @@
     <string name="playlist_error_not_found_title">Zerrenda ez da aurkitu</string>
     <string name="playlist_error_not_found_message">Zerrenda hau ezin izan da zerbitzarian aurkitu. Zure lokaleko cachetik kenduko da.</string>
     <string name="playlist_error_not_found_toast">Zerrenda cachetik kendu da</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Hau aktibatuz gero, erreprodukzio-zerrenda publikoa izango da. Bere horretan utziz gero, ez da erreprodukzio-zerrendaren ikusgarritasuna aldatzen.</string>
     <string name="playlist_editor_dialog_action_save_empty">Zerrenda batek gutxienez abesti bat izan behar du</string>
     <string name="menu_keep_synced_button">Sinkronizatuta mantendu</string>
     <plurals name="playlist_sync_downloading">
@@ -1597,6 +1596,25 @@
     <string name="playlist_conflict_resolution_failed">Ezin izan dira zerrendaren aldaketak berrikusi. Saiatu berriro lineaz zaudenean.</string>
     <string name="playlist_conflict_visibility">Zerbitzari honek ezin du zerrendaren ikusgarritasuna modu seguruan mantendu edizio hau aplikatzean. Zure zain dagoen aldaketa mantentzen da.</string>
     <string name="playlist_conflict_empty">Ez da egiaztatu zerbitzari honek modu seguruan ordezka dezakeenik zerrenda bat abestirik gabeko beste batekin. Zure zain dagoen aldaketa mantentzen da.</string>
+    <string name="playlist_visibility_state_public">Citharak azkenekoz egiaztatu zuenean, erreprodukzio-zerrenda hau publikoa zen zerbitzarian.</string>
+    <string name="playlist_visibility_state_private">Citharak azkenekoz egiaztatu zuenean, erreprodukzio-zerrenda hau pribatua zen zerbitzarian.</string>
+    <string name="playlist_visibility_state_unknown">Citharak ez daki erreprodukzio-zerrenda hau publikoa den zerbitzarian.</string>
+    <string name="playlist_visibility_reason_every_change">Zerbitzari honek aldaketa bakoitzean zerrenda publiko edo pribatu bihurtzen du. Aukeratu nolakoa izango den zure aldaketak aplikatu ondoren.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Citharak ezin du bermatu aldaketa honek zerrendaren uneko ikusgarritasuna mantenduko duenik. Aukeratu nola jarraitu.</string>
+    <string name="playlist_visibility_reason_whole_list">Zure aldaketek abestien zerrenda osoa berriro gordetzea eskatzen dute, eta zerbitzari honetan horrek zerrenda publiko bihur dezake. Citharak zerrenda ondoren publikoa bada soilik aplikatzen ditu.</string>
+    <string name="playlist_visibility_reason_would_publish">Zure aldaketek zerrenda hau publiko bihurtuko lukete. Aukeratu nolakoa izango den aplikatu ondoren.</string>
+    <string name="playlist_visibility_reason_would_make_private">Zure aldaketek zerrenda hau pribatu bihurtuko lukete. Aukeratu nolakoa izango den aplikatu ondoren.</string>
+    <string name="playlist_visibility_consequences">Zerbitzariko beste erabiltzaileek zerrenda publiko bat ikus dezakete. “Erabili zerbitzariaren bertsioa” aukerak zain dauden aldaketak baztertzen ditu. Aukeratu arte, telefono honetan geratzen dira eta ez da ezer bidaltzen.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Zure aukerak orain zain dagoen aldaketarako balio du, ez geroagokoetarako.</item>
+        <item quantity="other">Zure aukerak orain zain dauden %1$d aldaketetarako balio du, ez geroagokoetarako.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Aplikatu eta pribatu bihurtu</string>
+    <string name="playlist_visibility_apply_public">Aplikatu eta publiko bihurtu</string>
+    <string name="playlist_visibility_confirm_title">Zerrenda hau publiko bihurtu?</string>
+    <string name="playlist_visibility_confirm_message">Zerbitzariko beste erabiltzaileek “%1$s” eta bertako abestiak ikusi ahal izango dituzte.</string>
+    <string name="playlist_saved_may_ask">Telefono honetan gorde da. Ireki zerrenda: baliteke aldaketa nola aplikatu galdetzea.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Hau aktibatuz gero, zerrenda publiko bihurtzen da: zerbitzariko beste erabiltzaileek ikus dezakete. Desaktibatuta utziz gero, ez da aldatzen zerrenda publikoa den ala ez.</string>
     <string name="playlist_create_pending">Zerrenda gailu honetan gorde da eta zerbitzaria eskuragarri dagoenean sinkronizatzeko zain dago</string>
     <string name="playlist_create_attention">Zerrendaren sorrerak arreta behar du · ukitu berrikusteko</string>
     <string name="playlist_delete_pending">Zerrendaren ezabatzea gailu honetan gorde da eta zerbitzaria eskuragarri dagoenean sinkronizatzeko zain dago</string>

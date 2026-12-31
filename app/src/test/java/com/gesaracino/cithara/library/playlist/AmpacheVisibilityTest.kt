@@ -19,8 +19,6 @@ import com.gesaracino.cithara.library.remote.LibraryRemoteDataSourceFactory
 import com.gesaracino.cithara.library.server.ActiveServer
 import com.gesaracino.cithara.library.server.ServerIdObserver
 import com.gesaracino.cithara.model.Server
-import com.gesaracino.cithara.specification.KnownDeviation
-import com.gesaracino.cithara.specification.SpecificationRule
 import com.gesaracino.cithara.subsonic.models.Child
 import com.gesaracino.cithara.subsonic.models.Playlist
 import com.gesaracino.cithara.subsonic.profile.ServerPolicies
@@ -70,9 +68,6 @@ class AmpacheVisibilityTest {
 
     @get:Rule
     val subsonic = SubsonicClientRule.forMockServer(mock)
-
-    @get:Rule
-    val specification = SpecificationRule()
 
     /** A server entry of this test alone: the app's database lives longer than a test. */
     private val serverId = "ampache-visibility-${servers.incrementAndGet()}"
@@ -144,8 +139,6 @@ class AmpacheVisibilityTest {
     }
 
     @Test
-    @KnownDeviation("BS-000-713", "^waiting \\[\\]; explanation: none; writes \\[updatePlaylist name=New public=\\[\\]\\]; " +
-        "server name=New public=false$")
     fun aRenameThatCannotKeepAPublicPlaylistPublicWaitsAndSaysWhy() {
         // The phone knows the playlist as private; another device has made it public since. On this server an update
         // without a visibility would make it private again, and the visibility the phone knows must not be sent.
@@ -153,7 +146,8 @@ class AmpacheVisibilityTest {
             outbox.enqueue(serverId, epoch, "p1", "New", null, null)
         }
 
-        assertTrue(outcome, outcome == waitsAndSaysWhy(serverPublicNow = true))
+        val why = whyItWaits(R.string.playlist_visibility_state_public, R.string.playlist_visibility_reason_every_change)
+        assertTrue(outcome, outcome == waitsAndSaysWhy(why, serverPublicNow = true))
     }
 
     @Test
@@ -164,13 +158,19 @@ class AmpacheVisibilityTest {
                 emptyList(), 0)
         }
 
-        assertEquals(waitsAndSaysWhy(serverPublicNow = false), outcome)
+        val why = whyItWaits(R.string.playlist_visibility_state_private, R.string.playlist_visibility_reason_whole_list)
+        assertEquals(waitsAndSaysWhy(why, serverPublicNow = false), outcome)
     }
 
     /** The change waits, the playlist page says why, and nothing on the server has changed. */
-    private fun waitsAndSaysWhy(serverPublicNow: Boolean) = "waiting [conflict_visibility]; " +
-        "explanation: ${context.getString(R.string.playlist_conflict_visibility)}; writes []; " +
-        "server name=Old public=$serverPublicNow"
+    private fun waitsAndSaysWhy(why: String, serverPublicNow: Boolean) = "waiting [conflict_visibility]; " +
+        "explanation: $why; writes []; server name=Old public=$serverPublicNow"
+
+    /** The card's message for one waiting change. */
+    private fun whyItWaits(state: Int, reason: Int) = listOf(
+        context.getString(state), context.getString(reason), context.getString(R.string.playlist_visibility_consequences),
+        context.resources.getQuantityString(R.plurals.playlist_visibility_covers, 1, 1),
+    ).joinToString("\n\n")
 
     /**
      * Queues [edit] of a playlist that the phone loaded as private, delivers it, and says in one line what then waits,
@@ -207,7 +207,7 @@ class AmpacheVisibilityTest {
         val state = pageState()
         if (!state.needsAttention) return "none"
         val card = PlaylistChangesCard.textFor(state, state.conflict?.state == "review")
-        return card.message?.let { context.getString(it) } ?: "none"
+        return PlaylistChangesCard.message(context.resources, card)?.toString() ?: "none"
     }
 
     /** What the playlist page observes for this playlist while its server is the active one. */

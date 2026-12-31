@@ -57,6 +57,23 @@ data class ServerPolicyRule(
     val documentedUntilVersion: String? = null,
 )
 
+/** What a playlist write that does not name the visibility does with it, on the server that answered. */
+enum class PlaylistWritePolicy {
+    /** Navidrome, Gonic and LMS: the visibility stays as it is. */
+    KEEPS,
+    /** Nextcloud Music: the visibility stays, and `public` itself is ignored. */
+    KEEPS_AND_IGNORES,
+    /** Ampache, named by the answer just read: an update makes the playlist private, a replacement makes it public. */
+    SETS,
+    /** Ampache by the stored type only, because the answer names no type. */
+    SETS_UNPROVEN,
+    /** A server that is none of the five, or does not say what it is. */
+    UNKNOWN;
+
+    val keeps: Boolean get() = this == KEEPS || this == KEEPS_AND_IGNORES
+    val sets: Boolean get() = this == SETS || this == SETS_UNPROVEN
+}
+
 /**
  * The one place where server-specific behaviour is decided (AA-01): no other code compares the
  * server `type`. A consumer asks [isActive] (or [activeRule]) with the active server's
@@ -85,6 +102,45 @@ object ServerPolicies {
     /** Verified create semantics: the server creates a separate playlist for a reused name. */
     fun createsSeparatePlaylistForSameName(profile: ServerProfile): Boolean =
         profile.isRefreshed && profile.type?.equals(TYPE_NAVIDROME, ignoreCase = true) == true
+    /**
+     * What a playlist write without `public` does (BS-000-713). The server is the one [answerType], the `type` of the
+     * answer just read, names. An answer that names none is taken for Ampache when the [stored] profile says so, without
+     * what only a proven answer allows, and is unknown otherwise. Without an answer in hand, pass the stored type as
+     * [answerType] through [playlistWritePolicyOfStoredType].
+     *
+     * Measured on the test servers on 2026-12-31: Navidrome 0.64.2, Gonic 0.23.0 and LMS 3.82.0 keep the visibility with
+     * every write; Nextcloud Music 3.3.1 ignores the field. These four are not rules of [RULES]: no recorded fixture shows
+     * a state read back after a write. Ampache is the rule [AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY].
+     */
+    fun playlistWritePolicy(answerType: String?, stored: ServerProfile): PlaylistWritePolicy {
+        if (answerType.isNullOrBlank()) {
+            return if (setsPlaylistVisibility(stored)) PlaylistWritePolicy.SETS_UNPROVEN else PlaylistWritePolicy.UNKNOWN
+        }
+        return when {
+            setsPlaylistVisibility(ServerProfile(type = answerType)) -> PlaylistWritePolicy.SETS
+            answerType.equals(TYPE_NEXTCLOUD_MUSIC, ignoreCase = true) -> PlaylistWritePolicy.KEEPS_AND_IGNORES
+            listOf(TYPE_NAVIDROME, TYPE_GONIC, TYPE_LMS).any { answerType.equals(it, ignoreCase = true) } ->
+                PlaylistWritePolicy.KEEPS
+            else -> PlaylistWritePolicy.UNKNOWN
+        }
+    }
+
+    /** [playlistWritePolicy] where no answer is in hand: what the [stored] profile alone says. */
+    fun playlistWritePolicyOfStoredType(stored: ServerProfile): PlaylistWritePolicy = playlistWritePolicy(stored.type, stored)
+
+    private fun setsPlaylistVisibility(profile: ServerProfile): Boolean =
+        isActive(AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY, profile)
+
+    /**
+     * The visibility a playlist answer of a server of [serverType] states by [flag] (`public`), null when it states none.
+     * Navidrome and Gonic leave the flag out of a private playlist (measured on 2026-12-31).
+     */
+    fun playlistVisibility(serverType: String?, flag: Boolean?): Boolean? = flag
+        ?: false.takeIf { listOf(TYPE_NAVIDROME, TYPE_GONIC).any { serverType.equals(it, ignoreCase = true) } }
+
+    /** [playlistVisibility] of a playlist saved from an earlier answer, by the [stored] profile. */
+    fun savedPlaylistVisibility(stored: ServerProfile, flag: Boolean?): Boolean? = playlistVisibility(stored.type, flag)
+
     /** `type` sent by LMS. */
     const val TYPE_LMS = "lms"
 
@@ -109,6 +165,9 @@ object ServerPolicies {
 
     /** `type` sent by Gonic. */
     const val TYPE_GONIC = "gonic"
+
+    /** Every playlist write sets the visibility on Ampache (consumers: the playlist outbox, BS-000-713 and BS-000-740). */
+    const val AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY = "ampache.playlist-writes-set-visibility"
 
     /** LMS ignores `genre`, `fromYear` and `toYear` of `getRandomSongs` (consumer: LIB-005). */
     const val LMS_RANDOM_SONGS_IGNORES_GENRE_YEARS = "lms.random-songs-ignores-genre-years"
@@ -180,8 +239,9 @@ object ServerPolicies {
         isActive(GONIC_EMPTY_PODCAST_LISTS_AS_NULL, ServerProfile(type = serverType))
 
     /**
-     * Every rule known today. All fifteen are confirmed on a running server (LIB-004, 2026-11-26 and 2026-11-27; MEDIA-005,
-     * 2026-11-27; the Gonic podcast lists, 2026-12-29) and are active. A rule is confirmed only from live evidence recorded as
+     * Every rule known today. All sixteen are confirmed on a running server (LIB-004, 2026-11-26 and 2026-11-27; MEDIA-005,
+     * 2026-11-27; the Gonic podcast lists, 2026-12-29; the visibility writes of Ampache, recorded on 2026-11-26) and are
+     * active. A rule is confirmed only from live evidence recorded as
      * fixtures (LIB-004's `quirk-*`, MEDIA-005's `stream/measure-*`, the recorded answers of a list), and
      * `ServerPolicyEvidenceTest` fails for a confirmed rule that names no recorded evidence or whose fixtures do not show
      * what the rule says.
@@ -417,6 +477,22 @@ object ServerPolicies {
             confirmedVersions = listOf("0.23.0"),
             lastConfirmedDate = "2026-12-29",
             lastConfirmedServerVersion = "0.23.0",
+        ),
+        ServerPolicyRule(
+            id = AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY,
+            serverType = TYPE_AMPACHE,
+            auditedVersion = "8.4.0",
+            reason = "Every write of a playlist sets its visibility: updatePlaylist without public makes it private (seen with a rename " +
+                "and with an added song), and createPlaylist with playlistId, which replaces the songs, makes it public. public=true " +
+                "in an updatePlaylist makes it public, and public=false leaves it private, as leaving public out does (its source " +
+                "reads false as sent; only 0 and empty values are dropped). So no write leaves the visibility as another client set it.",
+            source = "docs/api/evidence/server-ampache.md section 3 'Playlists' line 149, section 10 line 387 " +
+                "(server source OpenSubsonic/Handler/PlaylistHandler.php:244,291)",
+            finding = "F-18",
+            confirmed = true,
+            confirmedVersions = listOf("8.4.0"),
+            lastConfirmedDate = "2026-11-26",
+            lastConfirmedServerVersion = "8.4.0",
         ),
     )
 

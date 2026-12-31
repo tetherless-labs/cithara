@@ -15,7 +15,7 @@
         android:id="@+id/playlist_dialog_chooser_visibility_summary"
         style="@style/DialogNote"
         android:layout_marginTop="8dp"
-        android:text="@string/playlist_chooser_dialog_visibility_summary_v2" />
+        android:text="@string/playlist_chooser_dialog_visibility_summary_v3" />
 
     <TextView
         android:id="@+id/no_playlists_created_text_view"

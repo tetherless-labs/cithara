@@ -184,7 +184,7 @@ public class PlaylistEditorFragment extends Fragment implements PlaylistDialogSo
             bind.toolbar.getMenu().findItem(R.id.action_save_playlist).setEnabled(true);
             syncDiscardGuard();
             if (message == R.string.playlist_editor_dialog_action_save_success || message == R.string.playlist_tracks_pending
-                    || message == R.string.sign_in_needed_saved) {
+                    || message == R.string.sign_in_needed_saved || message == R.string.playlist_saved_may_ask) {
                 NavHostFragment.findNavController(this).navigateUp();
             }
         });

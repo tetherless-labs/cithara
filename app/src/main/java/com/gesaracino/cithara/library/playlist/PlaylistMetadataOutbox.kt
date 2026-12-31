@@ -13,6 +13,10 @@ import com.gesaracino.cithara.library.outbox.WriteResult
 import com.gesaracino.cithara.library.outbox.forUnrepeatableWrite
 import com.gesaracino.cithara.library.sync.ServerChangeCounter
 import com.gesaracino.cithara.subsonic.Subsonic
+import com.gesaracino.cithara.subsonic.profile.PlaylistWritePolicy
+import com.gesaracino.cithara.subsonic.profile.ServerPolicies
+import com.gesaracino.cithara.subsonic.profile.ServerProfile
+import com.gesaracino.cithara.subsonic.profile.ServerProfileStore
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcome
 import com.gesaracino.cithara.subsonic.protocol.ApiOutcomeClassifier
 import com.google.gson.Gson
@@ -27,10 +31,28 @@ import retrofit2.awaitResponse
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
-/** A track replacement is recorded but not delivered until E03's conflict policy is implemented. */
+/** What a queued rename, visibility or song change holds about the visibility, whichever of the two payloads it is. */
+private data class EditVisibility(val named: Boolean?, val known: Boolean?, val consent: PlaylistConsent?,
+    val shown: Boolean?, val shownPolicy: String?, val compared: PlaylistConsent? = null)
+
+/**
+ * A queued rename or change of the visibility of a playlist. [tracks] is set only in the list of songs an earlier version
+ * held back: such a row is not sent as it is, it waits for the person.
+ *
+ * [visibility] is W and [baseVisibility] B (see `PlaylistVisibility.kt`). Rows saved by earlier versions may hold a
+ * `preservePublic` field: it is not read, such a row is a rename like any other.
+ */
 @Keep
 data class PlaylistMetadataIntent(val playlistId: String, val name: String?, val visibility: Boolean?, val tracks: List<String>?,
-    val preservePublic: Boolean = false, val baseName: String? = null, val baseVisibility: Boolean? = null)
+    val baseName: String? = null, val baseVisibility: Boolean? = null,
+    val consent: PlaylistConsent? = null,
+    /** While the row waits for the user: the visibility shown (null: not known) and the server's policy. */
+    val shownVisibility: Boolean? = null, val shownPolicy: String? = null,
+    /**
+     * The choice a rename or a visibility had when its outcome became unknown. The row is not sent under it again: it is
+     * kept to compare the server with, and, once a read confirms the write, for the rows that share it.
+     */
+    val comparedWith: PlaylistConsent? = null)
 
 @Keep
 data class PlaylistCreateIntent(val playlistId: String, val name: String, val tracks: List<String>)
@@ -254,7 +276,8 @@ class PlaylistMetadataOutbox(
                             val previous = db.outboxDao().maxCreatedAt(server, key)
                             check(previous < Long.MAX_VALUE)
                             val seq = maxOf(clock(), previous + 1)
-                            val intent = PlaylistTracksIntent(id, action, base, wanted, additionsToSave.toList(), removeIndex, indices, makePublic, allowDuplicates)
+                            val intent = PlaylistTracksIntent(id, action, base, wanted, additionsToSave.toList(), removeIndex, indices, makePublic, allowDuplicates,
+                                baseVisibility = if (makePublic) knownVisibility(rows, savedVisibility(server, id)) else null)
                             db.outboxDao().put(OutboxEntry(server, UUID.randomUUID().toString(), UUID.randomUUID().toString(),
                                 TRACKS, key, com.gesaracino.cithara.library.album.LibraryJson.gson.toJson(intent), seq, seq, 0,
                                 if (base == null && action != "append") "conflict" else OutboxProcessor.PENDING))
@@ -291,11 +314,8 @@ class PlaylistMetadataOutbox(
                             check(previous < Long.MAX_VALUE - 1)
                             val seq = maxOf(clock(), previous + 1)
                             val base = db.playlistDao().getAllSync(server).firstOrNull { it.id == id }
-                            // The visibility the playlist has for this change: the confirmed one, or the last queued change that
-                            // still stands. A refused change is neither, so a rename never carries it.
-                            val effective = effectiveVisibility(queued, base?.isUniversal)
-                            val preservePublic = visibility == null && effective == true
-                            val intent = PlaylistMetadataIntent(id, name, visibility, null, preservePublic, effectiveName(queued, base?.name), effective)
+                            val intent = PlaylistMetadataIntent(id, name, visibility, null, effectiveName(queued, base?.name),
+                                knownVisibility(queued, savedVisibility(server, id)))
                             if (name != null || visibility != null) {
                                 db.outboxDao().put(OutboxEntry(server, UUID.randomUUID().toString(), UUID.randomUUID().toString(),
                                     KIND, key, gson.toJson(intent), seq, seq, 0, OutboxProcessor.PENDING))
@@ -331,6 +351,64 @@ class PlaylistMetadataOutbox(
         return saved
     }
 
+    /** The visibility the phone knows from the saved playlist; null when it holds no playlist or does not know it. */
+    private fun savedVisibility(server: String, id: String): Boolean? {
+        val saved = db.playlistDao().getAllSync(server).firstOrNull { it.id == id } ?: return null
+        return ServerPolicies.savedPlaylistVisibility(ServerProfileStore().get(server), saved.isUniversal)
+    }
+
+    /**
+     * Whether a change of [id] made now will probably wait for the user, told from the stored type of the server and the
+     * visibility the phone knows, without a request. [action] is that of the change ("rename", "append", "remove",
+     * "replace", "undo"), [indices] the removed positions, [switch] "Mark the playlist as public".
+     */
+    suspend fun willProbablyWait(server: String, id: String, action: String, indices: List<Int> = emptyList(),
+        switch: Boolean = false): Boolean = withContext(dispatchers.io) {
+        val actual = aliasFromJson(db.librarySavedSongListDao().getSync(server, aliasKey(id))?.songsJson) ?: id
+        val policy = ServerPolicies.playlistWritePolicyOfStoredType(ServerProfileStore().get(server))
+        playlistEditWillProbablyWait(isReplacement(action, indices, policy), switch, policy,
+            knownVisibility(db.outboxDao().forKey(server, key(actual)), savedVisibility(server, actual)))
+    }
+
+    /**
+     * Stores the user's choice for the edits a card showed, [token] naming exactly those rows: one local transaction,
+     * no request, possible offline. [public] is the visibility they are applied with. False, and nothing is stored, when
+     * the rows that wait are not exactly those (an edit was added or removed, or one of them changed), the server or
+     * account of the card is no longer the same ([epoch]), or "private" was not offered.
+     */
+    suspend fun chooseVisibility(server: String, epoch: Long, id: String, token: List<String>, public: Boolean): Boolean {
+        val actual = resolvedId(server, id)
+        val stored = playlistLock(server, actual).withLock {
+            var done = false
+            changes.commitIfCurrentSuspending(server, epoch) {
+                revisions.mutate(server) {
+                    withContext(dispatchers.io) {
+                        db.withTransaction {
+                            val rows = db.outboxDao().forKey(server, key(actual))
+                            val question = visibilityQuestion(rows) ?: return@withTransaction
+                            if (question.token != token || (!public && !question.mayMakePrivate)) return@withTransaction
+                            val group = rows.take(question.changes).map { it to (editVisibility(it) ?: return@withTransaction) }
+                            val consent = PlaylistConsent(UUID.randomUUID().toString(), public, question.shown,
+                                every = !question.policy.keeps, neverStated = question.shown == null)
+                            for ((row, edit) in group) {
+                                val chosen = edit.copy(named = edit.named?.let { public }, known = edit.known.takeIf { edit.named == null },
+                                    consent = consent, shown = null, shownPolicy = null, compared = null)
+                                db.outboxDao().put(withVisibility(row, chosen).copy(revision = UUID.randomUUID().toString(),
+                                    state = OutboxProcessor.PENDING, attempts = 0, nextAttemptAt = clock()))
+                                // A queued change of the visibility is shown, as any queued one is.
+                                if (row.kind == KIND && edit.named != null) db.playlistDao().updateVisibility(server, actual, public)
+                            }
+                            done = true
+                        }
+                    }
+                }
+            }
+            done
+        }
+        if (stored) onEnqueued()
+        return stored
+    }
+
     suspend fun hasWork(server: String): Boolean = db.outboxDao().forServer(server).any {
         it.kind in setOf(KIND, TRACKS, CREATE, DELETE) && it.state in setOf(OutboxProcessor.PENDING, OutboxProcessor.RETRY, OutboxProcessor.SENDING, OutboxProcessor.UNCERTAIN)
     }
@@ -344,8 +422,10 @@ class PlaylistMetadataOutbox(
     suspend fun run(server: String): Boolean = passMutex.withLock {
         var retry = false
         val rows = db.outboxDao().forServer(server)
+        val queue = ArrayDeque(rows)
         val blocked = HashSet<String>()
-        for (row in rows) {
+        while (queue.isNotEmpty()) {
+            val row = queue.removeFirst()
             if (!row.orderingKey.startsWith(KEY_PREFIX) || row.orderingKey in blocked) continue
             if (row.state == "review") { blocked.add(row.orderingKey); continue }
             if (row.kind == TRACKS_BLOCKED) {
@@ -380,9 +460,11 @@ class PlaylistMetadataOutbox(
             val epoch = changes.current(server)
             var client: Subsonic? = null
             var state = row.state
+            var stored = row
             val captured = changes.commitIfCurrentSuspending(server, epoch) {
                 val current = db.outboxDao().get(server, row.operationId)
                 if (current?.revision == row.revision && db.serverDao().getById(server) != null) {
+                    stored = current
                     state = if (current.state == OutboxProcessor.SENDING) OutboxProcessor.UNCERTAIN else current.state
                     if (state == OutboxProcessor.PENDING || state == OutboxProcessor.UNCERTAIN ||
                         (state == OutboxProcessor.RETRY && current.nextAttemptAt <= clock())) {
@@ -401,8 +483,14 @@ class PlaylistMetadataOutbox(
                 blocked.add(row.orderingKey)
                 continue
             }
+            // The payload as it is stored at the claim: an earlier row of this pass may have changed it.
+            val claimedMetadata = metadata?.let { parse(stored) ?: it }
+            val claimedTracks = tracks?.let { parseTracks(stored) ?: it }
+            val attempt = Attempt()
             var createdId: String? = null
             var confirmed = false
+            var stepped = false
+            var arrived = false
             val flight = flightKey(row)
             try {
             // The lock covers only this short local check; the request below runs outside it (claim, send, commit).
@@ -418,22 +506,28 @@ class PlaylistMetadataOutbox(
             }
             val outcome = if (!claimed) WriteResult.Uncertain(row.revision, "STALE_REVISION") else {
                 withTimeoutOrNull(110_000) {
-                    if (metadata != null) dispatch(server, epoch, row, metadata, prepared, state == OutboxProcessor.UNCERTAIN)
-                    else if (tracks != null) dispatchTracks(server, epoch, row, tracks, prepared, state == OutboxProcessor.UNCERTAIN)
+                    if (claimedMetadata != null) dispatch(server, epoch, row, claimedMetadata, prepared, state == OutboxProcessor.UNCERTAIN, attempt)
+                    else if (claimedTracks != null) dispatchTracks(server, epoch, row, claimedTracks, prepared, state == OutboxProcessor.UNCERTAIN, attempt)
                     else if (create != null) {
                         val answer = dispatchCreate(server, epoch, row, checkNotNull(create), prepared, state == OutboxProcessor.UNCERTAIN)
                         createdId = answer.second
                         answer.first
                     } else dispatchDelete(server, epoch, row, checkNotNull(deletion), prepared, state == OutboxProcessor.UNCERTAIN)
                 }
-                    ?: WriteResult.Uncertain(row.revision, "TIMEOUT")
+                    // An edit whose write has not started yet has only failed to read: nothing was sent.
+                    ?: if ((metadata != null || tracks != null) && state != OutboxProcessor.UNCERTAIN && !attempt.writeStarted)
+                        WriteResult.Retryable(row.revision, "READ_FAILED") else WriteResult.Uncertain(row.revision, "TIMEOUT")
             }
             changes.commitIfCurrentSuspending(server, epoch) {
                 revisions.mutate(server) {
+                    // Before the outcome, which rewrites these rows: what was stated holds whatever came of the attempt.
+                    if (attempt.stated) db.withTransaction { recordStated(server, row.orderingKey) }
                     when (outcome) {
                         is WriteResult.Confirmed -> {
                             db.withTransaction {
-                                if (row.kind == CREATE && createdId != null) {
+                                if (attempt.step) {
+                                    stepped = recordStep(server, row, playlistId)
+                                } else if (row.kind == CREATE && createdId != null) {
                                     // The mapping and dependent rows move together with the exact acknowledgement.
                                     confirmed = mapCreatedPlaylist(server, row, checkNotNull(create), checkNotNull(createdId))
                                 } else if (db.outboxDao().acknowledge(server, row.operationId, row.revision) == 1) {
@@ -443,13 +537,16 @@ class PlaylistMetadataOutbox(
                                         db.librarySavedSongListDao().deleteSync(server, PlaylistDetailStore.snapshotKey(playlistId))
                                     }
                                     if (row.kind == DELETE) removePlaylistLocally(server, playlistId)
+                                    else recordOwnEffect(server, row, playlistId, attempt)
                                     confirmed = true
                                 }
                             }
                         }
-                        is WriteResult.Retryable -> {
+                        is WriteResult.Retryable -> db.withTransaction {
                             val attempts = row.attempts + 1
                             val delay = (30_000L shl (attempts - 1).coerceIn(0, 5)).coerceAtMost(900_000L)
+                            // An answer to the write that does not prove it was not handled ends the choice. The retry is as for any write.
+                            if (attempt.writeStarted && outcome.code in ENDS_CONSENT) endConsent(server, row)
                             db.outboxDao().updateDelivery(server, row.operationId, row.revision, OutboxProcessor.RETRY, attempts, clock() + delay)
                             retry = true
                         }
@@ -459,18 +556,37 @@ class PlaylistMetadataOutbox(
                         }
                         is WriteResult.Refused -> db.withTransaction {
                             db.outboxDao().updateDelivery(server, row.operationId, row.revision, OutboxProcessor.REFUSED, row.attempts, row.nextAttemptAt)
+                            endConsent(server, row)
                             // Error 70 on a change to a playlist: the server no longer has it.
                             if (outcome.code == "SUBSONIC_70" && (row.kind == KIND || row.kind == TRACKS)) markMissing(server, playlistId)
                             // A refused visibility is not the server's: the playlist shows the effective one again, the row stays listed.
-                            if (metadata != null) { revertRefusedVisibility(server, row, metadata); revertRefusedName(server, row, metadata) }
+                            if (claimedMetadata != null) {
+                                revertRefusedVisibility(server, row, claimedMetadata)
+                                revertRefusedName(server, row, claimedMetadata)
+                            }
+                            if (claimedTracks?.named != null) {
+                                val queued = db.outboxDao().forKey(server, row.orderingKey)
+                                repairFollowers(server, queued.dropWhile { it.operationId != row.operationId }.drop(1),
+                                    claimedTracks.baseVisibility ?: claimedTracks.consent?.expected)
+                            }
                         }
-                        is WriteResult.Uncertain -> db.outboxDao().updateDelivery(server, row.operationId, row.revision,
-                            if (row.kind == TRACKS || row.kind == CREATE) when (outcome.code) {
-                                "UNSAFE_VISIBILITY" -> "conflict_visibility"
-                                "EMPTY_REPLACE_UNVERIFIED" -> "conflict_empty"
-                                else -> "conflict"
-                            } else OutboxProcessor.UNCERTAIN,
-                            row.attempts, row.nextAttemptAt)
+                        is WriteResult.Uncertain -> db.withTransaction {
+                            val question = attempt.question
+                            val unproved = attempt.unproved
+                            if (unproved != null) {
+                                arrived = recordUnproved(server, row, playlistId, unproved)
+                            } else if (question != null && outcome.code == "UNSAFE_VISIBILITY") {
+                                recordQuestion(server, row, playlistId, question)
+                            } else {
+                                endConsent(server, row, keepForComparison = true)
+                                db.outboxDao().updateDelivery(server, row.operationId, row.revision,
+                                    if (row.kind == TRACKS || row.kind == CREATE) when (outcome.code) {
+                                        "EMPTY_REPLACE_UNVERIFIED" -> "conflict_empty"
+                                        else -> "conflict"
+                                    } else OutboxProcessor.UNCERTAIN,
+                                    row.attempts, row.nextAttemptAt)
+                            }
+                        }
                     }
                 }
             }
@@ -479,9 +595,157 @@ class PlaylistMetadataOutbox(
                 onConfirmed(server, epoch)
                 // This pass captured the old key and payloads before the atomic ID mapping.
                 if (row.kind == CREATE) { retry = true; break }
-            } else blocked.add(row.orderingKey)
+            } else if (stepped) {
+                // The playlist is public now: the replacement follows at once, after a new read.
+                db.outboxDao().get(server, row.operationId)?.let { queue.addFirst(it) }
+            } else {
+                blocked.add(row.orderingKey)
+                // The name or the songs are on the server, whatever still waits.
+                if (arrived) onConfirmed(server, epoch)
+            }
         }
         retry
+    }
+
+    /** What one delivery learnt that the commit of its outcome records. */
+    private class Attempt {
+        /** The request that writes is about to leave: from here on a timeout is an unknown outcome. */
+        @Volatile var writeStarted = false
+        /** The read's F and the policy, when the edit has to wait for the user. */
+        var question: Question? = null
+        /**
+         * What is known where an accepted write was to leave the playlist private and no read has shown it private: F
+         * of the read after it (null: that read failed or does not say) and the policy.
+         */
+        @Volatile var unproved: Question? = null
+        /** A read of this delivery stated the playlist's visibility. */
+        var stated = false
+        /** The delivery was the step before a replacement, not the edit itself. */
+        var step = false
+        /** The choice whose visibility the server has now, by this write or already before it. */
+        var ownEffect: PlaylistConsent? = null
+        /** The visibility this write gave the playlist, when an edit or a choice named one. */
+        var visibility: Boolean? = null
+
+        /**
+         * After a write that is to be confirmed: [sent] is the `public` it carried. [wrote] is false when nothing had to
+         * be written.
+         */
+        fun note(edit: Boolean?, consent: PlaylistConsent?, policy: PlaylistWritePolicy, fresh: Boolean?, sent: Boolean?, wrote: Boolean) {
+            if (consent != null && consentApplies(policy, edit)) {
+                if (sent != null || (wrote && policy.sets) || fresh == consent.chosen) {
+                    ownEffect = consent
+                    visibility = consent.chosen
+                }
+            } else if (policy != PlaylistWritePolicy.KEEPS_AND_IGNORES && edit != null && (sent != null || fresh == edit)) visibility = edit
+        }
+
+        /** A read has shown the playlist private: that is the choice's effect, and the playlist's visibility. */
+        fun provedPrivate(consent: PlaylistConsent?) {
+            unproved = null
+            ownEffect = consent
+            visibility = false
+        }
+    }
+
+    private data class Question(val fresh: Boolean?, val policy: PlaylistWritePolicy)
+
+    /** Rows of the playlist that share the choice [consent], as they are stored now. */
+    private suspend fun sharing(server: String, orderingKey: String, consent: String) = db.outboxDao().forKey(server, orderingKey)
+        .mapNotNull { row -> editVisibility(row)?.takeIf { it.consent?.id == consent }?.let { row to it } }
+
+    private suspend fun rewrite(server: String, row: OutboxEntry, edit: EditVisibility) {
+        db.outboxDao().updatePayload(server, row.operationId, row.revision, withVisibility(row, edit).payload)
+    }
+
+    /** The rows of the same choice expect the visibility this write left behind. */
+    private suspend fun recordOwnEffect(server: String, row: OutboxEntry, playlistId: String, attempt: Attempt) {
+        attempt.ownEffect?.let { consent ->
+            for ((other, edit) in sharing(server, row.orderingKey, consent.id)) {
+                rewrite(server, other, edit.copy(consent = consent.copy(expected = consent.chosen, own = true,
+                    neverStated = consent.neverStated && !attempt.stated)))
+            }
+        }
+        val visibility = attempt.visibility ?: return
+        if (queuedVisibility(db.outboxDao().forKey(server, row.orderingKey)) == null) {
+            db.playlistDao().updateVisibility(server, playlistId, visibility)
+        }
+    }
+
+    /** The server has stated the playlist's visibility: for its waiting choices a read that states none is now news. */
+    private suspend fun recordStated(server: String, orderingKey: String) {
+        for (row in db.outboxDao().forKey(server, orderingKey)) {
+            val edit = editVisibility(row) ?: continue
+            val stated = edit.copy(consent = edit.consent?.copy(neverStated = false),
+                compared = edit.compared?.copy(neverStated = false))
+            if (stated != edit) rewrite(server, row, stated)
+        }
+    }
+
+    /**
+     * The step before a replacement is confirmed: the playlist is public by the app's own write, and the row is pending
+     * again, under the same revision.
+     */
+    private suspend fun recordStep(server: String, row: OutboxEntry, playlistId: String): Boolean {
+        val current = db.outboxDao().get(server, row.operationId)
+        if (current?.revision != row.revision || current.state != OutboxProcessor.SENDING) return false
+        val consent = editVisibility(current)?.consent ?: return false
+        recordOwnEffect(server, row, playlistId, Attempt().apply { ownEffect = consent; visibility = true })
+        db.outboxDao().updateDelivery(server, row.operationId, row.revision, OutboxProcessor.PENDING, row.attempts, row.nextAttemptAt)
+        return true
+    }
+
+    /**
+     * The row waits for the user (BS-000-740) with what was read. A choice it had ends for every row that shares it,
+     * and a queued visibility that waits for the question is not shown as the playlist's.
+     */
+    private suspend fun recordQuestion(server: String, row: OutboxEntry, playlistId: String, question: Question) {
+        val current = db.outboxDao().get(server, row.operationId)
+        if (current?.revision != row.revision) return
+        val edit = editVisibility(current) ?: return
+        edit.consent?.let { consent ->
+            for ((other, shared) in sharing(server, row.orderingKey, consent.id)) rewrite(server, other, shared.copy(consent = null))
+        }
+        rewrite(server, current, edit.copy(consent = null, compared = null, shown = question.fresh, shownPolicy = question.policy.name))
+        db.outboxDao().updateDelivery(server, row.operationId, row.revision, "conflict_visibility", row.attempts, row.nextAttemptAt)
+        if (row.kind == KIND && edit.named != null) {
+            (queuedVisibility(db.outboxDao().forKey(server, row.orderingKey)) ?: question.fresh ?: edit.known)
+                ?.let { db.playlistDao().updateVisibility(server, playlistId, it) }
+        }
+    }
+
+    /**
+     * An accepted write was to leave the playlist private and no read shows it private (BS-000-740). The name and the
+     * songs have arrived and are not sent again: the row becomes a change of the visibility alone, for exactly the
+     * claimed revision. Shown public: it waits for the user's choice. Not shown: it is not confirmed, the next pass
+     * compares, and a choice is kept for that comparison only. True when the row was rewritten.
+     */
+    private suspend fun recordUnproved(server: String, row: OutboxEntry, playlistId: String, unproved: Question): Boolean {
+        val current = db.outboxDao().get(server, row.operationId)
+        if (current?.revision != row.revision) return false
+        val edit = editVisibility(current) ?: return false
+        val alone = current.copy(kind = KIND, revision = UUID.randomUUID().toString(), state = OutboxProcessor.UNCERTAIN,
+            payload = intentGson.toJson(PlaylistMetadataIntent(playlistId, null, false, null,
+                consent = edit.consent ?: edit.compared)))
+        db.outboxDao().put(alone)
+        // As for any confirmed change of the songs: the saved list no longer says what the server holds.
+        if (current.kind == TRACKS) db.librarySavedSongListDao().deleteSync(server, PlaylistDetailStore.snapshotKey(playlistId))
+        if (unproved.fresh == true) recordQuestion(server, alone, playlistId, unproved)
+        else endConsent(server, alone, keepForComparison = true)
+        return true
+    }
+
+    /**
+     * The row's choice ends. With [keepForComparison] the outcome of a write is unknown, and a rename keeps the
+     * choice to compare the answer of the next read with.
+     */
+    private suspend fun endConsent(server: String, row: OutboxEntry, keepForComparison: Boolean = false) {
+        if (row.kind != KIND && row.kind != TRACKS) return
+        val current = db.outboxDao().get(server, row.operationId) ?: return
+        if (current.revision != row.revision) return
+        val edit = editVisibility(current) ?: return
+        val ended = edit.copy(consent = null, compared = if (keepForComparison) edit.consent ?: edit.compared else null)
+        if (ended != edit) rewrite(server, current, ended)
     }
 
     /**
@@ -495,8 +759,10 @@ class PlaylistMetadataOutbox(
         val current = db.outboxDao().get(server, row.operationId)
         if (current == null || current.revision != row.revision || isEffective(current.state)) return
         val rows = db.outboxDao().forKey(server, row.orderingKey)
-        (queuedVisibility(rows) ?: intent.baseVisibility)?.let { db.playlistDao().updateVisibility(server, intent.playlistId, it) }
-        repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1), intent.baseVisibility)
+        (queuedVisibility(rows) ?: intent.baseVisibility ?: intent.consent?.expected)
+            ?.let { db.playlistDao().updateVisibility(server, intent.playlistId, it) }
+        repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1),
+            intent.baseVisibility ?: intent.consent?.expected)
     }
 
     /**
@@ -512,21 +778,21 @@ class PlaylistMetadataOutbox(
     }
 
     /**
-     * Re-bases the name and visibility rows queued after a visibility row that was refused, dropped or sent again: a
-     * rename carries `preservePublic` and a base visibility computed from what precedes it, so when what precedes it
-     * changes they are computed again, and a later rename can never send a visibility that was refused or discarded.
-     * [start] is the visibility in force just after the changed row. Rows already `sending` are left as they are.
+     * Keeps B right in the rows queued after an edit with W that was refused, dropped or sent again: renames,
+     * visibilities and additions with the switch hold the visibility the phone knew, computed from what precedes them, so
+     * when what precedes them changes it is computed again. [start] is the visibility known just before those rows: the B
+     * of the row they were behind, or the E of its choice, which replaced that B. A row without B keeps none, and rows
+     * already `sending` are left as they are.
      */
     private suspend fun repairFollowers(server: String, followers: List<OutboxEntry>, start: Boolean?) {
-        var visibility = start ?: return
+        var visibility = start
         for (follower in followers) {
-            if (follower.kind != KIND || follower.state == "review") continue
+            if ((follower.kind != KIND && follower.kind != TRACKS) || follower.state == "review") continue
             if (follower.state == OutboxProcessor.SENDING) break
-            val intent = parse(follower) ?: continue
-            val next = if (intent.visibility == null) intent.copy(preservePublic = visibility, baseVisibility = visibility)
-                else intent.copy(baseVisibility = visibility)
-            if (next != intent) db.outboxDao().put(follower.copy(payload = gson.toJson(next)))
-            if (intent.visibility != null && isEffective(follower.state)) visibility = intent.visibility
+            val edit = editVisibility(follower) ?: continue
+            if (edit.known != null && edit.known != visibility) db.outboxDao().put(withVisibility(follower, edit.copy(known = visibility)))
+            val set = edit.consent?.chosen ?: edit.named
+            if (set != null && isEffective(follower.state)) visibility = set
         }
     }
 
@@ -649,6 +915,8 @@ class PlaylistMetadataOutbox(
                 withContext(dispatchers.io) {
                     db.withTransaction {
                         requeued = db.outboxDao().requeue(entry.serverId, entry.operationId, entry.revision, clock(), UUID.randomUUID().toString()) == 1
+                        // A row sent again by hand has no choice: it asks again when it has to.
+                        if (requeued) db.outboxDao().get(entry.serverId, entry.operationId)?.let { endConsent(entry.serverId, it) }
                         if (requeued && entry.kind == KIND) { reapplyRetriedVisibility(entry); reapplyRetriedName(entry) }
                     }
                 }
@@ -712,10 +980,11 @@ class PlaylistMetadataOutbox(
                                 val remaining = db.outboxDao().forKey(server, entry.orderingKey).filter { it.state != "review" }
                                 if (row.kind == KIND) {
                                     restoreMetadata(server, id, doomed, remaining)
-                                    // What was queued after a dropped visibility change is re-based on what is in force without it.
-                                    parse(row)?.takeIf { it.visibility != null }?.let { gone ->
-                                        repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1), gone.baseVisibility)
-                                    }
+                                }
+                                // What was queued after a dropped visibility change is re-based on what is in force without it.
+                                doomed.mapNotNull(::editVisibility).firstOrNull { it.named != null }?.let { gone ->
+                                    repairFollowers(server, rows.dropWhile { it.operationId != row.operationId }.drop(1) - doomed.toSet(),
+                                        gone.known ?: gone.consent?.expected)
                                 }
                                 if (row.kind == TRACKS || row.kind == TRACKS_BLOCKED) restoreTracks(server, id, remaining)
                             }
@@ -734,10 +1003,11 @@ class PlaylistMetadataOutbox(
 
     /** Name and visibility after dropped changes: the last remaining change that sets each, else the value saved when the dropped one was queued. */
     private suspend fun restoreMetadata(server: String, id: String, dropped: List<OutboxEntry>, remaining: List<OutboxEntry>) {
-        val before = dropped.filter { it.kind == KIND }.mapNotNull(::parse)
-        val name = remaining.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull(::parse).lastOrNull { it.name != null }?.name
+        val name = remaining.filter { it.kind == KIND && showsName(it.state) }.mapNotNull(::parse).lastOrNull { it.name != null }?.name
             ?: confirmedName(dropped + remaining)
-        val visibility = queuedVisibility(remaining) ?: before.firstNotNullOfOrNull { it.baseVisibility }
+        // A change that was waiting for the user is not shown, so there is nothing to take back.
+        val before = dropped.filter { it.kind == KIND && it.state != "conflict_visibility" }.mapNotNull(::parse)
+        val visibility = queuedVisibility(remaining) ?: before.firstNotNullOfOrNull { it.baseVisibility ?: it.consent?.expected }
         if (name != null) db.playlistDao().updateName(server, id, name)
         if (visibility != null) db.playlistDao().updateVisibility(server, id, visibility)
     }
@@ -923,7 +1193,7 @@ class PlaylistMetadataOutbox(
 
     /** A first attempt follows a fresh complete comparison; a lost response is never replayed. */
     private suspend fun dispatchTracks(server: String, epoch: Long, row: OutboxEntry, intent: PlaylistTracksIntent,
-        client: Subsonic, uncertain: Boolean): WriteResult = coroutineScope {
+        client: Subsonic, uncertain: Boolean, attempt: Attempt): WriteResult = coroutineScope {
         if (intent.playlistId.startsWith("local-playlist:")) return@coroutineScope WriteResult.Uncertain(row.revision, "UNMAPPED_ID")
         if (uncertain) return@coroutineScope WriteResult.Uncertain(row.revision, "AMBIGUOUS_TRACK_WRITE")
         var job: kotlinx.coroutines.Deferred<WriteResult>? = null
@@ -940,6 +1210,8 @@ class PlaylistMetadataOutbox(
                 // 44 (and HTTP 401) need a sign-in; only a failure that may pass is retried.
                 if (readOutcome !is ApiOutcome.Ok) return@async OutboxWriteClient.classifyPreRead(row.revision, readOutcome)
                 val fresh = response.body()?.subsonicResponse?.playlist ?: return@async WriteResult.Retryable(row.revision, "READ_FAILED")
+                if (fresh.id == intent.playlistId && ServerPolicies.playlistVisibility(
+                        response.body()?.subsonicResponse?.type, fresh.isUniversal) != null) attempt.stated = true
                 val current = fresh.entries.orEmpty()
                 if (fresh.id != intent.playlistId || fresh.songCount != current.size || current.any { it.id.isBlank() } ||
                     fresh.leavesEmptinessUnsaid()) {
@@ -976,39 +1248,46 @@ class PlaylistMetadataOutbox(
                 }
                 val base = effective.base ?: return@async WriteResult.Uncertain(row.revision, "UNKNOWN_BASE")
                 val wanted = effective.desired ?: return@async WriteResult.Uncertain(row.revision, "UNKNOWN_BASE")
-                val dropsZero = com.gesaracino.cithara.subsonic.profile.ServerPolicies.isActive(
-                    com.gesaracino.cithara.subsonic.profile.ServerPolicies.AMPACHE_ZERO_VALUED_PARAMETERS_DROPPED,
-                    com.gesaracino.cithara.subsonic.profile.ServerProfileStore().get(server), false)
+                val profile = ServerProfileStore().get(server)
+                val answerType = response.body()?.subsonicResponse?.type
+                val policy = ServerPolicies.playlistWritePolicy(answerType, profile)
+                val visibility = ServerPolicies.playlistVisibility(answerType, fresh.isUniversal)
                 val indices = if (effective.requestedIndices.isNotEmpty()) effective.requestedIndices else listOfNotNull(effective.removeIndex)
                 if (effective.action == "remove" && (indices.isEmpty() || indices.any { it !in base.indices } ||
                         ids(wanted) != ids(base.filterIndexed { i, _ -> i !in indices }))) {
                     return@async WriteResult.Uncertain(row.revision, "INVALID_INTENT")
                 }
-                val replace = effective.action == "replace" || effective.action == "undo" || (effective.action == "remove" && 0 in indices && dropsZero)
-                if (dropsZero && ((replace && fresh.isUniversal != true) ||
-                        (!replace && fresh.isUniversal == null && !effective.makePublic))) {
-                    return@async WriteResult.Uncertain(row.revision, "UNSAFE_VISIBILITY")
-                }
-                if (replace && wanted.isEmpty() && !dropsZero) return@async WriteResult.Uncertain(row.revision, "EMPTY_REPLACE_UNVERIFIED")
+                val replace = isReplacement(effective.action, indices, policy)
+                if (replace && wanted.isEmpty() && !dropsZeroValues(profile)) return@async WriteResult.Uncertain(row.revision, "EMPTY_REPLACE_UNVERIFIED")
+                if (!replace && effective.action != "append" && effective.action != "remove")
+                    return@async WriteResult.Uncertain(row.revision, "INVALID_INTENT")
+                if (!replace && effective.action == "append" && ids(wanted) != ids(base + effective.additions))
+                    return@async WriteResult.Uncertain(row.revision, "INVALID_INTENT")
+                val decision = decidePlaylistWrite(replace, replace || effective.action == "remove" || effective.additions.isNotEmpty(),
+                    policy, visibility, effective.named, effective.baseVisibility, effective.consent)
+                var sent: Boolean? = null
                 val params = mutableListOf("playlistId" to effective.playlistId)
-                val op = when {
-                    replace -> {
-                        wanted.forEach { params += "songId" to it.id }
-                        WriteOperation.CREATE_PLAYLIST
+                val op = when (decision) {
+                    VisibilityDecision.Ask -> {
+                        attempt.question = Question(visibility, policy)
+                        return@async WriteResult.Uncertain(row.revision, "UNSAFE_VISIBILITY")
                     }
-                    effective.action == "append" -> {
-                        if (ids(wanted) != ids(base + effective.additions)) return@async WriteResult.Uncertain(row.revision, "INVALID_INTENT")
-                        if (effective.additions.isEmpty() && !effective.makePublic) return@async WriteResult.Confirmed(row.revision)
-                        effective.additions.forEach { params += "songIdToAdd" to it.id }
-                        if (fresh.isUniversal == true || effective.makePublic) params += "public" to "true"
+                    VisibilityDecision.NothingToWrite -> {
+                        attempt.note(effective.named, effective.consent, policy, visibility, sent = null, wrote = false)
+                        return@async WriteResult.Confirmed(row.revision)
+                    }
+                    VisibilityDecision.StepFirst -> {
+                        params += "public" to "true"
                         WriteOperation.UPDATE_PLAYLIST
                     }
-                    effective.action == "remove" -> {
-                        indices.forEach { params += "songIndexToRemove" to it.toString() }
-                        if (fresh.isUniversal == true) params += "public" to "true"
-                        WriteOperation.UPDATE_PLAYLIST
+                    is VisibilityDecision.Send -> {
+                        if (replace) wanted.forEach { params += "songId" to it.id }
+                        else if (effective.action == "append") effective.additions.forEach { params += "songIdToAdd" to it.id }
+                        else indices.forEach { params += "songIndexToRemove" to it.toString() }
+                        sent = sentVisibility(decision.public, policy)
+                        sent?.let { params += "public" to it.toString() }
+                        if (replace) WriteOperation.CREATE_PLAYLIST else WriteOperation.UPDATE_PLAYLIST
                     }
-                    else -> return@async WriteResult.Uncertain(row.revision, "INVALID_INTENT")
                 }
                 var stillCurrent = false
                 changes.commitIfCurrentSuspending(server, epoch) {
@@ -1032,7 +1311,13 @@ class PlaylistMetadataOutbox(
                 var write: kotlinx.coroutines.Deferred<WriteResult>? = null
                 if (!changes.deliverIfCurrent(server, epoch, Runnable {
                     write = async(start = CoroutineStart.UNDISPATCHED) {
-                        val written = writer.sendPrepared(server, row.revision, op, params, client)
+                        attempt.writeStarted = true
+                        var written = writer.sendPrepared(server, row.revision, op, params, client)
+                        if (written is WriteResult.Confirmed) {
+                            if (decision == VisibilityDecision.StepFirst) attempt.step = true
+                            else written = confirmWrite(server, row, intent.playlistId, client, attempt,
+                                effective.named, effective.consent, policy, visibility, sent)
+                        }
                         // The fresh read just said the playlist exists, so a 70 here can be about a song (Navidrome answers
                         // it for a missing one): the playlist counts as deleted only if a new read also says not found.
                         if (written is WriteResult.Refused && written.code == "SUBSONIC_70" &&
@@ -1147,34 +1432,34 @@ class PlaylistMetadataOutbox(
                                 }
                             }
                             val name = metadata.lastOrNull { it.name != null }?.name
-                            var visibility: Boolean? = null
-                            for (entry in group) {
-                                if (entry.kind == KIND) parse(entry)?.visibility?.let { visibility = it }
-                                else if (entry.kind == TRACKS && parseTracks(entry)?.makePublic == true) visibility = true
-                            }
-                            val nativeMakePublic = metadataRows.isEmpty() && tracks.size == 1 && tracks.single().makePublic &&
+                            // New rows without a choice: W is the last one of the group, B that of the first row with a W.
+                            val withVisibility = group.mapNotNull(::editVisibility).filter { it.named != null }
+                            val visibility = withVisibility.lastOrNull()?.named
+                            val known = withVisibility.firstOrNull()?.known
+                            val nativeVisibility = metadataRows.isEmpty() && tracks.size == 1 && tracks.single().named != null &&
                                 tracks.single().action in setOf("append", "remove")
-                            val newMetadata = if (metadataRows.isNotEmpty() || (visibility != null && !nativeMakePublic)) {
+                            val newMetadata = if (metadataRows.isNotEmpty() || (visibility != null && !nativeVisibility)) {
                                 val template = metadataRows.firstOrNull() ?: trackRows.first()
+                                val own = visibility.takeUnless { nativeVisibility }
                                 template.copy(operationId = "0-" + UUID.randomUUID().toString(), revision = UUID.randomUUID().toString(), kind = KIND, createdAt = group.first().createdAt,
-                                    payload = gson.toJson(PlaylistMetadataIntent(id, name, visibility, null,
-                                        visibility == null && fresh.isUniversal == true, fresh.name, fresh.isUniversal)),
+                                    payload = gson.toJson(PlaylistMetadataIntent(id, name, own, null, fresh.name, known.takeIf { own != null })),
                                     state = OutboxProcessor.PENDING, attempts = 0, nextAttemptAt = clock())
                             } else null
                             val newTracks = if (trackRows.isNotEmpty()) {
                                 val single = tracks.singleOrNull()
                                 val rebased = single?.rebaseRemoval(remoteTracks)
                                 val action = when { tracks.all { it.action == "append" } -> "append"; rebased != null -> "remove"; else -> "replace" }
-                                val dropsZero = com.gesaracino.cithara.subsonic.profile.ServerPolicies.isActive(
-                                    com.gesaracino.cithara.subsonic.profile.ServerPolicies.AMPACHE_ZERO_VALUED_PARAMETERS_DROPPED,
-                                    com.gesaracino.cithara.subsonic.profile.ServerProfileStore().get(server), false)
-                                val replace = action == "replace" || (action == "remove" && 0 in rebased?.requestedIndices.orEmpty() && dropsZero)
-                                if ((replace && desired.isEmpty() && !dropsZero) ||
-                                    (dropsZero && ((replace && fresh.isUniversal != true) || (!replace && fresh.isUniversal == null && !nativeMakePublic)))) return@withTransaction
+                                // Only the emptiness of a replacement is checked here: the delivery decides about the visibility.
+                                val profile = ServerProfileStore().get(server)
+                                val replace = isReplacement(action, rebased?.requestedIndices.orEmpty(),
+                                    ServerPolicies.playlistWritePolicy(response.body()?.subsonicResponse?.type, profile))
+                                if (replace && desired.isEmpty() && !dropsZeroValues(profile)) return@withTransaction
+                                val native = visibility.takeIf { nativeVisibility }
                                 val intent = PlaylistTracksIntent(id, action, remoteTracks, desired,
                                     if (action == "append") desired.drop(remoteTracks.size) else emptyList(),
                                     requestedIndices = rebased?.requestedIndices.orEmpty(),
-                                    makePublic = nativeMakePublic, allowDuplicates = single?.allowDuplicates != false)
+                                    makePublic = native == true, allowDuplicates = single?.allowDuplicates != false,
+                                    namedVisibility = native, baseVisibility = known.takeIf { native != null })
                                 trackRows.first().copy(operationId = "1-" + UUID.randomUUID().toString(), revision = UUID.randomUUID().toString(), kind = TRACKS, createdAt = group.last().createdAt,
                                     payload = com.gesaracino.cithara.library.album.LibraryJson.gson.toJson(intent),
                                     state = OutboxProcessor.PENDING, attempts = 0, nextAttemptAt = clock())
@@ -1192,7 +1477,7 @@ class PlaylistMetadataOutbox(
                                     PlaylistDetailStore.snapshotKey(id), com.gesaracino.cithara.library.album.LibraryJson.gson.toJson(remoteTracks), clock()))
                         }
                         val remaining = db.outboxDao().forKey(server, key(id)).filter { it.state != "review" }
-                        val metadata = remaining.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull(::parse)
+                        val metadata = remaining.filter { it.kind == KIND && showsName(it.state) }.mapNotNull(::parse)
                         val name = metadata.lastOrNull { it.name != null }?.name ?: fresh.name
                         if (name != null) db.playlistDao().updateName(server, id, name)
                         val visibility = queuedVisibility(remaining) ?: fresh.isUniversal
@@ -1216,32 +1501,131 @@ class PlaylistMetadataOutbox(
         }
 
     private suspend fun dispatch(server: String, epoch: Long, row: OutboxEntry, intent: PlaylistMetadataIntent,
-        client: Subsonic, reconcile: Boolean): WriteResult = coroutineScope {
+        client: Subsonic, reconcile: Boolean, attempt: Attempt): WriteResult = coroutineScope {
         if (intent.playlistId.startsWith("local-playlist:")) return@coroutineScope WriteResult.Uncertain(row.revision, "UNMAPPED_ID")
         var job: kotlinx.coroutines.Deferred<WriteResult>? = null
         if (!changes.deliverIfCurrent(server, epoch, Runnable {
             job = async(start = CoroutineStart.UNDISPATCHED) {
-                if (reconcile) readAndReconcile(row, intent, client) else {
-                    val params = mutableListOf("playlistId" to intent.playlistId)
-                    intent.name?.let { params += "name" to it }
-                    val dropsZero = com.gesaracino.cithara.subsonic.profile.ServerPolicies.isActive(
-                        com.gesaracino.cithara.subsonic.profile.ServerPolicies.AMPACHE_ZERO_VALUED_PARAMETERS_DROPPED,
-                        com.gesaracino.cithara.subsonic.profile.ServerProfileStore().get(server), false)
-                    when {
-                        intent.visibility == true || (intent.visibility == null && intent.preservePublic) -> params += "public" to "true"
-                        intent.visibility == false && !dropsZero -> params += "public" to "false"
-                    }
-                    val answer = writer.sendPrepared(server, row.revision, WriteOperation.UPDATE_PLAYLIST, params, client)
-                    if (answer is WriteResult.Confirmed && intent.visibility == false && dropsZero) {
-                        readAndReconcile(row, intent, client)
-                    } else answer
-                }
+                if (reconcile) readAndReconcile(server, row, intent, client, attempt)
+                else deliverMetadata(server, epoch, row, intent, client, attempt)
             }
         })) return@coroutineScope WriteResult.Uncertain(row.revision, "STALE_EPOCH")
         checkNotNull(job).await()
     }
 
-    private suspend fun readAndReconcile(row: OutboxEntry, intent: PlaylistMetadataIntent, client: Subsonic): WriteResult {
+    /** A rename or a change of the visibility: a read first, unless the server is known to keep the visibility. */
+    private suspend fun deliverMetadata(server: String, epoch: Long, row: OutboxEntry, intent: PlaylistMetadataIntent,
+        client: Subsonic, attempt: Attempt): WriteResult {
+        val profile = ServerProfileStore().get(server)
+        val named = intent.visibility
+        // A rename for a server that keeps the visibility needs no read. Not under a choice of the user: whether the
+        // choice has a part in it depends on the server that answers now, which the stored type may not name.
+        if (named == null && intent.consent == null && ServerPolicies.playlistWritePolicyOfStoredType(profile).keeps)
+            return writeMetadata(server, epoch, row, intent, client, attempt, public = null)
+        val response = try { client.playlistClient.getPlaylistFresh(intent.playlistId).awaitResponse() }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (response == null || response.raw().networkResponse == null || response.raw().cacheResponse != null)
+            return WriteResult.Retryable(row.revision, "READ_FAILED")
+        val readOutcome = ApiOutcomeClassifier.DEFAULT.classify(response)
+        if (readOutcome is ApiOutcome.NotFound) return WriteResult.Refused(row.revision, "SUBSONIC_70")
+        if (readOutcome !is ApiOutcome.Ok) return OutboxWriteClient.classifyPreRead(row.revision, readOutcome)
+        val playlist = response.body()?.subsonicResponse?.playlist?.takeIf { it.id == intent.playlistId }
+            ?: return WriteResult.Retryable(row.revision, "READ_FAILED")
+        val answerType = response.body()?.subsonicResponse?.type
+        val policy = ServerPolicies.playlistWritePolicy(answerType, profile)
+        val fresh = ServerPolicies.playlistVisibility(answerType, playlist.isUniversal)
+        if (fresh != null) attempt.stated = true
+        return when (val decision = decidePlaylistWrite(false, intent.name != null, policy, fresh, named, intent.baseVisibility, intent.consent)) {
+            is VisibilityDecision.Send -> {
+                val sent = sentVisibility(decision.public, policy)
+                val written = writeMetadata(server, epoch, row, intent, client, attempt, sent)
+                if (written !is WriteResult.Confirmed) written
+                else confirmWrite(server, row, intent.playlistId, client, attempt, named, intent.consent, policy, fresh, sent)
+            }
+            VisibilityDecision.NothingToWrite -> {
+                attempt.note(named, intent.consent, policy, fresh, sent = null, wrote = false)
+                WriteResult.Confirmed(row.revision)
+            }
+            // A metadata write replaces no song list: there is no step.
+            VisibilityDecision.Ask, VisibilityDecision.StepFirst -> {
+                attempt.question = Question(fresh, policy)
+                WriteResult.Uncertain(row.revision, "UNSAFE_VISIBILITY")
+            }
+        }
+    }
+
+    private suspend fun writeMetadata(server: String, epoch: Long, row: OutboxEntry, intent: PlaylistMetadataIntent,
+        client: Subsonic, attempt: Attempt, public: Boolean?): WriteResult = coroutineScope {
+        val params = mutableListOf("playlistId" to intent.playlistId)
+        intent.name?.let { params += "name" to it }
+        public?.let { params += "public" to it.toString() }
+        var current = false
+        changes.commitIfCurrentSuspending(server, epoch) {
+            val latest = db.outboxDao().get(server, row.operationId)
+            current = latest?.revision == row.revision && latest.state == OutboxProcessor.SENDING
+        }
+        if (!current) return@coroutineScope WriteResult.Uncertain(row.revision, "STALE_EPOCH")
+        var write: kotlinx.coroutines.Deferred<WriteResult>? = null
+        if (!changes.deliverIfCurrent(server, epoch, Runnable {
+            write = async(start = CoroutineStart.UNDISPATCHED) {
+                attempt.writeStarted = true
+                writer.sendPrepared(server, row.revision, WriteOperation.UPDATE_PLAYLIST, params, client)
+            }
+        })) return@coroutineScope WriteResult.Uncertain(row.revision, "STALE_EPOCH")
+        checkNotNull(write).await()
+    }
+
+    /**
+     * Whether a write, or a comparison, counts only when a read shows the playlist private: by the user's choice, where
+     * it has a part in the edit, else by the edit's own "private". Never where the server ignores the field.
+     */
+    private fun wantsPrivate(policy: PlaylistWritePolicy, named: Boolean?, consent: PlaylistConsent?): Boolean =
+        policy != PlaylistWritePolicy.KEEPS_AND_IGNORES &&
+            (if (consent != null && (consentApplies(policy, named) || consent.every && !consent.own)) consent.chosen
+            else named) == false
+
+    /**
+     * What an accepted write comes to. One that was to leave the playlist private counts only when a fresh read shows it
+     * private (BS-000-740): the server's "ok" is no proof. No read is needed where the write named no visibility on a
+     * server that keeps it and the read before said private.
+     */
+    private suspend fun confirmWrite(server: String, row: OutboxEntry, playlistId: String, client: Subsonic,
+        attempt: Attempt, named: Boolean?, consent: PlaylistConsent?, policy: PlaylistWritePolicy, fresh: Boolean?,
+        sent: Boolean?): WriteResult {
+        if (!wantsPrivate(policy, named, consent) || (sent == null && policy.keeps && fresh == false)) {
+            attempt.note(named, consent, policy, fresh, sent, wrote = true)
+            return WriteResult.Confirmed(row.revision)
+        }
+        // Said before the read, so that a read that is cut off leaves the edit unproved too.
+        attempt.unproved = Question(null, policy)
+        val after = readVisibility(server, client, playlistId)
+        if (after?.fresh != null) attempt.stated = true
+        if (after?.fresh == false) {
+            attempt.provedPrivate(consent)
+            return WriteResult.Confirmed(row.revision)
+        }
+        if (after != null) attempt.unproved = after
+        return WriteResult.Uncertain(row.revision, "PRIVATE_NOT_PROVED")
+    }
+
+    /** F and the policy of a fresh read; null when the read fails. */
+    private suspend fun readVisibility(server: String, client: Subsonic, playlistId: String): Question? {
+        val response = try { client.playlistClient.getPlaylistFresh(playlistId).awaitResponse() }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { return null }
+        if (response.raw().networkResponse == null || response.raw().cacheResponse != null ||
+            ApiOutcomeClassifier.DEFAULT.classify(response) !is ApiOutcome.Ok) return null
+        val playlist = response.body()?.subsonicResponse?.playlist?.takeIf { it.id == playlistId } ?: return null
+        val type = response.body()?.subsonicResponse?.type
+        return Question(ServerPolicies.playlistVisibility(type, playlist.isUniversal),
+            ServerPolicies.playlistWritePolicy(type, ServerProfileStore().get(server)))
+    }
+
+    /**
+     * Whether a write whose outcome is unknown arrived, told by a fresh read: the name, the visibility the edit named, and
+     * for a row that had a choice the chosen one, where the choice has a part in it.
+     */
+    private suspend fun readAndReconcile(server: String, row: OutboxEntry, intent: PlaylistMetadataIntent, client: Subsonic,
+        attempt: Attempt): WriteResult {
         val response = try { client.playlistClient.getPlaylistFresh(intent.playlistId).awaitResponse() }
         catch (e: CancellationException) { throw e } catch (_: Exception) { return WriteResult.Uncertain(row.revision, "READ_FAILED") }
         if (response.raw().networkResponse == null || response.raw().cacheResponse != null) return WriteResult.Uncertain(row.revision, "NOT_FRESH")
@@ -1252,10 +1636,32 @@ class PlaylistMetadataOutbox(
         if (readOutcome !is ApiOutcome.Ok) return WriteResult.Uncertain(row.revision, "NOT_FRESH")
         val playlist = response.body()?.subsonicResponse?.playlist ?: return WriteResult.Uncertain(row.revision, "MISSING_PLAYLIST")
         if (playlist.id != intent.playlistId) return WriteResult.Uncertain(row.revision, "MISMATCH")
-        return if ((intent.name == null || playlist.name == intent.name) &&
-            (intent.visibility == null || playlist.isUniversal == intent.visibility) &&
-            (!intent.preservePublic || playlist.isUniversal == true)) WriteResult.Confirmed(row.revision)
-        else WriteResult.Uncertain(row.revision, "CONFLICT")
+        val answerType = response.body()?.subsonicResponse?.type
+        val policy = ServerPolicies.playlistWritePolicy(answerType, ServerProfileStore().get(server))
+        val fresh = ServerPolicies.playlistVisibility(answerType, playlist.isUniversal)
+        if (fresh != null) attempt.stated = true
+        if (intent.name != null && playlist.name != intent.name) return WriteResult.Uncertain(row.revision, "CONFLICT")
+        val consent = intent.consent ?: intent.comparedWith
+        if (wantsPrivate(policy, intent.visibility, consent)) {
+            if (fresh == false) {
+                attempt.provedPrivate(consent)
+                return WriteResult.Confirmed(row.revision)
+            }
+            // Public, or not told: what stays is the visibility alone, and a name that has arrived is not sent again.
+            if (fresh == true || intent.name != null) attempt.unproved = Question(fresh, policy)
+            return WriteResult.Uncertain(row.revision, "PRIVATE_NOT_PROVED")
+        }
+        val choice = consent?.takeIf { consentApplies(policy, intent.visibility) }
+        if (choice != null) {
+            if (fresh != choice.chosen) {
+                attempt.question = Question(fresh, policy)
+                return WriteResult.Uncertain(row.revision, "UNSAFE_VISIBILITY")
+            }
+            // Confirmed by comparison: the rows that share the choice now expect its visibility.
+            attempt.ownEffect = choice
+            attempt.visibility = choice.chosen
+        } else if (intent.visibility != null && fresh != intent.visibility) return WriteResult.Uncertain(row.revision, "CONFLICT")
+        return WriteResult.Confirmed(row.revision)
     }
 
     companion object {
@@ -1270,6 +1676,84 @@ class PlaylistMetadataOutbox(
         val NON_EFFECTIVE_STATES = setOf("review", OutboxProcessor.REFUSED, "conflict", "conflict_visibility", "conflict_empty", "blocked")
         fun isEffective(state: String) = state !in NON_EFFECTIVE_STATES
 
+        /** A rename that waits for the user's choice keeps showing the new name; its visibility is not shown. */
+        fun showsName(state: String) = isEffective(state) || state == "conflict_visibility"
+
+        /** Answers to a write after which a choice is not used again. */
+        private val ENDS_CONSENT = setOf("HTTP_303", "HTTP_502", "HTTP_503", "HTTP_504")
+
+        private fun dropsZeroValues(profile: ServerProfile) =
+            ServerPolicies.isActive(ServerPolicies.AMPACHE_ZERO_VALUED_PARAMETERS_DROPPED, profile, false)
+
+        /**
+         * The `public` a write carries for the value [public]. "Private" is left out only where the answer just read
+         * names Ampache: there an update without `public` makes the playlist private, as one with `public=false` does.
+         * Everywhere else it is sent, so that a server that keeps the visibility does not stay public because of the
+         * stored type.
+         */
+        private fun sentVisibility(public: Boolean?, policy: PlaylistWritePolicy) =
+            public?.takeIf { it || policy != PlaylistWritePolicy.SETS }
+
+        /**
+         * Whether the change [action] writes the whole song list. The removal of the first song does where the server
+         * sets the visibility with every write: there the position 0 cannot be removed.
+         */
+        private fun isReplacement(action: String, indices: List<Int>, policy: PlaylistWritePolicy) =
+            action == "replace" || action == "undo" || (action == "remove" && 0 in indices && policy.sets)
+
+        private fun tracksOf(row: OutboxEntry): PlaylistTracksIntent? = try {
+            com.gesaracino.cithara.library.album.LibraryJson.gson.fromJson(row.payload, PlaylistTracksIntent::class.java)
+                ?.takeIf { !it.playlistId.isNullOrBlank() }
+        } catch (_: RuntimeException) { null }
+
+        /** What a queued rename, visibility or song change holds about the visibility; null for any other row. */
+        private fun editVisibility(row: OutboxEntry): EditVisibility? = when (row.kind) {
+            KIND -> intentOf(row)?.let {
+                EditVisibility(it.visibility, it.baseVisibility, it.consent, it.shownVisibility, it.shownPolicy, it.comparedWith)
+            }
+            TRACKS -> tracksOf(row)?.let { EditVisibility(it.named, it.baseVisibility, it.consent, it.shownVisibility, it.shownPolicy) }
+            else -> null
+        }
+
+        private fun withVisibility(row: OutboxEntry, edit: EditVisibility): OutboxEntry = when (row.kind) {
+            KIND -> row.copy(payload = intentGson.toJson(checkNotNull(intentOf(row)).copy(visibility = edit.named,
+                baseVisibility = edit.known, consent = edit.consent, shownVisibility = edit.shown, shownPolicy = edit.shownPolicy,
+                comparedWith = edit.compared)))
+            else -> row.copy(payload = com.gesaracino.cithara.library.album.LibraryJson.gson.toJson(checkNotNull(tracksOf(row)).copy(
+                makePublic = edit.named == true, namedVisibility = edit.named, baseVisibility = edit.known, consent = edit.consent,
+                shownVisibility = edit.shown, shownPolicy = edit.shownPolicy)))
+        }
+
+        /**
+         * The question the first row of [rows] (a playlist's, in send order) waits with, and the rows one choice covers:
+         * that row and the renames, visibilities and song changes behind it, up to the first row that is something else
+         * or is in another state. Null when the first row does not wait for a choice.
+         */
+        fun visibilityQuestion(rows: List<OutboxEntry>): PlaylistVisibilityQuestion? {
+            if (rows.firstOrNull()?.state != "conflict_visibility") return null
+            val group = rows.takeWhile {
+                (it.kind == KIND || it.kind == TRACKS) &&
+                    it.state in setOf("conflict_visibility", OutboxProcessor.PENDING, OutboxProcessor.RETRY)
+            }
+            val head = group.firstOrNull()?.let(::editVisibility) ?: return null
+            // A row that waits since an earlier version holds no policy: only Ampache rows could get this state.
+            val policy = PlaylistWritePolicy.entries.firstOrNull { it.name == head.shownPolicy } ?: PlaylistWritePolicy.SETS
+            val replacement = group.filter { it.kind == TRACKS }.mapNotNull(::tracksOf).any { intent ->
+                isReplacement(intent.action,
+                    intent.requestedIndices.orEmpty().ifEmpty { listOfNotNull(intent.removeIndex) }, policy)
+            }
+            val named = head.named
+            val reason = when {
+                !policy.keeps && replacement -> PlaylistVisibilityReason.WHOLE_LIST
+                named != null && (named != head.shown || policy.keeps) ->
+                    if (named) PlaylistVisibilityReason.WOULD_PUBLISH else PlaylistVisibilityReason.WOULD_MAKE_PRIVATE
+                policy == PlaylistWritePolicy.UNKNOWN -> PlaylistVisibilityReason.NOT_GUARANTEED
+                else -> PlaylistVisibilityReason.EVERY_CHANGE
+            }
+            return PlaylistVisibilityQuestion(head.shown, policy, reason, mayMakePrivate = policy.keeps || !replacement,
+                changes = group.size, token = group.map { "${it.operationId}:${it.revision}" })
+        }
+
         private val intentGson = Gson()
         private fun intentOf(row: OutboxEntry): PlaylistMetadataIntent? = try {
             intentGson.fromJson(row.payload, PlaylistMetadataIntent::class.java)?.takeIf { !it.playlistId.isNullOrBlank() }
@@ -1281,7 +1765,7 @@ class PlaylistMetadataOutbox(
          * projection shows), else [local]. A refused or conflicting rename is neither. [rows] are in send order.
          */
         fun effectiveName(rows: List<OutboxEntry>, local: String?): String? =
-            rows.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull { intentOf(it)?.name }.lastOrNull()
+            rows.filter { it.kind == KIND && showsName(it.state) }.mapNotNull { intentOf(it)?.name }.lastOrNull()
                 ?: confirmedName(rows) ?: local
 
         /** The name the playlist had before the first queued rename (null when no rename was queued or it did not record one). */
@@ -1294,15 +1778,15 @@ class PlaylistMetadataOutbox(
             rows.filter { it.kind == KIND && isEffective(it.state) }.mapNotNull { intentOf(it)?.visibility }.lastOrNull()
 
         /**
-         * The visibility a change queued now builds on: the last queued change that still stands; else, when only
-         * refused or conflicting visibility changes are queued, the value the playlist had before the first of them
-         * (the confirmed one, whatever the local projection shows); else [local].
+         * The visibility a change queued now builds on (B): the one the last queued edit that still stands sets (its W,
+         * or the V of its choice); else, when only refused or conflicting edits with a W are queued, the one known before
+         * the first of them; else [local].
          */
-        fun effectiveVisibility(rows: List<OutboxEntry>, local: Boolean?): Boolean? {
-            queuedVisibility(rows)?.let { return it }
-            return rows.filter { it.kind == KIND && it.state != "review" }.firstNotNullOfOrNull { row ->
-                intentOf(row)?.takeIf { it.visibility != null }?.baseVisibility
-            } ?: local
+        fun knownVisibility(rows: List<OutboxEntry>, local: Boolean?): Boolean? {
+            val edits = rows.filter { it.state != "review" }.mapNotNull { row -> editVisibility(row)?.let { row.state to it } }
+            edits.filter { isEffective(it.first) }.mapNotNull { it.second.consent?.chosen ?: it.second.named }.lastOrNull()
+                ?.let { return it }
+            return edits.firstOrNull { it.second.named != null }?.second?.known ?: local
         }
 
         /** The states of a deletion that Undo can still take back (it is not being sent and was not refused). */

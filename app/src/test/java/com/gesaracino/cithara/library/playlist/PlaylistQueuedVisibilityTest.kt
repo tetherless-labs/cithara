@@ -51,6 +51,11 @@ class PlaylistQueuedVisibilityTest {
         web.dispatcher = object : mockwebserver3.Dispatcher() {
             override fun dispatch(request: mockwebserver3.RecordedRequest): MockResponse {
                 val url = request.requestUrl!!
+                // A change of the visibility reads the playlist before it writes.
+                if (url.pathSegments.last().removeSuffix(".view") == "getPlaylist") return MockResponse.Builder()
+                    .addHeader("Content-Type", "application/json")
+                    .body("""{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"p","name":"Mix","songCount":0,"public":$serverPublic}}}""")
+                    .build()
                 val pub = url.queryParameter("public")
                 if (pub != null) serverPublic = pub == "true" // Subsonic: absent means unchanged
                 seen += "name=${url.queryParameter("name") ?: "-"} public=${pub ?: "-"}"

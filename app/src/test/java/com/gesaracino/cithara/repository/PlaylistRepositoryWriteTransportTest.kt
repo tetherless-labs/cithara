@@ -45,7 +45,7 @@ class PlaylistRepositoryWriteTransportTest {
     @Before fun start() = server.start()
     @After fun stop() = server.shutdown()
     private fun json(body: String) = MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
-    private fun detail(ids: List<String>) = json("""{"subsonic-response":{"status":"ok","playlist":{"id":"p","name":"Mix","songCount":${ids.size},"public":false,"entry":[${ids.joinToString(",") { """{"id":"$it","title":"Track"}""" }}]}}}""")
+    private fun detail(ids: List<String>) = json("""{"subsonic-response":{"status":"ok","type":"navidrome","playlist":{"id":"p","name":"Mix","songCount":${ids.size},"public":false,"entry":[${ids.joinToString(",") { """{"id":"$it","title":"Track"}""" }}]}}}""")
     private fun ok() = json("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""")
     private fun setup(db: com.gesaracino.cithara.database.AppDatabase, ids: List<String>, post: Boolean = true): Pair<ServerChangeCounter, PlaylistMetadataOutbox> {
         db.serverDao().insertNew(Server("a", "a", "user", "secret", "https://example.test", 0, false, null))

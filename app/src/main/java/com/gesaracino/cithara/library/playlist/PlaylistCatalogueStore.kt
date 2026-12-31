@@ -35,9 +35,10 @@ class PlaylistCatalogueStore(private val dao: PlaylistCatalogueDao, private val 
         }.groupBy { it.playlistId }
         // A refused or conflicting name or visibility change is not the server's value and not the effective one: it
         // stays in the pending list (Retry, Discard) and never overlays the server's name or visibility here.
-        val effectiveOverlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && PlaylistMetadataOutbox.isEffective(it.state) }.mapNotNull { row ->
-            try { gson.fromJson(row.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null }
-        }.groupBy { it.playlistId }
+        // A rename that waits for the user's choice keeps its name; the visibility it waits with is not shown.
+        val shownOverlays = pendingRows.filter { it.kind == PlaylistMetadataOutbox.KIND && PlaylistMetadataOutbox.showsName(it.state) }.mapNotNull { row ->
+            try { row.state to gson.fromJson(row.payload, PlaylistMetadataIntent::class.java) } catch (_: RuntimeException) { null }
+        }.groupBy { it.second.playlistId }
         val remoteIds = incoming.mapTo(HashSet()) { it.id }
         cached.values.filter { it.id !in remoteIds && it.id !in overlays && it.id !in trackIds && it.id !in creates }.forEach {
             deleteSnapshot(serverId, it.id)
@@ -47,9 +48,10 @@ class PlaylistCatalogueStore(private val dao: PlaylistCatalogueDao, private val 
             dao.deletePlaylist(serverId, it.id)
         }
         val rows = incoming.filter { it.id !in deletes }.map { remote ->
-            val edits = effectiveOverlays[remote.id].orEmpty()
-            val pendingName = edits.lastOrNull { it.name != null }?.name
-            val pendingVisibility = edits.lastOrNull { it.visibility != null }?.visibility
+            val edits = shownOverlays[remote.id].orEmpty()
+            val pendingName = edits.lastOrNull { it.second.name != null }?.second?.name
+            val pendingVisibility = edits.lastOrNull { PlaylistMetadataOutbox.isEffective(it.first) && it.second.visibility != null }
+                ?.second?.visibility
             Playlist(remote.id, pendingName ?: remote.name, remote.duration, remote.coverArtId).apply {
                 comment = remote.comment
                 owner = remote.owner

@@ -47,7 +47,7 @@ class DialogLayoutsTest {
     }
 
     @Test
-    fun thereAreNineteenDialogLayouts() = assertEquals(19, dialogLayouts.size)
+    fun thereAreTwentyDialogLayouts() = assertEquals(20, dialogLayouts.size)
 
     @Test
     fun theContentOfEveryDialogIs24dpFromEachSide() {

@@ -86,6 +86,11 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
 
     private boolean conflictResolutionInFlight;
+    // The confirmation before the waiting edits make the playlist public; it goes with the view.
+    private androidx.appcompat.app.AlertDialog publishDialog;
+    private boolean publishNameRead;
+    // What the card was last drawn from.
+    private com.gesaracino.cithara.library.playlist.PlaylistPendingState pendingState;
     private boolean keptSynced;
     private List<String> lastSyncedIds;
 
@@ -214,6 +219,9 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
         super.onDestroyView();
         if (playlistMissingDialog != null && playlistMissingDialog.isShowing()) playlistMissingDialog.dismiss();
         playlistMissingDialog = null;
+        // Left open it would outlive the view: it goes as a Cancel, so a rotation stores nothing.
+        if (publishDialog != null && publishDialog.isShowing()) publishDialog.dismiss();
+        publishDialog = null;
         // The instance outlives its view on the back stack, and this belongs to the view.
         lastSyncedIds = null;
         bind = null;
@@ -275,6 +283,7 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
                 pageTitle.setName(state.getName());
                 bind.playlistNameLabel.setText(state.getName());
             }
+            pendingState = state;
             renderPendingChanges(playlist, state);
         });
     }
@@ -295,7 +304,8 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
             PlaylistChangesCard.Text card = PlaylistChangesCard.textFor(state, review);
             com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action primary = cardAction(card.getPrimary(), playlist, conflict, card.getDeleting());
             com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action secondary = cardAction(card.getSecondary(), playlist, conflict, card.getDeleting());
-            bind.playlistConflictCard.bind(getString(card.getTitle()), card.getMessage() == null ? null : getString(card.getMessage()), primary, secondary, null);
+            com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action tertiary = cardAction(card.getTertiary(), playlist, conflict, card.getDeleting());
+            bind.playlistConflictCard.bind(getString(card.getTitle()), PlaylistChangesCard.message(getResources(), card), primary, secondary, tertiary, card.getQuestion() != null);
         }
         if (visiblePending && (!attention || review)) {
             bind.playlistPendingLabel.setText(state.getCreate() && state.getDelete() ? R.string.playlist_create_delete_pending :
@@ -318,11 +328,46 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
                 return new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(getString(R.string.playlist_conflict_apply), () -> resolvePlaylistConflict(playlist.getId(), conflict, true));
             case DISCARD_CHANGES:
                 return new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(getString(R.string.playlist_discard_changes), () -> discardMissingPlaylistChanges(playlist.getId(), conflict));
+            case APPLY_AND_MAKE_PRIVATE:
+                return new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(getString(R.string.playlist_visibility_apply_private), () -> storeVisibilityChoice(playlist, conflict, false));
+            case APPLY_AND_MAKE_PUBLIC:
+                return new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(getString(R.string.playlist_visibility_apply_public), () -> applyAndMakePublic(playlist, conflict));
             case SIGN_IN_AGAIN:
                 return new com.gesaracino.cithara.ui.feedback.ActionMessageCard.Action(getString(R.string.offline_sheet_sign_in_again), () -> com.gesaracino.cithara.ui.offline.SignInAgain.open(requireActivity()));
             default:
                 return null;
         }
+    }
+
+    /**
+     * A playlist that was not shown as public is made public only after a confirmation, which answers for the card it
+     * was opened from (BS-000-740).
+     */
+    private void applyAndMakePublic(Playlist playlist, com.gesaracino.cithara.library.playlist.PlaylistConflictRef conflict) {
+        if (Boolean.TRUE.equals(conflict.getQuestion().getShown())) {
+            storeVisibilityChoice(playlist, conflict, true);
+            return;
+        }
+        if (publishNameRead || publishDialog != null && publishDialog.isShowing()) return;
+        // Named as it is called now, by what the phone holds: the label can still show an earlier name.
+        publishNameRead = true;
+        FragmentPlaylistPageBinding opened = bind;
+        com.gesaracino.cithara.library.playlist.PlaylistMetadataBridge.currentName(pendingState.getResolvedId(), conflict, name -> {
+            publishNameRead = false;
+            if (bind != opened) return;
+            publishDialog = PlaylistPublishConfirmation.show(requireContext(), name != null ? name : bind.playlistNameLabel.getText(),
+                    () -> storeVisibilityChoice(playlist, conflict, true));
+        });
+    }
+
+    /** Stored on the phone, without a request. When what waits is no longer what the card showed, the card is drawn again. */
+    private void storeVisibilityChoice(Playlist playlist, com.gesaracino.cithara.library.playlist.PlaylistConflictRef conflict, boolean makePublic) {
+        if (conflictResolutionInFlight) return;
+        conflictResolutionInFlight = true;
+        com.gesaracino.cithara.library.playlist.PlaylistMetadataBridge.chooseVisibility(playlist.getId(), conflict, makePublic, stored -> {
+            conflictResolutionInFlight = false;
+            if (!stored && bind != null) renderPendingChanges(playlist, pendingState);
+        });
     }
 
     private void reviewCreateCandidates(String id, com.gesaracino.cithara.library.playlist.PlaylistConflictRef conflict, boolean deleting) {

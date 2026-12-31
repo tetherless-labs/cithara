@@ -69,7 +69,8 @@ class PlaylistRefusedVisibilityTest {
                         json("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""")
                     }
                 }
-                "getPlaylist" -> json("""{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"p","name":"Name","songCount":0,"public":$public}}}""")
+                // A server that keeps the visibility: an edit of a public playlist goes out without a question.
+                "getPlaylist" -> json("""{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","playlist":{"id":"p","name":"Name","songCount":0,"public":$public}}}""")
                 else -> json("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""")
             }
         }
@@ -112,7 +113,8 @@ class PlaylistRefusedVisibilityTest {
         return outbox
     }
 
-    private fun publicParameterOf(start: Boolean) = if (start) "true" else "-"
+    /** A rename names no visibility of its own, whichever the playlist has (BS-000-713). */
+    private fun PlaylistMetadataIntent.namesNoVisibility() = visibility == null && consent == null
 
     @Test fun aRefusedVisibilityIsNotShownAsTheServersAndStaysListed() = both { db, start ->
         refused(db, start)
@@ -143,16 +145,15 @@ class PlaylistRefusedVisibilityTest {
         val changes = ServerChangeCounter()
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", "Renamed", null, null))
         val rename = rows(db).last()
-        assertEquals("a rename builds on the confirmed visibility", start, intent(rename).preservePublic)
-        assertEquals(start, intent(rename).baseVisibility)
+        assertTrue("a rename names no visibility", intent(rename).namesNoVisibility())
+        assertEquals("it builds on the confirmed visibility", start, intent(rename).baseVisibility)
         // The refused row is still listed and holds the order: nothing is sent until the person decides.
         outbox.run("a")
         assertEquals(1, updates.size)
         // Discard it: the rename goes out alone.
         assertTrue(outbox.discard(rows(db).first(), changes.current("a")))
         outbox.run("a")
-        assertEquals("a rename of a public playlist keeps it public, of a private one sends no visibility",
-            publicParameterOf(start), updates.last())
+        assertEquals("a rename sends no visibility, of a public playlist or of a private one", "-", updates.last())
         assertEquals(start, public)
         assertEquals(start, local(db))
         assertTrue(rows(db).isEmpty())
@@ -164,10 +165,11 @@ class PlaylistRefusedVisibilityTest {
         PlaylistCatalogueStore(db).replaceAll("a", listOf(serverPlaylist(start)))
         val changes = ServerChangeCounter()
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", "Renamed", null, null))
-        assertEquals(start, intent(rows(db).last()).preservePublic)
+        assertTrue(intent(rows(db).last()).namesNoVisibility())
+        assertEquals(start, intent(rows(db).last()).baseVisibility)
         assertTrue(outbox.discard(rows(db).first(), changes.current("a")))
         outbox.run("a")
-        assertEquals(publicParameterOf(start), updates.last())
+        assertEquals("-", updates.last())
         assertEquals(start, public)
     }
 
@@ -179,12 +181,13 @@ class PlaylistRefusedVisibilityTest {
         PlaylistDetailStore(db).save("a", serverPlaylist(start), emptyList())
         assertEquals(start, local(db))
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", "Renamed", null, null))
-        assertEquals(start, intent(rows(db).last()).preservePublic)
+        assertTrue(intent(rows(db).last()).namesNoVisibility())
+        assertEquals(start, intent(rows(db).last()).baseVisibility)
         outbox.run("a")
         assertEquals("the refused row still holds the order after a restart", 1, updates.size)
         assertTrue(outbox.discard(rows(db).first(), changes.current("a")))
         outbox.run("a")
-        assertEquals(publicParameterOf(start), updates.last())
+        assertEquals("-", updates.last())
         assertEquals(start, public)
     }
 
@@ -194,8 +197,8 @@ class PlaylistRefusedVisibilityTest {
         db.playlistDao().updateVisibility("a", "p", !start)
         val changes = ServerChangeCounter()
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", "Renamed", null, null))
-        assertEquals("computed from the confirmed value, not from what the playlist shows", start, intent(rows(db).last()).preservePublic)
-        assertEquals(start, intent(rows(db).last()).baseVisibility)
+        assertTrue(intent(rows(db).last()).namesNoVisibility())
+        assertEquals("computed from the confirmed value, not from what the playlist shows", start, intent(rows(db).last()).baseVisibility)
         PlaylistCatalogueStore(db).replaceAll("a", listOf(serverPlaylist(start)))
         assertEquals(start, local(db))
     }
@@ -205,15 +208,15 @@ class PlaylistRefusedVisibilityTest {
         val outbox = outboxOver(db, changes)
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", null, !start, null))
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", "Renamed", null, null))
-        assertEquals("queued behind the new visibility, the rename builds on it", !start, intent(rows(db).last()).preservePublic)
+        assertEquals("queued behind the new visibility, the rename builds on it", !start, intent(rows(db).last()).baseVisibility)
         outbox.run("a")
         assertEquals(listOf("refused", "pending"), rows(db).map { it.state })
-        assertEquals("the refusal re-bases what was queued behind it", start, intent(rows(db).last()).preservePublic)
+        assertEquals("the refusal re-bases what was queued behind it", start, intent(rows(db).last()).baseVisibility)
         assertEquals(start, local(db))
         assertTrue(outbox.discard(rows(db).first(), changes.current("a")))
         outbox.run("a")
         assertEquals("only the refused request and the rename's own", 2, updates.size)
-        assertEquals(publicParameterOf(start), updates.last())
+        assertEquals("-", updates.last())
         assertEquals(start, public)
     }
 

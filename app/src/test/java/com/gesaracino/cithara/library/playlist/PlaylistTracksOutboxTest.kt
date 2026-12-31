@@ -49,10 +49,14 @@ class PlaylistTracksOutboxTest {
     @After fun stop() = server.shutdown()
     private fun ok() = MockResponse.Builder().addHeader("Content-Type", "application/json")
         .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""").build()
-    private fun detail(vararg ids: String): MockResponse {
+    /**
+     * A playlist answer; [type] is the server's name in it. The playlist is public, so the server is one that keeps the
+     * visibility, where an edit goes out without a question.
+     */
+    private fun detail(vararg ids: String, type: String? = "navidrome"): MockResponse {
         val entries = ids.joinToString(",") { """{"id":"$it","title":"Track"}""" }
         return MockResponse.Builder().addHeader("Content-Type", "application/json")
-            .body("""{"subsonic-response":{"status":"ok","playlist":{"id":"p","name":"Mix","songCount":${ids.size},"public":true,"entry":[$entries]}}}""").build()
+            .body("""{"subsonic-response":{"status":"ok",${type?.let { "\"type\":\"$it\"," }.orEmpty()}"playlist":{"id":"p","name":"Mix","songCount":${ids.size},"public":true,"entry":[$entries]}}}""").build()
     }
     private fun fixture(db: com.gesaracino.cithara.database.AppDatabase, changes: ServerChangeCounter): PlaylistMetadataOutbox {
         val client = Subsonic(SubsonicPreferences().apply {
@@ -412,7 +416,7 @@ class PlaylistTracksOutboxTest {
             assertEquals("real", outbox.resolvedId("a", temporary))
             assertEquals(PlaylistMetadataOutbox.TRACKS, db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("real")).single().kind)
             assertEquals(2, server.requestCount)
-            server.enqueue(MockResponse.Builder().body("""{"subsonic-response":{"status":"ok","playlist":{"id":"real","songCount":1,"public":true,"entry":[{"id":"a"}]}}}""").build())
+            server.enqueue(MockResponse.Builder().body("""{"subsonic-response":{"status":"ok","type":"navidrome","playlist":{"id":"real","songCount":1,"public":true,"entry":[{"id":"a"}]}}}""").build())
             server.enqueue(ok())
             outbox.run("a")
             assertTrue(db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("real")).isEmpty())
@@ -622,7 +626,7 @@ class PlaylistTracksOutboxTest {
             assertEquals(1, first)
             // Real servers date their entries; the dates must survive the copy kept for the next add.
             server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/json").body(
-                """{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"p","name":"Mix","songCount":1,"public":true,
+                """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","playlist":{"id":"p","name":"Mix","songCount":1,"public":true,
                     "entry":[{"id":"a","title":"Track","created":"2024-05-01T10:20:30.000Z"}]}}}""").build())
             server.enqueue(ok()); outbox.run("a")
             assertTrue(db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).isEmpty())
@@ -708,7 +712,8 @@ class PlaylistTracksOutboxTest {
             val pending = db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).single()
             assertEquals("pending", pending.state)
             assertEquals(listOf("a", "b"), outbox.parseTracks(pending)!!.base!!.map { it.id })
-            server.enqueue(detail("a", "b")); server.enqueue(ok()); outbox.run("a")
+            // An undo writes the whole list: it goes out without a question only where the server keeps the visibility.
+            server.enqueue(detail("a", "b", type = "navidrome")); server.enqueue(ok()); outbox.run("a")
             assertTrue(db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).isEmpty())
         } finally { db.close() }
     }
@@ -775,7 +780,8 @@ class PlaylistTracksOutboxTest {
             assertEquals("pending", rebased.state)
             assertEquals(listOf("b", "a"), outbox.parseTracks(rebased)!!.base!!.map { it.id })
             assertEquals(listOf("a", "a"), outbox.parseTracks(rebased)!!.desired!!.map { it.id })
-            server.enqueue(detail("b", "a")); server.enqueue(ok()); outbox.run("a")
+            // A new order goes out without a question only where the server keeps the visibility.
+            server.enqueue(detail("b", "a", type = "navidrome")); server.enqueue(ok()); outbox.run("a")
             assertTrue(db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).isEmpty())
         } finally { db.close() }
     }

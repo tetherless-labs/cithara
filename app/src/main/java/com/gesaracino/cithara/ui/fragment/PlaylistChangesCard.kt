@@ -1,9 +1,12 @@
 package com.gesaracino.cithara.ui.fragment
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.gesaracino.cithara.R
 import com.gesaracino.cithara.library.playlist.PlaylistMetadataOutbox
 import com.gesaracino.cithara.library.playlist.PlaylistPendingState
+import com.gesaracino.cithara.library.playlist.PlaylistVisibilityQuestion
+import com.gesaracino.cithara.library.playlist.PlaylistVisibilityReason
 
 /**
  * The text and the buttons of the card that the playlist page shows when a queued change needs
@@ -16,12 +19,17 @@ import com.gesaracino.cithara.library.playlist.PlaylistPendingState
  */
 object PlaylistChangesCard {
     /** What a button does. */
-    enum class Button { NONE, REVIEW_CANDIDATES, USE_SERVER_VERSION, APPLY_MY_EDIT, SIGN_IN_AGAIN, DISCARD_CHANGES }
+    enum class Button {
+        NONE, REVIEW_CANDIDATES, USE_SERVER_VERSION, APPLY_MY_EDIT, SIGN_IN_AGAIN, DISCARD_CHANGES,
+        APPLY_AND_MAKE_PRIVATE, APPLY_AND_MAKE_PUBLIC,
+    }
 
     /**
      * The card: [title], the [message] under it (null for a creation or deletion that is blocked,
      * which says all it has in the title) and the [primary] and [secondary] buttons.
-     * [deleting] tells a creation review that its candidate adoption also deletes.
+     * [deleting] tells a creation review that its candidate adoption also deletes. With a [question] (the edits wait
+     * for the user's choice about the visibility, BS-000-740) the message is composed by [message] and the buttons,
+     * [tertiary] included, are choices of equal weight.
      */
     data class Text(
         @StringRes val title: Int,
@@ -29,7 +37,41 @@ object PlaylistChangesCard {
         val primary: Button,
         val secondary: Button,
         val deleting: Boolean,
+        val tertiary: Button = Button.NONE,
+        val question: PlaylistVisibilityQuestion? = null,
     )
+
+    /**
+     * The text under the title, or null for none. With a question: what the visibility was, why the edits wait, what
+     * follows from a choice and how many changes it covers.
+     */
+    @JvmStatic
+    fun message(resources: Resources, text: Text): CharSequence? {
+        val body = text.message?.let(resources::getString) ?: return null
+        val question = text.question ?: return body
+        return listOf(
+            body,
+            resources.getString(reason(question.reason)),
+            resources.getString(R.string.playlist_visibility_consequences),
+            resources.getQuantityString(R.plurals.playlist_visibility_covers, question.changes, question.changes),
+        ).joinToString("\n\n")
+    }
+
+    @StringRes
+    private fun shownState(shown: Boolean?): Int = when (shown) {
+        true -> R.string.playlist_visibility_state_public
+        false -> R.string.playlist_visibility_state_private
+        null -> R.string.playlist_visibility_state_unknown
+    }
+
+    @StringRes
+    private fun reason(reason: PlaylistVisibilityReason): Int = when (reason) {
+        PlaylistVisibilityReason.EVERY_CHANGE -> R.string.playlist_visibility_reason_every_change
+        PlaylistVisibilityReason.NOT_GUARANTEED -> R.string.playlist_visibility_reason_not_guaranteed
+        PlaylistVisibilityReason.WHOLE_LIST -> R.string.playlist_visibility_reason_whole_list
+        PlaylistVisibilityReason.WOULD_PUBLISH -> R.string.playlist_visibility_reason_would_publish
+        PlaylistVisibilityReason.WOULD_MAKE_PRIVATE -> R.string.playlist_visibility_reason_would_make_private
+    }
 
     /** The card for a [state] that needs attention. [review] is true when the first queued change is in review. */
     @JvmStatic
@@ -48,6 +90,18 @@ object PlaylistChangesCard {
             return Text(
                 R.string.playlist_deleted_on_server_title, R.string.playlist_deleted_on_server_message,
                 Button.DISCARD_CHANGES, Button.NONE, deleting = false,
+            )
+        }
+        val question = conflict?.question?.takeIf { conflict.state == "conflict_visibility" && !create && !delete }
+        if (question != null) {
+            val choices = listOfNotNull(
+                Button.APPLY_AND_MAKE_PRIVATE.takeIf { question.mayMakePrivate },
+                Button.APPLY_AND_MAKE_PUBLIC,
+                Button.USE_SERVER_VERSION,
+            )
+            return Text(
+                R.string.playlist_metadata_attention, shownState(question.shown), choices[0], choices[1],
+                deleting = false, tertiary = choices.getOrElse(2) { Button.NONE }, question = question,
             )
         }
         var message = when {

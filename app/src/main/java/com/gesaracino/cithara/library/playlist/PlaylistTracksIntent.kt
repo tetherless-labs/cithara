@@ -15,7 +15,18 @@ data class PlaylistTracksIntent(
     val requestedIndices: List<Int> = emptyList(),
     val makePublic: Boolean = false,
     val allowDuplicates: Boolean = true,
-)
+    /** W when the user's choice replaced the one of the switch ([makePublic]); null in rows without a choice. */
+    val namedVisibility: Boolean? = null,
+    /** B of an addition with the switch; null when the phone did not know it, and in rows of earlier versions. */
+    val baseVisibility: Boolean? = null,
+    val consent: PlaylistConsent? = null,
+    /** While the row waits for the user: the visibility shown (null: not known) and the server's policy. */
+    val shownVisibility: Boolean? = null,
+    val shownPolicy: String? = null,
+) {
+    /** W: the visibility this change of the songs names itself. */
+    val named: Boolean? get() = namedVisibility ?: true.takeIf { makePublic }
+}
 
 /** Reapply a removal only when the fresh list still begins with the entire observed base. */
 internal fun PlaylistTracksIntent.rebaseRemoval(current: List<Child>): PlaylistTracksIntent? {

@@ -49,11 +49,17 @@ class OfflineNoticeAuditTest {
     @Test
     fun theEnqueueCallbacksChooseTheirTextByStatus() {
         for (path in listOf(
-            "viewmodel/PlaylistChooserViewModel.java", "ui/dialog/PlaylistEditorDialog.java", "viewmodel/PlaylistEditorViewModel.java",
-            "ui/fragment/bottomsheetdialog/PlaylistRowBottomSheetDialog.java", "ui/fragment/bottomsheetdialog/SongBottomSheetDialog.java",
-            "viewmodel/RatingViewModel.java",
+            "ui/feedback/PlaylistEditText.kt", "ui/dialog/PlaylistEditorDialog.java",
+            "ui/fragment/bottomsheetdialog/PlaylistRowBottomSheetDialog.java", "viewmodel/RatingViewModel.java",
         )) {
             assertTrue("$path does not use QueuedActionText", File(base, path).readText().contains("QueuedActionText."))
+        }
+        // The edits of a playlist take their text from PlaylistEditText, which starts from QueuedActionText.
+        for (path in listOf(
+            "viewmodel/PlaylistChooserViewModel.java", "ui/dialog/PlaylistEditorDialog.java", "viewmodel/PlaylistEditorViewModel.java",
+            "ui/fragment/bottomsheetdialog/SongBottomSheetDialog.java",
+        )) {
+            assertTrue("$path does not use PlaylistEditText", File(base, path).readText().contains("PlaylistEditText.after("))
         }
     }
 

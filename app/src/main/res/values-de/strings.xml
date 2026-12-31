@@ -602,7 +602,6 @@
         <item>@string/sleep_timer_end_of_track_label</item>
         <item>Individuell\u2026</item>
     </string-array>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Wenn du das einschaltest, wird die Wiedergabeliste öffentlich. Lässt du es aus, ändert sich die Sichtbarkeit der Wiedergabeliste nicht.</string>
     <string name="playlist_editor_dialog_action_save_empty">Eine Wiedergabeliste muss mindestens einen Titel enthalten</string>
 
     <string name="customactivityoncrash_error_activity_error_occurred_explanation">Cithara ist abgestürzt.</string>
@@ -1578,6 +1577,25 @@
     <string name="playlist_conflict_resolution_failed">Die Änderungen an der Wiedergabeliste konnten nicht geprüft werden. Versuche es erneut, wenn du online bist.</string>
     <string name="playlist_conflict_visibility">Dieser Server kann die Sichtbarkeit der Wiedergabeliste beim Anwenden dieser Änderung nicht sicher beibehalten. Deine ausstehende Änderung bleibt erhalten.</string>
     <string name="playlist_conflict_empty">Bei diesem Server wurde nicht geprüft, ob er eine Wiedergabeliste sicher durch eine leere ersetzen kann. Deine ausstehende Änderung bleibt erhalten.</string>
+    <string name="playlist_visibility_state_public">Als Cithara zuletzt nachgesehen hat, war diese Wiedergabeliste auf dem Server öffentlich.</string>
+    <string name="playlist_visibility_state_private">Als Cithara zuletzt nachgesehen hat, war diese Wiedergabeliste auf dem Server privat.</string>
+    <string name="playlist_visibility_state_unknown">Cithara weiß nicht, ob diese Wiedergabeliste auf dem Server öffentlich ist.</string>
+    <string name="playlist_visibility_reason_every_change">Dieser Server macht eine Wiedergabeliste bei jeder Änderung öffentlich oder privat. Wähle, was sie sein soll, nachdem deine Änderungen angewendet wurden.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara kann nicht garantieren, dass diese Änderung die aktuelle Sichtbarkeit der Wiedergabeliste beibehält. Wähle, wie es weitergehen soll.</string>
+    <string name="playlist_visibility_reason_whole_list">Für deine Änderungen muss die ganze Titelliste neu gespeichert werden, und auf diesem Server kann die Wiedergabeliste dadurch öffentlich werden. Cithara wendet sie nur an, wenn die Wiedergabeliste danach öffentlich ist.</string>
+    <string name="playlist_visibility_reason_would_publish">Deine Änderungen würden diese Wiedergabeliste öffentlich machen. Wähle, was sie sein soll, nachdem sie angewendet wurden.</string>
+    <string name="playlist_visibility_reason_would_make_private">Deine Änderungen würden diese Wiedergabeliste privat machen. Wähle, was sie sein soll, nachdem sie angewendet wurden.</string>
+    <string name="playlist_visibility_consequences">Andere Nutzer des Servers können eine öffentliche Wiedergabeliste sehen. „Serverversion verwenden“ verwirft deine wartenden Änderungen. Bis du wählst, bleiben sie auf diesem Smartphone, und nichts wird gesendet.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Deine Wahl gilt für die jetzt wartende Änderung, nicht für spätere.</item>
+        <item quantity="other">Deine Wahl gilt für die %1$d jetzt wartenden Änderungen, nicht für spätere.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Anwenden und privat machen</string>
+    <string name="playlist_visibility_apply_public">Anwenden und öffentlich machen</string>
+    <string name="playlist_visibility_confirm_title">Diese Wiedergabeliste öffentlich machen?</string>
+    <string name="playlist_visibility_confirm_message">Andere Nutzer des Servers können dann „%1$s“ und die Titel darin sehen.</string>
+    <string name="playlist_saved_may_ask">Auf diesem Smartphone gespeichert. Öffne die Wiedergabeliste: Vielleicht wirst du gefragt, wie deine Änderung angewendet werden soll.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Wenn du das einschaltest, wird die Wiedergabeliste öffentlich: Andere Nutzer des Servers können sie sehen. Lässt du es aus, ändert sich nicht, ob die Wiedergabeliste öffentlich ist.</string>
     <string name="playlist_create_pending">Die Wiedergabeliste ist auf diesem Gerät gespeichert und wartet auf die Synchronisierung, sobald der Server erreichbar ist</string>
     <string name="playlist_create_attention">Das Erstellen der Wiedergabeliste erfordert Aufmerksamkeit · zum Prüfen tippen</string>
     <string name="playlist_delete_pending">Das Löschen der Wiedergabeliste ist auf diesem Gerät gespeichert und wartet auf die Synchronisierung, sobald der Server erreichbar ist</string>

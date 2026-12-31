@@ -4,6 +4,9 @@ import com.gesaracino.cithara.R
 import com.gesaracino.cithara.library.playlist.PlaylistConflictRef
 import com.gesaracino.cithara.library.playlist.PlaylistMetadataOutbox
 import com.gesaracino.cithara.library.playlist.PlaylistPendingState
+import com.gesaracino.cithara.library.playlist.PlaylistVisibilityQuestion
+import com.gesaracino.cithara.library.playlist.PlaylistVisibilityReason
+import com.gesaracino.cithara.subsonic.profile.PlaylistWritePolicy
 import com.gesaracino.cithara.ui.fragment.PlaylistChangesCard.Button
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -48,14 +51,19 @@ class PlaylistChangesCardTextTest {
     }
 
     @Test
-    fun anUnsafeVisibilityOrEmptyReplaceOffersOnlyTheServerVersion() {
-        val visibility = PlaylistChangesCard.textFor(state(conflict("conflict_visibility")), review = false)
-        assertEquals(R.string.playlist_conflict_visibility, visibility.message)
-        assertEquals(Button.NONE, visibility.secondary)
+    fun anEmptyReplaceOffersOnlyTheServerVersionAndAVisibilityQuestionOffersTheChoice() {
+        val question = PlaylistVisibilityQuestion(false, PlaylistWritePolicy.SETS, PlaylistVisibilityReason.EVERY_CHANGE,
+            mayMakePrivate = true, changes = 1, token = listOf("op:rev"))
+        val visibility = PlaylistChangesCard.textFor(state(conflict("conflict_visibility").copy(question = question)), review = false)
+        assertEquals(R.string.playlist_visibility_state_private, visibility.message)
+        assertEquals(Button.APPLY_AND_MAKE_PRIVATE, visibility.primary)
+        assertEquals(Button.APPLY_AND_MAKE_PUBLIC, visibility.secondary)
+        assertEquals(Button.USE_SERVER_VERSION, visibility.tertiary)
         val empty = PlaylistChangesCard.textFor(state(conflict("conflict_empty")), review = false)
         assertEquals(R.string.playlist_conflict_empty, empty.message)
         assertEquals(Button.USE_SERVER_VERSION, empty.primary)
         assertEquals(Button.NONE, empty.secondary)
+        assertEquals(Button.NONE, empty.tertiary)
     }
 
     @Test

@@ -65,6 +65,9 @@ class PlaylistChooserOfflineTest {
             // The phone holds a copy of the playlist: the add is queued without reading the server first.
             bridge.`when`<Unit> { PlaylistMetadataBridge.hasBase(any(), any()) }
                 .thenAnswer { (it.arguments[1] as java.util.function.Consumer<Boolean>).accept(true) }
+            // Online the phone is asked whether the add will wait for a choice: here it will not.
+            bridge.`when`<Unit> { PlaylistMetadataBridge.willProbablyWait(any(), any(), any(), any(), any()) }
+                .thenAnswer { (it.arguments[4] as java.util.function.Consumer<Boolean>).accept(false) }
             val saved = argumentCaptor<BiConsumer<Boolean, Int>>()
             chooser.addSongsToPlaylist(mock(LifecycleOwner::class.java), mock(Dialog::class.java), activity, "p1", "Road trip")
             val act = argumentCaptor<String>()

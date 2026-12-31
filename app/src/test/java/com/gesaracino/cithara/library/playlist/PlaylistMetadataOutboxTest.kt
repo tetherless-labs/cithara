@@ -44,13 +44,20 @@ class PlaylistMetadataOutboxTest {
         override val io: CoroutineDispatcher = Dispatchers.IO
     }
     @Before fun start() = server.start()
-    @After fun stop() = server.shutdown()
+    @After fun stop() {
+        com.gesaracino.cithara.subsonic.profile.ServerProfileStore().remove("a")
+        server.shutdown()
+    }
+    /** A server whose stored type keeps the visibility: a rename for it is sent without a read before it. */
+    private fun storedAsNavidrome() = com.gesaracino.cithara.subsonic.profile.ServerProfileStore()
+        .put("a", com.gesaracino.cithara.subsonic.profile.ServerProfile(type = "navidrome", refreshedAt = 1L))
     private fun ok() = MockResponse.Builder().addHeader("Content-Type", "application/json")
         .body("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""").build()
 
     @Test fun tiedClockEnqueuesArePersistedAndSentInOrderWhileTracksStayBlocked() = runBlocking {
         val db = TestDatabases.inMemory(context)
         try {
+            storedAsNavidrome()
             db.serverDao().insertNew(Server("a", "a", "user", "secret", "https://example.test", 0, false, null))
             db.playlistDao().insertFor("a", com.gesaracino.cithara.subsonic.models.Playlist("p", "Original").apply { isUniversal = true })
             val client = Subsonic(SubsonicPreferences().apply {
@@ -72,7 +79,8 @@ class PlaylistMetadataOutboxTest {
             val first = server.takeRequest(5, TimeUnit.SECONDS)!!
             val second = server.takeRequest(5, TimeUnit.SECONDS)!!
             assertEquals("First", first.requestUrl!!.queryParameter("name"))
-            assertEquals("true", first.requestUrl!!.queryParameter("public"))
+            assertNull("a rename of a public playlist names no visibility", first.requestUrl!!.queryParameter("public"))
+            assertNull(second.requestUrl!!.queryParameter("public"))
             assertEquals("Second", second.requestUrl!!.queryParameter("name"))
             val remaining = db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p"))
             assertEquals(listOf(PlaylistMetadataOutbox.TRACKS), remaining.map { it.kind })
@@ -85,6 +93,7 @@ class PlaylistMetadataOutboxTest {
         val arrived = CountDownLatch(1)
         val release = CountDownLatch(1)
         try {
+            storedAsNavidrome()
             db.serverDao().insertNew(Server("a", "a", "user", "secret", "https://example.test", 0, false, null))
             val client = Subsonic(SubsonicPreferences().apply {
                 serverUrl = server.url("/").toString().trimEnd('/')
@@ -145,6 +154,7 @@ class PlaylistMetadataOutboxTest {
     @Test fun lostReplyNeedsFreshMatchingStateAndDoesNotReplayOnConflict() = runBlocking {
         val db = TestDatabases.inMemory(context)
         try {
+            storedAsNavidrome()
             db.serverDao().insertNew(Server("a", "a", "user", "secret", "https://example.test", 0, false, null))
             db.playlistDao().insertFor("a", com.gesaracino.cithara.subsonic.models.Playlist("p", "Old"))
             val client = Subsonic(SubsonicPreferences().apply {
@@ -189,12 +199,14 @@ class PlaylistMetadataOutboxTest {
             val outbox = PlaylistMetadataOutbox(db, changes, PlaylistRevision(),
                 OutboxWriteClient({ client }, { false }, { retrofit }, io), {}, { _, _ -> }, io) { 100L }
             assertTrue(outbox.enqueue("a", changes.current("a"), "p", null, false, null))
-            server.enqueue(ok())
-            server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/json")
-                .body("""{"subsonic-response":{"status":"ok","playlist":{"id":"p","name":"Name","public":true}}}""").build())
+            fun stillPublic() = MockResponse.Builder().addHeader("Content-Type", "application/json")
+                .body("""{"subsonic-response":{"status":"ok","playlist":{"id":"p","name":"Name","public":true}}}""").build()
+            // The read before the write, the write, and the read that must show the change.
+            server.enqueue(stillPublic()); server.enqueue(ok()); server.enqueue(stillPublic())
             outbox.run("a")
-            assertEquals("uncertain", db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).single().state)
-            assertNull(server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.queryParameter("public"))
+            assertEquals("conflict_visibility", db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p")).single().state)
+            assertEquals("getPlaylist", server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.pathSegments.last())
+            assertEquals("false", server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.queryParameter("public"))
             assertEquals("getPlaylist", server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.pathSegments.last())
         } finally { profiles.remove("a"); db.close() }
     }

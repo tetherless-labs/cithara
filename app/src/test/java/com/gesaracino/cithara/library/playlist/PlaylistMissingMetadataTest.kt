@@ -67,7 +67,10 @@ class PlaylistMissingMetadataTest {
         }
         server.start()
     }
-    @After fun stop() = server.shutdown()
+    @After fun stop() {
+        com.gesaracino.cithara.subsonic.profile.ServerProfileStore().remove("a")
+        server.shutdown()
+    }
     private fun json(body: String, status: Int = 200) = MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").body(body).build()
     private fun failed(code: Int) = json("""{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":$code,"message":"x"}}}""")
     private fun notFound() = failed(70)
@@ -84,6 +87,9 @@ class PlaylistMissingMetadataTest {
         val db = TestDatabases.inMemory(context)
         try {
             updates.set(0); reads.set(0); read = { notFound() }
+            // Gonic keeps the visibility, so a rename for it is sent without a read before it.
+            com.gesaracino.cithara.subsonic.profile.ServerProfileStore()
+                .put("a", com.gesaracino.cithara.subsonic.profile.ServerProfile(type = "gonic", refreshedAt = 1L))
             db.serverDao().insertNew(Server("a", "a", "user", "secret", "https://example.test", 0, false, null))
             db.playlistDao().insertFor("a", Playlist("p", "Old").apply { isUniversal = false })
             runBlocking { body(db) }
@@ -95,10 +101,18 @@ class PlaylistMissingMetadataTest {
         val changes = ServerChangeCounter()
         val outbox = outboxOver(db, changes)
         assertTrue(outbox.enqueue("a", changes.current("a"), "p", name, visibility, null))
+        // A change of the visibility reads the playlist before it writes: still there and private at that moment.
+        val later = read
+        if (visibility != null) read = {
+            json("""{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"p","name":"Old","songCount":0,"public":false}}}""")
+        }
         outbox.run("a")
         assertEquals("uncertain", rows(db).single().state)
         assertEquals(1, updates.get())
-        assertEquals("no read before the reconcile pass", 0, reads.get())
+        assertEquals("no read before the reconcile pass, but the one a change of visibility needs",
+            if (visibility != null) 1 else 0, reads.get())
+        read = later
+        reads.set(0)
         return outbox to changes
     }
 
@@ -172,6 +186,18 @@ class PlaylistMissingMetadataTest {
     @Test fun anotherErrorCodeToTheReadIsNotAMissingPlaylist() = staysUncertain { failed(0) }
 
     @Test fun aReadThatFailsOnTheNetworkIsNotAMissingPlaylist() = staysUncertain { MockResponse.Builder().socketPolicy(SocketPolicy.DisconnectAtStart).build() }
+
+    @Test fun aNotFoundForTheReadBeforeARenameRefusesItWithoutAWrite() = withDb { db ->
+        // A server that is not identified is read before a rename.
+        com.gesaracino.cithara.subsonic.profile.ServerProfileStore().remove("a")
+        val changes = ServerChangeCounter()
+        val outbox = outboxOver(db, changes)
+        assertTrue(outbox.enqueue("a", changes.current("a"), "p", "New", null, null))
+        outbox.run("a")
+        assertEquals("refused", rows(db).single().state)
+        assertEquals("nothing was written", 0, updates.get())
+        assertNotNull(missing(db))
+    }
 
     @Test fun anUncertainRowStillConfirmsWhenTheFreshReadMatches() = withDb { db ->
         val (outbox, _) = uncertain(db, "New", null)

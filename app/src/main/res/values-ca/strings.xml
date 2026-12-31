@@ -568,7 +568,6 @@
     <string name="playlist_error_not_found_title">No s\'ha trobat la llista de reproducció</string>
     <string name="playlist_error_not_found_message">No s\'ha trobat aquesta llista de reproducció al servidor. Se suprimirà de la memòria cau local.</string>
     <string name="playlist_error_not_found_toast">S\'ha suprimit la llista de reproducció de la memòria cau</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">En activar això, la llista de reproducció es fa pública. Si ho deixeu tal qual, la visibilitat de la llista de reproducció no canvia.</string>
     <string name="playlist_editor_dialog_action_save_empty">Una llista de reproducció ha de tenir almenys una pista</string>
     <string name="menu_keep_synced_button">Mantén sincronitzada</string>
     <plurals name="playlist_sync_downloading">
@@ -1644,6 +1643,26 @@
     <string name="playlist_conflict_resolution_failed">No s’han pogut revisar els canvis de la llista de reproducció. Torneu-ho a provar quan estigueu en línia.</string>
     <string name="playlist_conflict_visibility">Aquest servidor no pot preservar de manera segura la visibilitat de la llista de reproducció en aplicar aquesta edició. El canvi pendent es conserva.</string>
     <string name="playlist_conflict_empty">No s’ha verificat que aquest servidor pugui substituir de manera segura una llista de reproducció per una de sense pistes. El canvi pendent es conserva.</string>
+    <string name="playlist_visibility_state_public">L’última vegada que Cithara ho va comprovar, aquesta llista de reproducció era pública al servidor.</string>
+    <string name="playlist_visibility_state_private">L’última vegada que Cithara ho va comprovar, aquesta llista de reproducció era privada al servidor.</string>
+    <string name="playlist_visibility_state_unknown">Cithara no sap si aquesta llista de reproducció és pública al servidor.</string>
+    <string name="playlist_visibility_reason_every_change">Aquest servidor fa pública o privada una llista de reproducció amb cada canvi. Trieu com quedarà quan s’hagin aplicat els canvis.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara no pot garantir que aquest canvi mantingui la visibilitat actual de la llista de reproducció. Trieu com voleu continuar.</string>
+    <string name="playlist_visibility_reason_whole_list">Els canvis requereixen tornar a desar tota la llista de cançons, i en aquest servidor això pot fer pública la llista de reproducció. Cithara només els aplica si després la llista de reproducció és pública.</string>
+    <string name="playlist_visibility_reason_would_publish">Els canvis farien pública aquesta llista de reproducció. Trieu com quedarà quan s’hagin aplicat.</string>
+    <string name="playlist_visibility_reason_would_make_private">Els canvis farien privada aquesta llista de reproducció. Trieu com quedarà quan s’hagin aplicat.</string>
+    <string name="playlist_visibility_consequences">Altres usuaris del servidor poden veure una llista de reproducció pública. «Utilitza la versió del servidor» descarta els canvis pendents. Fins que no trieu, es queden en aquest telèfon i no s’envia res.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">La vostra tria val per al canvi que està pendent ara, no per als posteriors.</item>
+        <item quantity="many">La vostra tria val per als %1$d de canvis que estan pendents ara, no per als posteriors.</item>
+        <item quantity="other">La vostra tria val per als %1$d canvis que estan pendents ara, no per als posteriors.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Aplica i fes-la privada</string>
+    <string name="playlist_visibility_apply_public">Aplica i fes-la pública</string>
+    <string name="playlist_visibility_confirm_title">Voleu fer pública aquesta llista de reproducció?</string>
+    <string name="playlist_visibility_confirm_message">Altres usuaris del servidor podran veure llavors «%1$s» i les seves cançons.</string>
+    <string name="playlist_saved_may_ask">S’ha desat en aquest telèfon. Obriu la llista de reproducció: pot ser que us pregunti com s’ha d’aplicar el canvi.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">En activar això, la llista de reproducció es fa pública: altres usuaris del servidor la poden veure. Si ho deixeu desactivat, no canvia el fet que la llista de reproducció sigui pública o no.</string>
     <string name="playlist_create_pending">Llista de reproducció desada en aquest dispositiu i en espera de sincronitzar-se quan el servidor sigui accessible</string>
     <string name="playlist_create_attention">La creació de la llista de reproducció necessita atenció · toqueu per revisar-la</string>
     <string name="playlist_delete_pending">Supressió de la llista de reproducció desada en aquest dispositiu i en espera de sincronitzar-se quan el servidor sigui accessible</string>

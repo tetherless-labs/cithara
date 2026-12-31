@@ -325,7 +325,6 @@
     <string name="starred_album_sync_dialog_summary">즐겨찾기한 앨범을 다운로드할 시 많은 양의 데이터가 필요할 수 있습니다.</string>
     <string name="starred_album_sync_dialog_title">즐겨찾기 한 앨범 동기화</string>
     <string name="settings_item_rating">평점 표시하기</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">이 옵션을 켜면 플레이리스트가 공개로 설정됩니다. 그대로 두면 플레이리스트의 공개 상태는 변경되지 않습니다.</string>
     <string name="playlist_editor_dialog_action_save_empty">플레이리스트에는 트랙이 하나 이상 있어야 합니다</string>
     <string name="menu_keep_synced_button">동기화 유지</string>
     <plurals name="playlist_sync_downloading">
@@ -1526,6 +1525,24 @@
     <string name="playlist_conflict_resolution_failed">플레이리스트 변경 사항을 검토하지 못했습니다. 온라인일 때 다시 시도하세요.</string>
     <string name="playlist_conflict_visibility">이 서버는 이 편집을 적용하면서 플레이리스트의 공개 상태를 안전하게 유지할 수 없습니다. 대기 중인 변경 사항은 보관됩니다.</string>
     <string name="playlist_conflict_empty">이 서버가 트랙이 없는 플레이리스트로 안전하게 교체할 수 있는지 확인되지 않았습니다. 대기 중인 변경 사항은 보관됩니다.</string>
+    <string name="playlist_visibility_state_public">Cithara가 마지막으로 확인했을 때 이 플레이리스트는 서버에서 공개 상태였습니다.</string>
+    <string name="playlist_visibility_state_private">Cithara가 마지막으로 확인했을 때 이 플레이리스트는 서버에서 비공개 상태였습니다.</string>
+    <string name="playlist_visibility_state_unknown">Cithara는 이 플레이리스트가 서버에서 공개 상태인지 알 수 없습니다.</string>
+    <string name="playlist_visibility_reason_every_change">이 서버는 변경할 때마다 플레이리스트를 공개 또는 비공개로 설정합니다. 변경 사항을 적용한 후 어느 쪽으로 할지 선택하세요.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara는 이 변경 후에도 플레이리스트의 현재 공개 상태가 유지된다고 보장할 수 없습니다. 진행 방법을 선택하세요.</string>
+    <string name="playlist_visibility_reason_whole_list">변경 사항을 적용하려면 전체 곡 목록을 다시 저장해야 하며, 이 서버에서는 이때 플레이리스트가 공개될 수 있습니다. Cithara는 적용 후 플레이리스트가 공개 상태인 경우에만 변경 사항을 적용합니다.</string>
+    <string name="playlist_visibility_reason_would_publish">변경 사항을 적용하면 이 플레이리스트가 공개됩니다. 적용 후 어느 쪽으로 할지 선택하세요.</string>
+    <string name="playlist_visibility_reason_would_make_private">변경 사항을 적용하면 이 플레이리스트가 비공개가 됩니다. 적용 후 어느 쪽으로 할지 선택하세요.</string>
+    <string name="playlist_visibility_consequences">서버의 다른 사용자가 공개 플레이리스트를 볼 수 있습니다. “서버 버전 사용”을 선택하면 대기 중인 변경 사항이 삭제됩니다. 선택하기 전까지 변경 사항은 이 휴대폰에 남아 있으며 아무것도 전송되지 않습니다.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="other">선택한 내용은 지금 대기 중인 변경 사항 %1$d개에 적용되며, 이후의 변경에는 적용되지 않습니다.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">비공개로 설정하고 적용</string>
+    <string name="playlist_visibility_apply_public">공개로 설정하고 적용</string>
+    <string name="playlist_visibility_confirm_title">이 플레이리스트를 공개하시겠습니까?</string>
+    <string name="playlist_visibility_confirm_message">공개하면 서버의 다른 사용자가 “%1$s” 및 수록곡을 볼 수 있습니다.</string>
+    <string name="playlist_saved_may_ask">이 휴대폰에 저장했습니다. 플레이리스트를 여세요. 변경 사항을 어떻게 적용할지 물을 수 있습니다.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">이 옵션을 켜면 플레이리스트가 공개로 설정되어 서버의 다른 사용자가 볼 수 있습니다. 끈 상태로 두면 플레이리스트의 공개 여부는 변경되지 않습니다.</string>
     <string name="playlist_create_pending">플레이리스트를 이 기기에 저장했으며, 서버에 연결할 수 있게 되면 동기화합니다</string>
     <string name="playlist_create_attention">플레이리스트 생성에 확인이 필요합니다 · 탭하여 검토</string>
     <string name="playlist_delete_pending">플레이리스트 삭제를 이 기기에 저장했으며, 서버에 연결할 수 있게 되면 동기화합니다</string>

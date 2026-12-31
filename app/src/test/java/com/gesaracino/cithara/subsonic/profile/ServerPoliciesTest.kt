@@ -13,7 +13,8 @@ import java.io.File
  * one registry, keyed by the server `type` of the profile; every rule says where it comes from and
  * no rule acts until it is confirmed on a running server. LIB-004 confirmed nine rules
  * on 2026-11-26 and 2026-11-27 and MEDIA-006 five more (the formats each server produces, from MEDIA-005's
- * measurements, 2026-11-27); the recorded evidence of each is pinned by `ServerPolicyEvidenceTest`.
+ * measurements, 2026-11-27); the rule about the visibility of playlist writes reads LIB-004's recordings of 2026-11-26. The
+ * recorded evidence of each is pinned by `ServerPolicyEvidenceTest`.
  * Plain JUnit: the registry is pure data.
  */
 class ServerPoliciesTest {
@@ -104,6 +105,7 @@ class ServerPoliciesTest {
                 ServerPolicies.AMPACHE_ACCOUNT_PASSWORD_REFUSED,
                 ServerPolicies.AMPACHE_OWN_PLAYLISTS_MARKED_READONLY,
                 ServerPolicies.AMPACHE_TRANSCODE_FORMATS,
+                ServerPolicies.AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY,
             ),
             ServerPolicies.rulesFor(profile("Ampache")).map { it.id },
         )
@@ -119,6 +121,35 @@ class ServerPoliciesTest {
             listOf(ServerPolicies.GONIC_TRANSCODE_FORMATS, ServerPolicies.GONIC_EMPTY_PODCAST_LISTS_AS_NULL),
             ServerPolicies.rulesFor(profile("Gonic")).map { it.id },
         )
+    }
+
+    /** BS-000-713: how each server treats the visibility with a write, by the answer's type and the stored one. */
+    @Test
+    fun theWritePolicyOfAPlaylistFollowsTheTypeInTheAnswerAndElseTheStoredAmpache() {
+        fun policy(answer: String?, stored: String?) = ServerPolicies.playlistWritePolicy(answer, profile(stored))
+        for (stored in listOf(null, "ampache", "navidrome", "nextcloud music", "other")) {
+            for (type in listOf("navidrome", "gonic", "lms", "Navidrome")) assertEquals(PlaylistWritePolicy.KEEPS, policy(type, stored))
+            assertEquals(PlaylistWritePolicy.KEEPS_AND_IGNORES, policy("nextcloud music", stored))
+            assertEquals(PlaylistWritePolicy.SETS, policy("ampache", stored))
+            assertEquals(PlaylistWritePolicy.UNKNOWN, policy("other", stored))
+            val silent = if (stored == "ampache") PlaylistWritePolicy.SETS_UNPROVEN else PlaylistWritePolicy.UNKNOWN
+            assertEquals("no type in the answer, $stored stored", silent, policy(null, stored))
+            assertEquals(silent, policy("", stored))
+        }
+        assertEquals(PlaylistWritePolicy.KEEPS, ServerPolicies.playlistWritePolicyOfStoredType(profile("lms")))
+        assertEquals(PlaylistWritePolicy.SETS, ServerPolicies.playlistWritePolicyOfStoredType(profile("Ampache")))
+        assertEquals(PlaylistWritePolicy.UNKNOWN, ServerPolicies.playlistWritePolicyOfStoredType(profile(null)))
+    }
+
+    @Test
+    fun aMissingPublicFlagMeansPrivateOnlyWhereTheServerLeavesItOutForAPrivatePlaylist() {
+        for (type in listOf("navidrome", "gonic", "Gonic")) assertEquals(false, ServerPolicies.playlistVisibility(type, null))
+        for (type in listOf("lms", "ampache", "nextcloud music", "other", null)) assertNull(ServerPolicies.playlistVisibility(type, null))
+        for (type in listOf("navidrome", "ampache", null)) for (flag in listOf(true, false)) {
+            assertEquals(flag, ServerPolicies.playlistVisibility(type, flag))
+        }
+        assertEquals(false, ServerPolicies.savedPlaylistVisibility(profile("navidrome"), null))
+        assertNull(ServerPolicies.savedPlaylistVisibility(profile("ampache"), null))
     }
 
     @Test
@@ -199,6 +230,7 @@ class ServerPoliciesTest {
                 "ampache.transcode-formats",
                 "nextcloud-music.transcode-formats",
                 "gonic.empty-podcast-lists-as-null",
+                "ampache.playlist-writes-set-visibility",
             ),
             ids,
         )
@@ -237,6 +269,7 @@ class ServerPoliciesTest {
         ServerPolicies.AMPACHE_TRANSCODE_FORMATS to ("2026-11-27" to "8.4.0"),
         ServerPolicies.NEXTCLOUD_MUSIC_TRANSCODE_FORMATS to ("2026-11-27" to "3.3.1"),
         ServerPolicies.GONIC_EMPTY_PODCAST_LISTS_AS_NULL to ("2026-12-29" to "0.23.0"),
+        ServerPolicies.AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY to ("2026-11-26" to "8.4.0"),
     )
 
     @Test
@@ -314,6 +347,7 @@ class ServerPoliciesTest {
                 ServerPolicies.AMPACHE_ACCOUNT_PASSWORD_REFUSED,
                 ServerPolicies.AMPACHE_OWN_PLAYLISTS_MARKED_READONLY,
                 ServerPolicies.AMPACHE_TRANSCODE_FORMATS,
+                ServerPolicies.AMPACHE_PLAYLIST_WRITES_SET_VISIBILITY,
             ),
             ServerPolicies.activeRules(profile("Ampache")).map { it.id },
         )

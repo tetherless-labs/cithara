@@ -256,7 +256,6 @@
     <string name="playlist_chooser_dialog_visibility_public">Açıq</string>
     <string name="playlist_chooser_dialog_visibility_private">Şəxsi</string>
     <string name="playlist_chooser_dialog_visibility_switch_label">Pleylisti hamıya açıq et</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Bu seçimi aktivləşdirmək pleylisti hamıya açıq edir. Dəyişmədən saxlamaq pleylistin görünməsinə təsir etmir.</string>
     <string name="playlist_duration">Müddət  •  %1$s</string>
     <string name="playlist_editor_dialog_action_delete_toast">Silmək üçün basıb saxlayın</string>
     <string name="playlist_editor_dialog_hint_name">Pleylist adı</string>
@@ -1605,6 +1604,25 @@
     <string name="playlist_conflict_resolution_failed">Pleylist dəyişikliklərini nəzərdən keçirmək mümkün olmadı. Onlayn olduqda yenidən cəhd edin.</string>
     <string name="playlist_conflict_visibility">Bu server bu redaktəni tətbiq edərkən pleylistin görünmə vəziyyətini təhlükəsiz qoruya bilmir. Gözləyən dəyişikliyiniz saxlanılır.</string>
     <string name="playlist_conflict_empty">Bu serverin mahnısız pleylisti təhlükəsiz əvəz edə bildiyi təsdiqlənməyib. Gözləyən dəyişikliyiniz saxlanılır.</string>
+    <string name="playlist_visibility_state_public">Cithara sonuncu dəfə yoxlayanda bu pleylist serverdə hamıya açıq idi.</string>
+    <string name="playlist_visibility_state_private">Cithara sonuncu dəfə yoxlayanda bu pleylist serverdə şəxsi idi.</string>
+    <string name="playlist_visibility_state_unknown">Cithara bu pleylistin serverdə hamıya açıq olub-olmadığını bilmir.</string>
+    <string name="playlist_visibility_reason_every_change">Bu server hər dəyişiklikdə pleylisti hamıya açıq və ya şəxsi edir. Dəyişiklikləriniz tətbiq olunduqdan sonra onun necə olacağını seçin.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara bu dəyişikliyin pleylistin hazırkı görünürlüyünü saxlayacağına zəmanət verə bilmir. Necə davam edəcəyinizi seçin.</string>
+    <string name="playlist_visibility_reason_whole_list">Dəyişiklikləriniz bütün mahnı siyahısının yenidən saxlanılmasını tələb edir və bu serverdə bu, pleylisti hamıya açıq edə bilər. Cithara onları yalnız pleylist bundan sonra hamıya açıq olacaqsa tətbiq edir.</string>
+    <string name="playlist_visibility_reason_would_publish">Dəyişiklikləriniz bu pleylisti hamıya açıq edərdi. Onlar tətbiq olunduqdan sonra pleylistin necə olacağını seçin.</string>
+    <string name="playlist_visibility_reason_would_make_private">Dəyişiklikləriniz bu pleylisti şəxsi edərdi. Onlar tətbiq olunduqdan sonra pleylistin necə olacağını seçin.</string>
+    <string name="playlist_visibility_consequences">Serverin digər istifadəçiləri hamıya açıq pleylisti görə bilər. “Server versiyasından istifadə et” gözləyən dəyişikliklərinizi ləğv edir. Siz seçim edənə qədər onlar bu telefonda qalır və heç nə göndərilmir.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Seçiminiz hazırda gözləyən dəyişiklik üçün keçərlidir, sonrakılar üçün yox.</item>
+        <item quantity="other">Seçiminiz hazırda gözləyən %1$d dəyişiklik üçün keçərlidir, sonrakılar üçün yox.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Tətbiq et və şəxsi et</string>
+    <string name="playlist_visibility_apply_public">Tətbiq et və hamıya aç</string>
+    <string name="playlist_visibility_confirm_title">Bu pleylist hamıya açıq edilsin?</string>
+    <string name="playlist_visibility_confirm_message">Bundan sonra serverin digər istifadəçiləri “%1$s” pleylistini və onun mahnılarını görə bilər.</string>
+    <string name="playlist_saved_may_ask">Bu telefonda saxlanıldı. Pleylisti açın: dəyişikliyinizin necə tətbiq ediləcəyi soruşula bilər.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Bu seçimi aktivləşdirmək pleylisti hamıya açıq edir: serverin digər istifadəçiləri onu görə bilər. Söndürülü saxlamaq pleylistin hamıya açıq olub-olmamasını dəyişmir.</string>
     <string name="playlist_create_pending">Pleylist bu cihazda saxlanıldı və server əlçatan olduqda sinxronlaşdırılmağı gözləyir</string>
     <string name="playlist_create_attention">Pleylistin yaradılması diqqət tələb edir · nəzərdən keçirmək üçün toxunun</string>
     <string name="playlist_delete_pending">Pleylistin silinməsi bu cihazda saxlanıldı və server əlçatan olduqda sinxronlaşdırılmağı gözləyir</string>

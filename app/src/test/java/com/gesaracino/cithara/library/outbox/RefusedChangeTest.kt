@@ -450,7 +450,8 @@ class RefusedChangeTest {
             database.serverDao().insertNew(
                 Server(SERVER, SERVER, "synthetic", "synthetic", mock.url("/").toString().trimEnd('/'), 0, false, null))
             database.librarySongDao().upsertSongs(listOf(Child("s1").apply { title = "s1" }.toSongEntity(SERVER, null, 1)))
-            database.playlistDao().insertIfAbsentFor(SERVER, Playlist("p1", "old"))
+            // The phone knows the playlist as private, as the server holds it: a change of the visibility goes out.
+            database.playlistDao().insertIfAbsentFor(SERVER, Playlist("p1", "old").apply { isUniversal = false })
             database.internetRadioStationDao().insertFor(SERVER,
                 InternetRadioStationCache(id = "r1", name = "original", streamUrl = "https://stream.test"))
             owner = kind.owner(env)

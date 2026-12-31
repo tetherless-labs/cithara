@@ -411,7 +411,6 @@
 
     <string name="search_sort_title">Sortaţi căutările recente cronologic</string>
     <string name="search_sort_summary">Dacă este activat, sortează căutările cronologic. Sortează după nume dacă este dezactivat.</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Activarea acestei opțiuni face playlistul public. Dacă o lăsați așa cum este, vizibilitatea playlistului nu se schimbă.</string>
     <string name="playlist_editor_dialog_action_save_empty">Un playlist trebuie să conțină cel puțin o piesă</string>
     <string name="menu_keep_synced_button">Păstrați sincronizat</string>
     <plurals name="playlist_sync_downloading">
@@ -1637,6 +1636,26 @@
     <string name="playlist_conflict_resolution_failed">Modificările playlistului nu au putut fi verificate. Încercați din nou când sunteți online.</string>
     <string name="playlist_conflict_visibility">Acest server nu poate păstra în siguranță vizibilitatea playlistului la aplicarea acestei modificări. Modificarea dvs. în așteptare este păstrată.</string>
     <string name="playlist_conflict_empty">Nu s-a verificat dacă acest server poate înlocui în siguranță un playlist cu unul fără piese. Modificarea dvs. în așteptare este păstrată.</string>
+    <string name="playlist_visibility_state_public">La ultima verificare făcută de Cithara, acest playlist era public pe server.</string>
+    <string name="playlist_visibility_state_private">La ultima verificare făcută de Cithara, acest playlist era privat pe server.</string>
+    <string name="playlist_visibility_state_unknown">Cithara nu știe dacă acest playlist este public pe server.</string>
+    <string name="playlist_visibility_reason_every_change">Acest server face un playlist public sau privat la fiecare modificare. Alegeți cum va fi după aplicarea modificărilor dvs.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara nu poate garanta că această modificare va păstra vizibilitatea actuală a playlistului. Alegeți cum să continuați.</string>
+    <string name="playlist_visibility_reason_whole_list">Modificările dvs. necesită salvarea din nou a întregii liste de cântece, iar pe acest server acest lucru poate face playlistul public. Cithara le aplică numai dacă playlistul este public după aceea.</string>
+    <string name="playlist_visibility_reason_would_publish">Modificările dvs. ar face acest playlist public. Alegeți cum va fi după aplicarea lor.</string>
+    <string name="playlist_visibility_reason_would_make_private">Modificările dvs. ar face acest playlist privat. Alegeți cum va fi după aplicarea lor.</string>
+    <string name="playlist_visibility_consequences">Ceilalți utilizatori ai serverului pot vedea un playlist public. „Folosiți versiunea serverului” elimină modificările în așteptare. Până când alegeți, ele rămân pe acest telefon și nu se trimite nimic.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Alegerea dvs. este valabilă pentru modificarea aflată acum în așteptare, nu și pentru cele ulterioare.</item>
+        <item quantity="few">Alegerea dvs. este valabilă pentru cele %1$d modificări aflate acum în așteptare, nu și pentru cele ulterioare.</item>
+        <item quantity="other">Alegerea dvs. este valabilă pentru cele %1$d de modificări aflate acum în așteptare, nu și pentru cele ulterioare.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Aplicați și faceți privat</string>
+    <string name="playlist_visibility_apply_public">Aplicați și faceți public</string>
+    <string name="playlist_visibility_confirm_title">Faceți public acest playlist?</string>
+    <string name="playlist_visibility_confirm_message">Ceilalți utilizatori ai serverului vor putea vedea atunci „%1$s” și cântecele din el.</string>
+    <string name="playlist_saved_may_ask">Salvat pe acest telefon. Deschideți playlistul: este posibil să vă întrebe cum să fie aplicată modificarea.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Activarea acestei opțiuni face playlistul public: ceilalți utilizatori ai serverului îl pot vedea. Dacă o lăsați dezactivată, nu se schimbă faptul că playlistul este public sau nu.</string>
     <string name="playlist_create_pending">Playlistul a fost salvat pe acest dispozitiv și așteaptă sincronizarea când serverul va fi accesibil</string>
     <string name="playlist_create_attention">Crearea playlistului necesită atenție · atingeți pentru a verifica</string>
     <string name="playlist_delete_pending">Ștergerea playlistului a fost salvată pe acest dispozitiv și așteaptă sincronizarea când serverul va fi accesibil</string>

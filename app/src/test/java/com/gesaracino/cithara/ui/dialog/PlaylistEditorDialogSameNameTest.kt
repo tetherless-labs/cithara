@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.ui.dialog
 
+import com.gesaracino.cithara.testutil.awaitOnTheMainThread
 import android.app.Application
 import android.os.Bundle
 import android.os.Looper
@@ -165,7 +166,8 @@ class PlaylistEditorDialogSameNameTest {
         verify(repository, never()).createPlaylist(any(), any(), any(), any())
         // Online the queued add goes out at once: it says it is done, not that it waits.
         callback.firstValue.onQueued()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The text waits for the phone's answer about a likely question, off the main thread.
+        awaitOnTheMainThread { ShadowToast.getLatestToast() != null }
         assertEquals("Added to Road trip", ShadowToast.getTextOfLatestToast())
     }
 
@@ -197,8 +199,9 @@ class PlaylistEditorDialogSameNameTest {
         verify(repository).enqueueTrackReplacement(eq("pl-9"), isNull(), any(), eq("replace"), callback.capture())
         verify(repository, never()).createPlaylist(any(), any(), any(), any())
         callback.firstValue.onQueued()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(text(R.string.playlist_editor_dialog_action_save_success), ShadowToast.getTextOfLatestToast())
+        // The server's type is not known: writing the whole list will probably wait for the user's choice.
+        awaitOnTheMainThread { ShadowToast.getLatestToast() != null }
+        assertEquals(text(R.string.playlist_saved_may_ask), ShadowToast.getTextOfLatestToast())
         verify(repository, never()).addSongsToPlaylistModels(any(), any(), any(), any())
     }
 

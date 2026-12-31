@@ -306,7 +306,6 @@
     <string name="playlist_chooser_dialog_visibility_public">Publiczna</string>
     <string name="playlist_chooser_dialog_visibility_private">Prywatna</string>
 	<string name="playlist_chooser_dialog_visibility_switch_label">Oznacz playlistę jako publiczną</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Włączenie tej opcji oznacza playlistę jako publiczną. Pozostawienie jej wyłączonej nie zmienia widoczności playlisty.</string>
     <string name="playlist_duration">Długość  •  %1$s</string>
     <string name="playlist_editor_dialog_action_delete_toast">Przytrzymaj aby usunąć</string>
     <string name="playlist_editor_dialog_hint_name">Nazwa Playlisty</string>
@@ -1707,6 +1706,27 @@
     <string name="playlist_conflict_resolution_failed">Nie udało się przejrzeć zmian playlisty. Spróbuj ponownie, gdy będziesz online.</string>
     <string name="playlist_conflict_visibility">Ten serwer nie potrafi bezpiecznie zachować widoczności playlisty podczas stosowania tej edycji. Twoja oczekująca zmiana jest zachowana.</string>
     <string name="playlist_conflict_empty">Nie sprawdzono, czy ten serwer bezpiecznie zastępuje playlistę pustą listą utworów. Twoja oczekująca zmiana jest zachowana.</string>
+    <string name="playlist_visibility_state_public">Gdy Cithara sprawdzała ostatnio, ta playlista była na serwerze publiczna.</string>
+    <string name="playlist_visibility_state_private">Gdy Cithara sprawdzała ostatnio, ta playlista była na serwerze prywatna.</string>
+    <string name="playlist_visibility_state_unknown">Cithara nie wie, czy ta playlista jest publiczna na serwerze.</string>
+    <string name="playlist_visibility_reason_every_change">Ten serwer przy każdej zmianie ustawia playlistę jako publiczną lub prywatną. Wybierz, jaka ma być po zastosowaniu Twoich zmian.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara nie może zagwarantować, że ta zmiana zachowa obecną widoczność playlisty. Wybierz, jak postąpić.</string>
+    <string name="playlist_visibility_reason_whole_list">Twoje zmiany wymagają ponownego zapisania całej listy piosenek, a na tym serwerze może to sprawić, że playlista stanie się publiczna. Cithara zastosuje je tylko wtedy, gdy playlista będzie potem publiczna.</string>
+    <string name="playlist_visibility_reason_would_publish">Twoje zmiany sprawiłyby, że ta playlista stałaby się publiczna. Wybierz, jaka ma być po ich zastosowaniu.</string>
+    <string name="playlist_visibility_reason_would_make_private">Twoje zmiany sprawiłyby, że ta playlista stałaby się prywatna. Wybierz, jaka ma być po ich zastosowaniu.</string>
+    <string name="playlist_visibility_consequences">Inni użytkownicy serwera mogą widzieć publiczną playlistę. „Użyj wersji z serwera” odrzuca Twoje oczekujące zmiany. Dopóki nie wybierzesz, pozostają na tym telefonie i nic nie jest wysyłane.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Twój wybór dotyczy zmiany, która teraz czeka, a nie późniejszych.</item>
+        <item quantity="few">Twój wybór dotyczy %1$d zmian, które teraz czekają, a nie późniejszych.</item>
+        <item quantity="many">Twój wybór dotyczy %1$d zmian, które teraz czekają, a nie późniejszych.</item>
+        <item quantity="other">Twój wybór dotyczy %1$d zmiany, które teraz czekają, a nie późniejszych.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Zastosuj jako prywatną</string>
+    <string name="playlist_visibility_apply_public">Zastosuj jako publiczną</string>
+    <string name="playlist_visibility_confirm_title">Ustawić tę playlistę jako publiczną?</string>
+    <string name="playlist_visibility_confirm_message">Inni użytkownicy serwera będą wtedy mogli zobaczyć „%1$s” i jej piosenki.</string>
+    <string name="playlist_saved_may_ask">Zapisano na tym telefonie. Otwórz playlistę: może pojawić się pytanie, jak zastosować Twoją zmianę.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Włączenie tej opcji oznacza playlistę jako publiczną: inni użytkownicy serwera mogą ją zobaczyć. Pozostawienie jej wyłączonej nie zmienia tego, czy playlista jest publiczna.</string>
     <string name="playlist_create_pending">Playlista zapisana na tym urządzeniu i oczekuje na synchronizację, gdy serwer będzie osiągalny</string>
     <string name="playlist_create_attention">Utworzenie playlisty wymaga uwagi · dotknij, aby przejrzeć</string>
     <string name="playlist_delete_pending">Usunięcie playlisty zapisane na tym urządzeniu i oczekuje na synchronizację, gdy serwer będzie osiągalny</string>

@@ -49,7 +49,8 @@ class PlaylistRepositoryFirstSongRemovalTest {
 
     private fun detail(ids: List<String>, public: Boolean): MockResponse {
         val entries = ids.joinToString(",") { """{"id":"$it","title":"Track"}""" }
-        return json("""{"subsonic-response":{"status":"ok","playlist":{"id":"p","name":"Mix","songCount":${ids.size},"public":$public,"entry":[$entries]}}}""")
+        // Ampache names its type in its answers.
+        return json("""{"subsonic-response":{"status":"ok","type":"ampache","playlist":{"id":"p","name":"Mix","songCount":${ids.size},"public":$public,"entry":[$entries]}}}""")
     }
     private fun json(body: String) = MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
     private fun ok() = json("""{"subsonic-response":{"status":"ok","version":"1.16.1"}}""")
@@ -64,6 +65,19 @@ class PlaylistRepositoryFirstSongRemovalTest {
         profiles.put("a", ServerProfile(type = "ampache", serverVersion = "8.4.0"))
     }
     private fun ids(vararg ids: String) = ids.map(::Child)
+
+    /** A replacement on Ampache waits for the user; "Apply and make public" then lets it go out. */
+    private suspend fun choosePublicAfterTheQuestion(db: com.gesaracino.cithara.database.AppDatabase,
+        changes: ServerChangeCounter, outbox: PlaylistMetadataOutbox, listed: List<String>) {
+        server.enqueue(detail(listed, public = true))
+        outbox.run("a")
+        val rows = db.outboxDao().forKey("a", PlaylistMetadataOutbox.key("p"))
+        assertEquals("conflict_visibility", rows.single().state)
+        assertEquals("getPlaylist", server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.pathSegments.last())
+        assertEquals("nothing is written while the question is open", 1, server.requestCount)
+        assertTrue(outbox.chooseVisibility("a", changes.current("a"), "p",
+            PlaylistMetadataOutbox.visibilityQuestion(rows)!!.token, true))
+    }
 
     @Test fun privateZeroIndexReplacementIsQueuedForReviewAndSendsNoWrite() = runBlocking {
         val db = TestDatabases.inMemory(context)
@@ -140,6 +154,7 @@ class PlaylistRepositoryFirstSongRemovalTest {
             val base = ids("a", "b", "a", "c")
             PlaylistDetailStore(db).save("a", Playlist("p", "Mix").apply { songCount = 4; isUniversal = true }, base)
             assertTrue(outbox.enqueueTracks("a", changes.current("a"), "p", "remove", base, ids("b", "a", "c"), emptyList(), 0, listOf(0)))
+            choosePublicAfterTheQuestion(db, changes, outbox, listOf("a", "b", "a", "c"))
             server.enqueue(detail(listOf("a", "b", "a", "c"), public = true)); server.enqueue(ok())
             outbox.run("a")
             assertEquals("getPlaylist", server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.pathSegments.last())
@@ -160,6 +175,7 @@ class PlaylistRepositoryFirstSongRemovalTest {
             val base = ids("only")
             PlaylistDetailStore(db).save("a", Playlist("p", "Mix").apply { songCount = 1; isUniversal = true }, base)
             assertTrue(outbox.enqueueTracks("a", changes.current("a"), "p", "remove", base, emptyList(), emptyList(), 0, listOf(0)))
+            choosePublicAfterTheQuestion(db, changes, outbox, listOf("only"))
             server.enqueue(detail(listOf("only"), public = true)); server.enqueue(ok())
             outbox.run("a")
             assertEquals("getPlaylist", server.takeRequest(5, TimeUnit.SECONDS)!!.requestUrl!!.pathSegments.last())

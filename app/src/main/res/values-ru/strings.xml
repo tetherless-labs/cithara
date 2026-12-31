@@ -267,7 +267,6 @@
     <string name="playlist_chooser_dialog_visibility_public">Публичный</string>
     <string name="playlist_chooser_dialog_visibility_private">Приватный</string>
     <string name="playlist_chooser_dialog_visibility_switch_label">Сделать публичным</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">Вкл: плейлист станет публичным. Выкл: видимость не изменится.</string>
     <string name="playlist_duration">Длительность • %1$s</string>
     <plurals name="playlist_sync_downloading">
         <item quantity="one">Скачивание %d трека</item>
@@ -1694,6 +1693,27 @@
     <string name="playlist_conflict_resolution_failed">Не удалось проверить изменения плейлиста. Повторите попытку при наличии сети.</string>
     <string name="playlist_conflict_visibility">Этот сервер не может безопасно сохранить видимость плейлиста при применении этой правки. Ваше ожидающее изменение сохранено.</string>
     <string name="playlist_conflict_empty">Не подтверждено, что этот сервер безопасно заменяет плейлист пустым списком треков. Ваше ожидающее изменение сохранено.</string>
+    <string name="playlist_visibility_state_public">Когда Cithara проверяла в последний раз, этот плейлист на сервере был публичным.</string>
+    <string name="playlist_visibility_state_private">Когда Cithara проверяла в последний раз, этот плейлист на сервере был приватным.</string>
+    <string name="playlist_visibility_state_unknown">Cithara не знает, является ли этот плейлист публичным на сервере.</string>
+    <string name="playlist_visibility_reason_every_change">Этот сервер при каждом изменении делает плейлист публичным или приватным. Выберите, каким он будет после применения ваших изменений.</string>
+    <string name="playlist_visibility_reason_not_guaranteed">Cithara не может гарантировать, что это изменение сохранит текущую видимость плейлиста. Выберите, как продолжить.</string>
+    <string name="playlist_visibility_reason_whole_list">Для ваших изменений нужно заново сохранить весь список треков, а на этом сервере это может сделать плейлист публичным. Cithara применит их, только если после этого плейлист будет публичным.</string>
+    <string name="playlist_visibility_reason_would_publish">Ваши изменения сделали бы этот плейлист публичным. Выберите, каким он будет после их применения.</string>
+    <string name="playlist_visibility_reason_would_make_private">Ваши изменения сделали бы этот плейлист приватным. Выберите, каким он будет после их применения.</string>
+    <string name="playlist_visibility_consequences">Другие пользователи сервера могут видеть публичный плейлист. «Версия сервера» отменяет ваши ожидающие изменения. Пока вы не выберете, они остаются на этом телефоне и ничего не отправляется.</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="one">Ваш выбор действует на %1$d изменение, ожидающее сейчас, но не на последующие.</item>
+        <item quantity="few">Ваш выбор действует на %1$d изменения, ожидающих сейчас, но не на последующие.</item>
+        <item quantity="many">Ваш выбор действует на %1$d изменений, ожидающих сейчас, но не на последующие.</item>
+        <item quantity="other">Ваш выбор действует на %1$d изменения, ожидающих сейчас, но не на последующие.</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">Применить и сделать приватным</string>
+    <string name="playlist_visibility_apply_public">Применить и сделать публичным</string>
+    <string name="playlist_visibility_confirm_title">Сделать этот плейлист публичным?</string>
+    <string name="playlist_visibility_confirm_message">Тогда другие пользователи сервера смогут видеть «%1$s» и его треки.</string>
+    <string name="playlist_saved_may_ask">Сохранено на этом телефоне. Откройте плейлист: возможно, появится вопрос, как применить ваше изменение.</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">Вкл: плейлист станет публичным, и другие пользователи сервера смогут его видеть. Выкл: то, является ли плейлист публичным, не изменится.</string>
     <string name="playlist_create_pending">Плейлист сохранён на этом устройстве и ждёт синхронизации, когда сервер станет доступен</string>
     <string name="playlist_create_attention">Создание плейлиста требует внимания · нажмите, чтобы проверить</string>
     <string name="playlist_delete_pending">Удаление плейлиста сохранено на этом устройстве и ждёт синхронизации, когда сервер станет доступен</string>

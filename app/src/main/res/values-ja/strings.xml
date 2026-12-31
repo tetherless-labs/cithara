@@ -282,7 +282,6 @@
     <string name="playlist_chooser_dialog_visibility_public">公開</string>
     <string name="playlist_chooser_dialog_visibility_private">非公開</string>
     <string name="playlist_chooser_dialog_visibility_switch_label">プレイリストを公開にする</string>
-    <string name="playlist_chooser_dialog_visibility_summary_v2">これをオンにすると、プレイリストが公開されます。そのままにしておくと、プレイリストの公開範囲は変更されません。</string>
     <string name="playlist_duration">再生時間 • %1$s</string>
     <string name="playlist_editor_dialog_action_delete_toast">長押しで削除</string>
     <string name="playlist_editor_dialog_hint_name">プレイリスト名</string>
@@ -1522,6 +1521,24 @@
     <string name="playlist_conflict_resolution_failed">プレイリストの変更を確認できませんでした。オンラインのときにもう一度お試しください。</string>
     <string name="playlist_conflict_visibility">このサーバーでは、この編集を適用する際にプレイリストの公開設定を安全に保持できません。保留中の変更は保持されます。</string>
     <string name="playlist_conflict_empty">このサーバーで、トラックのないプレイリストへの安全な置き換えが可能かは確認されていません。保留中の変更は保持されます。</string>
+    <string name="playlist_visibility_state_public">Citharaが最後に確認した時点では、このプレイリストはサーバー上で公開されていました。</string>
+    <string name="playlist_visibility_state_private">Citharaが最後に確認した時点では、このプレイリストはサーバー上で非公開でした。</string>
+    <string name="playlist_visibility_state_unknown">このプレイリストがサーバー上で公開されているかどうか、Citharaにはわかりません。</string>
+    <string name="playlist_visibility_reason_every_change">このサーバーは、変更のたびにプレイリストを公開または非公開にします。変更の適用後にどちらにするかを選んでください。</string>
+    <string name="playlist_visibility_reason_not_guaranteed">この変更の後もプレイリストの現在の公開設定が保たれることを、Citharaは保証できません。進め方を選んでください。</string>
+    <string name="playlist_visibility_reason_whole_list">この変更には曲の一覧全体を保存し直す必要があり、このサーバーではそれによってプレイリストが公開されることがあります。Citharaは、適用後にプレイリストが公開になる場合にのみ変更を適用します。</string>
+    <string name="playlist_visibility_reason_would_publish">この変更により、このプレイリストは公開になります。適用後にどちらにするかを選んでください。</string>
+    <string name="playlist_visibility_reason_would_make_private">この変更により、このプレイリストは非公開になります。適用後にどちらにするかを選んでください。</string>
+    <string name="playlist_visibility_consequences">公開プレイリストは、サーバーの他のユーザーに表示されることがあります。「サーバーの内容を使用」を選ぶと、待機中の変更は破棄されます。選ぶまで変更はこの端末に残り、何も送信されません。</string>
+    <plurals name="playlist_visibility_covers">
+        <item quantity="other">この選択は、現在待機中の%1$d件の変更に適用されます。以後の変更には適用されません。</item>
+    </plurals>
+    <string name="playlist_visibility_apply_private">非公開にして適用</string>
+    <string name="playlist_visibility_apply_public">公開にして適用</string>
+    <string name="playlist_visibility_confirm_title">このプレイリストを公開にしますか？</string>
+    <string name="playlist_visibility_confirm_message">公開にすると、サーバーの他のユーザーに「%1$s」とその曲が表示されることがあります。</string>
+    <string name="playlist_saved_may_ask">この端末に保存しました。プレイリストを開いてください。変更の適用方法を確認される場合があります。</string>
+    <string name="playlist_chooser_dialog_visibility_summary_v3">これをオンにすると、プレイリストが公開され、サーバーの他のユーザーに表示されることがあります。オフのままにしておくと、プレイリストが公開かどうかは変わりません。</string>
     <string name="playlist_create_pending">プレイリストをこのデバイスに保存しました。サーバーに接続できるようになると同期されます</string>
     <string name="playlist_create_attention">プレイリストの作成を確認してください · タップして確認</string>
     <string name="playlist_delete_pending">プレイリストの削除をこのデバイスに保存しました。サーバーに接続できるようになると同期されます</string>

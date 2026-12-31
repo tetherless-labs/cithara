@@ -1,5 +1,6 @@
 package com.gesaracino.cithara.ui.feedback
 
+import com.gesaracino.cithara.testutil.awaitOnTheMainThread
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
@@ -355,6 +356,8 @@ class ActionFeedbackTest {
             activity.overlay = ActionFeedback.OverlayHost { text, label, action -> shown += Shown(text, label, action) }
 
             PlaylistChooserViewModel.feedback(activity, "42", "Road trip").onQueued()
+            // Online the phone is asked first whether the add will wait for a choice.
+            awaitOnTheMainThread { shown.isNotEmpty() }
 
             assertEquals(1, shown.size)
             assertEquals("Added to Road trip", shown[0].text.toString())

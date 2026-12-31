@@ -17,7 +17,7 @@ import com.gesaracino.cithara.repository.SharingRepository;
 import com.gesaracino.cithara.subsonic.models.Child;
 import com.gesaracino.cithara.subsonic.models.Playlist;
 import com.gesaracino.cithara.subsonic.models.Share;
-import com.gesaracino.cithara.ui.feedback.QueuedActionText;
+import com.gesaracino.cithara.ui.feedback.PlaylistEditText;
 import com.gesaracino.cithara.util.Preferences;
 import com.google.common.collect.Lists;
 
@@ -254,7 +254,8 @@ public class PlaylistEditorViewModel extends AndroidViewModel {
 
             @Override
             public void onQueued() {
-                saveResult.postValue(QueuedActionText.now(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_tracks_pending));
+                PlaylistEditText.after(R.string.playlist_editor_dialog_action_save_success, R.string.playlist_tracks_pending,
+                        toEdit.getId(), "replace", Collections.emptyList(), false, saveResult::postValue);
             }
 
             @Override

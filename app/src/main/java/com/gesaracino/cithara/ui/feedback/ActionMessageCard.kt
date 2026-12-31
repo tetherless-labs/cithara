@@ -78,8 +78,11 @@ class ActionMessageCard @JvmOverloads constructor(
         message: CharSequence? = null,
         primary: Action? = null,
         secondary: Action? = null,
-        tertiary: Action? = null
+        tertiary: Action? = null,
+        // The actions are choices: none of them is stressed more than the others.
+        equalActions: Boolean = false
     ) {
+        stressPrimary(!equalActions)
         titleView.text = title
         messageView.text = message
         messageView.visibility = if (message.isNullOrEmpty()) GONE else VISIBLE
@@ -95,6 +98,22 @@ class ActionMessageCard @JvmOverloads constructor(
             }
         }
         visibility = VISIBLE
+    }
+
+    /** The primary action is filled in the error colour, or looks like the other two. */
+    private fun stressPrimary(stressed: Boolean) {
+        val primary = actionViews.first()
+        primary.setTextColor(
+            MaterialColors.getColor(
+                primary,
+                if (stressed) com.google.android.material.R.attr.colorOnError
+                else com.google.android.material.R.attr.colorOnErrorContainer
+            )
+        )
+        primary.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            if (stressed) MaterialColors.getColor(primary, com.google.android.material.R.attr.colorError)
+            else android.graphics.Color.TRANSPARENT
+        )
     }
 
     private fun dp(value: Int): Int = TypedValue.applyDimension(

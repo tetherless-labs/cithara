@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    "Make this playlist public?". Title and buttons are part of the content, because every word of them counts: they
+    wrap, the two buttons stand one below the other over the full width, and the whole scrolls on a small window.
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        style="@style/DialogContent"
+        android:paddingTop="24dp"
+        android:paddingBottom="16dp">
+
+        <TextView
+            android:id="@+id/playlist_publish_title"
+            style="@style/DialogTitle"
+            android:layout_marginBottom="16dp"
+            android:text="@string/playlist_visibility_confirm_title" />
+
+        <TextView
+            android:id="@+id/playlist_publish_message"
+            style="@style/DialogMessage"
+            android:layout_marginBottom="16dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playlist_publish_apply_button"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/playlist_visibility_apply_public" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playlist_publish_cancel_button"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@android:string/cancel" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>
